@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/data/user/tasbih_prefs.dart';
 import '../../core/data/user/user_prefs.dart';
+import '../../core/platform/floating_dhikr_service.dart';
 import '../../core/theme/app_card.dart';
 import '../../core/theme/app_colors.dart';
 import 'widgets/floating_dhikr_banner.dart';
@@ -34,7 +35,7 @@ class TasbihScreen extends ConsumerStatefulWidget {
 }
 
 class _TasbihScreenState extends ConsumerState<TasbihScreen>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late int _count;
   late int _targetGoal;
   late int _completedCycles;
@@ -51,6 +52,7 @@ class _TasbihScreenState extends ConsumerState<TasbihScreen>
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     final prefs = ref.read(tasbihPrefsProvider);
     _count = prefs.count;
     _targetGoal = prefs.targetGoal;
@@ -70,6 +72,39 @@ class _TasbihScreenState extends ConsumerState<TasbihScreen>
     );
 
     unawaited(_loadLastCompletions());
+    unawaited(_syncFloatingState());
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(_syncFloatingState());
+    }
+  }
+
+  Future<void> _syncFloatingState() async {
+    if (!FloatingDhikrService.isSupported) return;
+    final fState = await FloatingDhikrService.getFloatingState();
+    if (fState != null && mounted) {
+      final fCount = (fState['count'] as num?)?.toInt();
+      final fTotal = (fState['totalCount'] as num?)?.toInt();
+      if (fCount != null && fTotal != null && (fCount != _count || fTotal != _totalCount)) {
+        setState(() {
+          _count = fCount;
+          _totalCount = fTotal;
+        });
+        final prefs = ref.read(tasbihPrefsProvider);
+        await prefs.setCount(fCount);
+        await prefs.setTotalCount(fTotal);
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _animController.dispose();
+    super.dispose();
   }
 
   /// يحمّل "آخر إتمام" لكل سبحات المكتبة دفعة واحدة (استعلامات مستقلة
@@ -101,12 +136,8 @@ class _TasbihScreenState extends ConsumerState<TasbihScreen>
     prefs.setSelectedPhrase(item.phrase);
     prefs.setTargetGoal(item.target);
     prefs.setCount(0);
-  }
-
-  @override
-  void dispose() {
-    _animController.dispose();
-    super.dispose();
+    FloatingDhikrService.updateDhikr(item.phrase);
+    FloatingDhikrService.updateCounts(count: 0, totalCount: _totalCount);
   }
 
   void _onTapIncrement() {
@@ -147,6 +178,7 @@ class _TasbihScreenState extends ConsumerState<TasbihScreen>
     prefs.setCount(_count);
     prefs.setCompletedCycles(_completedCycles);
     prefs.setTotalCount(_totalCount);
+    FloatingDhikrService.updateCounts(count: _count, totalCount: _totalCount);
 
     // تسجيل إتمام سبحة المكتبة بـ`tasbih_log` — العدّ الحر/المخصَّص (بلا
     // مفتاح مكتبة) لا يُسجَّل، راجع توثيق [TasbihLibraryItem].
@@ -176,6 +208,7 @@ class _TasbihScreenState extends ConsumerState<TasbihScreen>
     }
     prefs.setCount(_count);
     prefs.setTotalCount(_totalCount);
+    FloatingDhikrService.updateCounts(count: _count, totalCount: _totalCount);
   }
 
   void _setGoal(int goal) {
@@ -188,6 +221,7 @@ class _TasbihScreenState extends ConsumerState<TasbihScreen>
     if (_vibrationEnabled) HapticFeedback.selectionClick();
     ref.read(tasbihPrefsProvider).setTargetGoal(goal);
     ref.read(tasbihPrefsProvider).setCount(0);
+    FloatingDhikrService.updateCounts(count: 0, totalCount: _totalCount);
   }
 
   void _selectPhrase(String phrase) {
@@ -197,6 +231,7 @@ class _TasbihScreenState extends ConsumerState<TasbihScreen>
     });
     if (_vibrationEnabled) HapticFeedback.selectionClick();
     ref.read(tasbihPrefsProvider).setSelectedPhrase(phrase);
+    FloatingDhikrService.updateDhikr(phrase);
   }
 
   void _toggleVibration() {
@@ -213,6 +248,7 @@ class _TasbihScreenState extends ConsumerState<TasbihScreen>
           _count = 0;
         });
         ref.read(tasbihPrefsProvider).setCount(0);
+        FloatingDhikrService.updateCounts(count: 0, totalCount: _totalCount);
         if (_vibrationEnabled) HapticFeedback.heavyImpact();
       },
       onResetAll: () {
@@ -225,6 +261,7 @@ class _TasbihScreenState extends ConsumerState<TasbihScreen>
         prefs.setCount(0);
         prefs.setCompletedCycles(0);
         prefs.setTotalCount(0);
+        FloatingDhikrService.updateCounts(count: 0, totalCount: 0);
         if (_vibrationEnabled) HapticFeedback.heavyImpact();
       },
     );
@@ -245,6 +282,8 @@ class _TasbihScreenState extends ConsumerState<TasbihScreen>
         prefs.setSelectedPhrase(phrase);
         prefs.setTargetGoal(goal);
         prefs.setCount(0);
+        FloatingDhikrService.updateDhikr(phrase);
+        FloatingDhikrService.updateCounts(count: 0, totalCount: _totalCount);
       },
     );
   }
@@ -341,14 +380,11 @@ class _TasbihScreenState extends ConsumerState<TasbihScreen>
 
             const SizedBox(height: 10),
 
-            // نبض التسبيح الجماعي المباشر
-            const _LiveCommunityDhikrPulse(),
-
-            const SizedBox(height: 10),
-
             // كبسولة الذكر العائم فوق التطبيقات
             FloatingDhikrBanner(
               currentPhrase: _selectedPhrase,
+              count: _count,
+              totalCount: _totalCount,
               accent: accent,
               isDark: isDark,
             ),
@@ -510,110 +546,6 @@ class _TasbihScreenState extends ConsumerState<TasbihScreen>
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _LiveCommunityDhikrPulse extends StatefulWidget {
-  const _LiveCommunityDhikrPulse();
-
-  @override
-  State<_LiveCommunityDhikrPulse> createState() => _LiveCommunityDhikrPulseState();
-}
-
-class _LiveCommunityDhikrPulseState extends State<_LiveCommunityDhikrPulse>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _pulseController;
-  late final Animation<double> _pulseScale;
-
-  @override
-  void initState() {
-    super.initState();
-    _pulseController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1400),
-    )..repeat(reverse: true);
-    _pulseScale = Tween<double>(begin: 0.82, end: 1.25).animate(
-      CurvedAnimation(parent: _pulseController, curve: Curves.easeInOut),
-    );
-  }
-
-  @override
-  void dispose() {
-    _pulseController.dispose();
-    super.dispose();
-  }
-
-  String _formatArabic(int n) {
-    const d = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
-    final s = n.toString();
-    final buffer = StringBuffer();
-    for (int i = 0; i < s.length; i++) {
-      final c = s[i];
-      final digit = int.tryParse(c);
-      buffer.write(digit != null ? d[digit] : c);
-      if ((s.length - i - 1) % 3 == 0 && i < s.length - 1) {
-        buffer.write('،');
-      }
-    }
-    return buffer.toString();
-  }
-
-  int _simulatedActiveCount() {
-    final now = DateTime.now();
-    final hourBonus = ((now.hour >= 4 && now.hour <= 7) || (now.hour >= 18 && now.hour <= 22)) ? 1200 : 700;
-    final variance = (now.minute * 19 + now.hour * 29) % 240;
-    return 2100 + hourBonus + variance;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final countStr = _formatArabic(_simulatedActiveCount());
-
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 20),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-      decoration: BoxDecoration(
-        color: const Color(0xFF10B981).withValues(alpha: isDark ? 0.12 : 0.08),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: const Color(0xFF10B981).withValues(alpha: isDark ? 0.3 : 0.22),
-          width: 0.85,
-        ),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          ScaleTransition(
-            scale: _pulseScale,
-            child: Container(
-              width: 7,
-              height: 7,
-              decoration: const BoxDecoration(
-                color: Color(0xFF10B981),
-                shape: BoxShape.circle,
-                boxShadow: [
-                  BoxShadow(
-                    color: Color(0xFF10B981),
-                    blurRadius: 4,
-                    spreadRadius: 1,
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(width: 7),
-          Text(
-            '$countStr+ مسلم يسبحون معك الآن حول العالم 🌿',
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-              color: isDark ? const Color(0xFF6EE7B7) : const Color(0xFF065F46),
-            ),
-          ),
-        ],
       ),
     );
   }

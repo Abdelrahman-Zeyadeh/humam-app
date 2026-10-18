@@ -5,6 +5,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/config/remote_assets_config.dart';
+import '../../core/data/download_helper.dart';
 import '../../core/data/hadith/hadith_book_catalog.dart';
 import '../../core/data/hadith/hadith_book_files.dart';
 
@@ -76,36 +77,44 @@ class HadithDownloadController extends Notifier<HadithDownloadState> {
     if (state.downloadingKey != null) return; // كتاب آخر قيد التنزيل أصلاً
 
     final file = await hadithBookLocalFile(bookKey);
-    final partFile = File('${file.path}.part');
+    final zipFile = File('${file.path}.zip');
     _cancelToken = CancelToken();
     state = state.copyWith(downloadingKey: bookKey, downloadProgress: 0, errorMessage: null);
 
     try {
-      await Dio().download(
-        hadithBookDownloadUrl(bookKey),
-        partFile.path,
+      final result = await downloadAndExtractZip(
+        dio: Dio(),
+        url: hadithBookDownloadUrl(bookKey),
+        zipDestination: zipFile,
+        targetDir: file.parent,
         cancelToken: _cancelToken,
-        onReceiveProgress: (received, total) {
+        onProgress: (received, total) {
           if (total <= 0) return;
           state = state.copyWith(downloadProgress: received / total);
         },
       );
-      await partFile.rename(file.path);
-      state = state.copyWith(
-        downloadedKeys: {...state.downloadedKeys, bookKey},
-        downloadingKey: null,
-        downloadProgress: 0,
-      );
-    } catch (e) {
-      if (await partFile.exists()) await partFile.delete();
-      if (e is DioException && CancelToken.isCancel(e)) {
+
+      if (result.success) {
+        state = state.copyWith(
+          downloadedKeys: {...state.downloadedKeys, bookKey},
+          downloadingKey: null,
+          downloadProgress: 0,
+        );
+      } else if (result.cancelled) {
         state = state.copyWith(downloadingKey: null, downloadProgress: 0);
-        return;
+      } else {
+        state = state.copyWith(
+          downloadingKey: null,
+          downloadProgress: 0,
+          errorMessage: result.errorMessage ?? 'تعذّر تنزيل ${hadithBookCatalogByKey(bookKey).nameAr} — تحقّق من الاتصال بالإنترنت',
+        );
       }
+    } catch (e) {
+      if (await zipFile.exists()) await zipFile.delete();
       state = state.copyWith(
         downloadingKey: null,
         downloadProgress: 0,
-        errorMessage: 'تعذّر تنزيل ${hadithBookCatalogByKey(bookKey).nameAr} — تحقّق من الاتصال بالإنترنت',
+        errorMessage: 'تعذّر تنزيل ${hadithBookCatalogByKey(bookKey).nameAr}: $e',
       );
     }
   }
@@ -116,6 +125,10 @@ class HadithDownloadController extends Notifier<HadithDownloadState> {
     if (kEmbeddedHadithBookKeys.contains(bookKey)) return;
     final file = await hadithBookLocalFile(bookKey);
     if (await file.exists()) await file.delete();
+    final zipFile = File('${file.path}.zip');
+    if (await zipFile.exists()) await zipFile.delete();
+    final partFile = File('${zipFile.path}.part');
+    if (await partFile.exists()) await partFile.delete();
     state = state.copyWith(downloadedKeys: {...state.downloadedKeys}..remove(bookKey));
   }
 }

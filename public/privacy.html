@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>سياسة الخصوصية | تطبيق هُمَام</title>
+  <link rel="icon" type="image/png" href="/assets/logo.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0C1217;
+      --bg-subtle: #111820;
+      --card-bg: #151F28;
+      --border: rgba(255, 255, 255, 0.08);
+      --primary: #1B8A72;
+      --primary-hover: #22A88B;
+      --primary-light: #34D399;
+      --primary-subtle: rgba(27, 138, 114, 0.12);
+      --text: #F3F4F6;
+      --text-muted: #9CA3AF;
+      --text-soft: #6B7280;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Cairo', system-ui, -apple-system, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.8;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .container {
+      max-width: 820px;
+      margin: 0 auto;
+      padding: 0 20px;
+      width: 100%;
+    }
+
+    nav {
+      padding: 16px 0;
+      border-bottom: 1px solid var(--border);
+      background: rgba(12, 18, 23, 0.85);
+      backdrop-filter: blur(12px);
+      position: sticky;
+      top: 0;
+      z-index: 50;
+    }
+
+    .nav-inner {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      text-decoration: none;
+      color: var(--text);
+    }
+
+    .brand-logo {
+      width: 38px;
+      height: 38px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+    }
+
+    .brand-text h1 {
+      font-size: 17.5px;
+      font-weight: 800;
+      color: #FFFFFF;
+      line-height: 1.2;
+    }
+
+    .brand-text span {
+      font-size: 11px;
+      color: var(--text-soft);
+      display: block;
+    }
+
+    .nav-links {
+      display: flex;
+      gap: 12px;
+    }
+
+    .nav-link {
+      color: var(--text-muted);
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 6px;
+      transition: all 0.2s;
+    }
+
+    .nav-link:hover {
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.04);
+    }
+
+    .page-header {
+      text-align: center;
+      padding: 48px 0 28px;
+    }
+
+    .page-title {
+      font-size: 30px;
+      font-weight: 800;
+      color: #FFFFFF;
+      margin-bottom: 8px;
+    }
+
+    .page-desc {
+      color: var(--text-soft);
+      font-size: 13.5px;
+    }
+
+    .card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 24px;
+      margin-bottom: 18px;
+    }
+
+    .card h2 {
+      font-size: 17.5px;
+      font-weight: 700;
+      color: #FFFFFF;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .card h2 svg {
+      width: 18px;
+      height: 18px;
+      color: var(--primary-light);
+    }
+
+    .card p {
+      color: var(--text-muted);
+      font-size: 14px;
+      line-height: 1.7;
+      margin-bottom: 10px;
+    }
+
+    ul {
+      padding-right: 20px;
+      margin-bottom: 10px;
+    }
+
+    li {
+      color: var(--text-muted);
+      font-size: 13.5px;
+      margin-bottom: 6px;
+    }
+
+    li strong {
+      color: var(--text);
+    }
+
+    footer {
+      margin-top: auto;
+      border-top: 1px solid var(--border);
+      padding: 24px 0;
+      text-align: center;
+      font-size: 12.5px;
+      color: var(--text-soft);
+    }
+
+    footer a {
+      color: var(--text-muted);
+      text-decoration: none;
+      margin: 0 8px;
+    }
+
+    footer a:hover {
+      color: var(--text);
+    }
+  </style>
+</head>
+<body>
+
+  <nav>
+    <div class="container nav-inner">
+      <a href="/" class="brand">
+        <img src="/assets/logo.png" alt="هُمَام" class="brand-logo">
+        <div class="brand-text">
+          <h1>هُمَام</h1>
+          <span>رفيقك الإيماني اليومي</span>
+        </div>
+      </a>
+
+      <div class="nav-links">
+        <a href="/" class="nav-link">الرئيسية</a>
+        <a href="/delete-account" class="nav-link">حذف الحساب</a>
+      </div>
+    </div>
+  </nav>
+
+  <main class="container">
+    
+    <header class="page-header">
+      <h2 class="page-title">وثيقة سياسة الخصوصية والشفافية</h2>
+      <p class="page-desc">تطبيق هُمَام • تاريخ التحديث: أكتوبر 2026</p>
+    </header>
+
+    <div class="card" style="background: var(--bg-subtle); border-color: rgba(27, 138, 114, 0.25);">
+      <h2>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+        ميثاق الشفافية ومبدأ «المحلي أولاً»
+      </h2>
+      <p>
+        تطبيق هُمَام صُمّم بمبدأ "المحلي أولاً" ليكون رفيقك الإيماني الآمن. نحترم خصوصيتك احتراماً تاماً؛ لا نبيع بياناتك، ولا نستخدم أي شبكات إعلانية أو متعقبات تجارية إطلاقاً، وتعمل الميزات الأساسية للتطبيق بلا اتصال بالإنترنت.
+      </p>
+    </div>
+
+    <div class="card">
+      <h2>١. البيانات التي تُجمع</h2>
+      <p>يقتصر جمع البيانات على ما يخدم ميزات التطبيق حصراً وبموافقة المستخدم:</p>
+      <ul>
+        <li><strong>إحصائيات العبادة الذاتية:</strong> سجلات القراءة، الدقائق الصوتية، عدادات التسبيح، وخطط الختمة والحفظ.</li>
+        <li><strong>إعدادات التخصيص:</strong> أحجام الخطوط، المظهر، خيارات مواقيت الصلاة والأذان.</li>
+        <li><strong>بيانات الحساب الاختيارية:</strong> الاسم والبريد الإلكتروني ومعرّف الحساب عند تسجيل الدخول لتمكين المزامنة.</li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <h2>٢. البيانات المحلية (على جهازك)</h2>
+      <p>
+        كافة سجلات القراءة والتسبيح والخطط والملاحظات تُخزن محلياً في قاعدة بيانات SQLite داخل هاتفك. كما أن حساب مواقيت الصلاة والقبلة يتم محلياً بالكامل عبر مكتبة رياضية دون إرسال إحداثياتك الجغرافية لأي خادم على الإطلاق.
+      </p>
+    </div>
+
+    <div class="card">
+      <h2>٣. المزامنة السحابية</h2>
+      <p>
+        إذا اخترت تسجيل الدخول، يُرفع ملخص احتياطي لتقدمك في الحفظ والختمات والعلامات المرجعية وإعدادات الأذان إلى خوادم Google Cloud Firestore الخاصة بالتطبيق، حتى تتمكن من استعادتها تلقائياً عند تغيير هاتفك.
+      </p>
+    </div>
+
+    <div class="card">
+      <h2>٤. مجموعات الصحبة الإيمانية</h2>
+      <p>
+        عند انضمامك إلى مجموعات الصحبة، يظهر لأعضاء المجموعة فقط اسمك وصورتك الرمزية وتقدمك الإيماني التنافسي لتحقيق التعاون على الطاعة. رموز الدعوة محمية بقواعد أمان صارمة، ويمكنك مغادرة أي مجموعة في أي وقت مع حذف فوري لبياناتك منها.
+      </p>
+    </div>
+
+    <div class="card">
+      <h2>٥. إدارة البيانات وحذف الحساب النهائي</h2>
+      <p>نلتزم بتمكينك من التحكم الكامل ببياناتك:</p>
+      <ul>
+        <li><strong>البيانات المحلية:</strong> يمكنك مسحها في أي وقت عبر إعدادات التطبيق أو مسح بيانات التطبيق من الهاتف.</li>
+        <li><strong>حذف الحساب السحابي:</strong> يمكنك حذف حسابك وبياناتك السحابية بالكامل وفورياً من داخل التطبيق (الإعدادات &gt; الخصوصية والأمان &gt; حذف الحساب والبيانات) أو عبر صفحة <a href="/delete-account" style="color:var(--primary-light);">طلب حذف الحساب والبيانات</a>.</li>
+      </ul>
+    </div>
+
+  </main>
+
+  <footer>
+    <div class="container">
+      <p>تطبيق هُمَام • م. عبدالرحمن زيادة © 2026</p>
+      <p style="margin-top: 6px;">
+        <a href="/">الرئيسية</a> • 
+        <a href="/delete-account">طلب حذف الحساب</a> • 
+        <a href="mailto:abdelrahmanzeyadeh@gmail.com">تواصل معنا</a>
+      </p>
+    </div>
+  </footer>
+
+</body>
+</html>

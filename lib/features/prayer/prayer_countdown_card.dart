@@ -414,6 +414,7 @@ class _MiniDayTimeline extends StatelessWidget {
   static const _shown = [
     PrayerMoment.fajr,
     PrayerMoment.sunrise,
+    PrayerMoment.duha,
     PrayerMoment.dhuhr,
     PrayerMoment.asr,
     PrayerMoment.maghrib,
@@ -430,6 +431,7 @@ class _MiniDayTimeline extends StatelessWidget {
   IconData _iconFor(PrayerMoment m) => switch (m) {
     PrayerMoment.fajr => Icons.auto_awesome,
     PrayerMoment.sunrise => Icons.wb_twilight_outlined,
+    PrayerMoment.duha => Icons.wb_sunny_outlined,
     PrayerMoment.dhuhr => Icons.wb_sunny_outlined,
     PrayerMoment.asr => Icons.sunny,
     PrayerMoment.maghrib => Icons.wb_twilight_rounded,

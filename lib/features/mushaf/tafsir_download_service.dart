@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -72,13 +73,15 @@ class TafsirDownloadController extends Notifier<TafsirDownloadState> {
     if (state.downloadingKey != null) return;
 
     final file = await tafsirEditionLocalFile(editionKey);
+    final zipFile = File('${file.path}.zip');
     _cancelToken = CancelToken();
     state = state.copyWith(downloadingKey: editionKey, downloadProgress: 0, errorMessage: null);
 
-    final result = await downloadResumable(
+    final result = await downloadAndExtractZip(
       dio: Dio(),
       url: tafsirEditionDownloadUrl(editionKey),
-      destination: file,
+      zipDestination: zipFile,
+      targetDir: file.parent,
       cancelToken: _cancelToken,
       onProgress: (received, total) {
         if (total <= 0) return;
@@ -98,7 +101,7 @@ class TafsirDownloadController extends Notifier<TafsirDownloadState> {
       state = state.copyWith(
         downloadingKey: null,
         downloadProgress: 0,
-        errorMessage: 'تعذّر تنزيل تفسير ${tafsirEditionCatalogByKey(editionKey).nameAr} — تحقّق من الاتصال بالإنترنت',
+        errorMessage: result.errorMessage ?? 'تعذّر تنزيل تفسير ${tafsirEditionCatalogByKey(editionKey).nameAr} — تحقّق من الاتصال بالإنترنت',
       );
     }
   }
@@ -109,6 +112,10 @@ class TafsirDownloadController extends Notifier<TafsirDownloadState> {
     if (kEmbeddedTafsirEditions.contains(editionKey)) return;
     final file = await tafsirEditionLocalFile(editionKey);
     if (await file.exists()) await file.delete();
+    final zipFile = File('${file.path}.zip');
+    if (await zipFile.exists()) await zipFile.delete();
+    final partFile = File('${zipFile.path}.part');
+    if (await partFile.exists()) await partFile.delete();
     state = state.copyWith(downloadedKeys: {...state.downloadedKeys}..remove(editionKey));
   }
 }

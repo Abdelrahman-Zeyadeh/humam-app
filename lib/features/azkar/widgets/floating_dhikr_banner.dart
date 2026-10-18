@@ -8,11 +8,15 @@ class FloatingDhikrBanner extends ConsumerWidget {
   const FloatingDhikrBanner({
     super.key,
     required this.currentPhrase,
+    this.count,
+    this.totalCount,
     required this.accent,
     required this.isDark,
   });
 
   final String currentPhrase;
+  final int? count;
+  final int? totalCount;
   final Color accent;
   final bool isDark;
 
@@ -84,7 +88,11 @@ class FloatingDhikrBanner extends ConsumerWidget {
               return;
             }
 
-            await notifier.toggle(dhikrText: currentPhrase);
+            await notifier.toggle(
+              dhikrText: currentPhrase,
+              count: count,
+              totalCount: totalCount,
+            );
             if (!context.mounted) return;
 
             ScaffoldMessenger.of(context).showSnackBar(
@@ -178,7 +186,11 @@ class FloatingDhikrBanner extends ConsumerWidget {
                       await FloatingDhikrService.requestOverlayPermission();
                       return;
                     }
-                    await notifier.toggle(dhikrText: currentPhrase);
+                    await notifier.toggle(
+                      dhikrText: currentPhrase,
+                      count: count,
+                      totalCount: totalCount,
+                    );
                   },
                 ),
               ],

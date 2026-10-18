@@ -297,15 +297,23 @@ class _TimesView extends ConsumerWidget {
                 t.moment.nameAr,
                 style: TextStyle(color: onSurface, fontWeight: FontWeight.w600),
               ),
-              subtitle: t.moment.isPrayer
+              subtitle: t.moment == PrayerMoment.duha
                   ? Text(
-                      'الإقامة بعد ${ref.watch(userPrefsProvider).iqamahMinutesFor(t.moment.name)} دقيقة — اضغط للتعديل والتفاصيل',
+                      'يبدأ بعد الشروق بـ 15 دقيقة وينتهي قبل الظهر',
                       style: TextStyle(
                         fontSize: 11,
                         color: onSurface.withValues(alpha: 0.55),
                       ),
                     )
-                  : null,
+                  : t.moment.isPrayer
+                      ? Text(
+                          'الإقامة بعد ${ref.watch(userPrefsProvider).iqamahMinutesFor(t.moment.name)} دقيقة — اضغط للتعديل والتفاصيل',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: onSurface.withValues(alpha: 0.55),
+                          ),
+                        )
+                      : null,
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [

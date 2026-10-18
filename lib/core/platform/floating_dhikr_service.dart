@@ -32,13 +32,21 @@ class FloatingDhikrService {
     }
   }
 
-  /// تشغيل عداد الذكر العائم فوق التطبيقات
-  static Future<bool> start({String? dhikrText}) async {
+  /// تشغيل عداد الذكر العائم فوق التطبيقات مع الذكر والأعداد الأولية
+  static Future<bool> start({
+    String? dhikrText,
+    int? count,
+    int? totalCount,
+  }) async {
     if (!isSupported) return false;
     try {
       final res = await _kChannel.invokeMethod<bool>(
         'startFloatingDhikr',
-        {'dhikrText': dhikrText},
+        {
+          'dhikrText': dhikrText,
+          'count': count ?? 0,
+          'totalCount': totalCount ?? 0,
+        },
       );
       return res ?? false;
     } catch (_) {
@@ -67,6 +75,36 @@ class FloatingDhikrService {
       return false;
     }
   }
+
+  /// جلب حالة العداد العائم الحالي وأعداده والذكر المختار
+  static Future<Map<String, dynamic>?> getFloatingState() async {
+    if (!isSupported) return null;
+    try {
+      final res = await _kChannel.invokeMapMethod<String, dynamic>('getFloatingState');
+      return res;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// تحديث نص الذكر المعروض بالعداد العائم فورياً
+  static Future<void> updateDhikr(String dhikrText) async {
+    if (!isSupported) return;
+    try {
+      await _kChannel.invokeMethod('updateFloatingDhikr', {'dhikrText': dhikrText});
+    } catch (_) {}
+  }
+
+  /// تحديث أعداد التسبيح في العداد العائم فورياً
+  static Future<void> updateCounts({required int count, required int totalCount}) async {
+    if (!isSupported) return;
+    try {
+      await _kChannel.invokeMethod('updateFloatingCounts', {
+        'count': count,
+        'totalCount': totalCount,
+      });
+    } catch (_) {}
+  }
 }
 
 class FloatingDhikrNotifier extends Notifier<bool> {
@@ -81,7 +119,11 @@ class FloatingDhikrNotifier extends Notifier<bool> {
     state = active;
   }
 
-  Future<bool> toggle({String? dhikrText}) async {
+  Future<bool> toggle({
+    String? dhikrText,
+    int? count,
+    int? totalCount,
+  }) async {
     if (state) {
       final ok = await FloatingDhikrService.stop();
       if (ok) state = false;
@@ -92,7 +134,11 @@ class FloatingDhikrNotifier extends Notifier<bool> {
         await FloatingDhikrService.requestOverlayPermission();
         return false;
       }
-      final ok = await FloatingDhikrService.start(dhikrText: dhikrText);
+      final ok = await FloatingDhikrService.start(
+        dhikrText: dhikrText,
+        count: count,
+        totalCount: totalCount,
+      );
       if (ok) state = true;
       return ok;
     }

@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>حذف الحساب والبيانات | تطبيق هُمَام</title>
+  <link rel="icon" type="image/png" href="/assets/logo.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0C1217;
+      --bg-subtle: #111820;
+      --card-bg: #151F28;
+      --border: rgba(255, 255, 255, 0.08);
+      --border-focus: rgba(27, 138, 114, 0.4);
+      --primary: #1B8A72;
+      --primary-hover: #22A88B;
+      --primary-light: #34D399;
+      --primary-subtle: rgba(27, 138, 114, 0.12);
+      --text: #F3F4F6;
+      --text-muted: #9CA3AF;
+      --text-soft: #6B7280;
+      --danger: #EF4444;
+      --danger-bg: rgba(239, 68, 68, 0.08);
+      --danger-border: rgba(239, 68, 68, 0.25);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Cairo', system-ui, -apple-system, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.7;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .container {
+      max-width: 800px;
+      margin: 0 auto;
+      padding: 0 20px;
+      width: 100%;
+    }
+
+    nav {
+      padding: 16px 0;
+      border-bottom: 1px solid var(--border);
+      background: rgba(12, 18, 23, 0.85);
+      backdrop-filter: blur(12px);
+      position: sticky;
+      top: 0;
+      z-index: 50;
+    }
+
+    .nav-inner {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      text-decoration: none;
+      color: var(--text);
+    }
+
+    .brand-logo {
+      width: 38px;
+      height: 38px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+    }
+
+    .brand-text h1 {
+      font-size: 17.5px;
+      font-weight: 800;
+      color: #FFFFFF;
+      line-height: 1.2;
+    }
+
+    .brand-text span {
+      font-size: 11px;
+      color: var(--text-soft);
+      display: block;
+    }
+
+    .nav-links {
+      display: flex;
+      gap: 12px;
+    }
+
+    .nav-link {
+      color: var(--text-muted);
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 6px;
+      transition: all 0.2s;
+    }
+
+    .nav-link:hover {
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.04);
+    }
+
+    .page-header {
+      text-align: center;
+      padding: 48px 0 24px;
+    }
+
+    .page-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--primary-subtle);
+      border: 1px solid rgba(27, 138, 114, 0.25);
+      color: var(--primary-light);
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      margin-bottom: 14px;
+    }
+
+    .page-title {
+      font-size: 30px;
+      font-weight: 800;
+      color: #FFFFFF;
+      margin-bottom: 8px;
+    }
+
+    .page-desc {
+      font-size: 14.5px;
+      color: var(--text-muted);
+    }
+
+    .alert-box {
+      background: var(--danger-bg);
+      border: 1px solid var(--danger-border);
+      border-radius: 12px;
+      padding: 16px 18px;
+      margin-bottom: 28px;
+      color: #FCA5A5;
+      font-size: 13.5px;
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+    }
+
+    .alert-box svg {
+      width: 20px;
+      height: 20px;
+      flex-shrink: 0;
+      color: #EF4444;
+      margin-top: 2px;
+    }
+
+    .card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 24px;
+      margin-bottom: 20px;
+    }
+
+    .card h2 {
+      font-size: 18px;
+      font-weight: 700;
+      color: #FFFFFF;
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 12px;
+    }
+
+    .card h2 svg {
+      width: 20px;
+      height: 20px;
+      color: var(--primary-light);
+    }
+
+    .card p {
+      color: var(--text-muted);
+      font-size: 14px;
+      line-height: 1.7;
+      margin-bottom: 12px;
+    }
+
+    .steps-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    .step-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 14px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+    }
+
+    .step-num {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: var(--primary-subtle);
+      color: var(--primary-light);
+      border: 1px solid rgba(27, 138, 114, 0.3);
+      font-weight: 700;
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .step-content strong {
+      display: block;
+      color: #FFFFFF;
+      font-size: 14.5px;
+      margin-bottom: 2px;
+      font-weight: 600;
+    }
+
+    .step-content p {
+      font-size: 13px;
+      color: var(--text-muted);
+      margin-bottom: 0;
+      line-height: 1.5;
+    }
+
+    .contact-box {
+      background: var(--bg-subtle);
+      border: 1px dashed var(--border);
+      border-radius: 12px;
+      padding: 18px;
+      text-align: center;
+      margin-top: 14px;
+    }
+
+    .contact-email {
+      font-family: 'Inter', sans-serif;
+      direction: ltr;
+      display: inline-block;
+      color: var(--primary-light);
+      font-size: 16px;
+      font-weight: 600;
+      text-decoration: none;
+      margin-top: 6px;
+    }
+
+    .contact-email:hover {
+      text-decoration: underline;
+    }
+
+    ul {
+      padding-right: 20px;
+      margin-bottom: 12px;
+    }
+
+    li {
+      color: var(--text-muted);
+      font-size: 13.5px;
+      margin-bottom: 8px;
+      line-height: 1.6;
+    }
+
+    li strong {
+      color: var(--text);
+    }
+
+    .en-box {
+      font-family: 'Inter', system-ui, sans-serif;
+      direction: ltr;
+      text-align: left;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      margin-top: 20px;
+      font-size: 12.5px;
+      color: var(--text-muted);
+      line-height: 1.6;
+    }
+
+    .en-box h3 {
+      color: var(--text);
+      font-size: 13.5px;
+      margin-bottom: 6px;
+    }
+
+    footer {
+      margin-top: auto;
+      border-top: 1px solid var(--border);
+      padding: 24px 0;
+      text-align: center;
+      font-size: 12.5px;
+      color: var(--text-soft);
+    }
+
+    footer a {
+      color: var(--text-muted);
+      text-decoration: none;
+      margin: 0 8px;
+    }
+
+    footer a:hover {
+      color: var(--text);
+    }
+  </style>
+</head>
+<body>
+
+  <nav>
+    <div class="container nav-inner">
+      <a href="/" class="brand">
+        <img src="/assets/logo.png" alt="هُمَام" class="brand-logo">
+        <div class="brand-text">
+          <h1>هُمَام</h1>
+          <span>رفيقك الإيماني اليومي</span>
+        </div>
+      </a>
+
+      <div class="nav-links">
+        <a href="/" class="nav-link">الرئيسية</a>
+        <a href="/privacy" class="nav-link">سياسة الخصوصية</a>
+      </div>
+    </div>
+  </nav>
+
+  <main class="container">
+    
+    <header class="page-header">
+      <div class="page-badge">
+        <span>متوافق مع سياسات Google Play</span>
+      </div>
+      <h2 class="page-title">حذف الحساب والبيانات</h2>
+      <p class="page-desc">دليل المستخدم لطلب حذف الحساب والبيانات السحابية بالكامل</p>
+    </header>
+
+    <div class="alert-box">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+      <div>
+        <strong>تنبيه:</strong> حذف الحساب إجراء نهائي لا يمكن التراجع عنه، وسيؤدي إلى مسح كافة سجلات المزامنة السحابية والختمات وعضويات المجموعات بشكل فوري ودائم.
+      </div>
+    </div>
+
+    <!-- الطريقة الأولى -->
+    <section class="card">
+      <h2>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+        ١. الحذف المباشر من داخل التطبيق (فوري)
+      </h2>
+      <p>يمكنك حذف حسابك ومسح كافة بياناتك السحابية في أي وقت وبضغطة زر واحدة:</p>
+
+      <div class="steps-list">
+        <div class="step-item">
+          <div class="step-num">١</div>
+          <div class="step-content">
+            <strong>افتح تطبيق هُمَام على هاتفك</strong>
+            <p>تأكد من تسجيل الدخول بالحساب المطلوب حذفه وتوفر اتصال بالإنترنت.</p>
+          </div>
+        </div>
+
+        <div class="step-item">
+          <div class="step-num">٢</div>
+          <div class="step-content">
+            <strong>انتقل إلى الإعدادات</strong>
+            <p>من الشريط السفلي، اضغط على تبويب "الإعدادات" ثم افتح قسم "الخصوصية والأمان".</p>
+          </div>
+        </div>
+
+        <div class="step-item">
+          <div class="step-num">٣</div>
+          <div class="step-content">
+            <strong>اضغط "حذف الحساب والبيانات"</strong>
+            <p>سيظهر لك حوار تأكيد يطلب منك إدخال كلمة المرور (أو تأكيد تسجيل الدخول عبر Google) للتحقق من هويتك.</p>
+          </div>
+        </div>
+
+        <div class="step-item">
+          <div class="step-num">٤</div>
+          <div class="step-content">
+            <strong>تأكيد الحذف</strong>
+            <p>بمجرد التأكيد، يتم مسح وثائق حسابك وعضوياتك السحابية فوراً وإعادتك لحالة الزائر.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- الطريقة الثانية -->
+    <section class="card">
+      <h2>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L1 7"/></svg>
+        ٢. طلب الحذف عبر البريد الإلكتروني (في حال قمت بإلغاء تثبيت التطبيق)
+      </h2>
+      <p>إذا قمت بحذف التطبيق من جهازك مسبقاً، يمكنك تقديم طلب حذف يدوي للمطور:</p>
+
+      <div class="contact-box">
+        <p style="font-size: 13px; color: var(--text-muted);">أرسل رسالة من نفس البريد الإلكتروني المسجل في التطبيق إلى:</p>
+        <a class="contact-email" href="mailto:abdelrahmanzeyadeh@gmail.com?subject=طلب%20حذف%20حساب%20تطبيق%20هُمام">abdelrahmanzeyadeh@gmail.com</a>
+        <p style="font-size: 12px; color: var(--text-soft); margin-top: 6px;">
+          موضوع الرسالة: <strong>طلب حذف حساب تطبيق هُمَام / Account Deletion Request</strong>
+        </p>
+      </div>
+
+      <p style="font-size: 12.5px; color: var(--text-soft); margin-top: 12px;">
+        تتم معالجة الطلب ومسح الحساب وكافة سجلاته خلال <strong>٣ إلى ٧ أيام عمل</strong> كحد أقصى.
+      </p>
+    </section>
+
+    <!-- تفاصيل البيانات -->
+    <section class="card">
+      <h2>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+        ٣. تفصيل البيانات المحذوفة والمحفوظة
+      </h2>
+      
+      <p style="color: #FFFFFF; font-weight: 600;">البيانات التي تُحذف نهائياً وفورياً:</p>
+      <ul>
+        <li><strong>بيانات الحساب والمصادقة:</strong> البريد الإلكتروني، الاسم، والصورة الرمزية ومعرّف المستخدم (UID) في Firebase Authentication.</li>
+        <li><strong>ملف المزامنة السحابية:</strong> سجلات الختمة، صفحات الحفظ، العلامات المرجعية، إعدادات الأذان، وسلاسل الاستمرار المحفوظة في Firestore.</li>
+        <li><strong>المجموعات والتنافس:</strong> إخراجك من كافة مجموعات الصحبة، حذف اسمك من قائمة الأعضاء، وحذف النكزات والتحديات التي أنشأتها.</li>
+      </ul>
+
+      <p style="color: #FFFFFF; font-weight: 600; margin-top: 14px;">البيانات التي يُحتفظ بها لأغراض مشروعة (إن وجدت):</p>
+      <ul>
+        <li><strong>سجلات البلاغات وإساءة الاستخدام:</strong> إذا قمت بتقديم بلاغ أو كان هناك بلاغ سابق، يُحتفظ بسجل البلاغ المجرد بدون ربطه ببياناتك الشخصية لمدة تصل إلى 90 يوماً لأغراض النزاهة وحماية المجتمع ومنع الاحتيال وفقاً لسياسات الأمان.</li>
+        <li><strong>لا توجد أي بيانات إعلانية أو تتبعية:</strong> تطبيق هُمَام تطبيق خيري خالٍ تماماً من أي شبكات إعلانية أو وسطاء تجاريين.</li>
+      </ul>
+
+      <div class="en-box">
+        <h3>English Summary for Google Play Reviewers:</h3>
+        <p>
+          <strong>App Name:</strong> Humam App (تطبيق هُمَام) | <strong>Developer:</strong> Abdelrahman Zeyadeh<br>
+          <strong>In-App Deletion:</strong> Users can delete their account instantly via: <em>Settings &gt; Privacy &amp; Security &gt; Delete Account and Data</em>.<br>
+          <strong>Web/Email Deletion:</strong> Users can request deletion by emailing <a href="mailto:abdelrahmanzeyadeh@gmail.com" style="color:var(--primary-light)">abdelrahmanzeyadeh@gmail.com</a>. Processed within 3-7 business days.<br>
+          <strong>Data Deleted:</strong> Auth credentials, user profile, cloud sync records (khatma, hifz, bookmarks), and group memberships.<br>
+          <strong>Data Retained:</strong> Anonymized abuse reports are retained up to 90 days for safety compliance.
+        </p>
+      </div>
+    </section>
+
+  </main>
+
+  <footer>
+    <div class="container">
+      <p>تطبيق هُمَام • م. عبدالرحمن زيادة © 2026</p>
+      <p style="margin-top: 6px;">
+        <a href="/">الرئيسية</a> • 
+        <a href="/privacy">سياسة الخصوصية</a> • 
+        <a href="mailto:abdelrahmanzeyadeh@gmail.com">تواصل معنا</a>
+      </p>
+    </div>
+  </footer>
+
+</body>
+</html>

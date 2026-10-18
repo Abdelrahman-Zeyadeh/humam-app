@@ -50,6 +50,19 @@ class _DorarWebViewFetcherState extends State<DorarWebViewFetcher> {
       )
       ..setNavigationDelegate(
         NavigationDelegate(
+          // تقييد التنقّل على نطاقات دُرر وتحدّي Cloudflare فقط — الـWebView
+          // يشغّل JS غير مقيّد (ضروري لتحدّي Cloudflare)، فأي انحراف لنطاق
+          // آخر (إعلان/إعادة توجيه/رابط ضار) يُمنع بدل تنفيذ جافاسكربت عشوائي
+          // بعملية التطبيق.
+          onNavigationRequest: (request) {
+            final host = Uri.tryParse(request.url)?.host ?? '';
+            final allowed = host.endsWith('dorar.net') ||
+                host.endsWith('cloudflare.com') ||
+                host.endsWith('cloudflarechallenge.com');
+            return allowed
+                ? NavigationDecision.navigate
+                : NavigationDecision.prevent;
+          },
           onPageFinished: (_) {
             // `onPageFinished` قد يُستدعى أكثر من مرة لنفس التحميل (تنقّلات
             // فرعية/تحديثات داخل الصفحة) — إكمال `Completer` مُكتمِل أصلاً

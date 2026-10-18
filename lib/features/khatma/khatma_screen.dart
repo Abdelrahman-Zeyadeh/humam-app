@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/data/user/khatma_prefs.dart';
 import '../../core/data/user/user_prefs.dart';
+import '../../core/data/user/user_repository.dart' show UserCategories;
 import '../../core/theme/app_card.dart';
 import '../../core/theme/app_colors.dart';
 import '../mushaf/mushaf_screen.dart';
@@ -445,8 +446,10 @@ class _ActivePlanView extends StatelessWidget {
                     const SizedBox(height: 4),
                     Text(
                       onTrack
-                          ? 'ملتزم بالورد 👍'
-                          : 'متأخّر — الصفحة ${plan.expectedPageByNow} متوقّعة اليوم',
+                          ? (plan.currentPage > plan.expectedPageByNow
+                              ? 'متقدّم على الخطة 🌟'
+                              : 'ملتزم بالخطة تماماً 👍')
+                          : 'متأخّر بـ ${plan.expectedPageByNow - plan.currentPage} صفحة — المتوقع اليوم: صفحة ${plan.expectedPageByNow}',
                       style: TextStyle(
                         fontSize: 11.5,
                         fontWeight: FontWeight.w700,
@@ -520,6 +523,7 @@ class _ActivePlanView extends StatelessWidget {
                         initialPage: plan.currentPage,
                         khatmaPracticeMode: true,
                         khatmaPlanId: plan.id,
+                        wirdTargetPage: plan.expectedPageByNow,
                       ),
                     ),
                   ),
@@ -616,17 +620,14 @@ class _DailyProgressBar extends StatelessWidget {
     final accent = themeAccent(context);
     final onSurface = Theme.of(context).colorScheme.onSurface;
 
-    // الصفحة المتوقَّعة في نهاية أمس = المتوقَّعة اليوم ناقص ورد يوم واحد.
-    final expectedYesterday =
-        (plan.startPage - 1 + (plan.daysElapsed - 1) * plan.dailyPages)
-            .clamp(plan.startPage - 1, 604);
-    final readToday = (plan.currentPage - expectedYesterday).clamp(0, plan.dailyPages + 20);
-    final dailyTarget = plan.dailyPages;
-    final remainingToday = (dailyTarget - readToday).clamp(0, dailyTarget);
-    final ratio = dailyTarget > 0
-        ? (readToday / dailyTarget).clamp(0.0, 1.0)
-        : 1.0;
-    final done = readToday >= dailyTarget;
+    final wirdPages = wirdPagesForToday(plan);
+    final targetPage = plan.expectedPageByNow;
+    final bool done = plan.currentPage >= targetPage;
+    final int remainingToday = done
+        ? 0
+        : (targetPage - plan.currentPage).clamp(0, wirdPages);
+    final int readToday = done ? wirdPages : (wirdPages - remainingToday).clamp(0, wirdPages);
+    final double ratio = wirdPages > 0 ? (readToday / wirdPages).clamp(0.0, 1.0) : 1.0;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -643,7 +644,7 @@ class _DailyProgressBar extends StatelessWidget {
               child: Text(
                 done
                     ? 'أتممت ورد اليوم بحمد الله 🎉'
-                    : 'ورد اليوم: $readToday من $dailyTarget صفحة (متبقٍّ $remainingToday)',
+                    : 'ورد اليوم: $readToday من $wirdPages صفحة (متبقٍّ $remainingToday)',
                 style: TextStyle(
                   fontSize: 11.5,
                   fontWeight: FontWeight.w700,
@@ -687,11 +688,12 @@ class _MarkDoneButton extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final expectedYesterday =
-        (plan.startPage - 1 + (plan.daysElapsed - 1) * plan.dailyPages)
-            .clamp(plan.startPage - 1, 604);
-    final readToday = (plan.currentPage - expectedYesterday).clamp(0, plan.dailyPages + 20);
-    final done = readToday >= plan.dailyPages;
+    final wirdPages = wirdPagesForToday(plan);
+    final targetPage = plan.expectedPageByNow;
+    final bool done = plan.currentPage >= targetPage;
+    final int remainingToday = done
+        ? 0
+        : (targetPage - plan.currentPage).clamp(0, wirdPages);
 
     return Tooltip(
       message: done ? 'أتممت ورد اليوم' : 'تمت القراءة من مصحف آخر',
@@ -718,15 +720,19 @@ class _MarkDoneButton extends ConsumerWidget {
         onPressed: done
             ? null
             : () async {
-                final newPage = (plan.currentPage + plan.dailyPages).clamp(
+                final pagesToAdd = remainingToday > 0 ? remainingToday : wirdPages;
+                final newPage = (plan.currentPage + pagesToAdd).clamp(
                   plan.currentPage,
                   604,
                 );
                 await ref
                     .read(khatmaPrefsProvider)
                     .updateCurrentPage(plan.id, newPage);
-                // تحديث سلسلة القراءة اليومية أيضاً
+                // تحديث سلسلة القراءة اليومية وسلسلة الورد أيضاً
                 await ref.read(userPrefsProvider).bumpStreakIfNewDay();
+                await ref
+                    .read(userPrefsProvider)
+                    .bumpCategoryStreakIfNewDay(UserCategories.dailyWird);
                 ref.read(khatmaVersionProvider.notifier).bump();
                 if (context.mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(

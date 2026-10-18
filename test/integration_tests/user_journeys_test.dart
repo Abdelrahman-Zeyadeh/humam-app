@@ -163,7 +163,7 @@ void main() {
       date: DateTime(2026, 9, 28),
       methodKey: 'ummAlQura',
     );
-    expect(prayerTimes.length, 6);
+    expect(prayerTimes.length, 7);
     expect(prayerTimes.first.moment, PrayerMoment.fajr);
 
     // 2. قراءة بيانات القرآن محلياً من ملف SQLite دون شبكة

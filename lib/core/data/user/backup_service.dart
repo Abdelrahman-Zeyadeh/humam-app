@@ -6,7 +6,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
-import '../asset_sqlite_sync.dart' show readSqliteUserVersion;
+import '../asset_sqlite_sync.dart' show readSqliteIntegrityOk, readSqliteUserVersion;
 import 'user_database.dart';
 
 /// نسخ احتياطي محلي بالكامل لـ`user.db` — بلا أي اعتماد شبكي أو حساب،
@@ -68,6 +68,11 @@ class BackupService {
     if (pickedVersion == null || pickedVersion < 1 || pickedVersion > currentSchemaVersion) {
       return BackupRestoreResult.invalidFile;
     }
+    // فحص سلامة بنيوي فعلي (PRAGMA quick_check) — لا يكفي تطابق رقم الإصدار
+    // وحده؛ ملف تالف بنفس الإصدار كان يمر سابقاً ويسقط التطبيق لاحقاً.
+    if (!await readSqliteIntegrityOk(pickedFile)) {
+      return BackupRestoreResult.invalidFile;
+    }
 
     final tempDir = await getTemporaryDirectory();
     final docDir = await getApplicationDocumentsDirectory();
@@ -92,6 +97,10 @@ class BackupService {
       final tempFile = await pickedFile.copy(tempTargetPath);
       final verifiedTempVersion = await readSqliteUserVersion(tempFile);
       if (verifiedTempVersion == null || verifiedTempVersion < 1 || verifiedTempVersion > currentSchemaVersion) {
+        if (await tempFile.exists()) await tempFile.delete();
+        return BackupRestoreResult.invalidFile;
+      }
+      if (!await readSqliteIntegrityOk(tempFile)) {
         if (await tempFile.exists()) await tempFile.delete();
         return BackupRestoreResult.invalidFile;
       }

@@ -553,6 +553,36 @@ class UserRepository {
 
   int get streakDays => _streakDays;
 
+  /// آخر يوم تقويمي محلي سُجّلت فيه قراءة (`yyyy-M-d` أو `null`).
+  String? get streakLastDay => _streakLastDay;
+
+  /// **استعادة سلسلة القراءة من السحابة** (تغيير جهاز): يكتب العدّاد وآخر
+  /// يوم **معاً** حتى لا يفقد `readToday`/منطق الاستمرار مرجعيته. لا يُنقص
+  /// القيمة المحلية أبداً (`days <= _streakDays` ⇐ تجاهُل) تفادياً لرجوع
+  /// بيانات قديمة فوق تقدّم أحدث على هذا الجهاز (نفس فلسفة "الدمج الاتحادي"
+  /// بباقي حقول المزامنة).
+  Future<void> restoreStreakFromCloud({
+    required int days,
+    String? lastDay,
+  }) async {
+    if (days <= _streakDays) return;
+    _streakDays = days;
+    if (lastDay != null && lastDay.isNotEmpty) {
+      _streakLastDay = lastDay;
+    }
+    await _db
+        .into(_db.readingProgress)
+        .insertOnConflictUpdate(
+          ReadingProgressCompanion(
+            id: const Value(1),
+            streakDays: Value(_streakDays),
+            streakLastDay: _streakLastDay == null
+                ? const Value.absent()
+                : Value(_streakLastDay),
+          ),
+        );
+  }
+
   /// هل تمّت قراءة المصحف اليوم فعلاً؟ (الورد اليومي) — نفس منطق
   /// [completedTodayFor] لكن على `ReadingProgress.streakLastDay` القديم
   /// عمداً لا `CategoryStreaks` (راجع تعليق `UserCategories.dailyWird`).

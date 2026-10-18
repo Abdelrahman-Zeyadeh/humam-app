@@ -28,7 +28,7 @@ import androidx.core.app.NotificationCompat
 
 /**
  * خدمة عداد الذكر والتسبيح العائم فوق التطبيقات بنظام أندرويد.
- * تتيح للمستخدم التسبيح والذكر أثناء تصفح التطبيقات الأخرى.
+ * تعرض ذكراً واحداً يختاره المستخدم من التطبيق مع إمكانية تحديثه وحفظ التقدم تلقائياً.
  */
 class FloatingDhikrService : Service() {
 
@@ -40,32 +40,40 @@ class FloatingDhikrService : Service() {
         var isRunning = false
             private set
 
-        val DHIKR_PRESETS = listOf(
-            "سُبْحَانَ اللهِ وَبِحَمْدِهِ",
-            "أَسْتَغْفِرُ اللهَ وَأَتُوبُ إِلَيْهِ",
-            "الْحَمْدُ لِلَّهِ",
-            "لَا إِلَهَ إِلَّا اللهُ",
-            "اللهُ أَكْبَرُ",
-            "لَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللهِ",
-            "اللَّهُمَّ صَلِّ عَلَى مُحَمَّدٍ",
-            "سُبْحَانَ اللهِ الْعَظِيمِ"
-        )
+        var instance: FloatingDhikrService? = null
+            private set
+
+        var currentDhikrText: String = "سُبْحَانَ اللَّهِ"
+            private set
+        var currentCount: Int = 0
+            private set
+        var currentTotalCount: Int = 0
+            private set
+
+        fun updateDhikr(newText: String) {
+            currentDhikrText = newText
+            instance?.updateDhikrDisplay()
+        }
+
+        fun updateCounts(count: Int, totalCount: Int) {
+            currentCount = count
+            currentTotalCount = totalCount
+            instance?.updateCounterDisplay()
+        }
     }
 
     private var windowManager: WindowManager? = null
     private var floatingView: View? = null
-    private var dhikrIndex = 0
-    private var count = 0
 
     private lateinit var dhikrTextView: TextView
     private lateinit var counterBtn: TextView
-    private lateinit var indexIndicator: TextView
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
         super.onCreate()
         isRunning = true
+        instance = this
         createNotificationChannel()
         startForegroundServiceWithNotification()
         createFloatingView()
@@ -79,10 +87,17 @@ class FloatingDhikrService : Service() {
 
         val requestedDhikr = intent?.getStringExtra("dhikr_text")
         if (!requestedDhikr.isNullOrEmpty()) {
-            val idx = DHIKR_PRESETS.indexOf(requestedDhikr)
-            dhikrIndex = if (idx >= 0) idx else 0
-            updateDhikrDisplay()
+            currentDhikrText = requestedDhikr
         }
+        if (intent != null && intent.hasExtra("count")) {
+            currentCount = intent.getIntExtra("count", currentCount)
+        }
+        if (intent != null && intent.hasExtra("total_count")) {
+            currentTotalCount = intent.getIntExtra("total_count", currentTotalCount)
+        }
+
+        updateDhikrDisplay()
+        updateCounterDisplay()
 
         return START_STICKY
     }
@@ -90,6 +105,9 @@ class FloatingDhikrService : Service() {
     override fun onDestroy() {
         super.onDestroy()
         isRunning = false
+        if (instance == this) {
+            instance = null
+        }
         floatingView?.let {
             try {
                 windowManager?.removeView(it)
@@ -178,7 +196,7 @@ class FloatingDhikrService : Service() {
         }
 
         val params = WindowManager.LayoutParams(
-            dpToPx(210),
+            dpToPx(205),
             WindowManager.LayoutParams.WRAP_CONTENT,
             layoutType,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
@@ -195,7 +213,6 @@ class FloatingDhikrService : Service() {
             orientation = LinearLayout.VERTICAL
             setPadding(dpToPx(12), dpToPx(10), dpToPx(12), dpToPx(12))
 
-            // خلفية أنيقة بزوايا دائرية وإطار ذهبي عاجي
             background = GradientDrawable().apply {
                 setColor(Color.parseColor("#EE1F252E")) // كحلي/فحمي فخم شبه شفاف
                 cornerRadius = dpToPx(20).toFloat()
@@ -204,7 +221,7 @@ class FloatingDhikrService : Service() {
             elevation = dpToPx(8).toFloat()
         }
 
-        // شريط الرأس: مقبض السحب + زر الذكر السابق والتالي + زر الإغلاق
+        // شريط الرأس: مقبض السحب + عنوان أنيق + زر الإغلاق
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -214,36 +231,15 @@ class FloatingDhikrService : Service() {
             text = "✥"
             setTextColor(Color.parseColor("#A0AEC0"))
             textSize = 15f
-            setPadding(dpToPx(4), dpToPx(2), dpToPx(8), dpToPx(2))
+            setPadding(dpToPx(4), dpToPx(2), dpToPx(6), dpToPx(2))
         }
 
-        val prevBtn = TextView(this).apply {
-            text = "◀"
+        val headerTitle = TextView(this).apply {
+            text = "التسبيح العائم"
             setTextColor(Color.parseColor("#C5A059"))
-            textSize = 15f
-            setPadding(dpToPx(6), dpToPx(2), dpToPx(6), dpToPx(2))
-            setOnClickListener {
-                dhikrIndex = if (dhikrIndex > 0) dhikrIndex - 1 else DHIKR_PRESETS.size - 1
-                updateDhikrDisplay()
-            }
-        }
-
-        indexIndicator = TextView(this).apply {
-            text = "${dhikrIndex + 1}/${DHIKR_PRESETS.size}"
-            setTextColor(Color.parseColor("#CBD5E0"))
-            textSize = 10.5f
+            textSize = 11.5f
+            typeface = Typeface.DEFAULT_BOLD
             setPadding(dpToPx(2), dpToPx(2), dpToPx(2), dpToPx(2))
-        }
-
-        val nextBtn = TextView(this).apply {
-            text = "▶"
-            setTextColor(Color.parseColor("#C5A059"))
-            textSize = 15f
-            setPadding(dpToPx(6), dpToPx(2), dpToPx(6), dpToPx(2))
-            setOnClickListener {
-                dhikrIndex = (dhikrIndex + 1) % DHIKR_PRESETS.size
-                updateDhikrDisplay()
-            }
         }
 
         val closeBtn = TextView(this).apply {
@@ -258,9 +254,7 @@ class FloatingDhikrService : Service() {
         }
 
         header.addView(dragIcon)
-        header.addView(prevBtn)
-        header.addView(indexIndicator)
-        header.addView(nextBtn)
+        header.addView(headerTitle)
 
         val spacer = View(this).apply {
             layoutParams = LinearLayout.LayoutParams(0, 0, 1.0f)
@@ -269,9 +263,9 @@ class FloatingDhikrService : Service() {
         header.addView(closeBtn)
         root.addView(header)
 
-        // نص الذكر الحالي
+        // نص الذكر المختار حصراً
         dhikrTextView = TextView(this).apply {
-            text = DHIKR_PRESETS[dhikrIndex]
+            text = currentDhikrText
             setTextColor(Color.WHITE)
             textSize = 13.5f
             typeface = Typeface.DEFAULT_BOLD
@@ -287,7 +281,7 @@ class FloatingDhikrService : Service() {
         }
 
         counterBtn = TextView(this).apply {
-            text = "$count"
+            text = "$currentCount"
             setTextColor(Color.WHITE)
             textSize = 21f
             typeface = Typeface.DEFAULT_BOLD
@@ -307,22 +301,25 @@ class FloatingDhikrService : Service() {
             }
 
             setOnClickListener {
-                count++
-                text = "$count"
+                currentCount++
+                currentTotalCount++
+                text = "$currentCount"
                 vibrate(28)
+                saveProgress()
             }
 
             setOnLongClickListener {
-                count = 0
+                currentCount = 0
                 text = "0"
                 vibrate(70)
+                saveProgress()
                 true
             }
         }
         counterBox.addView(counterBtn)
 
         val hintText = TextView(this).apply {
-            text = "اضغط للزيادة • مطوّلاً للبدء من 0"
+            text = "اضغط للزيادة • مطوّلاً للتصفير"
             setTextColor(Color.parseColor("#A0AEC0"))
             textSize = 8.5f
             gravity = Gravity.CENTER
@@ -371,12 +368,31 @@ class FloatingDhikrService : Service() {
         windowManager?.addView(floatingView, params)
     }
 
-    private fun updateDhikrDisplay() {
+    fun updateDhikrDisplay() {
         if (::dhikrTextView.isInitialized) {
-            dhikrTextView.text = DHIKR_PRESETS[dhikrIndex]
+            dhikrTextView.post {
+                dhikrTextView.text = currentDhikrText
+            }
         }
-        if (::indexIndicator.isInitialized) {
-            indexIndicator.text = "${dhikrIndex + 1}/${DHIKR_PRESETS.size}"
+    }
+
+    fun updateCounterDisplay() {
+        if (::counterBtn.isInitialized) {
+            counterBtn.post {
+                counterBtn.text = "$currentCount"
+            }
+        }
+    }
+
+    private fun saveProgress() {
+        try {
+            val sp = getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
+            sp.edit()
+                .putLong("flutter.tasbih_count", currentCount.toLong())
+                .putLong("flutter.tasbih_total_count", currentTotalCount.toLong())
+                .apply()
+        } catch (e: Exception) {
+            // Ignore SharedPreferences write failure
         }
     }
 

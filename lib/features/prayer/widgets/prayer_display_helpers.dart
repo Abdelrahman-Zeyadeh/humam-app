@@ -12,7 +12,8 @@ import '../prayer_times_service.dart';
 IconData prayerMomentIcon(PrayerMoment m) => switch (m) {
   PrayerMoment.fajr => Icons.nights_stay_outlined,
   PrayerMoment.sunrise => Icons.wb_twilight_outlined,
-  PrayerMoment.dhuhr => Icons.wb_sunny_outlined,
+  PrayerMoment.duha => Icons.wb_sunny_outlined,
+  PrayerMoment.dhuhr => Icons.wb_sunny,
   PrayerMoment.asr => Icons.wb_sunny,
   PrayerMoment.maghrib => Icons.wb_twilight,
   PrayerMoment.isha => Icons.dark_mode_outlined,

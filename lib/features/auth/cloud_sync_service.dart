@@ -11,9 +11,11 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../core/data/user/audio_prefs.dart';
 import '../../core/data/user/hifz_prefs.dart';
 import '../../core/data/user/khatma_prefs.dart';
 import '../../core/data/user/user_prefs.dart';
+import '../groups/services/groups_service.dart';
 
 /// حد أقصى احترازي لحجم صورة الملف الشخصي قبل التحويل لـ Base64 وتخزينها
 /// داخل مستند Firestore نفسه (بلا Firebase Storage) — مستند Firestore محدود
@@ -29,6 +31,9 @@ const String _kGoogleSignInServerClientId =
     '312827165247-scjdv0abrf8lr8739llt5c7lrc2js5ij.apps.googleusercontent.com';
 
 const _kSyncCheckpointPrefKey = 'cloud_sync_checkpoint_at';
+
+/// مفاتيح الصلوات الخمس كما تستخدمها `UserRepository` (راجع `prefs_migration`).
+const List<String> _kPrayerKeys = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
 
 /// **هل يجب سحب نسخة السحابة بدل رفع النسخة المحلية الآن؟** دالة نقيّة
 /// (بلا آثار جانبية) — تحمل منطق "last-write-wins" الفعلي لـ[CloudSyncController.
@@ -101,6 +106,7 @@ class CloudSyncController extends Notifier<CloudSyncState> {
 
   @override
   CloudSyncState build() {
+    ref.onDispose(() => _debounce?.cancel());
     final auth = _auth;
     if (auth != null) {
       auth.authStateChanges().listen((user) {
@@ -145,7 +151,24 @@ class CloudSyncController extends Notifier<CloudSyncState> {
       }
       final credential = GoogleAuthProvider.credential(idToken: idToken);
 
-      final cred = await auth.signInWithCredential(credential);
+      // ربط الحساب المجهول بحساب Google (بنفس منطق `registerWithEmail`) كي
+      // لا تضيع بيانات المجموعات المرتبطة بالمعرّف المجهول.
+      final current = auth.currentUser;
+      UserCredential cred;
+      if (current != null && current.isAnonymous) {
+        try {
+          cred = await current.linkWithCredential(credential);
+        } on FirebaseAuthException catch (e) {
+          if (e.code == 'credential-already-in-use' ||
+              e.code == 'email-already-in-use') {
+            cred = await auth.signInWithCredential(credential);
+          } else {
+            rethrow;
+          }
+        }
+      } else {
+        cred = await auth.signInWithCredential(credential);
+      }
       if (cred.user?.displayName != null && cred.user!.displayName!.isNotEmpty) {
         await ref.read(userPrefsProvider).setUserName(cred.user!.displayName!);
       }
@@ -213,10 +236,37 @@ class CloudSyncController extends Notifier<CloudSyncState> {
 
     try {
       state = state.copyWith(status: CloudSyncStatus.syncing);
-      final cred = await auth.createUserWithEmailAndPassword(
-        email: email.trim(),
-        password: password,
-      );
+      // **ربط الحساب المجهول**: التطبيق يسجّل دخولاً مجهولاً (بلا واجهة)
+      // لحفظ عضويات المجموعات. لو أنشأ المستخدم حساباً الآن بـ
+      // `createUserWithEmailAndPassword` وحده، يستبدل Firebase الجلسة بحساب
+      // جديد بمعرّف مختلف → تضيع كل بياناته المرتبطة بالمعرّف المجهول
+      // (المجموعات). الحل الرسمي: `linkWithCredential` على الحساب المجهول
+      // فيحافظ على نفس `uid`. لو الإيميل مرتبط بحساب آخر (نفس البريد
+      // مسجَّل سابقاً)، نرجع لتسجيل الدخول العادي تكافؤاً مع السلوك القديم.
+      final current = auth.currentUser;
+      UserCredential cred;
+      if (current != null && current.isAnonymous) {
+        try {
+          cred = await current.linkWithCredential(
+            EmailAuthProvider.credential(email: email.trim(), password: password),
+          );
+        } on FirebaseAuthException catch (e) {
+          if (e.code == 'credential-already-in-use' ||
+              e.code == 'email-already-in-use') {
+            cred = await auth.signInWithEmailAndPassword(
+              email: email.trim(),
+              password: password,
+            );
+          } else {
+            rethrow;
+          }
+        }
+      } else {
+        cred = await auth.createUserWithEmailAndPassword(
+          email: email.trim(),
+          password: password,
+        );
+      }
       if (displayName.trim().isNotEmpty) {
         await cred.user?.updateDisplayName(displayName.trim());
         // لازم نخزّنه محلياً بـ`userPrefs` أيضاً لا Firebase Auth بس —
@@ -259,6 +309,7 @@ class CloudSyncController extends Notifier<CloudSyncState> {
       final userPrefs = ref.read(userPrefsProvider);
       final khatmaPrefs = ref.read(khatmaPrefsProvider);
       final hifzPrefs = ref.read(hifzPrefsProvider);
+      final audioPrefs = ref.read(audioPrefsProvider);
 
       final payload = <String, dynamic>{
         'lastSyncedAt': FieldValue.serverTimestamp(),
@@ -270,10 +321,55 @@ class CloudSyncController extends Notifier<CloudSyncState> {
         // دايماً. بلاغ مستخدم حقيقي: "الصورة والتقدم بينحفظ، ليش الاسم لا".
         'displayName': userPrefs.userName,
         'streakDays': userPrefs.streakDays,
+        // `streakLastDay` يُرفَع مع العدّاد حتى تُستعاد السلسلة سليمة على
+        // جهاز جديد (`readToday` ومنطق "انقطع يوم" يعتمدان على آخر يوم).
+        'streakLastDay': userPrefs.streakLastDay,
         'accentColorId': userPrefs.accentColorId,
         'adhanVoiceId': userPrefs.adhanVoiceId,
         'mushafPaletteId': userPrefs.mushafPaletteId,
-        'version': 2,
+        // --- تفصيلات الأذان لكل صلاة (كانت تُرفَع جزئياً ثم لا تُستعاد) ---
+        'adhanVoicePerPrayer': {
+          for (final k in _kPrayerKeys) k: userPrefs.adhanVoiceFor(k),
+        },
+        'adhanModePerPrayer': {
+          for (final k in _kPrayerKeys) k: userPrefs.adhanModeFor(k),
+        },
+        'preAdhanMinutesPerPrayer': {
+          for (final k in _kPrayerKeys) k: userPrefs.preAdhanMinutesFor(k),
+        },
+        'iqamahMinutesPerPrayer': {
+          for (final k in _kPrayerKeys) k: userPrefs.iqamahMinutesFor(k),
+        },
+        'iqamahEnabledPerPrayer': {
+          for (final k in _kPrayerKeys) k: userPrefs.iqamahNotificationEnabledFor(k),
+        },
+        'prayerOffsets': {
+          for (final k in _kPrayerKeys) k: userPrefs.prayerOffsetFor(k),
+        },
+        'preAdhanMinutes': userPrefs.preAdhanMinutes,
+        // --- إعدادات الاستماع (قارئ/سرعة) — كانت غائبة تماماً عن المزامنة ---
+        'reciterId': audioPrefs.reciterId,
+        'playbackSpeed': audioPrefs.speed,
+        // --- تذكيرات السنن والأنشطة (كانت غائبة) ---
+        'rawatibEnabled': userPrefs.rawatibEnabled,
+        'postPrayerAzkarEnabled': userPrefs.postPrayerAzkarEnabled,
+        'postPrayerAzkarDelayMinutes': userPrefs.postPrayerAzkarDelayMinutes,
+        'qiyamEnabled': userPrefs.qiyamEnabled,
+        'qiyamHour': userPrefs.qiyamHour,
+        'qiyamMinute': userPrefs.qiyamMinute,
+        'prayerCheckinEnabled': userPrefs.prayerCheckinEnabled,
+        'prayerCheckinFirstDelayMinutes': userPrefs.prayerCheckinFirstDelayMinutes,
+        'hourlyDhikrEnabled': userPrefs.hourlyDhikrEnabled,
+        'hourlyDhikrStartHour': userPrefs.hourlyDhikrStartHour,
+        'hourlyDhikrEndHour': userPrefs.hourlyDhikrEndHour,
+        'hourlyDhikrIntervalHours': userPrefs.hourlyDhikrIntervalHours,
+        'hourlyDhikrIntervalMinutes': userPrefs.hourlyDhikrIntervalMinutes,
+        'dndWhileReadingEnabled': userPrefs.dndWhileReadingEnabled,
+        'dndDuringPrayerEnabled': userPrefs.dndDuringPrayerEnabled,
+        // --- عضويات المجموعات (بالأكواد، لأن معرّف المجموعة وحده لا يكفي
+        // للانضمام من جهاز جديد: القواعد تمنع قراءة مجموعة لسنا أعضاء بها) ---
+        'joinedGroupCodes': await GroupsService.instance.getMyGroupCodes(),
+        'version': 3,
         // لقطة كاملة (ختمة/حفظ/علامات/أذكار) — راجع توثيق [syncNow] لآلية
         // last-write-wins، و[UserRepository.restoreKhatmaPlansIfEmpty]
         // وأخواتها لآلية الاستعادة/الدمج عند السحب.
@@ -389,6 +485,15 @@ class CloudSyncController extends Notifier<CloudSyncState> {
       await userPrefs.setMushafPaletteId(paletteId);
     }
 
+    // سلسلة القراءة — تُستعاد فقط لو السحابة أعلى (لا رجوع فوق تقدّم محلي).
+    final cloudStreak = data['streakDays'];
+    if (cloudStreak is num) {
+      await userPrefs.restoreStreakFromCloud(
+        days: cloudStreak.toInt(),
+        lastDay: data['streakLastDay'] as String?,
+      );
+    }
+
     final khatmaPlans = data['khatmaPlans'];
     if (khatmaPlans is List && khatmaPlans.isNotEmpty) {
       await userPrefs.restoreKhatmaPlansIfEmpty([
@@ -434,7 +539,140 @@ class CloudSyncController extends Notifier<CloudSyncState> {
       }
     }
 
+    // --- حقول كانت **تُرفَع ولا تُستعاد** إطلاقاً قبل هذا الإصلاح ---
+    // (`accentColorId`/`adhanVoiceId`/تفصيلات الأذان/الاستماع/التذكيرات):
+    // كان المستخدم يفقد تخصيصاته عند تغيير الجهاز رغم أنها محفوظة سحابياً.
+
+    final accentColorId = data['accentColorId'];
+    if (accentColorId is String && accentColorId.isNotEmpty) {
+      await userPrefs.setAccentColorId(accentColorId);
+      ref.read(accentColorVersionProvider.notifier).bump();
+    }
+
+    final adhanVoiceId = data['adhanVoiceId'];
+    if (adhanVoiceId is String && adhanVoiceId.isNotEmpty) {
+      await userPrefs.setAdhanVoiceId(adhanVoiceId);
+      ref.read(adhanVoiceVersionProvider.notifier).bump();
+    }
+
+    await _applyStringMap(data['adhanVoicePerPrayer'], (k, v) => userPrefs.setAdhanVoiceFor(k, v));
+    await _applyStringMap(data['adhanModePerPrayer'], (k, v) => userPrefs.setAdhanModeFor(k, v));
+    await _applyIntMap(data['preAdhanMinutesPerPrayer'], (k, v) => userPrefs.setPreAdhanMinutesFor(k, v));
+    await _applyIntMap(data['iqamahMinutesPerPrayer'], (k, v) => userPrefs.setIqamahMinutesFor(k, v));
+    await _applyBoolMap(data['iqamahEnabledPerPrayer'], (k, v) => userPrefs.setIqamahNotificationEnabledFor(k, v));
+    await _applyIntMap(data['prayerOffsets'], (k, v) => userPrefs.setPrayerOffsetFor(k, v));
+
+    final preAdhanMinutes = data['preAdhanMinutes'];
+    if (preAdhanMinutes is num) {
+      await userPrefs.setPreAdhanMinutes(preAdhanMinutes.toInt());
+    }
+
+    // الاستماع: القارئ والسرعة
+    final audioPrefs = ref.read(audioPrefsProvider);
+    final reciterId = data['reciterId'];
+    if (reciterId is String && reciterId.isNotEmpty) {
+      await audioPrefs.setReciterId(reciterId);
+    }
+    final playbackSpeed = data['playbackSpeed'];
+    if (playbackSpeed is num) {
+      await audioPrefs.setSpeed(playbackSpeed.toDouble());
+    }
+
+    // تذكيرات السنن والأنشطة
+    final rawatibEnabled = data['rawatibEnabled'];
+    if (rawatibEnabled is bool) await userPrefs.setRawatibEnabled(rawatibEnabled);
+
+    if (data['postPrayerAzkarEnabled'] is bool ||
+        data['postPrayerAzkarDelayMinutes'] is num) {
+      await userPrefs.setPostPrayerAzkarSettings(
+        enabled: data['postPrayerAzkarEnabled'] as bool? ?? userPrefs.postPrayerAzkarEnabled,
+        delayMinutes: (data['postPrayerAzkarDelayMinutes'] as num?)?.toInt(),
+      );
+    }
+
+    if (data['qiyamEnabled'] is bool || data['qiyamHour'] is num) {
+      await userPrefs.setQiyamReminder(
+        enabled: data['qiyamEnabled'] as bool? ?? userPrefs.qiyamEnabled,
+        hour: (data['qiyamHour'] as num?)?.toInt(),
+        minute: (data['qiyamMinute'] as num?)?.toInt(),
+      );
+    }
+
+    if (data['prayerCheckinEnabled'] is bool ||
+        data['prayerCheckinFirstDelayMinutes'] is num) {
+      await userPrefs.setPrayerCheckinSettings(
+        enabled: data['prayerCheckinEnabled'] as bool? ?? userPrefs.prayerCheckinEnabled,
+        firstDelayMinutes: (data['prayerCheckinFirstDelayMinutes'] as num?)?.toInt(),
+      );
+    }
+
+    if (data['hourlyDhikrEnabled'] is bool || data['hourlyDhikrStartHour'] is num) {
+      await userPrefs.setHourlyDhikr(
+        enabled: data['hourlyDhikrEnabled'] as bool? ?? userPrefs.hourlyDhikrEnabled,
+        startHour: (data['hourlyDhikrStartHour'] as num?)?.toInt(),
+        endHour: (data['hourlyDhikrEndHour'] as num?)?.toInt(),
+        intervalHours: (data['hourlyDhikrIntervalHours'] as num?)?.toInt(),
+        intervalMinutes: (data['hourlyDhikrIntervalMinutes'] as num?)?.toInt(),
+      );
+      ref.read(hourlyDhikrVersionProvider.notifier).bump();
+    }
+
+    final dndReading = data['dndWhileReadingEnabled'];
+    if (dndReading is bool) await userPrefs.setDndWhileReadingEnabled(dndReading);
+    final dndPrayer = data['dndDuringPrayerEnabled'];
+    if (dndPrayer is bool) await userPrefs.setDndDuringPrayerEnabled(dndPrayer);
+
+    // عضويات المجموعات — يُعاد الانضمام بالأكواد (بأفضل جهد، لا يُسقط المزامنة)
+    final joinedCodes = data['joinedGroupCodes'];
+    if (joinedCodes is List && joinedCodes.isNotEmpty) {
+      try {
+        await GroupsService.instance.rejoinGroupsByCodes(
+          joinedCodes.whereType<String>().toList(),
+          displayName: userPrefs.userName,
+          avatarIndex: await GroupsService.instance.getMyAvatarIndex(),
+        );
+      } catch (e) {
+        debugPrint('تعذّر استعادة عضويات المجموعات من السحابة: $e');
+      }
+    }
+
     ref.read(userNameVersionProvider.notifier).bump();
+    ref.read(categoryStreakVersionProvider.notifier).bump();
+  }
+
+  /// يمرّر خريطة `<String,String>` سحابية إلى ضابط محلي لكل مفتاح صلاة
+  /// معروف (تجاهل المفاتيح غير المعروفة والقيم من نوع خاطئ).
+  Future<void> _applyStringMap(
+    Object? raw,
+    Future<void> Function(String key, String value) apply,
+  ) async {
+    if (raw is! Map) return;
+    for (final k in _kPrayerKeys) {
+      final v = raw[k];
+      if (v is String && v.isNotEmpty) await apply(k, v);
+    }
+  }
+
+  Future<void> _applyIntMap(
+    Object? raw,
+    Future<void> Function(String key, int value) apply,
+  ) async {
+    if (raw is! Map) return;
+    for (final k in _kPrayerKeys) {
+      final v = raw[k];
+      if (v is num) await apply(k, v.toInt());
+    }
+  }
+
+  Future<void> _applyBoolMap(
+    Object? raw,
+    Future<void> Function(String key, bool value) apply,
+  ) async {
+    if (raw is! Map) return;
+    for (final k in _kPrayerKeys) {
+      final v = raw[k];
+      if (v is bool) await apply(k, v);
+    }
   }
 
   /// **"مزامنة الآن"** — نقطة الدخول المخصَّصة للزر اليدوي بالإعدادات/الملف
@@ -527,8 +765,80 @@ class CloudSyncController extends Notifier<CloudSyncState> {
     } catch (_) {}
   }
 
+  /// **مزامنة سحابية مؤجَّلة (debounce)** — بديل خفيف عن رفع كل تغيير فوراً
+  /// (كتابة/حذف لكل فعل = استهلاك غير ضروري لحد Spark المجاني). تُستدعى بعد
+  /// أكثر التعديلات تكراراً (علامة مرجعية/ملاحظة/إعداد) فتُجمَّع كلها برفع
+  /// واحد بعد انتهاء النشاط. تفشل بصمت إن لا تسجيل دخول فعلي.
+  Timer? _debounce;
+
+  void scheduleDebouncedSync({Duration delay = const Duration(seconds: 6)}) {
+    if (!state.isSignedIn) return;
+    _debounce?.cancel();
+    _debounce = Timer(delay, () {
+      // تجاهُل الخطأ عمداً — المزامنة الدورية (maybeAutoSync) واليدوية تكفيان.
+      syncToCloud();
+    });
+  }
+
+  /// **حذف الحساب وكل بياناته** — متطلب إلزامي لسياسة Google Play (يجب أن
+  /// يقدر المستخدم يطلب حذف حسابه وبياناته داخل التطبيق). الترتيب مهم:
+  /// (١) تصفية بيانات المجموعات المستضافة باسمه (عضوية + نكزات) وهي الفريدة
+  /// التي لا يقدر يحذفها بعد فقدان الجلسة، (٢) حذف مستند `users/{uid}`،
+  /// (٣) حذف حساب المصادقة نفسه. `requires-recent-login` يتطلّب دخولاً
+  /// حديثاً — نعرض رسالة واضحة بدل فشل صامت.
+  Future<bool> deleteAccount() async {
+    final auth = _auth;
+    final firestore = _firestore;
+    final user = auth?.currentUser;
+    if (auth == null || firestore == null || user == null) return false;
+
+    try {
+      state = state.copyWith(status: CloudSyncStatus.syncing, errorMessage: null);
+
+      try {
+        await GroupsService.instance.purgeMyGroupData();
+      } catch (e) {
+        debugPrint('deleteAccount: purgeMyGroupData failed: $e');
+      }
+
+      try {
+        await firestore.collection('users').doc(user.uid).delete();
+      } catch (e) {
+        debugPrint('deleteAccount: users doc delete failed: $e');
+      }
+
+      await user.delete();
+
+      _debounce?.cancel();
+      await _clearLocalSyncCheckpoint();
+      state = const CloudSyncState();
+      return true;
+    } on FirebaseAuthException catch (e) {
+      final msg = e.code == 'requires-recent-login'
+          ? 'لأمانك، يرجى تسجيل الخروج ثم الدخول من جديد، وبعدها أعد محاولة حذف الحساب.'
+          : 'تعذّر حذف الحساب: ${e.message ?? e.code}';
+      state = state.copyWith(status: CloudSyncStatus.error, errorMessage: msg);
+      return false;
+    } catch (e) {
+      debugPrint('deleteAccount error: $e');
+      state = state.copyWith(
+        status: CloudSyncStatus.error,
+        errorMessage: 'تعذّر حذف الحساب: $e',
+      );
+      return false;
+    }
+  }
+
+  Future<void> _clearLocalSyncCheckpoint() async {
+    try {
+      final sp = await SharedPreferences.getInstance();
+      await sp.remove(_kSyncCheckpointPrefKey);
+    } catch (_) {}
+  }
+
   /// تسجيل الخروج
   Future<void> signOut() async {
+    _debounce?.cancel();
     await _auth?.signOut();
     state = const CloudSyncState();
   }

@@ -70,7 +70,7 @@ const List<HadithBookCatalogEntry> kHadithBookCatalog = [
     description: 'الجامع المسند الصحيح المختصر، أصح كتاب بعد كتاب الله عز وجل.',
     hadithCount: 7580,
     embedded: false,
-    approxDownloadBytes: 19427328,
+    approxDownloadBytes: 4280000,
   ),
   HadithBookCatalogEntry(
     id: 2,
@@ -82,7 +82,7 @@ const List<HadithBookCatalogEntry> kHadithBookCatalog = [
     description: 'المسند الصحيح المختصر، تميز بحسن الصنعة والترتيب وطرق الحديث.',
     hadithCount: 7360,
     embedded: false,
-    approxDownloadBytes: 16809984,
+    approxDownloadBytes: 3526000,
   ),
   HadithBookCatalogEntry(
     id: 3,
@@ -105,7 +105,7 @@ const List<HadithBookCatalogEntry> kHadithBookCatalog = [
     description: 'كتاب السنن المعتمد في أحاديث الأحكام والفقه والعبادات.',
     hadithCount: 5272,
     embedded: false,
-    approxDownloadBytes: 11804672,
+    approxDownloadBytes: 2674000,
   ),
   HadithBookCatalogEntry(
     id: 5,
@@ -117,7 +117,7 @@ const List<HadithBookCatalogEntry> kHadithBookCatalog = [
     description: 'الجامع المختصر مع بيان درجة الحديث والعلل ومذاهب الفقهاء.',
     hadithCount: 3924,
     embedded: false,
-    approxDownloadBytes: 12890112,
+    approxDownloadBytes: 2650000,
   ),
   HadithBookCatalogEntry(
     id: 6,
@@ -129,7 +129,7 @@ const List<HadithBookCatalogEntry> kHadithBookCatalog = [
     description: 'المجتبى من السنن الصغرى، أشد كتب السنن الأربعة شرطاً وتثبتاً.',
     hadithCount: 5679,
     embedded: false,
-    approxDownloadBytes: 11706368,
+    approxDownloadBytes: 2358000,
   ),
   HadithBookCatalogEntry(
     id: 7,
@@ -141,7 +141,7 @@ const List<HadithBookCatalogEntry> kHadithBookCatalog = [
     description: 'رابع كتب السنن، امتاز ببراعة التبويب وحسن الترتيب للأبواب الفقهية.',
     hadithCount: 4338,
     embedded: false,
-    approxDownloadBytes: 8552448,
+    approxDownloadBytes: 1880000,
   ),
   HadithBookCatalogEntry(
     id: 8,
@@ -153,7 +153,7 @@ const List<HadithBookCatalogEntry> kHadithBookCatalog = [
     description: 'أقدم ديوان حديثي جامع، جمع بين حديث النبي ﷺ وفقه أهل المدينة.',
     hadithCount: 1829,
     embedded: false,
-    approxDownloadBytes: 3858432,
+    approxDownloadBytes: 892000,
   ),
   HadithBookCatalogEntry(
     id: 9,

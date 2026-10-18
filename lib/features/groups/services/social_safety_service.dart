@@ -130,16 +130,21 @@ class SocialSafetyService {
   static const String _kBlockedUsersKey = 'faith_groups_blocked_users';
   static const String _kLocalReportsKey = 'faith_groups_local_reports';
 
-  /// إرسال بلاغ عن عضو
-  Future<void> submitReport(UserReport report) async {
+  /// إرسال بلاغ عن عضو — يرجع `true` إذا نجح الإرسال السحابي فعلاً.
+  /// سابقاً كان الفشل يُخفى ويُعرض للمستخدم "تم استلام بلاغك" دائماً برغم
+  /// أن البلاغ لم يغادر الجهاز (مجرد سطر في SharedPreferences) — إيهام
+  /// أمان خاطئ. الآن نُرجع النتيجة ليعرض الـUI الرسالة الصحيحة.
+  Future<bool> submitReport(UserReport report) async {
+    var cloudSent = false;
     // 1. محاولة الإرسال السحابي إلى مجموعة reports في Firestore
     try {
       await FirebaseFirestore.instance.collection('reports').add(report.toMap());
+      cloudSent = true;
     } catch (e) {
       debugPrint('SocialSafetyService.submitReport cloud error (fallback to local): $e');
     }
 
-    // 2. تسجيل محلي احتياطي
+    // 2. تسجيل محلي احتياطي (يظهر في الشاشة للفريق إن فشل السحابي)
     try {
       final prefs = await SharedPreferences.getInstance();
       final currentReports = prefs.getStringList(_kLocalReportsKey) ?? [];
@@ -149,9 +154,11 @@ class SocialSafetyService {
         'reason': report.reason.name,
         'details': report.details,
         'time': report.timestamp.toIso8601String(),
+        'cloudSent': cloudSent,
       }));
       await prefs.setStringList(_kLocalReportsKey, currentReports);
     } catch (_) {}
+    return cloudSent;
   }
 
   /// حظر مستخدم محلياً

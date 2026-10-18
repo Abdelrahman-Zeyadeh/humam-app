@@ -3,6 +3,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:humam_app/core/config/remote_assets_config.dart';
 import 'package:humam_app/features/mushaf/font_download_service.dart';
+import 'package:humam_app/features/mushaf/mushaf_settings.dart' show MushafFontEdition;
 
 void main() {
   test('الاستضافة مهيّأة برابط GitHub Releases حقيقي (تحقّق يدوي ٢٠٢٦-٠٨-١٩)', () {
@@ -24,5 +25,13 @@ void main() {
     expect(kFirstDownloadablePage, 51);
     expect(kLastDownloadablePage, 604);
     expect(kLastDownloadablePage - kFirstDownloadablePage + 1, 554);
+  });
+
+  test('روابط الحزم المضغوطة للخطوط والأحاديث والتفاسير تنتهي بـ .zip وصحيحة', () {
+    expect(fontZipDownloadUrl(MushafFontEdition.v2), contains('mushaf_v2_pages.zip'));
+    expect(fontZipDownloadUrl(MushafFontEdition.v4Tajweed), contains('mushaf_v4_tajweed_fonts.zip'));
+    expect(fontZipDownloadUrl(MushafFontEdition.v1), contains('qcf-v1-fonts.zip'));
+    expect(hadithBookDownloadUrl('bukhari'), contains('bukhari.db.zip'));
+    expect(tafsirEditionDownloadUrl('saadi'), contains('tafsir_saadi.db.zip'));
   });
 }

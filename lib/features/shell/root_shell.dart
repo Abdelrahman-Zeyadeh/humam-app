@@ -137,6 +137,13 @@ class _RootShellState extends ConsumerState<RootShell> with WidgetsBindingObserv
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       unawaited(ref.read(cloudSyncControllerProvider.notifier).maybeAutoSync());
+    } else if (state == AppLifecycleState.paused) {
+      // رفع مؤجَّل عند مغادرة التطبيق — كانت التغييرات تنتظر حتى ٢٤ ساعة
+      // (فاصل `maybeAutoSync`) أو مزامنة يدوية، فيضيع تقدّم المستخدم على
+      // الأجهزة الأخرى. ندفع الآن بأفضل جهد قبل التجمّد.
+      ref.read(cloudSyncControllerProvider.notifier).scheduleDebouncedSync(
+        delay: const Duration(seconds: 3),
+      );
     }
   }
 

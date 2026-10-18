@@ -26,6 +26,11 @@ class UserPrefs {
 
   int get streakDays => _repo.streakDays;
 
+  String? get streakLastDay => _repo.streakLastDay;
+
+  Future<void> restoreStreakFromCloud({required int days, String? lastDay}) =>
+      _repo.restoreStreakFromCloud(days: days, lastDay: lastDay);
+
   bool get readToday => _repo.readToday;
 
   Future<void> bumpStreakIfNewDay() => _repo.bumpStreakIfNewDay();

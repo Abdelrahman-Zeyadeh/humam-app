@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:archive/archive_io.dart';
 import 'package:dio/dio.dart';
 
 /// نتيجة استدعاء واحد لـ[downloadResumable].
@@ -105,5 +106,45 @@ Future<DownloadResult> downloadResumable({
     return const DownloadResult(success: true);
   } catch (e) {
     return DownloadResult(success: false, errorMessage: 'تعذّر التنزيل: $e');
+  }
+}
+
+/// فك ضغط ملف أرشيف [zipFile] إلى مجلد [targetDir] دَفقيّاً بدون استهلاك الذاكرة.
+Future<void> extractZipToDirectory({
+  required File zipFile,
+  required Directory targetDir,
+}) async {
+  if (!await targetDir.exists()) {
+    await targetDir.create(recursive: true);
+  }
+  await extractFileToDisk(zipFile.path, targetDir.path);
+}
+
+/// تنزيل حزمة مضغوطة (.zip) مع دعم الاستئناف (HTTP Range) وفك ضغطها ذرّياً في [targetDir].
+Future<DownloadResult> downloadAndExtractZip({
+  required Dio dio,
+  required String url,
+  required File zipDestination,
+  required Directory targetDir,
+  CancelToken? cancelToken,
+  void Function(int received, int total)? onProgress,
+}) async {
+  final result = await downloadResumable(
+    dio: dio,
+    url: url,
+    destination: zipDestination,
+    cancelToken: cancelToken,
+    onProgress: onProgress,
+  );
+  if (!result.success) return result;
+
+  try {
+    await extractZipToDirectory(zipFile: zipDestination, targetDir: targetDir);
+    if (await zipDestination.exists()) {
+      await zipDestination.delete();
+    }
+    return const DownloadResult(success: true);
+  } catch (e) {
+    return DownloadResult(success: false, errorMessage: 'تعذّر فك ضغط الحزمة: $e');
   }
 }

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
+import 'package:sqlite3/sqlite3.dart' as sqlite;
 
 const List<int> _kSqliteHeaderBytes = [
   0x53, 0x51, 0x4c, 0x69, 0x74, 0x65, 0x20, 0x66,
@@ -31,6 +32,26 @@ Future<int?> readSqliteUserVersion(File file) async {
     return null;
   } finally {
     await raf?.close();
+  }
+}
+
+/// يفحص سلامة بنية ملف SQLite عبر `PRAGMA quick_check` (يفتح الملف بـ
+/// sqlite3 مباشرة) — يُستخدم قبل استبدال `user.db` عند استعادة نسخة
+/// احتياطية، فلا يُقبل ملف تالف بنفس رقم الإصدار فقط. يرجع `false` لأي
+/// فشل (ملف غير موجود/تالف/غير SQLite).
+Future<bool> readSqliteIntegrityOk(File file) async {
+  sqlite.Database? db;
+  try {
+    if (!await file.exists()) return false;
+    db = sqlite.sqlite3.open(file.path);
+    final rows = db.select('PRAGMA quick_check;');
+    if (rows.isEmpty) return false;
+    final value = rows.first.values.first;
+    return value is String && value.toLowerCase() == 'ok';
+  } catch (_) {
+    return false;
+  } finally {
+    db?.close();
   }
 }
 

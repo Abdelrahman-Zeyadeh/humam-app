@@ -33,19 +33,19 @@ const List<TafsirEditionCatalogEntry> kTafsirEditionCatalog = [
     key: 'mukhtasar',
     nameAr: 'المختصر في التفسير',
     embedded: false,
-    approxDownloadBytes: 2105344,
+    approxDownloadBytes: 597000,
   ),
   TafsirEditionCatalogEntry(
     key: 'jalalayn',
     nameAr: 'الجلالين',
     embedded: false,
-    approxDownloadBytes: 2105344,
+    approxDownloadBytes: 629000,
   ),
   TafsirEditionCatalogEntry(
     key: 'muyassar',
     nameAr: 'الميسر',
     embedded: false,
-    approxDownloadBytes: 3174400,
+    approxDownloadBytes: 692000,
   ),
 
   // المتوسطات والإيمانية — ٤٠٣-٥٦٠ كلمة/آية بالمتوسط (تحقّق فعلي، لا تقدير)
@@ -53,13 +53,13 @@ const List<TafsirEditionCatalogEntry> kTafsirEditionCatalog = [
     key: 'saadi',
     nameAr: 'السعدي',
     embedded: false,
-    approxDownloadBytes: 42885120,
+    approxDownloadBytes: 4477000,
   ),
   TafsirEditionCatalogEntry(
     key: 'adwaa',
     nameAr: 'أضواء البيان (الشنقيطي)',
     embedded: false,
-    approxDownloadBytes: 18526208,
+    approxDownloadBytes: 3743000,
     coverageNote: 'توفي الشنقيطي رحمه الله قبل إكماله — يغطي نحو ٣٧٪ من '
         'القرآن فقط (حتى قرابة سورة المجادلة)، فبعض الآيات بلا تفسير هون.',
   ),
@@ -67,20 +67,15 @@ const List<TafsirEditionCatalogEntry> kTafsirEditionCatalog = [
     key: 'baghawi',
     nameAr: 'البغوي (معالم التنزيل)',
     embedded: false,
-    approxDownloadBytes: 42295296,
+    approxDownloadBytes: 4268000,
   ),
 
-  // أمهات التفاسير المطولة — ٨٠٠-٩٥٨ كلمة/آية بالمتوسط. **تفسير ابن
-  // عثيمين هون لا بالمختصرات** — تحقّق فعلي (لا افتراض) من محتوى الملف:
-  // متوسط ٣٨٩٤ كلمة شرح لكل آية مغطاة، أي أطول من الطبري وابن كثير
-  // أنفسهما بأكثر من ٤ أضعاف، وأضخم ملف تفسير بالكتالوج كله (١٤٠ ميجا) —
-  // كان مصنَّفاً خطأً مع الجلالين/الميسر (٣٠-٤٣ كلمة/آية فقط) قبل هذا
-  // التصحيح، لأن تصنيفه الأولي اعتمد خطأً على توقّع لا فحص فعلي للنص.
+  // أمهات التفاسير المطولة
   TafsirEditionCatalogEntry(
     key: 'uthaymeen',
     nameAr: 'تفسير ابن عثيمين',
     embedded: false,
-    approxDownloadBytes: 147181568,
+    approxDownloadBytes: 33750000,
     coverageNote: 'مُفرَّغ من دروسه رحمه الله، ولم يكمل تفسير القرآن كاملاً '
         '— يغطي نحو ٥٥٪ منه فقط (٣٤٥٦ من ٦٢٣٦ آية)، فبعض الآيات بلا تفسير هون.',
   ),
@@ -88,19 +83,19 @@ const List<TafsirEditionCatalogEntry> kTafsirEditionCatalog = [
     key: 'ibnkathir',
     nameAr: 'ابن كثير (تفسير القرآن العظيم)',
     embedded: false,
-    approxDownloadBytes: 93315072,
+    approxDownloadBytes: 10390000,
   ),
   TafsirEditionCatalogEntry(
     key: 'tabari',
     nameAr: 'الطبري (جامع البيان)',
     embedded: false,
-    approxDownloadBytes: 65060864,
+    approxDownloadBytes: 9531000,
   ),
   TafsirEditionCatalogEntry(
     key: 'qurtubi',
     nameAr: 'القرطبي (الجامع لأحكام القرآن)',
     embedded: false,
-    approxDownloadBytes: 81698816,
+    approxDownloadBytes: 12268000,
   ),
 
   // إعراب القرآن الكريم
@@ -108,21 +103,21 @@ const List<TafsirEditionCatalogEntry> kTafsirEditionCatalog = [
     key: 'irab_jadwal',
     nameAr: 'الجدول في إعراب القرآن (محمود صافي)',
     embedded: false,
-    approxDownloadBytes: 30859264,
+    approxDownloadBytes: 2695000,
     category: 'irab',
   ),
   TafsirEditionCatalogEntry(
     key: 'irab_darwish',
     nameAr: 'إعراب القرآن وبيانه (محيي الدين درويش)',
     embedded: false,
-    approxDownloadBytes: 72220672,
+    approxDownloadBytes: 5390000,
     category: 'irab',
   ),
   TafsirEditionCatalogEntry(
     key: 'irab_muyassar',
     nameAr: 'الإعراب الميسر للقرآن الكريم',
     embedded: false,
-    approxDownloadBytes: 7692288,
+    approxDownloadBytes: 1174000,
     category: 'irab',
   ),
 
@@ -131,7 +126,7 @@ const List<TafsirEditionCatalogEntry> kTafsirEditionCatalog = [
     key: 'words_meanings',
     nameAr: 'معاني الكلمات وغريب القرآن',
     embedded: false,
-    approxDownloadBytes: 1187840,
+    approxDownloadBytes: 367000,
     category: 'words',
   ),
 ];

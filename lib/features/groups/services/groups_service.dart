@@ -7,6 +7,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/faith_group.dart';
 import 'social_safety_service.dart';
 
+/// يُرمى داخل معاملة حجز الرمز فقط عند تصادمه — يُلتقط محلياً لإعادة
+/// المحاولة برمز آخر (لا يصل للمستخدم أبداً).
+class _GroupCodeTaken implements Exception {
+  const _GroupCodeTaken();
+}
+
 class GroupsService {
   static final GroupsService instance = GroupsService._();
   GroupsService._();
@@ -21,6 +27,11 @@ class GroupsService {
   }
 
   static const String _kSavedGroupIdsKey = 'faith_groups_saved_ids';
+  /// أكواد المجموعات المحفوظة محلياً (بنفس ترتيب `_kSavedGroupIdsKey` غير
+  /// مضمون) — تلزم لاستعادة العضويات على جهاز جديد عبر المزامنة السحابية
+  /// (لا يمكن قراءة كود مجموعة لسنا أعضاء بها؛ القواعد تمنع `get` لغير
+  /// العضو)، فنخزّنه محلياً وقت الإنشاء/الانضمام ونرفعه سحابياً.
+  static const String _kSavedGroupCodesKey = 'faith_groups_saved_codes';
   static const String _kMyAvatarIndexKey = 'faith_groups_my_avatar_index';
 
   /// الأفاتار المختار شخصياً (راجع `group_avatars.dart`) — تفضيل بسيط
@@ -68,12 +79,50 @@ class GroupsService {
     return prefs.getStringList(_kSavedGroupIdsKey) ?? [];
   }
 
-  Future<void> _saveGroupIdLocally(String groupId) async {
+  /// أكواد المجموعات المحفوظة محلياً (لاستعادة العضويات سحابياً).
+  Future<List<String>> getMyGroupCodes() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getStringList(_kSavedGroupCodesKey) ?? [];
+  }
+
+  /// استعادة العضويات من أكواد وصلت بالمزامنة السحابية (جهاز جديد): ينضمّ
+  /// لكل كود ليس محفوظاً لدينا أصلاً. فشل كود واحد (مجموعة محذوفة/كود قديم)
+  /// لا يوقف البقية.
+  Future<void> rejoinGroupsByCodes(
+    List<String> codes, {
+    required String displayName,
+    required int avatarIndex,
+  }) async {
+    if (codes.isEmpty) return;
+    for (final code in codes) {
+      final cleanCode = code.trim().toUpperCase();
+      if (!RegExp(r'^[A-Z0-9]{6}$').hasMatch(cleanCode)) continue;
+      try {
+        await joinGroupByCode(
+          code: cleanCode,
+          displayName: displayName,
+          avatarIndex: avatarIndex,
+          initialProgress: const DailyDeedsProgress(),
+        );
+      } catch (e) {
+        debugPrint('rejoinGroupsByCodes ($cleanCode) failed: $e');
+      }
+    }
+  }
+
+  Future<void> _saveGroupIdLocally(String groupId, {String? code}) async {
     final prefs = await SharedPreferences.getInstance();
     final list = prefs.getStringList(_kSavedGroupIdsKey) ?? [];
     if (!list.contains(groupId)) {
       list.add(groupId);
       await prefs.setStringList(_kSavedGroupIdsKey, list);
+    }
+    if (code != null && code.isNotEmpty) {
+      final codes = prefs.getStringList(_kSavedGroupCodesKey) ?? [];
+      if (!codes.contains(code)) {
+        codes.add(code);
+        await prefs.setStringList(_kSavedGroupCodesKey, codes);
+      }
     }
   }
 
@@ -84,29 +133,16 @@ class GroupsService {
     await prefs.setStringList(_kSavedGroupIdsKey, list);
   }
 
-  /// توليد رمز مجموعة مميز من ٦ خانات باستخدام Random.secure مع التحقق من عدم التكرار
-  Future<String> _generateGroupCode() async {
-    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-    final rnd = Random.secure();
-    for (var attempt = 0; attempt < 5; attempt++) {
-      final code = List.generate(6, (index) => chars[rnd.nextInt(chars.length)]).join();
-      try {
-        final existing = await _firestore
-            .collection('groups')
-            .where('code', isEqualTo: code)
-            .limit(1)
-            .get();
-        if (existing.docs.isEmpty) return code;
-      } catch (e) {
-        debugPrint('تحذير عند فحص تفرّد رمز المجموعة: $e');
-        return code;
-      }
-    }
-    final fallbackCode = List.generate(6, (index) => chars[rnd.nextInt(chars.length)]).join();
-    return fallbackCode;
-  }
+  static const String _kGroupCodeChars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
-  /// إنشاء مجموعة جديدة
+  /// إنشاء مجموعة جديدة — **معاملة ذرّية واحدة**: حجز رمز فريد في
+  /// `group_codes/{code}` (معرّف الوثيقة = الرمز نفسه، فالتصادم محال،
+  /// والتفرد مضمون بأمان) + كتابة وثيقة المجموعة + عضوية المنشئ. لا توجد
+  /// مجموعة بلا رمز ولا رمز بلا مجموعة.
+  ///
+  /// كان سابقاً `where('code', isEqualTo:)` يتطلب `list` على المجموعة —
+  /// وهو ما كان يسرب رموز كل المجموعات لأي موثّق. الآن `list` مغلق بقواعد
+  /// الأمان، والتحقق من التفرد عبر `get` على وثيقة الرمز مباشرة.
   Future<FaithGroup> createGroup({
     required String name,
     required String description,
@@ -121,24 +157,7 @@ class GroupsService {
       throw Exception('تعذّر الاتصال بالخدمة. تأكد من اتصال الإنترنت.');
     }
 
-    final code = await _generateGroupCode();
     final groupRef = _firestore.collection('groups').doc();
-
-    final group = FaithGroup(
-      id: groupRef.id,
-      name: name.trim(),
-      code: code,
-      creatorId: user.uid,
-      description: description.trim(),
-      emoji: emoji,
-      membersCount: 1,
-      createdAt: DateTime.now(),
-    );
-
-    final batch = _firestore.batch();
-    batch.set(groupRef, group.toMap());
-
-    final memberRef = groupRef.collection('members').doc(user.uid);
     final member = GroupMember(
       userId: user.uid,
       displayName: creatorName.trim().isEmpty ? 'صاحب همّة' : creatorName.trim(),
@@ -147,12 +166,46 @@ class GroupsService {
       progress: initialProgress,
       lastUpdated: DateTime.now(),
     );
-    batch.set(memberRef, member.toMap());
 
-    await batch.commit();
-    await _saveGroupIdLocally(groupRef.id);
+    final rnd = Random.secure();
+    FaithGroup? created;
+    for (var attempt = 0; attempt < 8 && created == null; attempt++) {
+      final candidate =
+          List.generate(6, (_) => _kGroupCodeChars[rnd.nextInt(_kGroupCodeChars.length)]).join();
+      final codeRef = _firestore.collection('group_codes').doc(candidate);
+      try {
+        await _firestore.runTransaction((tx) async {
+          final snap = await tx.get(codeRef);
+          if (snap.exists) throw const _GroupCodeTaken();
+          final group = FaithGroup(
+            id: groupRef.id,
+            name: name.trim(),
+            code: candidate,
+            creatorId: user.uid,
+            description: description.trim(),
+            emoji: emoji,
+            membersCount: 1,
+            createdAt: DateTime.now(),
+          );
+          tx.set(groupRef, group.toMap());
+          tx.set(codeRef, {
+            'groupId': groupRef.id,
+            'createdAt': FieldValue.serverTimestamp(),
+          });
+          tx.set(groupRef.collection('members').doc(user.uid), member.toMap());
+          created = group;
+        });
+      } on _GroupCodeTaken {
+        continue; // تصادم نادر — جرّب رمزاً آخر
+      }
+    }
 
-    return group;
+    final result = created;
+    if (result == null) {
+      throw Exception('تعذّر توليد رمز فريد، حاول مجدداً.');
+    }
+    await _saveGroupIdLocally(groupRef.id, code: result.code);
+    return result;
   }
 
   /// الانضمام إلى مجموعة بواسطة رمز الدعوة المكون من ٦ أحرف/أرقام مع معاملة ذرّية
@@ -169,21 +222,20 @@ class GroupsService {
     }
 
     final cleanCode = code.trim().toUpperCase();
-    final query = await _firestore
-        .collection('groups')
-        .where('code', isEqualTo: cleanCode)
-        .limit(1)
-        .get();
-
-    if (query.docs.isEmpty) {
+    // البحث عن معرّف المجموعة عبر وثيقة الرمز المفردة (`group_codes/{code}`)
+    // — `get` فقط بمعرفة الرمز الدقيق، بدل استعلام `where('code')` الذي
+    // كان يتطلب `list` على كل المجموعات (ثغرة تسريب الرموز).
+    final codeSnap = await _firestore.collection('group_codes').doc(cleanCode).get();
+    final groupId = (codeSnap.data()?['groupId'] as String?) ?? '';
+    if (!codeSnap.exists || groupId.isEmpty) {
       throw Exception('رمز المجموعة غير صحيح أو المجموعة غير موجودة.');
     }
 
-    final groupDoc = query.docs.first;
-    final memberRef = groupDoc.reference.collection('members').doc(user.uid);
+    final groupRef = _firestore.collection('groups').doc(groupId);
+    final memberRef = groupRef.collection('members').doc(user.uid);
 
     final group = await _firestore.runTransaction((transaction) async {
-      final groupSnap = await transaction.get(groupDoc.reference);
+      final groupSnap = await transaction.get(groupRef);
       if (!groupSnap.exists) {
         throw Exception('المجموعة لم تعد موجودة.');
       }
@@ -202,7 +254,7 @@ class GroupsService {
 
       transaction.set(memberRef, member.toMap(), SetOptions(merge: true));
       if (isNew) {
-        transaction.update(groupDoc.reference, {
+        transaction.update(groupRef, {
           'membersCount': currentMembersCount + 1,
         });
       }
@@ -210,7 +262,7 @@ class GroupsService {
       return FaithGroup.fromFirestore(groupSnap);
     });
 
-    await _saveGroupIdLocally(group.id);
+    await _saveGroupIdLocally(group.id, code: cleanCode);
     return group;
   }
 
@@ -245,6 +297,36 @@ class GroupsService {
     }
 
     await _removeGroupIdLocally(groupId);
+  }
+
+  /// **تطهير بيانات المستخدم من كل المجموعات** — يُستدعى من تدفّق حذف
+  /// الحساب (`CloudSyncController.deleteAccount`): يغادر كل مجموعة يحفظ
+  /// معرّفها محلياً (حذف العضوية + إنقاص العدّاد بمعاملة)، ويحذف نكزاته
+  /// المرسَلة. فشل مجموعة واحدة لا يوقف البقية (أفضل جهد). القواعد تسمح
+  /// بحذف النكزات الذاتية وللعضوية.
+  Future<void> purgeMyGroupData() async {
+    final uid = _auth?.currentUser?.uid;
+    if (uid == null) return;
+    final ids = await getMyGroupIds();
+    for (final groupId in ids) {
+      try {
+        final nudges = await _firestore
+            .collection('groups')
+            .doc(groupId)
+            .collection('nudges')
+            .where('fromUserId', isEqualTo: uid)
+            .limit(300)
+            .get();
+        for (final d in nudges.docs) {
+          try {
+            await d.reference.delete();
+          } catch (_) {}
+        }
+      } catch (e) {
+        debugPrint('purgeMyGroupData nudges ($groupId): $e');
+      }
+      await leaveGroup(groupId);
+    }
   }
 
   /// مزامنة تقدّم أعمال اليوم والليلة في المجموعة

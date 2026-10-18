@@ -46,8 +46,10 @@ class DeepLinkService {
     // `home_widget` المسجَّل بنفس الـscheme بالمانفست) يُتجاهَل هنا بصمت.
     if (uri.scheme != 'humam' || uri.host != 'join') return;
     if (uri.pathSegments.isEmpty) return;
-    final code = uri.pathSegments.first.trim();
-    if (code.isEmpty) return;
+    final code = uri.pathSegments.first.trim().toUpperCase();
+    // تحقق صيغة الرمز (٦ خانات من الأبجدية المعتمدة) قبل أي معالجة — أي
+    // تطبيق/صفحة تقدر تستدعي هذا الـscheme، فلا نمرّر مدخلات عشوائية.
+    if (!RegExp(r'^[A-Z0-9]{6}$').hasMatch(code)) return;
 
     final nav = _navigatorKey?.currentState;
     if (nav == null) return;

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/data/user/user_repository.dart' show KhatmaPlan, HifzPlan, UserCategories;
 import '../../../core/data/user/khatma_prefs.dart';
+export '../../../core/data/user/khatma_prefs.dart' show wirdPagesForToday;
 import '../../../core/data/user/user_prefs.dart';
 import '../../../core/theme/app_card.dart';
 import '../../../core/theme/app_colors.dart';
@@ -11,33 +12,6 @@ import '../../mushaf/mushaf_screen.dart' show MushafScreen;
 import '../../shell/root_shell.dart';
 import '../home_style_helpers.dart';
 
-/// ورد اليوم لخطة ختمة — إعادة حساب **حيّة** حسب التقدّم الفعلي الحالي
-/// (لا الوتيرة الأصلية الثابتة `plan.dailyPages` المحسوبة عند بدء الخطة
-/// فقط): الصفحات المتبقّية ÷ الأيام المتبقّية من مدّة الخطة الأصلية. لو
-/// انتهت المدّة الأصلية ولم تكتمل الختمة بعد، "حساب جديد تلقائياً" — نرجع
-/// لنفس وتيرة الخطة الأصلية بدل قسمة كل الصفحات المتبقّية على يوم واحد
-/// (رقم غير معقول بصفحة واحدة قد يعني ٢٠٠+ صفحة). استُخرجت من
-/// `home_screen.dart` أثناء تفكيك الملف بلا أي تغيير سلوكي.
-int wirdPagesForToday(KhatmaPlan plan) {
-  final pagesRemaining = 604 - plan.currentPage;
-  if (pagesRemaining <= 0) return 0;
-
-  // **لا** نستخدم `plan.daysElapsed` هون — مُقيَّد عمداً بحد أقصى
-  // `targetDays` (لعرض "الصفحة المتوقَّعة اليوم" بمكان آخر)، فـ"الأيام
-  // المتبقّية" المحسوبة منه لا تقل عن ١ أبداً حتى لو تجاوزت الخطة مدّتها
-  // الأصلية فعلياً بأسابيع — يمنع اكتشاف "انتهت المدّة" كلياً. نحسب هون
-  // عدد الأيام الحقيقي المنقضي (بلا تقييد) للكشف الصحيح عن انتهاء المدّة.
-  final rawDaysElapsed = DateTime.now().difference(plan.startDate).inDays + 1;
-  final expired = rawDaysElapsed > plan.targetDays;
-  if (expired) {
-    // "حساب جديد تلقائياً" — وتيرة الخطة الأصلية بدل قسمة كل الصفحات
-    // المتبقّية على يوم واحد فقط (رقم غير معقول).
-    return plan.dailyPages.clamp(1, pagesRemaining);
-  }
-
-  final daysRemaining = plan.targetDays - rawDaysElapsed + 1;
-  return (pagesRemaining / daysRemaining).ceil().clamp(1, pagesRemaining);
-}
 
 /// بطاقة "أهدافي اليوم" المجمَّعة — تحل محل ٣ بطاقات منفصلة (ختمة/حفظ/
 /// متابعة قراءة) كانت متطابقة الشكل تقريباً (نفس الحد/الظل/الاستدارة)
@@ -145,7 +119,7 @@ class _KhatmaGoalRow extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final progress = (plan.expectedPageByNow / 604).clamp(0.0, 1.0);
+    final progress = plan.progress;
     final wirdPages = wirdPagesForToday(plan);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),

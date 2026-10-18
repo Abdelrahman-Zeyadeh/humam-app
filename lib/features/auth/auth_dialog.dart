@@ -1,3 +1,4 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -69,6 +70,45 @@ class _AuthDialogState extends ConsumerState<AuthDialog> {
     } else {
       final state = ref.read(cloudSyncControllerProvider);
       setState(() => _error = state.errorMessage ?? 'حدث خطأ أثناء العملية');
+    }
+  }
+
+  /// إرسال رابط إعادة تعيين كلمة المرور — من نسي كلمته كان محجوباً للأبد
+  /// (لا تدفّق استرداد إطلاقاً سابقاً).
+  Future<void> _sendResetEmail() async {
+    final email = _emailCtrl.text.trim();
+    if (email.isEmpty) {
+      setState(() => _error = 'أدخل بريدك الإلكتروني أولاً ثم اضغط "نسيت كلمة المرور"');
+      return;
+    }
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() {
+      _isLoading = true;
+      _error = null;
+    });
+    try {
+      await FirebaseAuth.instance.sendPasswordResetEmail(email: email);
+      if (!mounted) return;
+      setState(() => _isLoading = false);
+      messenger.showSnackBar(
+        const SnackBar(content: Text('أُرسل رابط إعادة التعيين إلى بريدك الإلكتروني ✉️')),
+      );
+    } on FirebaseAuthException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+        _error = switch (e.code) {
+          'user-not-found' => 'البريد الإلكتروني غير مسجّل',
+          'invalid-email' => 'صيغة البريد الإلكتروني غير صحيحة',
+          _ => 'تعذّر إرسال رابط إعادة التعيين',
+        };
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+        _error = '$e';
+      });
     }
   }
 
@@ -200,6 +240,22 @@ class _AuthDialogState extends ConsumerState<AuthDialog> {
               ),
             ],
             const SizedBox(height: 12),
+            if (!_isRegister)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton(
+                  onPressed: _isLoading ? null : _sendResetEmail,
+                  style: TextButton.styleFrom(
+                    padding: EdgeInsets.zero,
+                    minimumSize: const Size(0, 28),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  child: Text(
+                    'نسيت كلمة المرور؟',
+                    style: TextStyle(fontSize: 12.5, color: onSurface.withValues(alpha: 0.7)),
+                  ),
+                ),
+              ),
             TextButton(
               onPressed: () => setState(() {
                 _isRegister = !_isRegister;

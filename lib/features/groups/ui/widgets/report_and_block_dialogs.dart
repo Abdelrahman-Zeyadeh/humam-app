@@ -101,12 +101,16 @@ Future<void> showReportMemberDialog(
     timestamp: DateTime.now(),
   );
 
-  await SocialSafetyService.instance.submitReport(report);
+  final cloudSent = await SocialSafetyService.instance.submitReport(report);
 
   if (context.mounted) {
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('تم استلام بلاغك وسيقوم الفريق بمراجعته. جزاك الله خيراً.'),
+      SnackBar(
+        content: Text(
+          cloudSent
+              ? 'تم استلام بلاغك وسيقوم الفريق بمراجعته. جزاك الله خيراً.'
+              : 'تعذّر إرسال البلاغ للخادم الآن (سيُراجع محلياً). تأكد من اتصالك بالإنترنت وحاول مجدداً.',
+        ),
       ),
     );
   }

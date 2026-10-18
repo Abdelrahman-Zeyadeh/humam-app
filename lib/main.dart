@@ -3,9 +3,10 @@ import 'dart:io' show Platform;
 import 'dart:ui' show PlatformDispatcher;
 
 import 'package:audio_service/audio_service.dart';
+import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show kDebugMode, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -30,6 +31,7 @@ import 'features/mushaf/mushaf_settings.dart';
 import 'features/notifications/adhan_notification_prefs.dart';
 import 'features/notifications/adhan_notification_service.dart';
 import 'features/notifications/evening_summary_text.dart';
+import 'features/notifications/push_notification_service.dart';
 import 'features/notifications/reminder_messages.dart';
 import 'features/notifications/smart_reminder_sync.dart';
 import 'features/notifications/weekly_summary_text.dart';
@@ -485,6 +487,37 @@ Future<void> _initFirebaseInBackground() async {
     };
   } catch (e) {
     debugPrint('تفعيل Crashlytics فشل/تعذّر: $e');
+  }
+
+  // App Check (Play Integrity): طبقة تحقّق أن الطلبات (Firestore/Auth) قادمة
+  // من تطبيقنا الأصلي غير المُعدَّل — تحمي من الاستدعاء المباشر لـAPI
+  // بمعرّف مجهول (راجع ثغرة تعداد المجموعات بالتقارير). **آمنة للتفعيل بلا
+  // إعداد بالكونسول**: ما دام "التنفيذ" (Enforcement) مطفأً بالـConsole لا
+  // يُحجب أي طلب، وبمجرد تسجيل التطبيق بالتسجيل تتولّد الرموز تلقائياً. لو
+  // فشلت (بلا تسجيل بالكونسول) نُسجّل تحذيراً ونكمل — لا نُسقط التطبيق.
+  // بالتصحيح نستخدم مزوّد `debug` (مفتاح تسجيل تشخيصي) لأن Play Integrity
+  // لا يعمل على نسخة تصحيح غير موقّعة.
+  try {
+    await FirebaseAppCheck.instance.activate(
+      providerAndroid: kDebugMode
+          ? const AndroidDebugProvider()
+          : const AndroidPlayIntegrityProvider(),
+      providerApple: const AppleDeviceCheckProvider(),
+    );
+  } catch (e) {
+    debugPrint('تفعيل App Check فشل/تعذّر: $e');
+  }
+
+  // إشعارات Push (FCM) — بنية تحتية فقط؛ لا خادم يرسل بعد (راجع توثيق
+  // `PushNotificationService`). مقصورة على أندرويد لأن Firebase مهيَّأ
+  // لأندرويد فقط حالياً (لا `GoogleService-Info.plist` لـiOS). فشلها لا
+  // يوقف التطبيق ولا الإشعارات المحلية أبداً.
+  if (Platform.isAndroid) {
+    try {
+      await PushNotificationService.instance.init();
+    } catch (e) {
+      debugPrint('تهيئة FCM فشلت/تعذّرت: $e');
+    }
   }
 }
 

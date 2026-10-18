@@ -15,7 +15,7 @@ void main() {
         methodKey: 'ummAlQura',
       );
 
-      expect(times.length, 6);
+      expect(times.length, 7);
       for (var i = 1; i < times.length; i++) {
         expect(
           times[i].time.isAfter(times[i - 1].time),

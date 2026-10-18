@@ -1,4 +1,4 @@
-﻿/// نماذج بيانات المستخدم المستخدمة مع [UserRepository] — مفكّكة من
+/// نماذج بيانات المستخدم المستخدمة مع [UserRepository] — مفكّكة من
 /// `user_repository.dart` الأصلي لتقليل حجم الملف، مع إعادة تصديرها
 /// من `user_repository.dart` نفسها حتى لا ينكسر أي مستهلك قديم.
 library;
@@ -34,8 +34,19 @@ class KhatmaPlan {
   DateTime get expectedEndDate => startDate.add(Duration(days: targetDays));
 
   int get daysElapsed {
-    final d = DateTime.now().difference(startDate).inDays + 1;
+    final now = DateTime.now();
+    final startCal = DateTime(startDate.year, startDate.month, startDate.day);
+    final todayCal = DateTime(now.year, now.month, now.day);
+    final d = todayCal.difference(startCal).inDays + 1;
     return d.clamp(1, targetDays);
+  }
+
+  /// عدد الأيام التقويمية المنقضية الفعلي بلا تقييد بـ targetDays
+  int get rawDaysElapsed {
+    final now = DateTime.now();
+    final startCal = DateTime(startDate.year, startDate.month, startDate.day);
+    final todayCal = DateTime(now.year, now.month, now.day);
+    return todayCal.difference(startCal).inDays + 1;
   }
 
   /// الصفحة المتوقّع الوصول إليها اليوم لو الالتزام تام بالورد اليومي.

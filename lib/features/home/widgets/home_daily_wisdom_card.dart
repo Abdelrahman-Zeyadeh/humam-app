@@ -5,7 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:just_audio/just_audio.dart';
 
 import '../../../core/data/names_of_allah/names_of_allah_data.dart';
-import '../../audio/reciters.dart' show ayahAudioUrl;
+import '../../../core/data/user/audio_prefs.dart';
+import '../../audio/reciters.dart'
+    show ayahAudioUrl, kReciters, reciterById, ReciterAudioMode;
 import '../../hadith/daily_hadith_screen.dart';
 import '../../mushaf/mushaf_settings.dart' show mushafJumpRequestProvider;
 import '../../names_of_allah/names_of_allah_screen.dart';
@@ -68,7 +70,12 @@ class _HomeDailyWisdomCardState extends ConsumerState<HomeDailyWisdomCard> {
 
     setState(() => _isAyahLoading = true);
     try {
-      final url = ayahAudioUrl('ghamadi', surah, ayahNumber);
+      final userReciterId = ref.read(audioPrefsProvider).reciterId;
+      final reciter = reciterById(userReciterId);
+      final effectiveReciterId = reciter.mode == ReciterAudioMode.perAyah
+          ? userReciterId
+          : 'ghamadi';
+      final url = ayahAudioUrl(effectiveReciterId, surah, ayahNumber);
       await _ayahPlayer!.setUrl(url);
       await _ayahPlayer!.play();
       if (mounted) {
@@ -86,6 +93,115 @@ class _HomeDailyWisdomCardState extends ConsumerState<HomeDailyWisdomCard> {
         });
       }
     }
+  }
+
+  Future<void> _showReciterPicker(
+    BuildContext context,
+    int surah,
+    int ayahNumber,
+  ) async {
+    final audioPrefs = ref.read(audioPrefsProvider);
+    final currentId = audioPrefs.reciterId;
+    final perAyahReciters =
+        kReciters.where((r) => r.mode == ReciterAudioMode.perAyah).toList();
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) {
+        return Directionality(
+          textDirection: TextDirection.rtl,
+          child: SafeArea(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: MediaQuery.of(ctx).size.height * 0.65,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const SizedBox(height: 12),
+                  Container(
+                    width: 38,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: Colors.grey.withValues(alpha: 0.4),
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 16),
+                    child: Row(
+                      children: [
+                        Icon(Icons.record_voice_over_outlined, size: 20),
+                        SizedBox(width: 8),
+                        Text(
+                          'اختر قارئ تلاوة آية اليوم',
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  const Divider(height: 1),
+                  Flexible(
+                    child: ListView.builder(
+                      itemCount: perAyahReciters.length,
+                      itemBuilder: (context, index) {
+                        final reciter = perAyahReciters[index];
+                        final isSelected = reciter.id == currentId;
+                        return ListTile(
+                          leading: Icon(
+                            isSelected
+                                ? Icons.check_circle_rounded
+                                : Icons.person_outline_rounded,
+                            color: isSelected
+                                ? const Color(0xFF10B981)
+                                : null,
+                          ),
+                          title: Text(
+                            reciter.nameAr,
+                            style: TextStyle(
+                              fontWeight: isSelected
+                                  ? FontWeight.bold
+                                  : FontWeight.normal,
+                              color: isSelected
+                                  ? const Color(0xFF10B981)
+                                  : null,
+                            ),
+                          ),
+                          onTap: () async {
+                            await ref
+                                .read(audioPrefsProvider)
+                                .setReciterId(reciter.id);
+                            if (mounted) setState(() {});
+                            if (ctx.mounted) Navigator.of(ctx).pop();
+                            if (_isAyahPlaying) {
+                              await _ayahPlayer?.stop();
+                              if (mounted) {
+                                setState(() => _isAyahPlaying = false);
+                                await _togglePlayAyah(surah, ayahNumber);
+                              }
+                            }
+                          },
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
   }
 
   void _goToPage(int index) {
@@ -202,12 +318,26 @@ class _HomeDailyWisdomCardState extends ConsumerState<HomeDailyWisdomCard> {
             ),
           ),
           const Spacer(),
+          Builder(
+            builder: (context) {
+              final currentReciterId = ref.watch(audioPrefsProvider).reciterId;
+              final reciter = reciterById(currentReciterId);
+              final effectiveReciter = reciter.mode == ReciterAudioMode.perAyah
+                  ? reciter
+                  : reciterById('ghamadi');
+              return _ReciterPickerChip(
+                reciterName: effectiveReciter.nameAr.split('(').first.trim(),
+                onTap: () => _showReciterPicker(context, ayah.surah, ayah.ayah),
+              );
+            },
+          ),
+          const SizedBox(width: 5),
           _AyahAudioListenChip(
             isPlaying: _isAyahPlaying,
             isLoading: _isAyahLoading,
             onTap: () => _togglePlayAyah(ayah.surah, ayah.ayah),
           ),
-          const SizedBox(width: 6),
+          const SizedBox(width: 5),
           _StoryShareChip(
             onTap: () => _openStoryMaker(context, 0, ayah, hadith, nameItem),
           ),
@@ -622,6 +752,59 @@ class _StoryShareChip extends StatelessWidget {
                 fontSize: 10.5,
                 fontWeight: FontWeight.w800,
                 color: Color(0xFFF5D78E),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ReciterPickerChip extends StatelessWidget {
+  const _ReciterPickerChip({
+    required this.reciterName,
+    required this.onTap,
+  });
+
+  final String reciterName;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(10),
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: 0.14),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: const Color(0xFFF5D78E).withValues(alpha: 0.45),
+            width: 0.9,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              Icons.record_voice_over_outlined,
+              size: 12.5,
+              color: Color(0xFFF5D78E),
+            ),
+            const SizedBox(width: 4),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 68),
+              child: Text(
+                reciterName,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFFF5D78E),
+                ),
               ),
             ),
           ],

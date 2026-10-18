@@ -77,6 +77,7 @@ CalculationMethodOption calculationMethodByKey(String key) =>
 enum PrayerMoment {
   fajr('الفجر', isPrayer: true),
   sunrise('الشروق', isPrayer: false),
+  duha('الضحى', isPrayer: false),
   dhuhr('الظهر', isPrayer: true),
   asr('العصر', isPrayer: true),
   maghrib('المغرب', isPrayer: true),
@@ -112,9 +113,12 @@ List<PrayerMomentTime> computeDayTimes({
   // ⚠️ `adhan_dart` يرجّع كل الأوقات بصيغة UTC (`DateTime.utc(...)` داخلياً)
   // — لازم `.toLocal()` هون قبل أي عرض، وإلا الساعة المعروضة تكون ساعة
   // UTC لا ساعة المستخدم الفعلية (كان هذا سبب "مواقيت الصلاة خطأ" المُبلَّغ).
+  final sunriseTime = times.sunrise.toLocal();
+  final duhaTime = sunriseTime.add(const Duration(minutes: 15));
   return [
     PrayerMomentTime(PrayerMoment.fajr, times.fajr.toLocal()),
-    PrayerMomentTime(PrayerMoment.sunrise, times.sunrise.toLocal()),
+    PrayerMomentTime(PrayerMoment.sunrise, sunriseTime),
+    PrayerMomentTime(PrayerMoment.duha, duhaTime),
     PrayerMomentTime(PrayerMoment.dhuhr, times.dhuhr.toLocal()),
     PrayerMomentTime(PrayerMoment.asr, times.asr.toLocal()),
     PrayerMomentTime(PrayerMoment.maghrib, times.maghrib.toLocal()),

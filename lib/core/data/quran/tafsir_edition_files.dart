@@ -28,7 +28,7 @@ Future<Set<String>> scanDownloadedTafsirEditionKeys() async {
   final dir = await tafsirEditionsDir();
   final found = <String>{};
   await for (final entity in dir.list()) {
-    final match = RegExp(r'^tafsir_([a-z]+)\.db$').firstMatch(p.basename(entity.path));
+    final match = RegExp(r'^tafsir_([a-z_]+)\.db$').firstMatch(p.basename(entity.path));
     if (match != null) found.add(match.group(1)!);
   }
   return found;

@@ -133,7 +133,7 @@ class PrivacySettingsSection extends ConsumerWidget {
                     'إلغاء الحساب وحذف البيانات السحابية',
                     style: TextStyle(fontSize: 12),
                   ),
-                  onTap: () => _showDeleteAccountDialog(context, ref, true),
+                  onTap: () => _showDeleteAccountDialog(context, ref),
                 ),
               ],
             ],
@@ -143,8 +143,11 @@ class PrivacySettingsSection extends ConsumerWidget {
     );
   }
 
-  void _showDeleteAccountDialog(BuildContext context, WidgetRef ref, bool isLoggedIn) {
-    showDialog(
+  /// حوار حذف الحساب — تنفيذ فعلي (كان سابقاً نصاً يشرح أن الميزة "قيد
+  /// الاستكمال" ويقترح تسجيل الخروج فقط، وهو **غير كافٍ لمتطلب Google Play**
+  /// الذي يُلزم بحذف الحساب والبيانات فعلياً من داخل التطبيق).
+  Future<void> _showDeleteAccountDialog(BuildContext context, WidgetRef ref) async {
+    final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Row(
@@ -154,35 +157,40 @@ class PrivacySettingsSection extends ConsumerWidget {
             Text('حذف الحساب والبيانات'),
           ],
         ),
-        content: Text(
-          isLoggedIn
-              ? 'تنبيه: ميزة الإلغاء والحذف الشامل لبيانات السحاب ومجموعات الصحبة قيد الاستكمال الآمن من جهة الخادم لضمان تطهير كافة الجداول السحابية دون بقاء أي أثر.\n\nيمكنك الآن تسجيل الخروج ومسح بيانات التطبيق المحلية من إعدادات الهاتف.'
-              : 'أنت لست مسجلاً بحساب سحابي حالياً. جميع بياناتك محفوظة محلياً فقط على هاتفك ويمكنك إزالتها في أي وقت عبر مسح بيانات التطبيق من إعدادات الهاتف.',
-          style: const TextStyle(fontSize: 13, height: 1.4),
+        content: const Text(
+          'سيتم حذف حسابك نهائياً مع بياناتك السحابية (التقدم، الختمات، الحفظ، العلامات، الأذكار) '
+          'ومغادرة كل مجموعات الصحبة. لا يمكن التراجع عن هذا الإجراء.',
+          style: TextStyle(fontSize: 13, height: 1.4),
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('حسناً فهمت'),
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('إلغاء'),
           ),
-          if (isLoggedIn)
-            TextButton(
-              onPressed: () {
-                Navigator.of(ctx).pop();
-                ref.read(cloudSyncControllerProvider.notifier).signOut();
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('تم تسجيل الخروج بنجاح'),
-                  ),
-                );
-              },
-              child: const Text(
-                'تسجيل الخروج الآن',
-                style: TextStyle(color: Colors.red),
-              ),
-            ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('حذف نهائياً', style: TextStyle(color: Colors.red)),
+          ),
         ],
       ),
     );
+    if (confirmed != true) return;
+    if (!context.mounted) return;
+
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.showSnackBar(
+      const SnackBar(content: Text('جارٍ حذف الحساب...'), duration: Duration(seconds: 1)),
+    );
+    final succeeded = await ref.read(cloudSyncControllerProvider.notifier).deleteAccount();
+    if (succeeded) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('تم حذف الحساب والبيانات السحابية بنجاح.')),
+      );
+    } else {
+      final msg = ref.read(cloudSyncControllerProvider).errorMessage ?? 'تعذّر حذف الحساب.';
+      messenger.showSnackBar(
+        SnackBar(content: Text(msg), backgroundColor: Colors.redAccent),
+      );
+    }
   }
 }

@@ -16,7 +16,7 @@ import '../../settings/settings_screen.dart';
 import '../dashboard_customize_sheet.dart';
 import 'home_contextual_dhikr.dart';
 
-enum _HeaderMenuAction { toggleMinimal, customize }
+enum _HeaderMenuAction { settings, toggleMinimal, customize }
 
 /// شريط الترحيب والبطاقات العلوية المدمجة بالألوان الملكية (أبيض + أخضر زمردي + ذهبي عاجي)
 /// بتصميم مطابق للصورة المرجعية: التاريخ الهجري بالذهبي والأخضر، وبطاقتي الأذكار والختمة
@@ -204,22 +204,26 @@ class HomeHeader extends ConsumerWidget {
                 ),
               ),
               const SizedBox(width: 8),
-              // زر الإعدادات الأخضر الزمردي
+              // زر البحث
               InkWell(
                 onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const SettingsScreen()),
+                  MaterialPageRoute(builder: (_) => const UnifiedSearchScreen()),
                 ),
                 borderRadius: BorderRadius.circular(20),
                 child: Container(
                   width: 36,
                   height: 36,
-                  decoration: const BoxDecoration(
-                    color: Color(0xFF135B4C),
+                  decoration: BoxDecoration(
+                    color: isDark ? const Color(0xFF1E2632) : Colors.white,
                     shape: BoxShape.circle,
+                    border: Border.all(
+                      color: isDark ? const Color(0xFF2C394A) : const Color(0xFFEADBCA),
+                      width: 1,
+                    ),
                   ),
-                  child: const Icon(
-                    Icons.settings,
-                    color: Colors.white,
+                  child: Icon(
+                    Icons.search_rounded,
+                    color: isDark ? Colors.white70 : const Color(0xFF4A3E31),
                     size: 19,
                   ),
                 ),
@@ -272,37 +276,17 @@ class HomeHeader extends ConsumerWidget {
                   );
                 },
               ),
-              const SizedBox(width: 8),
-              // زر البحث
-              InkWell(
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const UnifiedSearchScreen()),
-                ),
-                borderRadius: BorderRadius.circular(20),
-                child: Container(
-                  width: 36,
-                  height: 36,
-                  decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF1E2632) : Colors.white,
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: isDark ? const Color(0xFF2C394A) : const Color(0xFFEADBCA),
-                      width: 1,
-                    ),
-                  ),
-                  child: Icon(
-                    Icons.search_rounded,
-                    color: isDark ? Colors.white70 : const Color(0xFF4A3E31),
-                    size: 19,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 4),
-              // القائمة الإضافية
+              const SizedBox(width: 6),
+              // القائمة الإضافية الموحدة (الإعدادات، تخصيص الواجهة، الوضع البسيط)
               PopupMenuButton<_HeaderMenuAction>(
                 tooltip: 'خيارات',
                 onSelected: (action) {
                   switch (action) {
+                    case _HeaderMenuAction.settings:
+                      Navigator.of(context).push(
+                        MaterialPageRoute(builder: (_) => const SettingsScreen()),
+                      );
+                      break;
                     case _HeaderMenuAction.toggleMinimal:
                       ref.read(dashboardMinimalModeProvider.notifier).toggle();
                       break;
@@ -316,6 +300,16 @@ class HomeHeader extends ConsumerWidget {
                   }
                 },
                 itemBuilder: (context) => [
+                  const PopupMenuItem(
+                    value: _HeaderMenuAction.settings,
+                    child: Row(
+                      children: [
+                        Icon(Icons.settings_outlined, size: 18),
+                        SizedBox(width: 10),
+                        Text('الإعدادات'),
+                      ],
+                    ),
+                  ),
                   PopupMenuItem(
                     value: _HeaderMenuAction.toggleMinimal,
                     child: Row(
@@ -341,13 +335,21 @@ class HomeHeader extends ConsumerWidget {
                   ),
                 ],
                 child: Container(
-                  width: 32,
+                  width: 36,
                   height: 36,
+                  decoration: BoxDecoration(
+                    color: isDark ? const Color(0xFF1E2632) : Colors.white,
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: isDark ? const Color(0xFF2C394A) : const Color(0xFFEADBCA),
+                      width: 1,
+                    ),
+                  ),
                   alignment: Alignment.center,
                   child: Icon(
                     Icons.more_vert_rounded,
                     color: isDark ? Colors.white60 : const Color(0xFF6A5D4E),
-                    size: 20,
+                    size: 19,
                   ),
                 ),
               ),

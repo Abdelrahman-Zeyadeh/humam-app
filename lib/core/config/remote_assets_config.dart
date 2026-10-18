@@ -1,14 +1,17 @@
-/// رابط استضافة خطوط صفحات المصحف غير المضمَّنة (٥١-٦٠٤) — GitHub
-/// Releases بمستودع `humam-app-assets`، الإصدار v1، تحقّق ٢٠٢٦-٠٨-١٩ من
-/// أن `p51.ttf` و`p604.ttf` ينزّلان بنجاح (HTTP 200) بالحجم الصحيح.
-///
-/// شكل الرابط النهائي لكل صفحة: `$kFontsBaseUrl/p{page}.ttf`
-///
-/// **متغيّر لا `const`** عمداً (خلاف بقية ثوابت هذا الملف) — يسمح لاختبارات
-/// `font_download_service.dart` (`FontDownloadController`) بإعادة توجيهه
-/// مؤقّتاً لخادم محلي حقيقي بالاختبار (`HttpServer` على `127.0.0.1`) بدل
-/// GitHub الفعلي، ثم استعادة القيمة الأصلية بعد كل اختبار. القيمة
-/// الافتراضية بالتشغيل الحقيقي هي نفسها تماماً — لا فرق سلوكي بالتطبيق.
+import '../../features/mushaf/mushaf_settings.dart' show MushafFontEdition;
+
+/// رابط استضافة ملفات الأرشيف المضغوطة (.zip) لخطوط صفحات المصحف
+/// (V1 / V2 / V4 Tajweed) — GitHub Releases بمستودع `humam-app`، الإصدار `fonts-v1`.
+String kFontsZipBaseUrl =
+    'https://github.com/Abdelrahman-Zeyadeh/humam-app/releases/download/fonts-v1';
+
+String fontZipDownloadUrl(MushafFontEdition edition) => switch (edition) {
+      MushafFontEdition.v2 => '$kFontsZipBaseUrl/mushaf_v2_pages.zip',
+      MushafFontEdition.v4Tajweed => '$kFontsZipBaseUrl/mushaf_v4_tajweed_fonts.zip',
+      MushafFontEdition.v1 => '$kFontsZipBaseUrl/qcf-v1-fonts.zip',
+    };
+
+/// روابط التحميل الفردي للصفحات القديمة (محتفظ بها للتوافق مع الاختبارات)
 String kFontsBaseUrl =
     'https://github.com/Abdelrahman-Zeyadeh/humam-app-assets/releases/download/v1';
 
@@ -16,7 +19,6 @@ String fontDownloadUrl(int page) => '$kFontsBaseUrl/p$page.ttf';
 
 /// رابط استضافة خطوط صفحات مصحف QCF V1 (طبعة 1405هـ) — من مستودع
 /// `fadihittih/quran-center-mushaf-assets` (رابط Raw GitHub مباشر).
-/// أسماء الملفات تبدأ من `QCF_P001.TTF` حتى `QCF_P604.TTF`.
 String kFontsV1BaseUrl =
     'https://raw.githubusercontent.com/fadihittih/quran-center-mushaf-assets/main/fonts';
 
@@ -25,40 +27,23 @@ String fontV1DownloadUrl(int page) {
   return '$kFontsV1BaseUrl/QCF_P$pad.TTF';
 }
 
-/// رابط استضافة خطوط صفحات مصحف QCF V4 Tajweed (طبعة ١٤٤١هـ، ألوان تجويد
-/// مدمجة بالglyph) — **نسخة مستضافة عندنا** (GitHub Releases، مستودع
-/// `humam-app-assets`، وسم `mushaf-fonts-v4-tajweed-v1`)، لا الاعتماد
-/// المباشر على CDN تارتيل/QUL كما كان سابقاً (تفادياً لأي تعطيل/تغيير
-/// مفاجئ من الطرف الثالث — الخط لسا "تحت التدقيق" حسب توثيق QUL نفسه وقت
-/// الكتابة). تحقّق مباشر ٢٠٢٦-٠٩-٠٤ عبر GitHub API: **٦٠٤/٦٠٤ ملف مرفوع
-/// فعلياً**، وتنزيل عيّنة (p1/p300/p604) رجع HTTP 200 بنفس الأحجام
-/// الأصلية بالضبط (مطابقة لتنزيل تارتيل المباشر السابق).
+/// رابط استضافة خطوط صفحات مصحف QCF V4 Tajweed (طبعة ١٤٤١هـ)
 String kFontsV4TajweedBaseUrl =
     'https://github.com/Abdelrahman-Zeyadeh/humam-app-assets/releases/download/mushaf-fonts-v4-tajweed-v1';
 
 String fontV4TajweedDownloadUrl(int page) => '$kFontsV4TajweedBaseUrl/p$page.ttf';
 
-/// رابط استضافة كتب الأحاديث غير المضمَّنة (كل شيء عدا الأربعين النووية/
-/// القدسية — راجع `hadith_book_catalog.dart`). GitHub Releases، مستودع
-/// `humam-app-assets`، وسم `hadith-v1` — تحقّق ٢٠٢٦-٠٨-٢٢ من نجاح تنزيل
-/// السبعة كلها (HTTP 200) عبر GitHub API مباشرة.
+/// رابط استضافة كتب الأحاديث المضغوطة (`.db.zip`). GitHub Releases،
+/// مستودع `humam-app`، وسم `hadith-v1`.
 const String kHadithBooksBaseUrl =
-    'https://github.com/Abdelrahman-Zeyadeh/humam-app-assets/releases/download/hadith-v1';
+    'https://github.com/Abdelrahman-Zeyadeh/humam-app/releases/download/hadith-v1';
 
-String hadithBookDownloadUrl(String bookKey) => '$kHadithBooksBaseUrl/$bookKey.db';
+String hadithBookDownloadUrl(String bookKey) => '$kHadithBooksBaseUrl/$bookKey.db.zip';
 
-/// رابط استضافة كل إصدارات التفسير/الإعراب/معاني الكلمات (لا شيء مضمَّن
-/// — راجع `tafsir_edition_catalog.dart`). GitHub Releases، مستودع
-/// `humam-app-assets`، وسم `Tafsir-v1` (نفس وسم ملفات JSON الخام
-/// الأصلية — صاحب المشروع رفع ملفات `.db` على نفس الإصدار بدل وسم
-/// منفصل). **تحقّق ٢٠٢٦-٠٩-٠١ مباشر عبر GitHub API: كل الـ١٤ ملفاً
-/// بالكتالوج مرفوعون فعلياً وأحجامهم مطابقة تماماً** (الميسر/السعدي/
-/// ابن كثير/الجلالين + المختصر/عثيمين/أضواء البيان/البغوي/الطبري/
-/// القرطبي/إعراب×٣/معاني الكلمات) — لا شيء ناقص أو يرجع ٤٠٤ حالياً،
-/// خلاف ما وثّقته مذكّرة سابقة (كانت ٤ من ١٤ فقط، رُفعت البقية بجلسة
-/// غير موثَّقة لاحقة). لو رجعت لهالموضوع لاحقاً وشكّيت بحالة أي ملف،
-/// تحقّق عبر GitHub API مباشرة (`/releases/tags/Tafsir-v1`) لا افتراضاً.
+/// رابط استضافة إصدارات التفسير/الإعراب/معاني الكلمات المضغوطة (`.db.zip`).
+/// GitHub Releases، مستودع `humam-app`، وسم `Tafsir-v1`.
 const String kTafsirEditionsBaseUrl =
-    'https://github.com/Abdelrahman-Zeyadeh/humam-app-assets/releases/download/Tafsir-v1';
+    'https://github.com/Abdelrahman-Zeyadeh/humam-app/releases/download/Tafsir-v1';
 
-String tafsirEditionDownloadUrl(String editionKey) => '$kTafsirEditionsBaseUrl/tafsir_$editionKey.db';
+String tafsirEditionDownloadUrl(String editionKey) => '$kTafsirEditionsBaseUrl/tafsir_$editionKey.db.zip';
+

@@ -108,17 +108,6 @@ class _PrayerRecordSectionState extends ConsumerState<PrayerRecordSection> {
     };
   }
 
-  static String _sunnahShortName(String prayerKey) {
-    return switch (prayerKey) {
-      'fajr' => 'سنة الفجر (٢)',
-      'dhuhr' => 'سنة الظهر (٤+٢)',
-      'asr' => 'سنة العصر (٤)',
-      'maghrib' => 'سنة المغرب (٢)',
-      'isha' => 'العشاء والوتر',
-      _ => 'السنّة',
-    };
-  }
-
   static String _sunnahCategoryFor(String prayerKey) {
     return switch (prayerKey) {
       'fajr' => UserCategories.sunnahFajrQabliyah,
@@ -810,112 +799,6 @@ class _PrayerRecordSectionState extends ConsumerState<PrayerRecordSection> {
                       );
                     }(),
                 ],
-              ),
-              const SizedBox(height: 14),
-
-              // شريط متابعة السنن الرواتب السريع
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF161C18) : const Color(0xFFFAF8F3),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(
-                    color: const Color(0xFFD4AF37).withValues(alpha: 0.22),
-                  ),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Row(
-                          children: [
-                            const Icon(Icons.star_rounded, size: 16, color: Color(0xFFD4AF37)),
-                            const SizedBox(width: 6),
-                            Text(
-                              'السنن الرواتب',
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.bold,
-                                color: isDark ? const Color(0xFFE5C378) : const Color(0xFF8C6A1A),
-                              ),
-                            ),
-                          ],
-                        ),
-                        Text(
-                          '${_todaySunnahStatus.values.where((v) => v).length} من 5 مكتملة',
-                          style: TextStyle(fontSize: 10.5, color: onSurface.withValues(alpha: 0.6)),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 6),
-                    SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      physics: const BouncingScrollPhysics(),
-                      child: Row(
-                        children: [
-                          for (final p in _kPrayers) ...[
-                            () {
-                              final isSunnahDone = _todaySunnahStatus[p.key] ?? false;
-                              DateTime? prayerTime;
-                              for (final t in dayTimes) {
-                                if (t.moment.name == p.key) {
-                                  prayerTime = t.time;
-                                  break;
-                                }
-                              }
-                              final bool isSunnahLocked = prayerTime != null &&
-                                  now.isBefore(prayerTime) &&
-                                  !isSunnahDone;
-
-                              return Padding(
-                                padding: const EdgeInsets.only(left: 6),
-                                child: Opacity(
-                                  opacity: isSunnahLocked ? 0.5 : 1.0,
-                                  child: FilterChip(
-                                    avatar: Icon(
-                                      isSunnahDone
-                                          ? Icons.check_circle_rounded
-                                          : (isSunnahLocked
-                                              ? Icons.lock_outline_rounded
-                                              : Icons.circle_outlined),
-                                      size: 13,
-                                      color: isSunnahDone
-                                          ? Colors.black
-                                          : (isSunnahLocked ? onSurface.withValues(alpha: 0.45) : const Color(0xFFD4AF37)),
-                                    ),
-                                    label: Text(_sunnahShortName(p.key)),
-                                    selected: isSunnahDone,
-                                    selectedColor: const Color(0xFFD4AF37),
-                                    labelStyle: TextStyle(
-                                      fontSize: 10.5,
-                                      fontWeight: FontWeight.w600,
-                                      color: isSunnahDone
-                                          ? Colors.black
-                                          : (isSunnahLocked ? onSurface.withValues(alpha: 0.5) : onSurface),
-                                    ),
-                                    backgroundColor: Colors.transparent,
-                                    side: BorderSide(
-                                      color: isSunnahDone
-                                          ? const Color(0xFFD4AF37)
-                                          : (isSunnahLocked
-                                              ? onSurface.withValues(alpha: 0.1)
-                                              : onSurface.withValues(alpha: 0.15)),
-                                    ),
-                                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                                    onSelected: (_) => _toggleSunnah(p.key),
-                                  ),
-                                ),
-                              );
-                            }(),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
               ),
               const SizedBox(height: 12),
 

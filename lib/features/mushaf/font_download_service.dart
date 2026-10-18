@@ -29,6 +29,8 @@ class FontDownloadState {
     this.isBulkRunning = false,
     this.bulkCompleted = 0,
     this.bulkTotal = kLastDownloadablePage - kFirstDownloadablePage + 1,
+    this.downloadProgress = 0.0,
+    this.statusMessage,
     this.currentPage,
     this.errorMessage,
   });
@@ -51,6 +53,8 @@ class FontDownloadState {
   final bool isBulkRunning;
   final int bulkCompleted;
   final int bulkTotal;
+  final double downloadProgress;
+  final String? statusMessage;
   final int? currentPage;
   final String? errorMessage;
 
@@ -61,6 +65,8 @@ class FontDownloadState {
     bool? isBulkRunning,
     int? bulkCompleted,
     int? bulkTotal,
+    double? downloadProgress,
+    Object? statusMessage = _sentinel,
     Object? currentPage = _sentinel,
     Object? errorMessage = _sentinel,
   }) {
@@ -71,6 +77,8 @@ class FontDownloadState {
       isBulkRunning: isBulkRunning ?? this.isBulkRunning,
       bulkCompleted: bulkCompleted ?? this.bulkCompleted,
       bulkTotal: bulkTotal ?? this.bulkTotal,
+      downloadProgress: downloadProgress ?? this.downloadProgress,
+      statusMessage: identical(statusMessage, _sentinel) ? this.statusMessage : statusMessage as String?,
       currentPage: identical(currentPage, _sentinel) ? this.currentPage : currentPage as int?,
       errorMessage: identical(errorMessage, _sentinel) ? this.errorMessage : errorMessage as String?,
     );
@@ -182,75 +190,67 @@ class FontDownloadController extends Notifier<FontDownloadState> {
       }
       return;
     }
-    final url = switch (edition) {
-      MushafFontEdition.v1 => fontV1DownloadUrl(page),
-      MushafFontEdition.v4Tajweed => fontV4TajweedDownloadUrl(page),
-      MushafFontEdition.v2 => fontDownloadUrl(page),
-    };
-    final result = await downloadResumable(
-      dio: Dio(),
-      url: url,
-      destination: file,
-    );
-    if (result.success) {
-      if (edition == state.activeEdition) {
-        state = state.copyWith(downloadedPages: {...state.downloadedPages, page}, errorMessage: null);
-      }
-    } else if (!result.cancelled) {
-      state = state.copyWith(errorMessage: 'تعذّر تنزيل خط الصفحة $page — تحقّق من الاتصال بالإنترنت');
-    }
+    await downloadRemaining(edition);
   }
 
   Future<void> downloadRemaining([MushafFontEdition edition = MushafFontEdition.v2]) async {
     if (state.isBulkRunning) return;
 
-    await _scanExisting(edition); // يضمن downloadedPages مطابقة لهذه الطبعة تحديداً قبل حساب الناقص
+    await _scanExisting(edition);
     final (first, last) = downloadableRangeFor(edition);
-    final missing = [
-      for (var page = first; page <= last; page++) page,
-    ].where((page) => !state.downloadedPages.contains(page)).toList();
+    final totalPages = last - first + 1;
+    if (state.downloadedPages.length >= totalPages) return;
 
+    final dir = await _fontsDir(edition);
+    final zipFile = File(p.join(dir.path, 'mushaf_fonts_${edition.name}.zip'));
     _cancelToken = CancelToken();
+
     state = state.copyWith(
       isBulkRunning: true,
-      bulkTotal: last - first + 1,
+      bulkTotal: totalPages,
       bulkCompleted: state.downloadedPages.length,
+      downloadProgress: 0,
+      statusMessage: null,
       errorMessage: null,
     );
 
-    final dio = Dio();
     try {
-      for (final page in missing) {
-        if (_cancelToken?.isCancelled ?? false) break;
-        final file = await localFontFile(page, edition);
-        final url = switch (edition) {
-          MushafFontEdition.v1 => fontV1DownloadUrl(page),
-          MushafFontEdition.v4Tajweed => fontV4TajweedDownloadUrl(page),
-          MushafFontEdition.v2 => fontDownloadUrl(page),
-        };
-        final result = await downloadResumable(
-          dio: dio,
-          url: url,
-          destination: file,
-          cancelToken: _cancelToken,
-        );
-        if (result.success) {
+      final result = await downloadAndExtractZip(
+        dio: Dio(),
+        url: fontZipDownloadUrl(edition),
+        zipDestination: zipFile,
+        targetDir: dir,
+        cancelToken: _cancelToken,
+        onProgress: (received, total) {
+          if (total <= 0) return;
+          final progress = (received / total).clamp(0.0, 1.0);
           state = state.copyWith(
-            downloadedPages: {...state.downloadedPages, page},
-            bulkCompleted: state.bulkCompleted + 1,
-            currentPage: page,
+            downloadProgress: progress,
+            bulkCompleted: (progress * totalPages).clamp(0, totalPages).round(),
           );
-        } else if (result.cancelled) {
-          break;
-        } else {
-          // فشل هذه الصفحة تحديداً لا يوقف الحزمة كاملة — نتابع البقية،
-          // والجزء المُنزَّل جزئياً (لو وُجد) يبقى صالحاً للاستئناف بمحاولة
-          // "تنزيل الباقي" تالية.
-          state = state.copyWith(errorMessage: 'تعذّر تنزيل بعض الصفحات (مثلاً $page) — أعد المحاولة لاحقاً');
-        }
+        },
+      );
+
+      if (result.success) {
+        state = state.copyWith(statusMessage: 'جاري فحص وتثبيت الخطوط...');
+        final scanned = await scanDownloadedPages(edition);
+        state = state.copyWith(
+          downloadedPages: scanned,
+          bulkCompleted: totalPages,
+          downloadProgress: 1.0,
+          statusMessage: null,
+          errorMessage: null,
+        );
+      } else if (result.cancelled) {
+        state = state.copyWith(statusMessage: null);
+      } else {
+        state = state.copyWith(
+          errorMessage: result.errorMessage ?? 'تعذّر تنزيل حزمة الخطوط — تحقّق من الاتصال بالإنترنت',
+          statusMessage: null,
+        );
       }
     } catch (e) {
-      state = state.copyWith(errorMessage: 'حدث خطأ أثناء التنزيل الجماعي: $e');
+      state = state.copyWith(errorMessage: 'حدث خطأ أثناء تنزيل الخطوط: $e', statusMessage: null);
     } finally {
       state = state.copyWith(isBulkRunning: false, currentPage: null);
       ref.invalidate(fontDownloadedCountProvider(edition));

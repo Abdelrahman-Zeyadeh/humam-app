@@ -137,10 +137,14 @@ class MainActivity : AudioServiceActivity() {
                 }
                 "startFloatingDhikr" -> {
                     val dhikrText = call.argument<String>("dhikrText")
+                    val count = call.argument<Int>("count") ?: 0
+                    val totalCount = call.argument<Int>("totalCount") ?: 0
                     val intent = Intent(this, FloatingDhikrService::class.java).apply {
                         if (!dhikrText.isNullOrEmpty()) {
                             putExtra("dhikr_text", dhikrText)
                         }
+                        putExtra("count", count)
+                        putExtra("total_count", totalCount)
                     }
                     try {
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -167,6 +171,27 @@ class MainActivity : AudioServiceActivity() {
                 }
                 "isFloatingDhikrActive" -> {
                     result.success(FloatingDhikrService.isRunning)
+                }
+                "getFloatingState" -> {
+                    result.success(
+                        mapOf(
+                            "isActive" to FloatingDhikrService.isRunning,
+                            "count" to FloatingDhikrService.currentCount,
+                            "totalCount" to FloatingDhikrService.currentTotalCount,
+                            "dhikrText" to FloatingDhikrService.currentDhikrText
+                        )
+                    )
+                }
+                "updateFloatingDhikr" -> {
+                    val dhikrText = call.argument<String>("dhikrText") ?: ""
+                    FloatingDhikrService.updateDhikr(dhikrText)
+                    result.success(true)
+                }
+                "updateFloatingCounts" -> {
+                    val count = call.argument<Int>("count") ?: 0
+                    val totalCount = call.argument<Int>("totalCount") ?: 0
+                    FloatingDhikrService.updateCounts(count, totalCount)
+                    result.success(true)
                 }
                 else -> result.notImplemented()
             }

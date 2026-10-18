@@ -38,3 +38,19 @@ class KhatmaVersionNotifier extends Notifier<int> {
 final khatmaVersionProvider = NotifierProvider<KhatmaVersionNotifier, int>(
   KhatmaVersionNotifier.new,
 );
+
+/// ورد اليوم لخطة ختمة — إعادة حساب حيّة حسب التقدّم الفعلي الحالي:
+/// الصفحات المتبقّية ÷ الأيام المتبقّية من مدّة الخطة.
+int wirdPagesForToday(KhatmaPlan plan) {
+  final pagesRemaining = 604 - plan.currentPage;
+  if (pagesRemaining <= 0) return 0;
+
+  final rawDaysElapsed = plan.rawDaysElapsed;
+  final expired = rawDaysElapsed > plan.targetDays;
+  if (expired) {
+    return plan.dailyPages.clamp(1, pagesRemaining);
+  }
+
+  final daysRemaining = plan.targetDays - rawDaysElapsed + 1;
+  return (pagesRemaining / daysRemaining).ceil().clamp(1, pagesRemaining);
+}
