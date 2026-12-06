@@ -30,7 +30,10 @@ void main() {
     // tools/tafsir_editions/ (نفس نمط test/hadith_repository_test.dart تماماً).
     tafsirEditionDbs = {
       for (final key in ['jalalayn', 'muyassar', 'saadi', 'ibnkathir'])
-        key: TafsirEditionDatabase(File(p.join(p.current, 'tools', 'tafsir_editions', 'tafsir_$key.db'))),
+        if (File(p.join(p.current, 'tools', 'tafsir_editions', 'tafsir_$key.db')).existsSync())
+          key: TafsirEditionDatabase(
+            File(p.join(p.current, 'tools', 'tafsir_editions', 'tafsir_$key.db')),
+          ),
     };
     final tafsirRegistry = TafsirEditionRegistry.forTesting(tafsirEditionDbs);
 
@@ -144,19 +147,26 @@ void main() {
     expect(firstAyahWords.every((w) => w.glyph.isNotEmpty), isTrue);
   });
 
-  test('تفسير الجلالين وترجمة صحيح إنترناشونال متوفّران لآية الفاتحة الأولى', () async {
-    final fatiha1 = (await repo.ayahsForSurah(1)).first;
+  test(
+    'تفسير الجلالين وترجمة صحيح إنترناشونال متوفّران لآية الفاتحة الأولى',
+    tags: ['local_assets'],
+    () async {
+      final fatiha1 = (await repo.ayahsForSurah(1)).first;
 
-    final tafsir = await repo.tafsirForAyah(fatiha1.id);
-    expect(tafsir, isNotNull);
-    expect(tafsir!.content, contains('بسم الله'));
+      final tafsir = await repo.tafsirForAyah(fatiha1.id);
+      expect(tafsir, isNotNull);
+      expect(tafsir!.content, contains('بسم الله'));
 
-    final translation = await repo.translationForAyah(fatiha1.id);
-    expect(translation, isNotNull);
-    expect(translation!.content.toLowerCase(), contains('allah'));
-  });
+      final translation = await repo.translationForAyah(fatiha1.id);
+      expect(translation, isNotNull);
+      expect(translation!.content.toLowerCase(), contains('allah'));
+    },
+  );
 
-  test('التفاسير الثلاثة الإضافية (الميسر/السعدي/ابن كثير) متوفّرة — عيّنة من ٣ آيات متفرّقة', () async {
+  test(
+    'التفاسير الثلاثة الإضافية (الميسر/السعدي/ابن كثير) متوفّرة — عيّنة من ٣ آيات متفرّقة',
+    tags: ['local_assets'],
+    () async {
     // عيّنة لا كل ٦٢٣٦ آية (بطء غير ضروري باختبار وحدة) — التحقّق الشامل
     // فعلياً بـ`tools/quran_texts.py` وقت البناء (يفشل البناء نفسه لو نقص
     // صف واحد لأي إصدار).

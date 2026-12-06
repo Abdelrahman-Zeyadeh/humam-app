@@ -29,7 +29,10 @@ void main() {
 
     shardDbs = {
       for (final key in kHadithBookCatalog.map((b) => b.key).where((k) => !kEmbeddedHadithBookKeys.contains(k)))
-        key: HadithDatabase.forDownloadedBook(File(p.join(p.current, 'tools', 'hadith_shards', '$key.db'))),
+        if (File(p.join(p.current, 'tools', 'hadith_shards', '$key.db')).existsSync())
+          key: HadithDatabase.forDownloadedBook(
+            File(p.join(p.current, 'tools', 'hadith_shards', '$key.db')),
+          ),
     };
 
     final registry = HadithDbRegistry.forTesting(embeddedDb, shardDbs);
@@ -58,42 +61,55 @@ void main() {
     expect(first.content, contains('إنَّمَا الْأَعْمَالُ بِالنِّيَّاتِ'));
   });
 
-  test('عدد أحاديث كل كتاب بالحدود المتوقَّعة (فوق الحد الأدنى بسكربت البناء)', () async {
-    Future<void> expectAtLeast(String key, int minCount) async {
-      final book = kHadithBookCatalog.firstWhere((b) => b.key == key);
-      expect(await repo.countForBook(book.id), greaterThanOrEqualTo(minCount), reason: key);
-    }
+  test(
+    'عدد أحاديث كل كتاب بالحدود المتوقَّعة (فوق الحد الأدنى بسكربت البناء)',
+    tags: ['local_assets'],
+    () async {
+      Future<void> expectAtLeast(String key, int minCount) async {
+        final book = kHadithBookCatalog.firstWhere((b) => b.key == key);
+        expect(await repo.countForBook(book.id), greaterThanOrEqualTo(minCount), reason: key);
+      }
 
-    await expectAtLeast('bukhari', 7500);
-    await expectAtLeast('muslim', 7300);
-    await expectAtLeast('abudawud', 5200);
-    await expectAtLeast('tirmidhi', 3850);
-    await expectAtLeast('nasai', 5600);
-    await expectAtLeast('ibnmajah', 4250);
-    await expectAtLeast('malik', 1750);
-    await expectAtLeast('qudsi', 40);
-  });
+      await expectAtLeast('bukhari', 7500);
+      await expectAtLeast('muslim', 7300);
+      await expectAtLeast('abudawud', 5200);
+      await expectAtLeast('tirmidhi', 3850);
+      await expectAtLeast('nasai', 5600);
+      await expectAtLeast('ibnmajah', 4250);
+      await expectAtLeast('malik', 1750);
+      await expectAtLeast('qudsi', 40);
+    },
+  );
 
-  test('البحث عن "الأعمال" يطابق حديث الأربعين الأول (كلمة مستقلة، لا "بالنيات" الملتصقة بحرف جر)', () async {
-    final results = await repo.search('الأعمال');
-    expect(results, isNotEmpty);
-    expect(results.any((r) => r.hadith.content.contains('بِالنِّيَّاتِ')), isTrue);
-  });
+  test(
+    'البحث عن "الأعمال" يطابق حديث الأربعين الأول (كلمة مستقلة، لا "بالنيات" الملتصقة بحرف جر)',
+    tags: ['local_assets'],
+    () async {
+      final results = await repo.search('الأعمال');
+      expect(results, isNotEmpty);
+      expect(results.any((r) => r.hadith.content.contains('بِالنِّيَّاتِ')), isTrue);
+    },
+  );
 
-  test('أبواب كل كتاب تُقرأ فعلياً بلا استثناء (عطل حقيقي رُصد بجهاز فعلي وأُصلح)', () async {
-    for (final book in kHadithBookCatalog) {
-      final chapters = await repo.chaptersForBook(book.id);
-      expect(chapters, isNotEmpty, reason: book.key);
-      // مجموع الأحاديث بكل الأبواب، لا الباب الأول تحديداً — بعض الأبواب
-      // فعلياً بلا أحاديث (قسم "بلا عنوان" بمصدر البيانات نفسه، راجع
-      // build_hadith_db.py)، فليس كل باب مفرد يُتوقَّع منه عدد > صفر.
-      final total = chapters.fold<int>(0, (sum, c) => sum + c.hadithCount);
-      expect(total, greaterThan(0), reason: book.key);
-    }
-  });
+  test(
+    'أبواب كل كتاب تُقرأ فعلياً بلا استثناء (عطل حقيقي رُصد بجهاز فعلي وأُصلح)',
+    tags: ['local_assets'],
+    () async {
+      for (final book in kHadithBookCatalog) {
+        final chapters = await repo.chaptersForBook(book.id);
+        expect(chapters, isNotEmpty, reason: book.key);
+        // مجموع الأحاديث بكل الأبواب، لا الباب الأول تحديداً — بعض الأبواب
+        // فعلياً بلا أحاديث (قسم "بلا عنوان" بمصدر البيانات نفسه، راجع
+        // build_hadith_db.py)، فليس كل باب مفرد يُتوقَّع منه عدد > صفر.
+        final total = chapters.fold<int>(0, (sum, c) => sum + c.hadithCount);
+        expect(total, greaterThan(0), reason: book.key);
+      }
+    },
+  );
 
   test(
     'استشهادات التذكيرات الثابتة (essential_hadith_fallback) مطابقة حرفياً لمصدرها الحقيقي بالكتاب',
+    tags: ['local_assets'],
     () async {
       // hadithByBookAndNumber يفضّل قاعدة البيانات الفعلية دائماً حين تكون
       // متاحة — الـfallback حالة استثنائية فقط (كتاب غير منزَّل). هنا الكتب
