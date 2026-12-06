@@ -24,7 +24,7 @@ class GithubUpdateService {
   static const String _prefSnoozedTag = 'github_update_snoozed_tag';
   static const String _prefSnoozedAt = 'github_update_snoozed_at_ms';
 
-  static const String fallbackVersion = '1.0.5';
+  static const String fallbackVersion = '1.0.6';
 
   bool _checking = false;
   bool _dialogVisible = false;

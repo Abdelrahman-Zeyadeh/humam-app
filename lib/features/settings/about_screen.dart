@@ -110,7 +110,7 @@ class AboutScreen extends StatelessWidget {
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: const Text(
-                    'الإصدار 1.0.5 (نشر رسمي)',
+                    'الإصدار 1.0.6 (نشر رسمي)',
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w600,
@@ -221,7 +221,7 @@ class AboutScreen extends StatelessWidget {
                   onTap: () => showLicensePage(
                     context: context,
                     applicationName: 'هُمَام',
-                    applicationVersion: '1.0.5',
+                    applicationVersion: '1.0.6',
                     applicationIcon: const Padding(
                       padding: EdgeInsets.all(8.0),
                       child: Icon(
