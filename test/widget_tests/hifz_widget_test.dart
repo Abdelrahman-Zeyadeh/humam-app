@@ -18,6 +18,7 @@ import 'package:humam_app/core/data/user/user_providers.dart';
 import 'package:humam_app/core/data/user/user_repository.dart';
 import 'package:humam_app/features/hifz/hifz_screen.dart';
 import 'package:humam_app/features/hifz/hifz_review_screen.dart';
+import 'package:humam_app/features/mushaf/mushaf_font_service.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -109,12 +110,24 @@ void main() {
           userRepositoryProvider.overrideWithValue(userRepo),
           hifzPrefsProvider.overrideWithValue(HifzPrefs(userRepo)),
           quranRepositoryProvider.overrideWithValue(quranRepo),
+          pageFontFamilyProvider(1).overrideWith((ref) async => 'AmiriQuran'),
         ],
         child: const MaterialApp(
           home: HifzReviewScreen(initialPage: 1),
         ),
       ),
     );
+    await tester.pump();
+    for (var i = 0; i < 6; i++) {
+      if (find.text('تثبيت ومراجعة').evaluate().isNotEmpty &&
+          find.byType(CircularProgressIndicator).evaluate().isEmpty) {
+        break;
+      }
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
+      await tester.pump();
+    }
     await tester.pumpAndSettle();
 
     // التحقق من وجود خيارات أنماط التثبيت

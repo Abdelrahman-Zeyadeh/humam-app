@@ -20,6 +20,8 @@ import 'package:humam_app/core/data/user/user_providers.dart';
 import 'package:humam_app/core/data/user/user_repository.dart';
 import 'package:humam_app/features/hifz/hifz_center_screen.dart';
 import 'package:humam_app/features/more/more_placeholder_screen.dart';
+import 'package:humam_app/features/mushaf/font_download_service.dart';
+import 'package:humam_app/features/mushaf/mushaf_page_provider.dart';
 import 'package:humam_app/features/mushaf/widgets/mushaf_chrome_bars.dart';
 import 'package:humam_app/features/prayer/prayer_times_service.dart';
 import 'package:humam_app/features/settings/settings_screen.dart';
@@ -78,6 +80,10 @@ void main() {
         hifzPrefsProvider.overrideWithValue(HifzPrefs(userRepo)),
         locationPrefsProvider.overrideWithValue(LocationPrefs(userRepo)),
         quranRepositoryProvider.overrideWithValue(quranRepo),
+        fontDownloadedCountProvider.overrideWith((ref, edition) async => 50),
+        mushafEditionPreviewProvider.overrideWith(
+          (ref, edition) async => (fontFamily: 'AmiriQuran', text: 'بِسْمِ اللَّهِ'),
+        ),
       ],
       child: MaterialApp(home: home),
     );
@@ -146,8 +152,7 @@ void main() {
     expect(settingsButton, findsOneWidget);
 
     await tester.tap(settingsButton);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pumpAndSettle();
 
     // التحقق من الانتقال إلى شاشة الإعدادات
     expect(find.byType(SettingsScreen), findsOneWidget);
@@ -157,8 +162,7 @@ void main() {
     final backButton = find.byType(BackButton);
     expect(backButton, findsOneWidget);
     await tester.tap(backButton);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pumpAndSettle();
 
     // التحقق من العودة لشاشة المصحف
     expect(find.byType(SettingsScreen), findsNothing);

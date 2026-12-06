@@ -77,6 +77,14 @@ void main() {
         ),
       ),
     );
+    await tester.pump();
+    for (var i = 0; i < 6; i++) {
+      if (find.text('مشاركة القرآن الكريم').evaluate().isNotEmpty) break;
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
+      await tester.pump();
+    }
     await tester.pumpAndSettle();
 
     // التحقق من أزرار وأدوات شريط التحكم
@@ -108,6 +116,14 @@ void main() {
         ),
       ),
     );
+    await tester.pump();
+    for (var i = 0; i < 6; i++) {
+      if (find.text('مشاركة القرآن الكريم').evaluate().isNotEmpty) break;
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
+      await tester.pump();
+    }
     await tester.pumpAndSettle();
 
     // التحقق من وجود شريط التنقل
@@ -140,6 +156,14 @@ void main() {
         ),
       ),
     );
+    await tester.pump();
+    for (var i = 0; i < 6; i++) {
+      if (find.text('مشاركة القرآن الكريم').evaluate().isNotEmpty) break;
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
+      await tester.pump();
+    }
     await tester.pumpAndSettle();
 
     // التحقق من وجود زر المشاركة بالاسم المحدث
@@ -182,6 +206,14 @@ void main() {
         ),
       ),
     );
+    await tester.pump();
+    for (var i = 0; i < 6; i++) {
+      if (find.text('مشاركة القرآن الكريم').evaluate().isNotEmpty) break;
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
+      await tester.pump();
+    }
     await tester.pumpAndSettle();
 
     // التحقق من الترويسة الملكية
