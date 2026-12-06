@@ -24,4 +24,15 @@ jobs:
         run: flutter analyze --no-fatal-infos
 
       - name: Run tests
-        run: flutter test --exclude-tags golden,local_assets --reporter expanded
+        shell: bash
+        run: |
+          set +e
+          flutter test --exclude-tags golden,local_assets --reporter expanded > test_out.log 2>&1
+          code=$?
+          cat test_out.log
+          if [ $code -ne 0 ]; then
+            grep -E "\[[E]\]|Failing tests:|^\s+.*\.dart:" test_out.log | head -n 30 | while IFS= read -r line; do
+              echo "::error::$line"
+            done
+          fi
+          exit $code
