@@ -3,10 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/data/quran/quran_database.dart';
 import '../../core/data/quran/quran_providers.dart';
+import '../../core/text/time_format.dart';
 import '../../core/theme/app_colors.dart';
 import '../audio/audio_download_service.dart';
 import '../audio/quran_audio_controller.dart';
 import '../audio/reciters.dart';
+import '../audio/ui/detailed_audio_sheet.dart';
 import '../audio/ui/reciter_avatar.dart';
 
 import '../audio/ayah_audio_service.dart';
@@ -77,6 +79,7 @@ class QuranAudioBar extends ConsumerWidget {
             Row(
               children: [
                 _CompactIconButton(
+                  tooltip: 'إغلاق المشغل',
                   icon: Icons.close_rounded,
                   color: fg.withValues(alpha: 0.55),
                   size: 20,
@@ -130,6 +133,7 @@ class QuranAudioBar extends ConsumerWidget {
                   ),
                 ),
                 _CompactIconButton(
+                  tooltip: 'خيارات التلاوة',
                   icon: Icons.more_vert_rounded,
                   color: fg.withValues(alpha: 0.7),
                   size: 20,
@@ -214,6 +218,7 @@ class QuranAudioBar extends ConsumerWidget {
               children: [
                 // زر التكرار
                 _CompactIconButton(
+                  tooltip: audio.repeat != RepeatOption.off ? 'إلغاء التكرار' : 'تكرار التلاوة',
                   icon: audio.repeat != RepeatOption.off
                       ? Icons.repeat_one_rounded
                       : Icons.repeat_rounded,
@@ -596,6 +601,28 @@ class _MoreOptionsSheet extends ConsumerWidget {
             ),
             const SizedBox(height: 16),
             _MoreOptionRow(
+              icon: Icons.tune_rounded,
+              label: 'نطاق الآيات',
+              trailing: _SmallTextButton(
+                label: audio.fromAyah != null && audio.toAyah != null && audio.toAyah != 999
+                    ? '${audio.fromAyah} - ${audio.toAyah}'
+                    : 'كامل السورة',
+                fg: fg,
+                onTap: () async {
+                  Navigator.of(context).pop();
+                  if (surahId != null) {
+                    final quranRepo = ref.read(quranRepositoryProvider);
+                    final surah = await quranRepo.surahById(surahId);
+                    final ayahId = audio.currentAyahId ?? 1;
+                    final ayah = await quranRepo.ayahById(ayahId);
+                    if (context.mounted) {
+                      AyahAudioQuickSheet.show(context, ayah: ayah, surah: surah);
+                    }
+                  }
+                },
+              ),
+            ),
+            _MoreOptionRow(
               icon: Icons.repeat_rounded,
               label: 'التكرار',
               trailing: _SmallTextButton(
@@ -806,7 +833,12 @@ class _AudioBarLabel extends ConsumerWidget {
               borderRadius: BorderRadius.circular(6),
             ),
             child: Text(
-              ayahCount != null ? 'آية $ayahNo/$ayahCount' : 'آية $ayahNo',
+              audio.fromAyah != null &&
+                      audio.toAyah != null &&
+                      audio.toAyah != 999 &&
+                      (audio.fromAyah != 1 || audio.toAyah != ayahCount)
+                  ? 'آية $ayahNo (${toArabicDigits(audio.fromAyah!)}-${toArabicDigits(audio.toAyah!)})'
+                  : (ayahCount != null ? 'آية $ayahNo/$ayahCount' : 'آية $ayahNo'),
               style: TextStyle(
                 fontSize: 9.5,
                 fontWeight: FontWeight.w700,
@@ -827,16 +859,19 @@ class _CompactIconButton extends StatelessWidget {
     required this.icon,
     required this.color,
     required this.onPressed,
+    this.tooltip,
     this.size = 20,
   });
   final IconData icon;
   final Color color;
   final VoidCallback? onPressed;
+  final String? tooltip;
   final double size;
 
   @override
   Widget build(BuildContext context) {
     return IconButton(
+      tooltip: tooltip,
       icon: Icon(icon),
       iconSize: size,
       color: color,
@@ -874,15 +909,20 @@ class _DownloadSurahButton extends ConsumerWidget {
     final downloaded =
         sameReciter && dlState.downloadedSurahs.contains(surahId);
     final downloading =
-        sameReciter && dlState.isBulkRunning && dlState.currentSurah == surahId;
+        sameReciter && (dlState.currentSurah == surahId);
 
     if (downloading) {
-      return const Padding(
-        padding: EdgeInsets.symmetric(horizontal: 6),
+      final progress = dlState.currentSurahProgress;
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6),
         child: SizedBox(
           width: 18,
           height: 18,
-          child: CircularProgressIndicator(strokeWidth: 2),
+          child: CircularProgressIndicator(
+            value: (progress != null && progress > 0) ? progress : null,
+            strokeWidth: 2,
+            color: AppColors.tealDeep,
+          ),
         ),
       );
     }
@@ -890,15 +930,23 @@ class _DownloadSurahButton extends ConsumerWidget {
     return _CompactIconButton(
       icon: downloaded ? Icons.download_done : Icons.download_outlined,
       color: downloaded ? AppColors.tealDeep : fg.withValues(alpha: 0.7),
+      tooltip: downloaded ? 'تم تنزيل السورة' : 'تنزيل السورة للاستماع بلا إنترنت',
       onPressed: downloaded
           ? null
           : () async {
               if (!sameReciter) await controller.switchReciter(reciterId);
-              await controller.downloadSurah(surahId);
+              final success = await controller.downloadSurah(surahId);
               if (context.mounted) {
+                final errorMsg =
+                    ref.read(audioDownloadControllerProvider).errorMessage;
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('نُزِّلت السورة للاستماع بلا إنترنت'),
+                  SnackBar(
+                    content: Text(
+                      success
+                          ? 'نُزِّلت السورة للاستماع بلا إنترنت'
+                          : (errorMsg ??
+                              'تعذّر تنزيل السورة — يرجى التحقق من الاتصال بالإنترنت'),
+                    ),
                   ),
                 );
               }

@@ -9,19 +9,22 @@ import '../../azkar/azkar_full_repository.dart';
 import '../../azkar/azkar_library_category_screen.dart';
 import '../../azkar/azkar_repository.dart' show AzkarPeriod;
 import '../../azkar/azkar_screen.dart';
+import '../../prayer/manual_city_picker.dart';
 import '../../prayer/prayer_location_controller.dart';
 import '../../prayer/prayer_times_service.dart';
 import '../../qiyam/qiyam_screen.dart';
 import '../../shell/root_shell.dart';
 import '../home_style_helpers.dart';
 
-enum _DaySlot { beforeFajr, morning, midday, evening, night, unknown }
+enum _DaySlot { beforeFajr, morning, duha, midday, evening, night, unknown }
 
 _DaySlot _slotFor(List<PrayerMomentTime> dayTimes, DateTime now) {
   DateTime timeOf(PrayerMoment m) =>
       dayTimes.firstWhere((t) => t.moment == m).time;
   if (now.isBefore(timeOf(PrayerMoment.fajr))) return _DaySlot.beforeFajr;
-  if (now.isBefore(timeOf(PrayerMoment.dhuhr))) return _DaySlot.morning;
+  final duhaTime = timeOf(PrayerMoment.duha);
+  if (now.isBefore(duhaTime)) return _DaySlot.morning;
+  if (now.isBefore(timeOf(PrayerMoment.dhuhr))) return _DaySlot.duha;
   if (now.isBefore(timeOf(PrayerMoment.asr))) return _DaySlot.midday;
   if (now.isBefore(timeOf(PrayerMoment.maghrib))) return _DaySlot.evening;
   return _DaySlot.night;
@@ -117,8 +120,26 @@ class NoLocationPrayerCard extends ConsumerWidget {
                   ],
                 ),
               ),
+              const SizedBox(height: 8),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  TextButton.icon(
+                    style: TextButton.styleFrom(
+                      foregroundColor: AppColors.goldSoft,
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                    ),
+                    icon: const Icon(Icons.location_city_rounded, size: 16),
+                    label: const Text(
+                      'أو اختر مدينتك يدوياً',
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                    ),
+                    onPressed: () => showManualCityPicker(context, ref),
+                  ),
+                ],
+              ),
               if (footer != null) ...[
-                const SizedBox(height: 10),
+                const SizedBox(height: 4),
                 Divider(color: Colors.white.withValues(alpha: 0.14), height: 1),
                 const SizedBox(height: 8),
                 footer!,
@@ -186,6 +207,7 @@ class LeadingCard extends ConsumerWidget {
         period: AzkarPeriod.morning,
         icon: Icons.wb_sunny_outlined,
       ),
+      _DaySlot.duha => const _MiddayLeadingCard(),
       _DaySlot.midday => const _MiddayLeadingCard(),
       _DaySlot.evening => const _AzkarLeadingCard(
         title: 'أذكار المساء',

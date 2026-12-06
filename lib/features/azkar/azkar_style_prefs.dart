@@ -2,48 +2,30 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/data/user/user_prefs.dart' show sharedPreferencesProvider;
 
-/// أنماط عرض الأذكار المتاحة للمستخدم
-enum AzkarViewStyle {
-  /// الشكل الحديث (بطاقات تفاعلية مطابقة للتصميم المعتمد بالصورة)
-  modern('الشكل الحديث (بطاقات تفاعلية)'),
+const _kHideCompletedAzkarKey = 'azkar_hide_completed';
 
-  /// الشكل الكلاسيكي المدمج
-  classic('الشكل الكلاسيكي');
-
-  const AzkarViewStyle(this.label);
-  final String label;
-
-  static AzkarViewStyle fromString(String? key) {
-    if (key == 'classic') return AzkarViewStyle.classic;
-    return AzkarViewStyle.modern; // الافتراضي هو الحديث كما بالصورة
-  }
-}
-
-const _kAzkarViewStyleKey = 'azkar_view_style_selection';
-
-class AzkarViewStyleNotifier extends Notifier<AzkarViewStyle> {
+/// خيار إخفاء الذكر المكتمل تلقائياً من الشاشة (بطلب صاحب المشروع)
+/// افتراضياً: true (مفعّل كأساسي)
+class HideCompletedAzkarNotifier extends Notifier<bool> {
   @override
-  AzkarViewStyle build() {
+  bool build() {
     final prefs = ref.watch(sharedPreferencesProvider);
-    final saved = prefs.getString(_kAzkarViewStyleKey);
-    return AzkarViewStyle.fromString(saved);
+    // القيمة الافتراضية true (مفعّل كأساسي لراحة المستخدم)
+    return prefs.getBool(_kHideCompletedAzkarKey) ?? true;
   }
 
-  Future<void> setStyle(AzkarViewStyle style) async {
-    state = style;
+  Future<void> setHideCompleted(bool value) async {
+    state = value;
     final prefs = ref.read(sharedPreferencesProvider);
-    await prefs.setString(_kAzkarViewStyleKey, style.name);
+    await prefs.setBool(_kHideCompletedAzkarKey, value);
   }
 
   Future<void> toggle() async {
-    final next = state == AzkarViewStyle.modern
-        ? AzkarViewStyle.classic
-        : AzkarViewStyle.modern;
-    await setStyle(next);
+    await setHideCompleted(!state);
   }
 }
 
-final azkarViewStyleProvider =
-    NotifierProvider<AzkarViewStyleNotifier, AzkarViewStyle>(
-      AzkarViewStyleNotifier.new,
+final hideCompletedAzkarProvider =
+    NotifierProvider<HideCompletedAzkarNotifier, bool>(
+      HideCompletedAzkarNotifier.new,
     );

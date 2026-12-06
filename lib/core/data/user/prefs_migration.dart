@@ -30,13 +30,18 @@ Future<void> migrateSharedPreferencesToUserDb({
   }
 
   // --- آخر صفحة وسلسلة الأيام (UserPrefs) + خطة الختمة (KhatmaPrefs) ---
+  // **بند ٥-٣**: تقدّم الخطة القديمة كان يُحسَب من `last_read_page` العام
+  // (بلا عمود تقدّم خاص) — نمرّره كـ`khatmaCurrentPage` كي لا يُصفَّر تقدّم
+  // خطة قائمة إلى الصفحة ١ عند الترحيل (فقدان صامت).
+  final lastReadPage = prefs.getInt('last_read_page');
   final khatmaStartMillis = prefs.getInt('khatma_start_date_millis');
   await repo.restoreMigratedData(
-    lastPage: prefs.getInt('last_read_page'),
+    lastPage: lastReadPage,
     streakDays: prefs.getInt('reading_streak_days'),
     streakLastDay: prefs.getString('reading_streak_last_day'),
     khatmaStartDate: khatmaStartMillis == null ? null : DateTime.fromMillisecondsSinceEpoch(khatmaStartMillis),
     khatmaTargetDays: prefs.getInt('khatma_target_days'),
+    khatmaCurrentPage: lastReadPage,
   );
 
   // --- إعدادات الصوت (AudioPrefs) ---

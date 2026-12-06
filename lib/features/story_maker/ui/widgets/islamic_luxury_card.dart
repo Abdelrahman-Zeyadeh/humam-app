@@ -1,7 +1,7 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 
-/// بطاقة إسلامية ملكية فاخرة مطابقة لنمط "خلفيات فذكّر" واستوديو بطاقات هُمَام
+/// بطاقة إسلامية ملكية فاخرة مطابقة لنمط "خلفيات هُمَام" واستوديو بطاقات هُمَام
 /// بخلفيات متدرجة ملكية، وتطريز ذهبي دقيق، وزوايا زخرفية، وتيبوغرافيا عربية متناسقة
 /// بلا أي تقطيع في الحروف أو فيضان في النصوص الطويلة.
 class IslamicLuxuryCard extends StatelessWidget {
@@ -9,20 +9,20 @@ class IslamicLuxuryCard extends StatelessWidget {
     super.key,
     required this.mainText,
     this.badgeText = 'كرر تؤجر',
-    this.topTitle = 'فَذَكِّرْ',
+    this.topTitle = 'هُمَام',
     this.footerText = 'ذكّر غيرك',
     this.footerIcon = Icons.repeat_rounded,
     this.gradientColors = const [
-      Color(0xFF1A0E07),
-      Color(0xFF351D0E),
-      Color(0xFF140A04),
+      Color(0xFF0F4938),
+      Color(0xFF06281E),
+      Color(0xFF03140F),
     ],
-    this.textColor = const Color(0xFFE5C378),
+    this.textColor = const Color(0xFFFFFDF8),
     this.accentGold = const Color(0xFFD4AF37),
     this.fontSize = 24.0,
     this.width = 280,
     this.height = 490,
-    this.fontFamily = 'Cairo',
+    this.fontFamily = 'AmiriQuran',
     this.subText,
     this.customImagePath,
     this.overlayDarkness = 0.60,
@@ -67,7 +67,8 @@ class IslamicLuxuryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final hasCustomBg = customImagePath != null && File(customImagePath!).existsSync();
+    final hasCustomBg =
+        customImagePath != null && File(customImagePath!).existsSync();
     final isAmiri = fontFamily == 'AmiriQuran';
     final computedFontSize = _calculateDynamicFontSize(mainText, fontSize);
 
@@ -102,10 +103,7 @@ class IslamicLuxuryCard extends StatelessWidget {
             // صورة الخلفية المخصصة إن اختار المستخدم من جهازه
             if (hasCustomBg) ...[
               Positioned.fill(
-                child: Image.file(
-                  File(customImagePath!),
-                  fit: BoxFit.cover,
-                ),
+                child: Image.file(File(customImagePath!), fit: BoxFit.cover),
               ),
               Positioned.fill(
                 child: Container(
@@ -154,7 +152,7 @@ class IslamicLuxuryCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  // 1. الترويسة العلوية المزخرفة ("فَذَكِّرْ" أو اسم التطبيق)
+                  // 1. الترويسة العلوية المزخرفة (اسم التطبيق — "هُمَام" افتراضياً)
                   if (topTitle.isNotEmpty) ...[
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
@@ -199,7 +197,10 @@ class IslamicLuxuryCard extends StatelessWidget {
                   // 2. إطار التصنيف / البادج المستطيل المذهب ("كرر تؤجر" أو رقم الآية/السورة)
                   if (badgeText.isNotEmpty) ...[
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 3.5),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 3.5,
+                      ),
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(8),
                         border: Border.all(
@@ -244,7 +245,9 @@ class IslamicLuxuryCard extends StatelessWidget {
                                   fontFamily: fontFamily,
                                   fontSize: computedFontSize,
                                   // استخدام وزن مناسب لـ AmiriQuran (بدون synthetic bold المشوه للحركات)
-                                  fontWeight: isAmiri ? FontWeight.w600 : FontWeight.w800,
+                                  fontWeight: isAmiri
+                                      ? FontWeight.w600
+                                      : FontWeight.w800,
                                   // تباعد أسطر مريح يتنفس فيه التشكيل والرسم العثماني
                                   height: isAmiri ? 1.85 : 1.58,
                                   color: textColor,
@@ -258,14 +261,18 @@ class IslamicLuxuryCard extends StatelessWidget {
                                   ],
                                 ),
                               ),
-                              if (subText != null && subText!.trim().isNotEmpty) ...[
+                              if (subText != null &&
+                                  subText!.trim().isNotEmpty) ...[
                                 const SizedBox(height: 10),
                                 Text(
                                   subText!,
                                   textAlign: TextAlign.center,
                                   style: TextStyle(
                                     fontFamily: 'Cairo',
-                                    fontSize: (computedFontSize * 0.55).clamp(10.0, 13.0),
+                                    fontSize: (computedFontSize * 0.55).clamp(
+                                      10.0,
+                                      13.0,
+                                    ),
                                     color: accentGold.withValues(alpha: 0.90),
                                     height: 1.45,
                                   ),

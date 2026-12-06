@@ -17,7 +17,8 @@ class AdhanVoice {
   final String? rawResource;
 
   bool get isSystemDefault => id == 'system';
-  String? get notificationSoundResource => rawResource ?? (assetPath != null ? id : null);
+  String? get notificationSoundResource =>
+      rawResource ?? (assetPath != null ? id : null);
 }
 
 /// قائمة المؤذنين المعتمدة في هُمَام بأصواتهم الحقيقية والمستقلة (مدمجة محلياً 100%)
@@ -106,5 +107,8 @@ const List<AdhanVoice> kAdhanVoices = [
   ),
 ];
 
+/// معرّف غير معروف (صوت محذوف بنسخة سابقة، أو قيمة تالفة) يرجع لصوت
+/// الإشعار الافتراضي لا لأول مؤذن بالقائمة — كان الرجوع لـ`first` يشغّل
+/// أذاناً كاملاً بصوت عالٍ بدل نغمة النظام.
 AdhanVoice adhanVoiceById(String id) =>
-    kAdhanVoices.firstWhere((v) => v.id == id, orElse: () => kAdhanVoices.first);
+    kAdhanVoices.firstWhere((v) => v.id == id, orElse: () => kAdhanVoices.last);

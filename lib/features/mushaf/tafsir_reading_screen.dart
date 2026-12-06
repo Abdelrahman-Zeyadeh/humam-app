@@ -4,11 +4,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/data/quran/quran_database.dart';
 import '../../core/data/quran/quran_providers.dart';
 import '../../core/data/quran/tafsir_edition_catalog.dart';
-import '../../core/text/arabic_normalizer.dart' show stripQuranicMarksForDisplay;
+import '../../core/text/arabic_normalizer.dart'
+    show stripQuranicMarksForDisplay;
+import '../../core/theme/app_card.dart';
 import '../../core/theme/app_colors.dart';
 import 'ayah_actions_sheet.dart';
 import 'mushaf_settings.dart';
 import 'tafsir_download_service.dart';
+import 'widgets/tafsir_edition_picker_sheet.dart';
 
 /// نفس عدد صفحات المصحف الفعلي (`kMushafPageCount` بـ`mushaf_screen.dart`)
 /// — مكرَّرة محلياً هون بدل استيراد ذاك الملف (يستورد هذا الملف أصلاً
@@ -20,8 +23,10 @@ const int _kMushafPageCount = 604;
 // بالمشروع تُعرِّف نسختها الخاصة عمداً).
 final _tafsirProvider =
     FutureProvider.family<Tafsir?, ({int ayahId, String edition})>((ref, arg) {
-  return ref.watch(quranRepositoryProvider).tafsirForAyah(arg.ayahId, edition: arg.edition);
-});
+      return ref
+          .watch(quranRepositoryProvider)
+          .tafsirForAyah(arg.ayahId, edition: arg.edition);
+    });
 
 /// آيات صفحة مصحف معيّنة (١-٦٠٤، نفس ترقيم المصحف الفعلي) — مموَّه بـ
 /// `FutureProvider.family` ليُخزَّن مؤقتاً تلقائياً عبر Riverpod (تصفّح
@@ -37,7 +42,10 @@ final _surahByIdProvider = FutureProvider.family<Surah, int>((ref, id) {
 });
 
 /// سورة أول آية بصفحة معيّنة — تحديداً لعنوان الشريط العلوي.
-final _pageLeadSurahProvider = FutureProvider.family<Surah?, int>((ref, page) async {
+final _pageLeadSurahProvider = FutureProvider.family<Surah?, int>((
+  ref,
+  page,
+) async {
   final ayahs = await ref.watch(_pageAyahsProvider(page).future);
   if (ayahs.isEmpty) return null;
   return ref.watch(_surahByIdProvider(ayahs.first.surah).future);
@@ -60,12 +68,15 @@ class TafsirReadingScreen extends ConsumerStatefulWidget {
   final int? surahId;
 
   @override
-  ConsumerState<TafsirReadingScreen> createState() => _TafsirReadingScreenState();
+  ConsumerState<TafsirReadingScreen> createState() =>
+      _TafsirReadingScreenState();
 }
 
 class _TafsirReadingScreenState extends ConsumerState<TafsirReadingScreen> {
   late final int _initialPage = widget.initialPage.clamp(1, _kMushafPageCount);
-  late final PageController _pageController = PageController(initialPage: _initialPage - 1);
+  late final PageController _pageController = PageController(
+    initialPage: _initialPage - 1,
+  );
   late int _currentPage = _initialPage;
 
   @override
@@ -91,98 +102,32 @@ class _TafsirReadingScreenState extends ConsumerState<TafsirReadingScreen> {
       showModalBottomSheet(
         context: context,
         isScrollControlled: true,
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
         ),
-        builder: (ctx) => DraggableScrollableSheet(
-          initialChildSize: 0.7,
-          minChildSize: 0.4,
-          maxChildSize: 0.92,
-          expand: false,
-          builder: (ctx, scrollCtrl) => Column(
-            children: [
-              const SizedBox(height: 12),
-              Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: Colors.grey.withValues(alpha: 0.3),
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-              const SizedBox(height: 16),
-              const Text('اختر سورة', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-              const SizedBox(height: 8),
-              Expanded(
-                child: ListView.builder(
-                  controller: scrollCtrl,
-                  itemCount: surahs.length,
-                  itemBuilder: (ctx, i) {
-                    final s = surahs[i];
-                    return ListTile(
-                      leading: CircleAvatar(
-                        radius: 15,
-                        backgroundColor: themeAccent(context).withValues(alpha: 0.15),
-                        child: Text(
-                          '${s.id}',
-                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: themeAccent(context)),
-                        ),
-                      ),
-                      title: Text(s.nameAr, style: const TextStyle(fontWeight: FontWeight.bold)),
-                      subtitle: Text('${s.ayahCount} آية • ${s.revelationPlace == 'makkah' ? 'مكية' : 'مدنية'}'),
-                      onTap: () {
-                        Navigator.pop(ctx);
-                        _goToPage(s.startPage);
-                      },
-                    );
-                  },
-                ),
-              ),
-            ],
-          ),
+        builder: (ctx) => _TafsirSurahPickerSheet(
+          surahs: surahs,
+          onSelectPage: (page) => _goToPage(page),
         ),
       );
     });
   }
 
   void _showEditionPicker() {
-    final current = ref.read(readingTafsirEditionProvider);
+    TafsirEditionPickerSheet.show(context);
+  }
+
+  void _showAyahSearchSheet() {
     showModalBottomSheet(
       context: context,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-                child: Text('اختر التفسير', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-              ),
-              for (final e in kTafsirEditionCatalog.where((e) => e.category == 'tafsir'))
-                ListTile(
-                  title: Text(e.nameAr, style: const TextStyle(fontWeight: FontWeight.w600)),
-                  // تنويه مسبق لإصدار لا يغطي القرآن كاملاً (عثيمين/أضواء
-                  // البيان) — قبل الاختيار لا بعده، حتى لا يفاجأ المستخدم
-                  // بآية بلا تفسير ويظنّها عطلاً.
-                  subtitle: e.coverageNote == null
-                      ? null
-                      : Text(
-                          'تغطية جزئية للقرآن',
-                          style: TextStyle(fontSize: 11, color: AppColors.goldDeep.withValues(alpha: 0.9)),
-                        ),
-                  trailing: current == e.key
-                      ? Icon(Icons.check_circle_rounded, color: themeAccent(context))
-                      : null,
-                  onTap: () {
-                    ref.read(readingTafsirEditionProvider.notifier).set(e.key);
-                    Navigator.pop(ctx);
-                  },
-                ),
-            ],
-          ),
-        ),
+      isScrollControlled: true,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => _TafsirAyahSearchSheet(
+        onSelectPage: (page) => _goToPage(page),
       ),
     );
   }
@@ -202,17 +147,35 @@ class _TafsirReadingScreenState extends ConsumerState<TafsirReadingScreen> {
         title: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(leadSurahAsync.value?.nameAr ?? 'قراءة مع التفسير'),
+            Text(
+              leadSurahAsync.value?.nameAr ?? 'قراءة مع التفسير',
+              style: const TextStyle(
+                fontFamily: 'Amiri',
+                fontSize: 20,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
             Text(
               'صفحة $_currentPage',
-              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.normal),
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.normal,
+                color: Theme.of(
+                  context,
+                ).colorScheme.onSurface.withValues(alpha: 0.7),
+              ),
             ),
           ],
         ),
         centerTitle: true,
         actions: [
           IconButton(
-            icon: const Icon(Icons.list_alt_outlined),
+            icon: const Icon(Icons.search_rounded),
+            tooltip: 'بحث بآية أو كلمة',
+            onPressed: _showAyahSearchSheet,
+          ),
+          IconButton(
+            icon: const Icon(Icons.list_alt_rounded),
             tooltip: 'تغيير السورة',
             onPressed: _showSurahPicker,
           ),
@@ -220,33 +183,77 @@ class _TafsirReadingScreenState extends ConsumerState<TafsirReadingScreen> {
       ),
       body: Column(
         children: [
-          // شريط اختيار إصدار التفسير — صف مستقل بعرض كامل (بدل زر بشريط
-          // العنوان) لأن اسم إصدار مثل "المختصر في التفسير" يزاحم عنوان
-          // السورة وأيقونة تغييرها بمساحة AppBar الضيّقة.
-          InkWell(
-            onTap: _showEditionPicker,
-            child: Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              decoration: BoxDecoration(
-                color: (isDark ? Colors.white : Colors.black).withValues(alpha: 0.04),
-                border: Border(
-                  bottom: BorderSide(color: (isDark ? AppColors.lineDark : AppColors.line)),
-                ),
+          // شريط اختيار إصدار التفسير بنمط الكبسولة المذهبة الفاخرة
+          Container(
+            width: double.infinity,
+            margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+            decoration: BoxDecoration(
+              color: AppCard.surface(context),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: AppColors.gold.withValues(alpha: isDark ? 0.4 : 0.35),
+                width: 1.1,
               ),
-              child: Row(
-                children: [
-                  Icon(Icons.menu_book_outlined, size: 15, color: themeAccent(context)),
-                  const SizedBox(width: 6),
-                  Text('التفسير: ', style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6))),
-                  Expanded(
-                    child: Text(
-                      editionEntry.nameAr,
-                      style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold),
-                    ),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.03),
+                  blurRadius: 6,
+                  offset: const Offset(0, 2),
+                ),
+              ],
+            ),
+            child: Material(
+              color: Colors.transparent,
+              borderRadius: BorderRadius.circular(14),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(14),
+                onTap: _showEditionPicker,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
                   ),
-                  const Icon(Icons.expand_more, size: 18),
-                ],
+                  child: Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(6),
+                        decoration: BoxDecoration(
+                          color: AppColors.gold.withValues(alpha: 0.15),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: const Icon(
+                          Icons.menu_book_rounded,
+                          size: 16,
+                          color: AppColors.goldDeep,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Text(
+                        'كتاب التفسير: ',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Theme.of(
+                            context,
+                          ).colorScheme.onSurface.withValues(alpha: 0.6),
+                        ),
+                      ),
+                      Expanded(
+                        child: Text(
+                          editionEntry.nameAr,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                      const Icon(
+                        Icons.keyboard_arrow_down_rounded,
+                        size: 20,
+                        color: AppColors.goldDeep,
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
           ),
@@ -254,7 +261,9 @@ class _TafsirReadingScreenState extends ConsumerState<TafsirReadingScreen> {
             _DownloadBanner(edition: editionEntry),
           if (status == TafsirEditionDownloadStatus.downloading)
             LinearProgressIndicator(
-              value: downloadState.downloadProgress > 0 ? downloadState.downloadProgress : null,
+              value: downloadState.downloadProgress > 0
+                  ? downloadState.downloadProgress
+                  : null,
             ),
           Expanded(
             child: PageView.builder(
@@ -270,7 +279,8 @@ class _TafsirReadingScreenState extends ConsumerState<TafsirReadingScreen> {
                 return _TafsirPageView(
                   page: page,
                   editionKey: editionKey,
-                  isEditionReady: status == TafsirEditionDownloadStatus.downloaded,
+                  isEditionReady:
+                      status == TafsirEditionDownloadStatus.downloaded,
                   fontSize: fontSize,
                   isDark: isDark,
                 );
@@ -306,8 +316,12 @@ class _TafsirPageView extends ConsumerWidget {
     final ayahsAsync = ref.watch(_pageAyahsProvider(page));
 
     return ayahsAsync.when(
-      loading: () => const Center(child: CircularProgressIndicator()),
-      error: (_, __) => const Center(child: Text('تعذّر تحميل آيات هذه الصفحة')),
+      loading: () => const LoadingState(label: 'جارٍ تحميل آيات الصفحة…'),
+      error: (_, __) => ErrorState(
+        title: 'تعذّر تحميل آيات هذه الصفحة',
+        subtitle: 'تأكد من توفر بيانات المصحف ثم أعد المحاولة.',
+        onRetry: () => ref.invalidate(_pageAyahsProvider(page)),
+      ),
       data: (ayahs) {
         if (ayahs.isEmpty) return const SizedBox.shrink();
         return ListView.builder(
@@ -353,9 +367,7 @@ class _SurahHeaderFor extends ConsumerWidget {
   }
 }
 
-/// رأس السورة — لافتة الاسم/معلوماتها، والبسملة إن كانت السورة تُستهَل
-/// بها (`bismillahPre == 1`؛ يستثني الفاتحة حيث البسملة نفسها الآية
-/// الأولى، والتوبة بلا بسملة إطلاقاً — القيمة جاهزة بقاعدة البيانات).
+/// رأس السورة — لافتة الاسم/معلوماتها بنمط القوس الأندلسي الملكي
 class _SurahHeader extends StatelessWidget {
   const _SurahHeader({required this.surah});
   final Surah surah;
@@ -364,23 +376,42 @@ class _SurahHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final onSurface = Theme.of(context).colorScheme.onSurface;
     final accent = themeAccent(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: 18),
+      padding: const EdgeInsets.only(bottom: 20),
       child: Column(
         children: [
           Container(
             width: double.infinity,
-            padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
+            padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 16),
             decoration: BoxDecoration(
-              color: accent.withValues(alpha: 0.08),
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: accent.withValues(alpha: 0.25)),
+              gradient: LinearGradient(
+                begin: AlignmentDirectional.topStart,
+                end: AlignmentDirectional.bottomEnd,
+                colors: [
+                  accent.withValues(alpha: isDark ? 0.2 : 0.09),
+                  AppColors.gold.withValues(alpha: isDark ? 0.12 : 0.05),
+                ],
+              ),
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(
+                color: AppColors.gold.withValues(alpha: isDark ? 0.45 : 0.4),
+                width: 1.2,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.04),
+                  blurRadius: 8,
+                  offset: const Offset(0, 2),
+                ),
+              ],
             ),
             child: Column(
               children: [
                 Text(
-                  surah.nameAr,
+                  'سُورَةُ ${surah.nameAr}',
+                  textAlign: TextAlign.center,
                   style: TextStyle(
                     fontFamily: 'AmiriQuran',
                     fontSize: 24,
@@ -388,20 +419,39 @@ class _SurahHeader extends StatelessWidget {
                     color: onSurface,
                   ),
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  '${surah.revelationPlace == 'makkah' ? 'مكية' : 'مدنية'} • ${surah.ayahCount} آية',
-                  style: TextStyle(fontSize: 11.5, color: onSurface.withValues(alpha: 0.6)),
+                const SizedBox(height: 6),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 3.5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.gold.withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Text(
+                    '${surah.revelationPlace == 'makkah' ? 'مكية' : 'مدنية'} · ${surah.ayahCount} آية',
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.goldDeep,
+                    ),
+                  ),
                 ),
               ],
             ),
           ),
           if (surah.bismillahPre == 1) ...[
-            const SizedBox(height: 16),
+            const SizedBox(height: 18),
             Text(
               'بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ',
               textAlign: TextAlign.center,
-              style: TextStyle(fontFamily: 'AmiriQuran', fontSize: 22, color: onSurface),
+              style: TextStyle(
+                fontFamily: 'AmiriQuran',
+                fontSize: 22,
+                height: 1.8,
+                color: onSurface,
+              ),
             ),
           ],
         ],
@@ -410,8 +460,7 @@ class _SurahHeader extends StatelessWidget {
   }
 }
 
-/// بطاقة آية واحدة + تفسيرها مباشرة تحتها — عنصر القائمة المتكرّر الأساسي
-/// لهذه الشاشة.
+/// بطاقة آية واحدة + تفسيرها بنمط لوح المصحف المفسر الملكي (Royal Illumination Card)
 class _AyahTafsirTile extends ConsumerWidget {
   const _AyahTafsirTile({
     required this.ayah,
@@ -432,81 +481,384 @@ class _AyahTafsirTile extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final onSurface = Theme.of(context).colorScheme.onSurface;
-    final accent = themeAccent(context);
-    final tafsirAsync =
-        isEditionReady ? ref.watch(_tafsirProvider((ayahId: ayah.id, edition: editionKey))) : null;
+    final tafsirAsync = isEditionReady
+        ? ref.watch(_tafsirProvider((ayahId: ayah.id, edition: editionKey)))
+        : null;
 
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 14),
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: (isDark ? Colors.white : Colors.black).withValues(alpha: 0.03),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: (isDark ? AppColors.lineDark : AppColors.line).withValues(alpha: 0.6)),
+    return Container(
+      margin: const EdgeInsets.only(bottom: 14),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF16202E) : AppColors.paper,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: AppColors.gold.withValues(alpha: isDark ? 0.35 : 0.3),
+          width: 1.1,
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            CircleAvatar(
-              radius: 13,
-              backgroundColor: accent.withValues(alpha: 0.15),
-              child: Text(
-                '${ayah.ayah}',
-                style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: accent),
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              stripQuranicMarksForDisplay(ayah.textUthmani),
-              textAlign: TextAlign.center,
-              textDirection: TextDirection.rtl,
-              style: TextStyle(fontFamily: 'AmiriQuran', fontSize: 21, height: 1.9, color: onSurface),
-            ),
-            const SizedBox(height: 12),
-            Divider(height: 1, color: (isDark ? Colors.white : Colors.black).withValues(alpha: 0.08)),
-            const SizedBox(height: 10),
-            if (tafsirAsync == null)
-              Text(
-                'التفسير غير منزَّل بعد — نزّله من زر اسم التفسير أعلى الشاشة',
-                style: TextStyle(fontSize: 11.5, color: onSurface.withValues(alpha: 0.55)),
-              )
-            else
-              tafsirAsync.when(
-                loading: () => const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 8),
-                  child: SizedBox(
-                    height: 18,
-                    width: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: isDark ? 0.22 : 0.04),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(18),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(18),
+          child: Padding(
+            padding: const EdgeInsets.all(15),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // خرطوشة رقم الآية المذهبة
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 3.5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.gold.withValues(
+                          alpha: isDark ? 0.2 : 0.14,
+                        ),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: AppColors.gold.withValues(alpha: 0.4),
+                          width: 1.0,
+                        ),
+                      ),
+                      child: Text(
+                        'الآية ${ayah.ayah}',
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.goldDeep,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  stripQuranicMarksForDisplay(ayah.textUthmani),
+                  textAlign: TextAlign.center,
+                  textDirection: TextDirection.rtl,
+                  style: TextStyle(
+                    fontFamily: 'AmiriQuran',
+                    fontSize: 21,
+                    height: 1.95,
+                    color: onSurface,
                   ),
                 ),
-                error: (_, __) => Text(
-                  'تعذّر تحميل التفسير',
-                  style: TextStyle(fontSize: 12, color: onSurface.withValues(alpha: 0.5)),
+                const SizedBox(height: 14),
+                // فاصل تراثي بأيقونة كتاب مفتوح
+                Row(
+                  children: [
+                    Expanded(
+                      child: Divider(
+                        height: 1,
+                        color: AppColors.gold.withValues(alpha: 0.25),
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      child: Icon(
+                        Icons.auto_stories_outlined,
+                        size: 15,
+                        color: AppColors.gold.withValues(alpha: 0.7),
+                      ),
+                    ),
+                    Expanded(
+                      child: Divider(
+                        height: 1,
+                        color: AppColors.gold.withValues(alpha: 0.25),
+                      ),
+                    ),
+                  ],
                 ),
-                data: (tafsir) {
-                  final text = tafsir?.content.trim() ?? '';
-                  if (text.isEmpty) {
-                    return Text(
-                      'لا يوجد تفسير لهذه الآية بهذا الإصدار',
-                      style: TextStyle(fontSize: 12, color: onSurface.withValues(alpha: 0.5)),
-                    );
-                  }
-                  return Text(
-                    text,
-                    textDirection: TextDirection.rtl,
+                const SizedBox(height: 12),
+                if (tafsirAsync == null)
+                  Text(
+                    'التفسير غير منزَّل بعد — نزّله من زر اسم التفسير أعلى الشاشة',
+                    textAlign: TextAlign.center,
                     style: TextStyle(
-                      fontFamily: 'Cairo',
-                      fontSize: fontSize,
-                      height: 1.7,
-                      color: onSurface.withValues(alpha: 0.85),
+                      fontSize: 12,
+                      color: onSurface.withValues(alpha: 0.55),
+                    ),
+                  )
+                else
+                  tafsirAsync.when(
+                    loading: () => const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 8),
+                      child: Center(
+                        child: SizedBox(
+                          height: 18,
+                          width: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                      ),
+                    ),
+                    error: (_, __) => Text(
+                      'تعذّر تحميل التفسير',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: onSurface.withValues(alpha: 0.5),
+                      ),
+                    ),
+                    data: (tafsir) {
+                      final text = tafsir?.content.trim() ?? '';
+                      if (text.isEmpty) {
+                        return Text(
+                          'لا يوجد تفسير لهذه الآية بهذا الإصدار',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: onSurface.withValues(alpha: 0.5),
+                          ),
+                        );
+                      }
+                      return Text(
+                        text,
+                        textDirection: TextDirection.rtl,
+                        style: TextStyle(
+                          fontFamily: 'Cairo',
+                          fontSize: fontSize,
+                          height: 1.75,
+                          color: onSurface.withValues(alpha: 0.88),
+                        ),
+                      );
+                    },
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// ورقة منتقي السور الموحدة الفاخرة للقفز السريع بالسورة
+class _TafsirSurahPickerSheet extends StatefulWidget {
+  const _TafsirSurahPickerSheet({
+    required this.surahs,
+    required this.onSelectPage,
+  });
+
+  final List<Surah> surahs;
+  final ValueChanged<int> onSelectPage;
+
+  @override
+  State<_TafsirSurahPickerSheet> createState() =>
+      _TafsirSurahPickerSheetState();
+}
+
+class _TafsirSurahPickerSheetState extends State<_TafsirSurahPickerSheet> {
+  String _query = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final onSurface = Theme.of(context).colorScheme.onSurface;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final filtered = _query.isEmpty
+        ? widget.surahs
+        : widget.surahs
+              .where(
+                (s) =>
+                    s.nameAr.contains(_query) || s.nameArPlain.contains(_query),
+              )
+              .toList();
+
+    return SafeArea(
+      child: FractionallySizedBox(
+        heightFactor: 0.85,
+        child: Column(
+          children: [
+            const SizedBox(height: 12),
+            Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: AppColors.line,
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+            const SizedBox(height: 14),
+            Text(
+              'فهرس سور القرآن الكريم',
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+                color: onSurface,
+              ),
+            ),
+            const SizedBox(height: 12),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: TextField(
+                textAlign: TextAlign.right,
+                decoration: InputDecoration(
+                  hintText: 'ابحث باسم السورة...',
+                  hintStyle: TextStyle(
+                    fontSize: 13,
+                    color: onSurface.withValues(alpha: 0.45),
+                  ),
+                  prefixIcon: const Icon(
+                    Icons.search,
+                    size: 20,
+                    color: AppColors.goldDeep,
+                  ),
+                  suffixIcon: _query.isNotEmpty
+                      ? IconButton(
+                          tooltip: 'مسح البحث',
+                          icon: const Icon(Icons.close_rounded, size: 18),
+                          onPressed: () => setState(() => _query = ''),
+                        )
+                      : null,
+                  filled: true,
+                  fillColor: isDark ? const Color(0xFF16202E) : Colors.white,
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 12,
+                  ),
+                  isDense: true,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide.none,
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide(
+                      color: AppColors.gold.withValues(
+                        alpha: isDark ? 0.25 : 0.2,
+                      ),
+                    ),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: const BorderSide(
+                      color: AppColors.gold,
+                      width: 1.2,
+                    ),
+                  ),
+                ),
+                onChanged: (v) => setState(() => _query = v.trim()),
+              ),
+            ),
+            const SizedBox(height: 10),
+            Expanded(
+              child: ListView.builder(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 4,
+                ),
+                itemCount: filtered.length,
+                itemBuilder: (ctx, i) {
+                  final s = filtered[i];
+                  return Container(
+                    margin: const EdgeInsets.only(bottom: 7),
+                    decoration: BoxDecoration(
+                      color: isDark ? const Color(0xFF16202E) : Colors.white,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: (isDark ? AppColors.lineDark : AppColors.line)
+                            .withValues(alpha: 0.7),
+                      ),
+                    ),
+                    child: Material(
+                      color: Colors.transparent,
+                      borderRadius: BorderRadius.circular(14),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(14),
+                        onTap: () {
+                          Navigator.pop(ctx);
+                          widget.onSelectPage(s.startPage);
+                        },
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 10,
+                          ),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 34,
+                                height: 34,
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                  color: AppColors.gold.withValues(alpha: 0.14),
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(
+                                    color: AppColors.gold.withValues(
+                                      alpha: 0.35,
+                                    ),
+                                  ),
+                                ),
+                                child: Text(
+                                  '${s.id}',
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w800,
+                                    color: AppColors.goldDeep,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      s.nameAr,
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w800,
+                                        fontSize: 14,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      '${s.ayahCount} آية · ${s.revelationPlace == 'makkah' ? 'مكية' : 'مدنية'}',
+                                      style: TextStyle(
+                                        fontSize: 11.5,
+                                        color: onSurface.withValues(
+                                          alpha: 0.55,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 3,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: onSurface.withValues(alpha: 0.05),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Text(
+                                  'ص ${s.startPage}',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: onSurface.withValues(alpha: 0.7),
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
                     ),
                   );
                 },
               ),
+            ),
           ],
         ),
       ),
@@ -514,8 +866,7 @@ class _AyahTafsirTile extends ConsumerWidget {
   }
 }
 
-/// بانر تنزيل التفسير المختار حين لا يكون منزَّلاً بعد — واحد أعلى الشاشة
-/// (لا زر منفصل بكل آية) لتجنّب تكراره عشرات المرات بصفحة مزدحمة.
+/// بانر تنزيل التفسير المختار حين لا يكون منزَّلاً بعد
 class _DownloadBanner extends ConsumerWidget {
   const _DownloadBanner({required this.edition});
   final TafsirEditionCatalogEntry edition;
@@ -529,7 +880,11 @@ class _DownloadBanner extends ConsumerWidget {
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       child: Row(
         children: [
-          const Icon(Icons.download_for_offline_outlined, size: 18, color: AppColors.goldDeep),
+          const Icon(
+            Icons.download_for_offline_outlined,
+            size: 18,
+            color: AppColors.goldDeep,
+          ),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
@@ -538,10 +893,148 @@ class _DownloadBanner extends ConsumerWidget {
             ),
           ),
           TextButton(
-            onPressed: () => ref.read(tafsirDownloadControllerProvider.notifier).downloadEdition(edition.key),
+            onPressed: () => ref
+                .read(tafsirDownloadControllerProvider.notifier)
+                .downloadEdition(edition.key),
             child: const Text('تنزيل'),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// نافذة البحث بكلمة أو رقم آية للقفز السريع داخل "القراءة مع التفسير".
+class _TafsirAyahSearchSheet extends ConsumerStatefulWidget {
+  const _TafsirAyahSearchSheet({required this.onSelectPage});
+  final ValueChanged<int> onSelectPage;
+
+  @override
+  ConsumerState<_TafsirAyahSearchSheet> createState() =>
+      _TafsirAyahSearchSheetState();
+}
+
+class _TafsirAyahSearchSheetState
+    extends ConsumerState<_TafsirAyahSearchSheet> {
+  final _ctrl = TextEditingController();
+  List<dynamic> _results = const [];
+  bool _loading = false;
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _run(String q) async {
+    final trimmed = q.trim();
+    if (trimmed.length < 2) {
+      setState(() => _results = const []);
+      return;
+    }
+    setState(() => _loading = true);
+    final hits = await ref.read(quranRepositoryProvider).search(trimmed, limit: 25);
+    if (!mounted) return;
+    setState(() {
+      _results = hits;
+      _loading = false;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final onSurface = Theme.of(context).colorScheme.onSurface;
+    return SafeArea(
+      child: FractionallySizedBox(
+        heightFactor: 0.72,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+          child: Column(
+            children: [
+              Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: onSurface.withValues(alpha: 0.2),
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _ctrl,
+                autofocus: true,
+                textDirection: TextDirection.rtl,
+                decoration: InputDecoration(
+                  hintText: 'ابحث بكلمة من الآية أو جزء منها…',
+                  prefixIcon: const Icon(Icons.search_rounded),
+                  filled: true,
+                  fillColor: AppCard.surface(context),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide(color: AppCard.border(context)),
+                  ),
+                ),
+                onChanged: _run,
+              ),
+              const SizedBox(height: 10),
+              Expanded(
+                child: _loading
+                    ? const Center(child: CircularProgressIndicator())
+                    : _results.isEmpty
+                    ? Center(
+                        child: Text(
+                          _ctrl.text.trim().length < 2
+                              ? 'اكتب كلمتين أو جزءاً من آية للانتقال لتفسيرها'
+                              : 'لا توجد آيات مطابقة',
+                          style: TextStyle(
+                            color: onSurface.withValues(alpha: 0.55),
+                          ),
+                        ),
+                      )
+                    : ListView.separated(
+                        itemCount: _results.length,
+                        separatorBuilder: (_, __) => const SizedBox(height: 8),
+                        itemBuilder: (ctx, i) {
+                          final r = _results[i];
+                          return AppCard(
+                            padding: const EdgeInsets.all(12),
+                            onTap: () {
+                              Navigator.pop(ctx);
+                              widget.onSelectPage(r.ayah.page);
+                            },
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Text(
+                                  stripQuranicMarksForDisplay(r.ayah.textUthmani),
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  textDirection: TextDirection.rtl,
+                                  style: const TextStyle(
+                                    fontFamily: 'AmiriQuran',
+                                    fontSize: 16.5,
+                                    height: 1.7,
+                                  ),
+                                ),
+                                const SizedBox(height: 6),
+                                Text(
+                                  '${r.surahNameAr} · آية ${r.ayah.ayah} · صفحة ${r.ayah.page}',
+                                  style: TextStyle(
+                                    fontFamily: 'Amiri',
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.goldDeep,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        },
+                      ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

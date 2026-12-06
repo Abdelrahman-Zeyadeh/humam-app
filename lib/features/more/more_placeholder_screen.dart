@@ -1,41 +1,40 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
-import '../../core/data/user/hifz_prefs.dart';
+import '../../core/data/user/search_history_prefs.dart';
 import '../../core/data/user/tool_usage_prefs.dart';
 import '../../core/data/user/user_prefs.dart';
+import '../../core/navigation/bottom_dock_padding_provider.dart';
 import '../../core/text/arabic_normalizer.dart';
 import '../../core/theme/app_card.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/soft_ui.dart';
+import '../../core/widgets/search_history_chips.dart';
 import '../azkar/tasbih_screen.dart';
 import '../fasting/ui/fasting_assistant_screen.dart';
 import '../groups/ui/groups_hub_screen.dart';
+import '../hadith/daily_hadith_screen.dart';
 import '../hadith/hadith_books_screen.dart';
-import '../hifz/hifz_mushaf_screen.dart';
-import '../hifz/hifz_screen.dart';
+import '../hifz/hifz_center_screen.dart';
 import '../hifz/mutashabihat_screen.dart';
-import '../hijri/hijri_calendar_screen.dart';
-import '../home/weekly_report_screen.dart';
 import '../khatma/khatma_screen.dart';
-import '../mushaf/bookmarks_screen.dart';
-import '../mushaf/notes_screen.dart';
 import '../names_of_allah/names_of_allah_screen.dart';
 import '../prayer/qibla_screen.dart';
-import '../duroos/duroos_screen.dart';
 import '../profile/achievements_screen.dart';
 import '../profile/profile_stats_screen.dart';
 import '../qiyam/qiyam_screen.dart';
 import '../radio/quran_radio_screen.dart';
+import '../duroos/duroos_screen.dart';
 import '../tajweed/ui/tajweed_screen.dart';
-import 'reminders_screen.dart';
-import '../notifications/notifications_screen.dart';
 import '../onboarding/onboarding_target_keys.dart';
-import '../settings/permissions_guide_screen.dart';
 import '../settings/settings_screen.dart';
 import '../story_maker/ui/ayah_story_maker_screen.dart';
+import '../audio/audio_downloads_screen.dart';
 import '../hadith_verification/ui/hadith_verification_screen.dart';
-import '../wallpapers/wallpapers_screen.dart';
+import '../habits/custom_habits_screen.dart';
+import 'reminders_screen.dart';
 
 /// أداة داخل مركز الأدوات
 class _ToolItem {
@@ -69,12 +68,14 @@ class _ToolItem {
 class _CategoryDef {
   const _CategoryDef({
     required this.title,
+    required this.emoji,
     required this.icon,
     required this.color,
     required this.darkColor,
   });
 
   final String title;
+  final String emoji;
   final IconData icon;
   final Color color;
   final Color darkColor;
@@ -95,31 +96,52 @@ Color _toolShade(Color base, int index, int count) {
 const List<_CategoryDef> _kToolCategories = [
   _CategoryDef(
     title: 'القرآن والتعليم',
+    emoji: '📖',
     icon: Icons.menu_book_outlined,
-    color: Color(0xFF2E7D32),
-    darkColor: Color(0xFF81C784),
+    color: Color(0xFF1B6E53),
+    darkColor: Color(0xFF64B5A5),
   ),
   _CategoryDef(
-    title: 'الحديث الشريف',
+    title: 'الحديث والتراث الإسلامي',
+    emoji: '📜',
     icon: Icons.verified_outlined,
-    color: Color(0xFF1E88E5),
-    darkColor: Color(0xFF64B5F6),
-  ),
-  _CategoryDef(
-    title: 'العبادة والشعائر',
-    icon: Icons.nights_stay_outlined,
-    color: Color(0xFF9E7A3E),
+    color: Color(0xFF7A5E2E),
     darkColor: Color(0xFFD4AF67),
   ),
   _CategoryDef(
+    title: 'العبادة والشعائر',
+    emoji: '🕌',
+    icon: Icons.nights_stay_outlined,
+    color: Color(0xFFC5A059),
+    darkColor: Color(0xFFE0C89F),
+  ),
+  _CategoryDef(
+    title: 'الصوتيات والتلاوات',
+    emoji: '🎧',
+    icon: Icons.headphones_outlined,
+    color: Color(0xFF135B4C),
+    darkColor: Color(0xFF4DB6AC),
+  ),
+  _CategoryDef(
     title: 'المجتمع والمتابعة',
-    icon: Icons.emoji_events_outlined,
-    color: Color(0xFF3F8275),
-    darkColor: Color(0xFF64B5A5),
+    emoji: '🤝',
+    icon: Icons.people_alt_outlined,
+    color: Color(0xFF265077),
+    darkColor: Color(0xFF64A0C8),
   ),
 ];
 
-/// شاشة أدواتي — تصميم القوائم المبوّبة النظيفة مع شريط البحث والأكثر استخداماً والملف الشخصي
+enum _QuickStripMode {
+  auto('تلقائي (صف واحد)'),
+  favorites('المفضلة فقط'),
+  recent('المستخدمة مؤخراً فقط'),
+  hidden('إخفاء الشريط السريع');
+
+  const _QuickStripMode(this.label);
+  final String label;
+}
+
+/// شاشة أدواتي — تصميم القوائم المبوّبة النظيفة مع شريط البحث والوصول السريع الاختياري
 class MorePlaceholderScreen extends ConsumerStatefulWidget {
   const MorePlaceholderScreen({super.key});
 
@@ -129,11 +151,36 @@ class MorePlaceholderScreen extends ConsumerStatefulWidget {
 }
 
 class _MorePlaceholderScreenState extends ConsumerState<MorePlaceholderScreen> {
+  static const _quickStripPrefKey = 'more_quick_strip_mode';
+
   final TextEditingController _searchCtrl = TextEditingController();
   String _searchQuery = '';
+  _QuickStripMode _quickStripMode = _QuickStripMode.auto;
 
   late Set<String> _openCategories;
   bool _openCategoriesInitialized = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadQuickStripMode();
+  }
+
+  Future<void> _loadQuickStripMode() async {
+    final prefs = await SharedPreferences.getInstance();
+    final saved = prefs.getString(_quickStripPrefKey);
+    if (!mounted || saved == null) return;
+    final match = _QuickStripMode.values.where((m) => m.name == saved);
+    if (match.isNotEmpty) {
+      setState(() => _quickStripMode = match.first);
+    }
+  }
+
+  Future<void> _setQuickStripMode(_QuickStripMode mode) async {
+    setState(() => _quickStripMode = mode);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_quickStripPrefKey, mode.name);
+  }
 
   void _initOpenCategoriesIfNeeded() {
     if (_openCategoriesInitialized) return;
@@ -157,6 +204,13 @@ class _MorePlaceholderScreenState extends ConsumerState<MorePlaceholderScreen> {
 
   /// يسجّل ضغطة الاستخدام ويحفظ الأداة في المستخدمة مؤخراً
   void _handleToolTap(BuildContext context, WidgetRef ref, _ToolItem tool) {
+    // فتح نتيجة بحث = تنفيذ البحث فعلاً — نحفظه بالسجل المشترك.
+    final query = _searchQuery.trim();
+    if (query.isNotEmpty) {
+      ref
+          .read(searchHistoryProvider(SearchScope.tools).notifier)
+          .addQuery(query);
+    }
     ref.read(recentlyUsedToolsProvider.notifier).recordUse(tool.id);
     tool.onTap(context, ref);
     ref.read(toolUsagePrefsProvider).recordTap(tool.id).then((_) {
@@ -166,39 +220,50 @@ class _MorePlaceholderScreenState extends ConsumerState<MorePlaceholderScreen> {
     });
   }
 
+  /// تنفيذ البحث من زر «بحث» بلوحة المفاتيح — يسجّل الاستعلام مرة واحدة.
+  void _submitToolSearch() {
+    final query = _searchQuery.trim();
+    if (query.isEmpty) return;
+    ref.read(searchHistoryProvider(SearchScope.tools).notifier).addQuery(query);
+  }
+
+  /// اختيار استعلام من سجل البحث — يعبّئ الحقل ويعرض نتائجه.
+  void _applyToolSearch(String query) {
+    _searchCtrl.text = query;
+    _searchCtrl.selection = TextSelection.collapsed(offset: query.length);
+    setState(() => _searchQuery = query);
+  }
+
   List<_ToolItem> _getAllTools() => [
     // 1. القرآن والتعليم
     _ToolItem(
       id: 'khatma',
       title: 'خطة الختمة',
       nameEn: 'Khatma Plan',
-      keywords: const ['ختمة', 'مصحف', 'تلاوة', 'قراءة', 'أجزاء', 'khatma', 'quran'],
+      keywords: const [
+        'ختمة',
+        'مصحف',
+        'تلاوة',
+        'قراءة',
+        'أجزاء',
+        'khatma',
+        'quran',
+      ],
       icon: Icons.menu_book_rounded, // مصحف مفتوح معبّر للختمة
       category: 'القرآن والتعليم',
-      color: _toolShade(_kToolCategories[0].color, 0, 10),
-      featured: true,
+      color: _toolShade(_kToolCategories[0].color, 0, 5),
       onTap: (ctx, _) => Navigator.of(
         ctx,
       ).push(MaterialPageRoute(builder: (_) => const KhatmaScreen())),
     ),
     _ToolItem(
-      id: 'hifz',
-      title: 'خطة الحفظ والجدول',
-      nameEn: 'Hifz Plan & Schedule',
-      keywords: const ['حفظ', 'جدول', 'تسميع', 'سورة', 'آيات', 'hifz'],
-      icon: Icons.calendar_month_rounded, // جدول وتقويم الحفظ المعبّر
-      category: 'القرآن والتعليم',
-      color: _toolShade(_kToolCategories[0].color, 1, 10),
-      featured: true,
-      onTap: (ctx, _) => Navigator.of(
-        ctx,
-      ).push(MaterialPageRoute(builder: (_) => const HifzScreen())),
-    ),
-    _ToolItem(
       id: 'hifz_center',
-      title: 'مركز الحفظ والمراجعة الذكي',
-      nameEn: 'Hifz & Review Hub',
+      title: 'الحفظ والمراجعة',
+      nameEn: 'Hifz Hub & Plans',
       keywords: const [
+        'حفظ',
+        'جدول',
+        'تسميع',
         'مراجعة',
         'تثبيت',
         'اختبار',
@@ -206,115 +271,151 @@ class _MorePlaceholderScreenState extends ConsumerState<MorePlaceholderScreen> {
         'خريطة',
         'إتقان',
         'كلمات ناقصة',
-        'تسميع',
-        'حفظ',
-        'review',
         'hifz',
+        'review',
         'quiz',
-        'heatmap',
       ],
       icon: Icons.fact_check_rounded,
       category: 'القرآن والتعليم',
-      color: _toolShade(_kToolCategories[0].color, 2, 8),
+      color: _toolShade(_kToolCategories[0].color, 1, 5),
       featured: true,
-      onTap: (ctx, ref) {
-        final plans = ref.read(hifzPrefsProvider).plans;
-        Navigator.of(ctx).push(
-          MaterialPageRoute(
-            builder: (_) => HifzMushafScreen(
-              planId: plans.isNotEmpty ? plans.first.id : null,
-            ),
-          ),
-        );
-      },
+      onTap: (ctx, _) => Navigator.of(
+        ctx,
+      ).push(MaterialPageRoute(builder: (_) => const HifzCenterScreen())),
     ),
     _ToolItem(
       id: 'mutashabihat',
       title: 'متشابهات القرآن الكريم',
       nameEn: 'Quran Mutashabihat',
-      keywords: const ['متشابهات', 'تشابه', 'آيات', 'مصحف', 'حفظ', 'mutashabihat'],
+      keywords: const [
+        'متشابهات',
+        'تشابه',
+        'آيات',
+        'مصحف',
+        'حفظ',
+        'mutashabihat',
+      ],
       icon: Icons.compare_arrows_rounded,
       category: 'القرآن والتعليم',
-      color: _toolShade(_kToolCategories[0].color, 5, 10),
+      color: _toolShade(_kToolCategories[0].color, 2, 5),
       onTap: (ctx, _) => Navigator.of(
         ctx,
       ).push(MaterialPageRoute(builder: (_) => const MutashabihatScreen())),
     ),
     _ToolItem(
       id: 'tajweed',
-      title: 'أحكام التجويد والضبط',
-      nameEn: 'Tajweed Rules',
-      keywords: const ['تجويد', 'أحكام', 'ترتيل', 'مخارج', 'صفات', 'tajweed'],
-      icon: Icons.menu_book_outlined,
+      title: 'أحكام ودليل التجويد',
+      nameEn: 'Tajweed Rules & Reader',
+      keywords: const [
+        'تجويد',
+        'تلوين',
+        'أحكام',
+        'ترتيل',
+        'مخارج',
+        'صفات',
+        'غنة',
+        'مدود',
+        'قلقلة',
+        'شرح التجويد',
+        'tajweed',
+        'reader',
+      ],
+      icon: Icons.auto_stories_rounded,
       category: 'القرآن والتعليم',
-      color: _toolShade(_kToolCategories[0].color, 6, 10),
+      color: _toolShade(_kToolCategories[0].color, 3, 5),
+      featured: true,
       onTap: (ctx, _) => Navigator.of(
         ctx,
       ).push(MaterialPageRoute(builder: (_) => const TajweedScreen())),
     ),
     _ToolItem(
-      id: 'bookmarks',
-      title: 'العلامات المرجعية',
-      nameEn: 'Bookmarks',
-      keywords: const ['علامات', 'فواصل', 'حفظ الصفحة', 'مرجع', 'bookmarks'],
-      icon: Icons.bookmark_outline,
-      category: 'القرآن والتعليم',
-      color: _toolShade(_kToolCategories[0].color, 7, 10),
-      onTap: (ctx, _) => Navigator.of(
-        ctx,
-      ).push(MaterialPageRoute(builder: (_) => const BookmarksScreen())),
-    ),
-    _ToolItem(
-      id: 'notes',
-      title: 'ملاحظاتي',
-      nameEn: 'Quran Notes',
-      keywords: const ['ملاحظات', 'تدبر', 'خواطر', 'فوائد', 'تعليق', 'notes'],
-      icon: Icons.edit_note_rounded,
-      category: 'القرآن والتعليم',
-      color: _toolShade(_kToolCategories[0].color, 8, 10),
-      onTap: (ctx, _) => Navigator.of(
-        ctx,
-      ).push(MaterialPageRoute(builder: (_) => const NotesScreen())),
-    ),
-    _ToolItem(
       id: 'story_maker',
-      title: 'صانع بطاقات الآيات والستوري',
+      title: 'بطاقات الآيات والستوري',
       nameEn: 'Ayah Story Maker',
-      keywords: const ['ستوري', 'بطاقات', 'تصميم', 'مشاركة', 'آية', 'story', 'maker'],
+      keywords: const [
+        'ستوري',
+        'بطاقات',
+        'تصميم',
+        'مشاركة',
+        'آية',
+        'story',
+        'maker',
+      ],
       icon: Icons.photo_size_select_actual_outlined,
       category: 'القرآن والتعليم',
-      color: _toolShade(_kToolCategories[0].color, 9, 10),
-      featured: true,
+      color: _toolShade(_kToolCategories[0].color, 4, 5),
       onTap: (ctx, _) => Navigator.of(
         ctx,
       ).push(MaterialPageRoute(builder: (_) => const AyahStoryMakerScreen())),
     ),
 
-    // 2. الحديث الشريف
-    _ToolItem(
-      id: 'hadith_verification',
-      title: 'التحقق من صحة الحديث (الدرر السنية)',
-      nameEn: 'Hadith Verification',
-      keywords: const ['حديث', 'صحة الحديث', 'درر سنية', 'تخريج', 'سند', 'dorar', 'hadith', 'verification'],
-      icon: Icons.verified_outlined,
-      category: 'الحديث الشريف',
-      color: _toolShade(_kToolCategories[1].color, 0, 2),
-      featured: true,
-      onTap: (ctx, _) => Navigator.of(
-        ctx,
-      ).push(MaterialPageRoute(builder: (_) => const HadithVerificationScreen())),
-    ),
+    // 2. الحديث والتراث الإسلامي
     _ToolItem(
       id: 'hadith_hub',
       title: 'موسوعة وكتب الحديث الشريف',
       nameEn: 'Hadith Library & Search',
-      keywords: const ['حديث', 'كتب', 'بخاري', 'مسلم', 'نووي', 'رياض الصالحين', 'سنن', 'أربعين', 'hadith'],
+      keywords: const [
+        'حديث',
+        'كتب',
+        'بخاري',
+        'مسلم',
+        'نووي',
+        'رياض الصالحين',
+        'سنن',
+        'أربعين',
+        'موسوعة',
+        'hadith',
+      ],
       icon: Icons.auto_stories_outlined,
-      category: 'الحديث الشريف',
-      color: _toolShade(_kToolCategories[1].color, 1, 2),
+      category: 'الحديث والتراث الإسلامي',
+      color: _toolShade(_kToolCategories[1].color, 0, 3),
+      featured: true,
       onTap: (ctx, _) => Navigator.of(
         ctx,
       ).push(MaterialPageRoute(builder: (_) => const HadithBooksScreen())),
+    ),
+    _ToolItem(
+      id: 'hadith_verification',
+      title: 'التحقق من صحة الحديث وتخريجه (الدرر السنية)',
+      nameEn: 'Hadith Verification',
+      keywords: const [
+        'حديث',
+        'صحة الحديث',
+        'درر سنية',
+        'تخريج',
+        'سند',
+        'dorar',
+        'hadith',
+        'verification',
+      ],
+      icon: Icons.verified_outlined,
+      category: 'الحديث والتراث الإسلامي',
+      color: _toolShade(_kToolCategories[1].color, 1, 3),
+      onTap: (ctx, _) => Navigator.of(ctx).push(
+        MaterialPageRoute(builder: (_) => const HadithVerificationScreen()),
+      ),
+    ),
+    _ToolItem(
+      id: 'daily_hadith',
+      title: 'أحاديث مختارة وقبس اليوم',
+      nameEn: 'Curated Hadiths (40 Nawawi)',
+      keywords: const [
+        'أحاديث',
+        'مختارة',
+        'الأربعون النووية',
+        'رياض الصالحين',
+        'حديث اليوم',
+        'قبس',
+        'hadith',
+        'daily',
+      ],
+      icon: Icons.format_quote_rounded,
+      category: 'الحديث والتراث الإسلامي',
+      color: _toolShade(_kToolCategories[1].color, 2, 3),
+      featured: true,
+      onTap: (ctx, _) => Navigator.of(
+        ctx,
+      ).push(MaterialPageRoute(builder: (_) => const DailyHadithScreen())),
     ),
 
     // 3. العبادة والشعائر
@@ -322,22 +423,39 @@ class _MorePlaceholderScreenState extends ConsumerState<MorePlaceholderScreen> {
       id: 'qiyam',
       title: 'قيام الليل والوتر',
       nameEn: 'Qiyam Al-Layl & Witr',
-      keywords: const ['قيام', 'ليل', 'وتر', 'تهجد', 'ثلث الليل', 'صلاة', 'qiyam', 'witr'],
+      keywords: const [
+        'قيام',
+        'ليل',
+        'وتر',
+        'تهجد',
+        'ثلث الليل',
+        'صلاة',
+        'qiyam',
+        'witr',
+      ],
       icon: Icons.nights_stay_outlined,
       category: 'العبادة والشعائر',
-      color: _toolShade(_kToolCategories[2].color, 0, 8),
+      color: _toolShade(_kToolCategories[2].color, 0, 5),
       onTap: (ctx, _) => Navigator.of(
         ctx,
       ).push(MaterialPageRoute(builder: (_) => const QiyamScreen())),
     ),
     _ToolItem(
       id: 'fasting',
-      title: 'مساعد صيام التطوع',
+      title: 'صيام التطوع',
       nameEn: 'Fasting Assistant',
-      keywords: const ['صيام', 'تطوع', 'إثنين وخميس', 'أيام البيض', 'عاشوراء', 'عرفة', 'fasting'],
+      keywords: const [
+        'صيام',
+        'تطوع',
+        'إثنين وخميس',
+        'أيام البيض',
+        'عاشوراء',
+        'عرفة',
+        'fasting',
+      ],
       icon: Icons.dark_mode_outlined,
       category: 'العبادة والشعائر',
-      color: _toolShade(_kToolCategories[2].color, 1, 8),
+      color: _toolShade(_kToolCategories[2].color, 1, 5),
       onTap: (ctx, _) => Navigator.of(
         ctx,
       ).push(MaterialPageRoute(builder: (_) => const FastingAssistantScreen())),
@@ -346,160 +464,200 @@ class _MorePlaceholderScreenState extends ConsumerState<MorePlaceholderScreen> {
       id: 'qibla',
       title: 'اتجاه القبلة',
       nameEn: 'Qibla Direction',
-      keywords: const ['قبلة', 'كعبة', 'بوصلة', 'اتجاه', 'صلاة', 'qibla', 'compass'],
+      keywords: const [
+        'قبلة',
+        'كعبة',
+        'بوصلة',
+        'اتجاه',
+        'صلاة',
+        'qibla',
+        'compass',
+      ],
       icon: Icons.explore_outlined,
       category: 'العبادة والشعائر',
-      color: _toolShade(_kToolCategories[2].color, 2, 8),
+      color: _toolShade(_kToolCategories[2].color, 2, 5),
       onTap: (ctx, _) => Navigator.of(
         ctx,
       ).push(MaterialPageRoute(builder: (_) => const QiblaScreen())),
     ),
     _ToolItem(
       id: 'tasbih',
-      title: 'المسبحة الإلكترونية',
+      title: 'المسبحة',
       nameEn: 'Electronic Tasbih',
-      keywords: const ['تسبيح', 'سبحة', 'مسبحة', 'استغفار', 'أذكار', 'عداد', 'tasbih'],
+      keywords: const [
+        'تسبيح',
+        'سبحة',
+        'مسبحة',
+        'استغفار',
+        'أذكار',
+        'عداد',
+        'tasbih',
+      ],
       icon: Icons.grain_rounded,
       category: 'العبادة والشعائر',
-      color: _toolShade(_kToolCategories[2].color, 3, 8),
+      color: _toolShade(_kToolCategories[2].color, 3, 5),
       onTap: (ctx, _) => Navigator.of(
         ctx,
       ).push(MaterialPageRoute(builder: (_) => const TasbihScreen())),
     ),
     _ToolItem(
-      id: 'hijri',
-      title: 'التقويم الهجري',
-      nameEn: 'Hijri Calendar',
-      keywords: const ['تقويم', 'هجري', 'تاريخ', 'شهر', 'مناسبات', 'hijri', 'calendar'],
-      icon: Icons.calendar_today_outlined,
-      category: 'العبادة والشعائر',
-      color: _toolShade(_kToolCategories[2].color, 4, 8),
-      onTap: (ctx, _) => Navigator.of(
-        ctx,
-      ).push(MaterialPageRoute(builder: (_) => const HijriCalendarScreen())),
-    ),
-    _ToolItem(
       id: 'names_of_allah',
-      title: 'أسماء الله الحسنى والتدبر',
+      title: 'أسماء الله الحسنى',
       nameEn: 'Names of Allah',
       keywords: const ['أسماء الله', 'حسنى', 'تدبر', 'معاني', 'names of allah'],
       icon: Icons.auto_awesome_rounded,
       category: 'العبادة والشعائر',
-      color: _toolShade(_kToolCategories[2].color, 5, 8),
+      color: _toolShade(_kToolCategories[2].color, 4, 6),
       onTap: (ctx, _) => Navigator.of(
         ctx,
       ).push(MaterialPageRoute(builder: (_) => const NamesOfAllahScreen())),
     ),
     _ToolItem(
-      id: 'radio',
-      title: 'الإذاعات والبث المباشر',
-      nameEn: 'Quran Radio & Broadcasts',
-      keywords: const ['إذاعة', 'بث مباشر', 'راديو', 'تلاوات', 'radio'],
-      icon: Icons.podcasts_rounded,
+      id: 'custom_habits',
+      title: 'العادات الإيمانية الشخصية',
+      nameEn: 'Spiritual Habits & Streaks',
+      keywords: const [
+        'عادات',
+        'عادة',
+        'التزام',
+        'سلاسل',
+        'تتبع',
+        'يومي',
+        'habits',
+        'custom',
+      ],
+      icon: Icons.checklist_rounded,
       category: 'العبادة والشعائر',
-      color: _toolShade(_kToolCategories[2].color, 6, 8),
+      color: _toolShade(_kToolCategories[2].color, 5, 6),
       onTap: (ctx, _) => Navigator.of(
         ctx,
-      ).push(MaterialPageRoute(builder: (_) => const QuranRadioScreen(isStandalone: true))),
+      ).push(MaterialPageRoute(builder: (_) => const CustomHabitsScreen())),
+    ),
+    _ToolItem(
+      id: 'radio',
+      title: 'إذاعة القرآن الكريم (مباشر)',
+      nameEn: 'Quran Radio Live',
+      keywords: const [
+        'إذاعة',
+        'بث مباشر',
+        'راديو',
+        'تلاوات',
+        'محطات',
+        'radio',
+      ],
+      icon: Icons.radio_rounded,
+      category: 'الصوتيات والتلاوات',
+      color: _toolShade(const Color(0xFF00796B), 0, 2),
+      onTap: (ctx, _) => Navigator.of(ctx).push(
+        MaterialPageRoute(
+          builder: (_) => const QuranRadioScreen(isStandalone: true),
+        ),
+      ),
     ),
     _ToolItem(
       id: 'duroos',
       title: 'الدروس والمحاضرات العلمية',
       nameEn: 'Islamic Lessons & Lectures',
-      keywords: const ['دروس', 'محاضرات', 'خطب', 'شروح', 'علم', 'duroos', 'lectures'],
+      keywords: const [
+        'دروس',
+        'محاضرات',
+        'علم',
+        'علماء',
+        'شيوخ',
+        'شروح',
+        'صوتيات',
+        'duroos',
+        'lectures',
+      ],
       icon: Icons.school_outlined,
-      category: 'العبادة والشعائر',
-      color: _toolShade(_kToolCategories[2].color, 7, 8),
+      category: 'الصوتيات والتلاوات',
+      color: _toolShade(const Color(0xFF00796B), 1, 3),
+      onTap: (ctx, _) => Navigator.of(ctx).push(
+        MaterialPageRoute(
+          builder: (_) => const DuroosScreen(isStandalone: true),
+        ),
+      ),
+    ),
+    _ToolItem(
+      id: 'audio_downloads',
+      title: 'التلاوات والتحميلات',
+      nameEn: 'Offline Audio Downloads',
+      keywords: const ['تحميل', 'تنزيل', 'صوت', 'قارئ', 'بدون نت', 'offline'],
+      icon: Icons.download_for_offline_outlined,
+      category: 'الصوتيات والتلاوات',
+      color: _toolShade(const Color(0xFF00796B), 1, 2),
       onTap: (ctx, _) => Navigator.of(
         ctx,
-      ).push(MaterialPageRoute(builder: (_) => const DuroosScreen(isStandalone: true))),
+      ).push(MaterialPageRoute(builder: (_) => const AudioDownloadsScreen())),
     ),
 
     // 4. المجتمع والمتابعة
     _ToolItem(
       id: 'groups',
-      title: 'مجموعات التنافس (الصحبة الصالحة)',
+      title: 'الصحبة الصالحة (مجموعات التنافس)',
       nameEn: 'Community Groups',
-      keywords: const ['مجموعات', 'صحبة', 'تنافس', 'تحدي', 'أصدقاء', 'groups', 'community'],
+      keywords: const [
+        'مجموعات',
+        'صحبة',
+        'تنافس',
+        'تحدي',
+        'أصدقاء',
+        'groups',
+        'community',
+      ],
       icon: Icons.people_outline,
       category: 'المجتمع والمتابعة',
-      color: _toolShade(_kToolCategories[3].color, 0, 7),
+      color: _toolShade(_kToolCategories[3].color, 0, 3),
       onTap: (ctx, _) => Navigator.of(
         ctx,
       ).push(MaterialPageRoute(builder: (_) => const GroupsHubScreen())),
     ),
     _ToolItem(
       id: 'achievements',
-      title: 'الإنجازات والأوسمة',
-      nameEn: 'Achievements & Badges',
-      keywords: const ['إنجازات', 'أوسمة', 'شارات', 'تصنيف', 'achievements', 'badges', 'leaderboards'],
+      title: 'الإنجازات والتقرير الأسبوعي',
+      nameEn: 'Achievements & Weekly Report',
+      keywords: const [
+        'إنجازات',
+        'أوسمة',
+        'شارات',
+        'تصنيف',
+        'تقرير',
+        'أسبوعي',
+        'إحصائيات',
+        'متابعة',
+        'achievements',
+        'badges',
+        'weekly',
+        'report',
+      ],
       icon: Icons.emoji_events_outlined,
       category: 'المجتمع والمتابعة',
-      color: _toolShade(_kToolCategories[3].color, 1, 7),
+      color: _toolShade(_kToolCategories[3].color, 1, 3),
       onTap: (ctx, _) => Navigator.of(
         ctx,
       ).push(MaterialPageRoute(builder: (_) => const AchievementsScreen())),
     ),
     _ToolItem(
-      id: 'weekly_report',
-      title: 'التقرير الأسبوعي',
-      nameEn: 'Weekly Report',
-      keywords: const ['تقرير', 'أسبوعي', 'إحصائيات', 'متابعة', 'weekly', 'report'],
-      icon: Icons.bar_chart_rounded,
+      id: 'notifications',
+      title: 'التذكيرات والإشعارات',
+      nameEn: 'Reminders & Notifications',
+      keywords: const [
+        'إشعارات',
+        'تنبيهات',
+        'تذكيرات',
+        'سجل',
+        'صندوق',
+        'ضبط',
+        'أذان',
+        'notifications',
+        'reminders',
+      ],
+      icon: Icons.notifications_none_outlined,
       category: 'المجتمع والمتابعة',
-      color: _toolShade(_kToolCategories[3].color, 2, 7),
-      onTap: (ctx, _) => Navigator.of(
-        ctx,
-      ).push(MaterialPageRoute(builder: (_) => const WeeklyReportScreen())),
-    ),
-
-    _ToolItem(
-      id: 'reminders',
-      title: 'منبهات الطاعات والأذكار',
-      nameEn: 'Worship Alarms & Reminders',
-      keywords: const ['تذكير', 'منبه', 'تنبيهات', 'أذكار الصباح', 'أذكار المساء', 'قيام', 'reminders'],
-      icon: Icons.notifications_active_outlined,
-      category: 'المجتمع والمتابعة',
-      color: _toolShade(_kToolCategories[3].color, 4, 7),
+      color: _toolShade(_kToolCategories[4].color, 2, 3),
       onTap: (ctx, _) => Navigator.of(
         ctx,
       ).push(MaterialPageRoute(builder: (_) => const RemindersScreen())),
-    ),
-    _ToolItem(
-      id: 'notifications',
-      title: 'سجل الإشعارات الواردة',
-      nameEn: 'Incoming Notifications Log',
-      keywords: const ['إشعارات', 'تنبيهات', 'سجل', 'صندوق', 'notifications'],
-      icon: Icons.notifications_none_outlined,
-      category: 'المجتمع والمتابعة',
-      color: _toolShade(_kToolCategories[3].color, 5, 7),
-      onTap: (ctx, _) => Navigator.of(
-        ctx,
-      ).push(MaterialPageRoute(builder: (_) => const NotificationsScreen())),
-    ),
-    _ToolItem(
-      id: 'wallpapers',
-      title: 'خلفيات هُمَام',
-      nameEn: 'Islamic Wallpapers',
-      keywords: const ['خلفيات', 'صور', 'فذكر', 'wallpapers'],
-      icon: Icons.wallpaper_rounded,
-      category: 'المجتمع والمتابعة',
-      color: _toolShade(_kToolCategories[3].color, 6, 7),
-      onTap: (ctx, _) => Navigator.of(
-        ctx,
-      ).push(MaterialPageRoute(builder: (_) => const WallpapersScreen())),
-    ),
-    _ToolItem(
-      id: 'permissions',
-      title: 'أذونات وصلاحيات التطبيق',
-      nameEn: 'App Permissions & Privacy',
-      keywords: const ['أذونات', 'صلاحيات', 'إذن', 'موقع', 'إشعارات', 'بطارية', 'permissions'],
-      icon: Icons.security_rounded,
-      category: 'المجتمع والمتابعة',
-      color: const Color(0xFF1B8A72),
-      onTap: (ctx, _) => Navigator.of(
-        ctx,
-      ).push(MaterialPageRoute(builder: (_) => const PermissionsGuideScreen())),
     ),
   ];
 
@@ -507,11 +665,7 @@ class _MorePlaceholderScreenState extends ConsumerState<MorePlaceholderScreen> {
   Widget build(BuildContext context) {
     _initOpenCategoriesIfNeeded();
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final onSurface = Theme.of(context).colorScheme.onSurface;
     final allTools = _getAllTools();
-    final dividerColor = isDark
-        ? const Color(0xFF243040)
-        : const Color(0xFFECE5D6);
 
     final queryTrimmed = _searchQuery.trim();
     final normQuery = normalizeArabicSearch(queryTrimmed.toLowerCase());
@@ -519,8 +673,12 @@ class _MorePlaceholderScreenState extends ConsumerState<MorePlaceholderScreen> {
         ? allTools
         : allTools.where((t) {
             if (normalizeArabicSearch(t.title).contains(normQuery)) return true;
-            if (t.nameEn.toLowerCase().contains(queryTrimmed.toLowerCase())) return true;
-            if (normalizeArabicSearch(t.category).contains(normQuery)) return true;
+            if (t.nameEn.toLowerCase().contains(queryTrimmed.toLowerCase())) {
+              return true;
+            }
+            if (normalizeArabicSearch(t.category).contains(normQuery)) {
+              return true;
+            }
             for (final kw in t.keywords) {
               if (normalizeArabicSearch(kw).contains(normQuery) ||
                   kw.toLowerCase().contains(queryTrimmed.toLowerCase())) {
@@ -536,8 +694,37 @@ class _MorePlaceholderScreenState extends ConsumerState<MorePlaceholderScreen> {
         appBar: GradientAppBar(
           title: 'أدواتي',
           centerTitle: true,
-          colors: const [Color(0xFF1B6E53), Color(0xFF114B3A)],
+          colors: const [AppColors.tealDeep, AppColors.greenDeep],
           actions: [
+            PopupMenuButton<_QuickStripMode>(
+              tooltip: 'تخصيص الوصول السريع',
+              icon: const Icon(Icons.tune_rounded),
+              onSelected: _setQuickStripMode,
+              itemBuilder: (ctx) => [
+                for (final mode in _QuickStripMode.values)
+                  PopupMenuItem(
+                    value: mode,
+                    child: Row(
+                      children: [
+                        Icon(
+                          _quickStripMode == mode
+                              ? Icons.check_circle_rounded
+                              : Icons.circle_outlined,
+                          size: 18,
+                          color: _quickStripMode == mode
+                              ? themeAccent(ctx)
+                              : Theme.of(
+                                  ctx,
+                                ).colorScheme.onSurface.withValues(alpha: 0.4),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(mode.label, style: const TextStyle(fontSize: 13)),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+            const _ProfileAvatarAction(),
             IconButton(
               icon: const Icon(Icons.settings_outlined),
               tooltip: 'الإعدادات',
@@ -545,730 +732,430 @@ class _MorePlaceholderScreenState extends ConsumerState<MorePlaceholderScreen> {
                 context,
               ).push(MaterialPageRoute(builder: (_) => const SettingsScreen())),
             ),
+            const SizedBox(width: 4),
           ],
         ),
         body: ListView(
-          padding: const EdgeInsets.fromLTRB(0, 6, 0, 100),
+          padding: EdgeInsets.only(
+            top: 2,
+            bottom: ref.watch(bottomDockPaddingProvider),
+          ),
           children: [
-            // 1. بطاقة الملف الشخصي البارزة أعلى الشاشة
-            const Padding(
-              padding: EdgeInsets.fromLTRB(16, 4, 16, 10),
-              child: _ProfileHeaderCard(),
+            SoftSearchField(
+              controller: _searchCtrl,
+              hint: 'ابحث في الأدوات والخدمات...',
+              margin: const EdgeInsets.fromLTRB(16, 10, 16, 2),
+              onChanged: (val) => setState(() => _searchQuery = val),
+              onSubmitted: (_) => _submitToolSearch(),
             ),
-
-            // 2. شريط البحث التفاعلي في الأدوات
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-              child: Container(
-                decoration: BoxDecoration(
-                  color: isDark
-                      ? const Color(0xFF1E2630)
-                      : const Color(0xFFF3EFE6),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(
-                    color: (isDark ? AppColors.lineDark : AppColors.line)
-                        .withValues(alpha: 0.6),
-                  ),
-                ),
-                child: TextField(
-                  controller: _searchCtrl,
-                  onChanged: (val) => setState(() => _searchQuery = val),
-                  textDirection: TextDirection.rtl,
-                  decoration: InputDecoration(
-                    hintText: 'ابحث في الأدوات والخدمات...',
-                    hintStyle: TextStyle(
-                      fontSize: 13,
-                      color: onSurface.withValues(alpha: 0.5),
-                    ),
-                    prefixIcon: Icon(
-                      Icons.search,
-                      size: 20,
-                      color: themeAccent(context),
-                    ),
-                    suffixIcon: _searchQuery.isNotEmpty
-                        ? IconButton(
-                            icon: const Icon(Icons.close, size: 18),
-                            tooltip: 'مسح البحث',
-                            onPressed: () {
-                              _searchCtrl.clear();
-                              setState(() => _searchQuery = '');
-                            },
-                          )
-                        : null,
-                    border: InputBorder.none,
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 12,
-                    ),
-                  ),
-                ),
+            if (queryTrimmed.isEmpty)
+              SearchHistoryChips(
+                scope: SearchScope.tools,
+                onSelect: _applyToolSearch,
               ),
-            ),
-
-            // في حال البحث: عرض نتائج البحث الفورية أو الحالة الفارغة
-            if (_searchQuery.trim().isNotEmpty) ...[
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-                child: Text(
-                  'نتائج البحث (${filteredTools.length})',
-                  style: TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w700,
-                    color: onSurface,
-                  ),
-                ),
-              ),
-              if (filteredTools.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 48),
-                  child: Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.search_off_rounded,
-                          size: 56,
-                          color: onSurface.withValues(alpha: 0.35),
-                        ),
-                        const SizedBox(height: 16),
-                        Text(
-                          'لم نجد أي أداة تطابق "$_searchQuery"',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w700,
-                            color: onSurface.withValues(alpha: 0.8),
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          'جرّب البحث بكلمات أخرى مثل: حديث، حفظ، صلاة، قبلة، ختمة',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            color: onSurface.withValues(alpha: 0.5),
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        OutlinedButton.icon(
-                          onPressed: () {
-                            _searchCtrl.clear();
-                            setState(() => _searchQuery = '');
-                          },
-                          icon: const Icon(Icons.clear_rounded, size: 16),
-                          label: const Text('مسح البحث'),
-                        ),
-                      ],
-                    ),
-                  ),
-                )
-              else
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-                  child: GridView.builder(
-                    padding: EdgeInsets.zero,
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 2,
-                      mainAxisSpacing: 8,
-                      crossAxisSpacing: 8,
-                      childAspectRatio: 2.75,
-                    ),
-                    itemCount: filteredTools.length,
-                    itemBuilder: (context, i) => _ToolGridCard(
-                      tool: filteredTools[i],
-                      isDark: isDark,
-                      onTap: () => _handleToolTap(context, ref, filteredTools[i]),
-                    ),
-                  ),
-                ),
-            ] else ...[
-              // 4. قسم المفضلة (يظهر فقط عند وجود مفضلات)
-              _FavoritesSection(
-                allTools: allTools,
-                isDark: isDark,
-                onToolTap: (t) => _handleToolTap(context, ref, t),
-              ),
-
-              // 5. قسم المستخدمة مؤخراً
-              _RecentlyUsedSection(
-                allTools: allTools,
-                isDark: isDark,
-                onToolTap: (t) => _handleToolTap(context, ref, t),
-              ),
-
-              // 6. القوائم المبوّبة القابلة للطي
-              for (int catIdx = 0; catIdx < _kToolCategories.length; catIdx++) ...[
-                  Builder(
-                    builder: (context) {
-                      final category = _kToolCategories[catIdx];
-                      final catTools = allTools
-                          .where((t) => t.category == category.title)
-                          .toList();
-                      if (catTools.isEmpty) return const SizedBox.shrink();
-
-                      final catColor = isDark
-                          ? category.darkColor
-                          : category.color;
-                      final isOpen = _openCategories.contains(category.title);
-
-                      return Column(
-                        key: catIdx == 0
-                            ? toolsKhatmaCardKey
-                            : catIdx == 1
-                                ? toolsHadithCardKey
-                                : catIdx == 3
-                                    ? toolsGroupsCardKey
-                                    : null,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          // ترويسة الفئة القابلة للطي
-                          InkWell(
-                            onTap: () => _toggleCategory(category.title),
-                            child: Padding(
-                              padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-                              child: Row(
-                                children: [
-                                  IconBadge(icon: category.icon, color: catColor, tintAlpha: 0.15),
-                                  const SizedBox(width: 10),
-                                  Text(
-                                    category.title,
-                                    style: TextStyle(
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w800,
-                                      color: catColor,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    '(${catTools.length})',
-                                    style: TextStyle(
-                                      fontSize: 11.5,
-                                      fontWeight: FontWeight.w600,
-                                      color: catColor.withValues(alpha: 0.6),
-                                    ),
-                                  ),
-                                  const Spacer(),
-                                  AnimatedRotation(
-                                    duration: const Duration(milliseconds: 200),
-                                    turns: isOpen ? 0 : 0.25,
-                                    child: Icon(
-                                      Icons.keyboard_arrow_down_rounded,
-                                      size: 20,
-                                      color: (isDark
-                                              ? Colors.white70
-                                              : const Color(0xFF6B5840))
-                                          .withValues(alpha: 0.6),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-
-                          // محتوى الفئة
-                          AnimatedSize(
-                            duration: const Duration(milliseconds: 220),
-                            curve: Curves.easeInOut,
-                            child: isOpen
-                                ? Padding(
-                                    padding: const EdgeInsets.fromLTRB(16, 2, 16, 6),
-                                    child: GridView.builder(
-                                      padding: EdgeInsets.zero,
-                                      shrinkWrap: true,
-                                      physics: const NeverScrollableScrollPhysics(),
-                                      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                                        crossAxisCount: 2,
-                                        mainAxisSpacing: 8,
-                                        crossAxisSpacing: 8,
-                                        childAspectRatio: 2.75,
-                                      ),
-                                      itemCount: catTools.length,
-                                      itemBuilder: (context, i) => _ToolGridCard(
-                                        tool: catTools[i],
-                                        isDark: isDark,
-                                        onTap: () => _handleToolTap(
-                                          context,
-                                          ref,
-                                          catTools[i],
-                                        ),
-                                      ),
-                                    ),
-                                  )
-                                : const SizedBox.shrink(),
-                          ),
-                          Divider(height: 1, thickness: 0.7, color: dividerColor),
-                        ],
-                      );
-                    },
-                  ),
-              ],
-            ],
+            if (queryTrimmed.isNotEmpty)
+              ..._buildSearchResults(context, filteredTools, isDark)
+            else
+              ..._buildLibrary(context, allTools, isDark),
           ],
         ),
       ),
     );
   }
-}
 
-/// قسم المفضلة أعلى الشاشة
-class _FavoritesSection extends ConsumerWidget {
-  const _FavoritesSection({
-    required this.allTools,
-    required this.isDark,
-    required this.onToolTap,
-  });
+  List<Widget> _buildSearchResults(
+    BuildContext context,
+    List<_ToolItem> results,
+    bool isDark,
+  ) {
+    final onSurface = Theme.of(context).colorScheme.onSurface;
 
-  final List<_ToolItem> allTools;
-  final bool isDark;
-  final void Function(_ToolItem) onToolTap;
+    if (results.isEmpty) {
+      return [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 44),
+          child: Column(
+            children: [
+              Icon(
+                Icons.search_off_rounded,
+                size: 52,
+                color: onSurface.withValues(alpha: 0.3),
+              ),
+              const SizedBox(height: 14),
+              Text(
+                'لم نجد أي أداة تطابق "$_searchQuery"',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w700,
+                  color: onSurface.withValues(alpha: 0.8),
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'جرّب البحث بكلمات أخرى مثل: حديث، حفظ، صلاة، قبلة، ختمة',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 12,
+                  height: 1.5,
+                  color: onSurface.withValues(alpha: 0.5),
+                ),
+              ),
+              const SizedBox(height: 14),
+              TextButton.icon(
+                onPressed: () {
+                  _searchCtrl.clear();
+                  setState(() => _searchQuery = '');
+                },
+                icon: const Icon(Icons.clear_rounded, size: 16),
+                label: const Text('مسح البحث'),
+              ),
+            ],
+          ),
+        ),
+      ];
+    }
 
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
     final pinnedIds = ref.watch(pinnedToolsProvider);
-    if (pinnedIds.isEmpty) return const SizedBox.shrink();
+    return [
+      SoftSectionTitle(
+        title: 'نتائج البحث',
+        count: '${results.length}',
+        icon: Icons.search_rounded,
+        margin: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+      ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+        child: _ToolGroupedList(
+          tools: results,
+          isDark: isDark,
+          pinnedIds: pinnedIds,
+          onToolTap: (tool) => _handleToolTap(context, ref, tool),
+          onToolLongPress: (tool) => _togglePin(context, tool),
+        ),
+      ),
+    ];
+  }
 
+  List<Widget> _buildLibrary(
+    BuildContext context,
+    List<_ToolItem> allTools,
+    bool isDark,
+  ) {
+    final pinnedIds = ref.watch(pinnedToolsProvider);
+    final recentIds = ref.watch(recentlyUsedToolsProvider);
     final byId = {for (final t in allTools) t.id: t};
     final favoriteTools = [
       for (final id in pinnedIds)
         if (byId[id] case final tool?) tool,
     ];
-    if (favoriteTools.isEmpty) return const SizedBox.shrink();
-
-    final onSurface = Theme.of(context).colorScheme.onSurface;
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Icon(
-                Icons.star_rounded,
-                size: 18,
-                color: AppColors.goldDeep,
-              ),
-              const SizedBox(width: 6),
-              Text(
-                'المفضلة',
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w800,
-                  color: onSurface.withValues(alpha: 0.9),
-                ),
-              ),
-              const SizedBox(width: 6),
-              Text(
-                '(${favoriteTools.length})',
-                style: const TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.goldDeep,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                for (final tool in favoriteTools)
-                  Padding(
-                    padding: const EdgeInsetsDirectional.only(end: 8),
-                    child: _ToolCompactCard(
-                      tool: tool,
-                      isDark: isDark,
-                      isFavorite: true,
-                      onTap: () => onToolTap(tool),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// قسم المستخدمة مؤخراً
-class _RecentlyUsedSection extends ConsumerWidget {
-  const _RecentlyUsedSection({
-    required this.allTools,
-    required this.isDark,
-    required this.onToolTap,
-  });
-
-  final List<_ToolItem> allTools;
-  final bool isDark;
-  final void Function(_ToolItem) onToolTap;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final recentIds = ref.watch(recentlyUsedToolsProvider);
-    if (recentIds.isEmpty) return const SizedBox.shrink();
-
-    final byId = {for (final t in allTools) t.id: t};
     final recentTools = [
       for (final id in recentIds)
         if (byId[id] case final tool?) tool,
     ];
-    if (recentTools.isEmpty) return const SizedBox.shrink();
+    final mostUsedTools = ref
+        .watch(mostUsedToolIdsProvider)
+        .maybeWhen(
+          data: (ids) => [
+            for (final id in ids)
+              if (byId[id] case final tool?) tool,
+          ],
+          orElse: () => const <_ToolItem>[],
+        );
 
-    final onSurface = Theme.of(context).colorScheme.onSurface;
+    // دمج الأكثر استخداماً والمستخدمة مؤخراً في قسم واحد فقط
+    final quickTools = recentTools.isNotEmpty
+        ? recentTools.take(5).toList()
+        : mostUsedTools.take(4).toList();
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(
-                Icons.history_rounded,
-                size: 18,
-                color: onSurface.withValues(alpha: 0.7),
-              ),
-              const SizedBox(width: 6),
-              Text(
-                'المستخدمة مؤخراً',
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w800,
-                  color: onSurface.withValues(alpha: 0.9),
-                ),
-              ),
-              const Spacer(),
-              TextButton(
-                onPressed: () => ref.read(recentlyUsedToolsProvider.notifier).clear(),
-                style: TextButton.styleFrom(
-                  padding: EdgeInsets.zero,
-                  minimumSize: const Size(40, 24),
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                ),
-                child: Text(
-                  'مسح',
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: onSurface.withValues(alpha: 0.5),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                for (final tool in recentTools)
-                  Padding(
-                    padding: const EdgeInsetsDirectional.only(end: 8),
-                    child: _ToolCompactCard(
-                      tool: tool,
-                      isDark: isDark,
-                      isFavorite: ref.watch(pinnedToolsProvider).contains(tool.id),
-                      onTap: () => onToolTap(tool),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// بطاقة أداة مدمجة لقسمي المفضلة والمستخدمة مؤخراً
-class _ToolCompactCard extends StatelessWidget {
-  const _ToolCompactCard({
-    required this.tool,
-    required this.isDark,
-    required this.isFavorite,
-    required this.onTap,
-  });
-
-  final _ToolItem tool;
-  final bool isDark;
-  final bool isFavorite;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final onSurface = Theme.of(context).colorScheme.onSurface;
-
-    return Material(
-      color: isDark ? const Color(0xFF1E2630) : const Color(0xFFFAF7F2),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(
-          color: isDark ? const Color(0xFF2E3A4A) : const Color(0xFFEADBCA),
-          width: 1.2,
-        ),
-      ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: onTap,
-        child: Container(
-          width: 82,
-          padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 6),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Stack(
-                alignment: Alignment.center,
-                clipBehavior: Clip.none,
-                children: [
-                  Container(
-                    width: 34,
-                    height: 34,
-                    decoration: BoxDecoration(
-                      color: isDark ? const Color(0xFF131A24) : Colors.white,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    alignment: Alignment.center,
-                    child: Icon(
-                      tool.icon,
-                      size: 18,
-                      color: isDark ? const Color(0xFFD4AF67) : const Color(0xFF8C6B45),
-                    ),
-                  ),
-                  if (isFavorite)
-                    const PositionedDirectional(
-                      top: -2,
-                      start: -2,
-                      child: Icon(Icons.star_rounded, size: 14, color: AppColors.goldDeep),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 5),
-              Text(
-                tool.title,
-                maxLines: 1,
-                textAlign: TextAlign.center,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w700,
-                  height: 1.2,
-                  color: onSurface.withValues(alpha: 0.85),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// بطاقة الأداة المستطيلة الأنيقة (تصميم متقابل اثنتين اثنتين بشكل مستطيل بلوري جميل)
-class _ToolGridCard extends ConsumerWidget {
-  const _ToolGridCard({
-    required this.tool,
-    required this.isDark,
-    required this.onTap,
-  });
-
-  final _ToolItem tool;
-  final bool isDark;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final onSurface = Theme.of(context).colorScheme.onSurface;
-    final isPinned = ref.watch(pinnedToolsProvider).contains(tool.id);
-
-    return Material(
-      color: isDark ? const Color(0xFF1E2632) : Colors.white,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(
-          color: isDark
-              ? const Color(0xFF2B3848)
-              : (tool.featured
-                  ? const Color(0xFFC5A059).withValues(alpha: 0.38)
-                  : const Color(0xFFEADBCA).withValues(alpha: 0.85)),
-          width: tool.featured ? 1.2 : 1.0,
-        ),
-      ),
-      elevation: isDark ? 0 : 0.6,
-      shadowColor: Colors.black.withValues(alpha: 0.04),
-      child: InkWell(
-        onTap: onTap,
-        onLongPress: () {
-          ref.read(pinnedToolsProvider.notifier).togglePin(tool.id);
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              duration: const Duration(seconds: 1),
-              content: Text(
-                isPinned
-                    ? 'تمت إزالة "${tool.title}" من المفضلة'
-                    : 'تمت إضافة "${tool.title}" إلى المفضلة ⭐',
-              ),
-            ),
+    // إتاحة صف وصول سريع واحد اختياري فقط منعاً للازدحام
+    Widget? quickStrip;
+    switch (_quickStripMode) {
+      case _QuickStripMode.hidden:
+        quickStrip = null;
+      case _QuickStripMode.favorites:
+        if (favoriteTools.isNotEmpty) {
+          quickStrip = _QuickAccessRow(
+            title: 'المفضلة',
+            icon: Icons.star_rounded,
+            isDark: isDark,
+            tools: favoriteTools,
+            onToolTap: (t) => _handleToolTap(context, ref, t),
           );
-        },
-        borderRadius: BorderRadius.circular(16),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-          child: Row(
-            children: [
-              Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  color: isDark
-                      ? tool.color.withValues(alpha: 0.22)
-                      : tool.color.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: tool.color.withValues(alpha: isDark ? 0.35 : 0.22),
-                    width: 0.8,
-                  ),
-                ),
-                alignment: Alignment.center,
-                child: Icon(
-                  tool.icon,
-                  size: 21,
-                  color: isDark
-                      ? const Color(0xFFD4AF67)
-                      : (tool.color.computeLuminance() > 0.4
-                          ? const Color(0xFF8C6B45)
-                          : tool.color),
-                ),
-              ),
-              const SizedBox(width: 9),
-              Expanded(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            tool.title,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                              height: 1.25,
-                              color: onSurface.withValues(alpha: 0.92),
-                            ),
-                          ),
-                        ),
-                        if (isPinned)
-                          const Padding(
-                            padding: EdgeInsetsDirectional.only(start: 3),
-                            child: Icon(
-                              Icons.star_rounded,
-                              size: 14,
-                              color: AppColors.goldDeep,
-                            ),
-                          ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ],
+        }
+      case _QuickStripMode.recent:
+        if (quickTools.isNotEmpty) {
+          quickStrip = _QuickAccessRow(
+            title: recentTools.isNotEmpty
+                ? 'المستخدمة مؤخراً'
+                : 'الأكثر استخداماً',
+            icon: recentTools.isNotEmpty
+                ? Icons.history_rounded
+                : Icons.trending_up_rounded,
+            isDark: isDark,
+            tools: quickTools,
+            onToolTap: (t) => _handleToolTap(context, ref, t),
+            onClear: recentTools.isNotEmpty
+                ? () => ref.read(recentlyUsedToolsProvider.notifier).clear()
+                : null,
+          );
+        }
+      case _QuickStripMode.auto:
+        if (favoriteTools.isNotEmpty) {
+          quickStrip = _QuickAccessRow(
+            title: 'المفضلة',
+            icon: Icons.star_rounded,
+            isDark: isDark,
+            tools: favoriteTools,
+            onToolTap: (t) => _handleToolTap(context, ref, t),
+          );
+        } else if (quickTools.isNotEmpty) {
+          quickStrip = _QuickAccessRow(
+            title: recentTools.isNotEmpty
+                ? 'المستخدمة مؤخراً'
+                : 'الأكثر استخداماً',
+            icon: recentTools.isNotEmpty
+                ? Icons.history_rounded
+                : Icons.trending_up_rounded,
+            isDark: isDark,
+            tools: quickTools,
+            onToolTap: (t) => _handleToolTap(context, ref, t),
+            onClear: recentTools.isNotEmpty
+                ? () => ref.read(recentlyUsedToolsProvider.notifier).clear()
+                : null,
+          );
+        }
+    }
+
+    return [
+      if (quickStrip != null) quickStrip,
+      for (final cat in _kToolCategories)
+        if (allTools.any((t) => t.category == cat.title))
+          _CategorySection(
+            sectionKey: switch (_kToolCategories.indexOf(cat)) {
+              0 => toolsKhatmaCardKey,
+              1 => toolsHadithCardKey,
+              4 => toolsGroupsCardKey,
+              _ => null,
+            },
+            category: cat,
+            tools: allTools.where((t) => t.category == cat.title).toList(),
+            isDark: isDark,
+            isOpen: _openCategories.contains(cat.title),
+            pinnedIds: pinnedIds,
+            onToggle: () => _toggleCategory(cat.title),
+            onToolTap: (t) => _handleToolTap(context, ref, t),
+            onToolLongPress: (t) => _togglePin(context, t),
           ),
+    ];
+  }
+
+  /// تثبيت/إلغاء تثبيت أداة مع تأكيد خفيف — نفس السلوك السابق حرفياً
+  /// (طويل الضغط) لكن برسالة أنظف، ويظهر قسم "المفضلة" أعلى القائمة.
+  void _togglePin(BuildContext context, _ToolItem tool) {
+    final wasPinned = ref.read(pinnedToolsProvider).contains(tool.id);
+    ref.read(pinnedToolsProvider.notifier).togglePin(tool.id);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        duration: const Duration(seconds: 1),
+        content: Text(
+          wasPinned
+              ? 'تمت إزالة "${tool.title}" من المفضلة'
+              : 'تمت إضافة "${tool.title}" إلى المفضلة',
         ),
       ),
     );
   }
 }
 
-/// بطاقة الملف الشخصي البارزة أعلى شاشة الأدوات
-class _ProfileHeaderCard extends ConsumerWidget {
-  const _ProfileHeaderCard();
+/// صورة الملف الشخصي داخل الشريط العلوي — بديل بطاقة البروفايل الكبيرة
+/// التي كانت تسبق البحث وتدفع كل الأدوات لأسفل الشاشة بلا فائدة يومية.
+class _ProfileAvatarAction extends ConsumerWidget {
+  const _ProfileAvatarAction();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     ref.watch(userNameVersionProvider);
     final userPrefs = ref.watch(userPrefsProvider);
-    final userName = userPrefs.userName;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final hasImage =
+        userPrefs.userAvatar.isNotEmpty &&
+        File(userPrefs.userAvatar).existsSync();
+
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(end: 2),
+      child: Tooltip(
+        message: 'الملف الشخصي والإحصائيات',
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: () => Navigator.of(
+            context,
+          ).push(MaterialPageRoute(builder: (_) => const ProfileStatsScreen())),
+          child: CircleAvatar(
+            radius: 15,
+            backgroundColor: Colors.white.withValues(alpha: 0.16),
+            backgroundImage: hasImage
+                ? FileImage(File(userPrefs.userAvatar))
+                : null,
+            child: hasImage
+                ? null
+                : const Icon(
+                    Icons.person_rounded,
+                    color: AppColors.goldSoft,
+                    size: 18,
+                  ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// شريط وصول سريع (المفضلة/المستخدمة مؤخراً) بشرائح صغيرة — بديل بطاقات
+/// الأيقونات المربعة التي كانت تكرّر نفس الأدوات الموجودة بالأسفل.
+class _QuickAccessRow extends StatelessWidget {
+  const _QuickAccessRow({
+    required this.title,
+    required this.icon,
+    required this.isDark,
+    required this.tools,
+    required this.onToolTap,
+    this.onClear,
+  });
+
+  final String title;
+  final IconData icon;
+  final bool isDark;
+  final List<_ToolItem> tools;
+  final void Function(_ToolItem) onToolTap;
+  final VoidCallback? onClear;
+
+  @override
+  Widget build(BuildContext context) {
     final onSurface = Theme.of(context).colorScheme.onSurface;
 
-    return Material(
-      color: isDark ? const Color(0xFF182230) : Colors.white,
-      borderRadius: BorderRadius.circular(18),
-      elevation: 0,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(18),
-        onTap: () => Navigator.of(
-          context,
-        ).push(MaterialPageRoute(builder: (_) => const ProfileStatsScreen())),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(
-              color: (isDark ? AppColors.lineDark : AppColors.line).withValues(
-                alpha: 0.8,
-              ),
-            ),
-            gradient: LinearGradient(
-              begin: Alignment.topRight,
-              end: Alignment.bottomLeft,
-              colors: isDark
-                  ? [const Color(0xFF1C2736), const Color(0xFF131A24)]
-                  : [const Color(0xFFFAF8F5), const Color(0xFFF0EAE0)],
-            ),
-          ),
-          child: Row(
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 2),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
             children: [
-              CircleAvatar(
-                radius: 22,
-                backgroundColor: AppColors.navy,
-                backgroundImage:
-                    (userPrefs.userAvatar.isNotEmpty &&
-                        File(userPrefs.userAvatar).existsSync())
-                    ? FileImage(File(userPrefs.userAvatar))
-                    : null,
-                child:
-                    (userPrefs.userAvatar.isEmpty ||
-                        !File(userPrefs.userAvatar).existsSync())
-                    ? const Icon(Icons.person, color: AppColors.gold, size: 24)
-                    : null,
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      userName.trim().isEmpty
-                          ? 'الملف الشخصي والإحصائيات'
-                          : userName,
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w800,
-                        color: onSurface,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      'عرض إنجازاتك وسلاسل الاستمرار وسجل العبادات',
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: onSurface.withValues(alpha: 0.6),
-                      ),
-                    ),
-                  ],
+              Icon(icon, size: 15, color: onSurface.withValues(alpha: 0.55)),
+              const SizedBox(width: 6),
+              Text(
+                title,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w800,
+                  color: onSurface.withValues(alpha: 0.82),
                 ),
               ),
-              Icon(
-                Icons.chevron_left,
-                color: onSurface.withValues(alpha: 0.5),
-                size: 20,
+              const SizedBox(width: 5),
+              Text(
+                '${tools.length}',
+                style: TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w700,
+                  color: themeAccent(context).withValues(alpha: 0.8),
+                ),
+              ),
+              const Spacer(),
+              if (onClear != null)
+                TextButton(
+                  onPressed: onClear,
+                  style: TextButton.styleFrom(
+                    padding: EdgeInsets.zero,
+                    minimumSize: const Size(36, 24),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  child: Text(
+                    'مسح',
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      color: onSurface.withValues(alpha: 0.45),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                for (final tool in tools)
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(end: 7),
+                    child: _QuickChip(
+                      tool: tool,
+                      isDark: isDark,
+                      onTap: () => onToolTap(tool),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _QuickChip extends StatelessWidget {
+  const _QuickChip({
+    required this.tool,
+    required this.isDark,
+    required this.onTap,
+  });
+
+  final _ToolItem tool;
+  final bool isDark;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final onSurface = Theme.of(context).colorScheme.onSurface;
+    final tint = isDark
+        ? tool.color.withValues(alpha: 0.22)
+        : tool.color.withValues(alpha: 0.1);
+
+    return Material(
+      color: SoftUi.surface(context),
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: SoftUi.hairline(context)),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 24,
+                height: 24,
+                decoration: BoxDecoration(
+                  color: tint,
+                  borderRadius: BorderRadius.circular(7),
+                ),
+                child: Icon(tool.icon, size: 14, color: tool.color),
+              ),
+              const SizedBox(width: 7),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 150),
+                child: Text(
+                  tool.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: onSurface.withValues(alpha: 0.82),
+                  ),
+                ),
               ),
             ],
           ),
@@ -1278,3 +1165,240 @@ class _ProfileHeaderCard extends ConsumerWidget {
   }
 }
 
+/// قسم فئة قابل للطي: ترويسة أنيقة + قائمة مجمّعة داخل حاوية واحدة بدون هدر مساحات.
+class _CategorySection extends StatelessWidget {
+  const _CategorySection({
+    required this.category,
+    required this.tools,
+    required this.isDark,
+    required this.isOpen,
+    required this.pinnedIds,
+    required this.onToggle,
+    required this.onToolTap,
+    required this.onToolLongPress,
+    this.sectionKey,
+  });
+
+  final _CategoryDef category;
+  final List<_ToolItem> tools;
+  final bool isDark;
+  final bool isOpen;
+  final List<String> pinnedIds;
+  final VoidCallback onToggle;
+  final void Function(_ToolItem) onToolTap;
+  final void Function(_ToolItem) onToolLongPress;
+  final Key? sectionKey;
+
+  @override
+  Widget build(BuildContext context) {
+    final onSurface = Theme.of(context).colorScheme.onSurface;
+    final catColor = isDark ? category.darkColor : category.color;
+
+    return Padding(
+      key: sectionKey,
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          InkWell(
+            borderRadius: BorderRadius.circular(10),
+            onTap: onToggle,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
+              child: Row(
+                children: [
+                  Container(
+                    width: 28,
+                    height: 28,
+                    decoration: BoxDecoration(
+                      color: catColor.withValues(alpha: isDark ? 0.2 : 0.12),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: catColor.withValues(alpha: isDark ? 0.35 : 0.25),
+                        width: 0.8,
+                      ),
+                    ),
+                    alignment: Alignment.center,
+                    child: Icon(category.icon, size: 15, color: catColor),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    category.title,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w800,
+                      color: onSurface.withValues(alpha: 0.85),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    '${tools.length}',
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w700,
+                      color: onSurface.withValues(alpha: 0.35),
+                    ),
+                  ),
+                  const Spacer(),
+                  AnimatedRotation(
+                    duration: const Duration(milliseconds: 200),
+                    turns: isOpen ? 0 : 0.25,
+                    child: Icon(
+                      Icons.keyboard_arrow_down_rounded,
+                      size: 19,
+                      color: onSurface.withValues(alpha: 0.4),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          AnimatedSize(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeInOut,
+            child: isOpen
+                ? Padding(
+                    padding: const EdgeInsets.only(top: 4, bottom: 2),
+                    child: _ToolGroupedList(
+                      tools: tools,
+                      isDark: isDark,
+                      pinnedIds: pinnedIds,
+                      onToolTap: onToolTap,
+                      onToolLongPress: onToolLongPress,
+                    ),
+                  )
+                : const SizedBox.shrink(),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// شبكة الأدوات المجمّعة بنمط البطاقات المتقابلة (كل أداتين متقابلتين في صف)
+class _ToolGroupedList extends StatelessWidget {
+  const _ToolGroupedList({
+    required this.tools,
+    required this.isDark,
+    required this.pinnedIds,
+    required this.onToolTap,
+    required this.onToolLongPress,
+  });
+
+  final List<_ToolItem> tools;
+  final bool isDark;
+  final List<String> pinnedIds;
+  final void Function(_ToolItem) onToolTap;
+  final void Function(_ToolItem) onToolLongPress;
+
+  @override
+  Widget build(BuildContext context) {
+    final cardExtent = MediaQuery.textScalerOf(context)
+        .scale(64)
+        .clamp(64.0, 88.0);
+    return GridView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      padding: EdgeInsets.zero,
+      itemCount: tools.length,
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 2,
+        crossAxisSpacing: 8,
+        mainAxisSpacing: 8,
+        mainAxisExtent: cardExtent,
+      ),
+      itemBuilder: (context, index) {
+        final tool = tools[index];
+        return _ToolGridCard(
+          tool: tool,
+          isDark: isDark,
+          isPinned: pinnedIds.contains(tool.id),
+          onTap: () => onToolTap(tool),
+          onLongPress: () => onToolLongPress(tool),
+        );
+      },
+    );
+  }
+}
+
+/// بطاقة أداة أنيقة ومضغوطة ضمن شبكة من عمودين متقابلين
+class _ToolGridCard extends StatelessWidget {
+  const _ToolGridCard({
+    required this.tool,
+    required this.isDark,
+    required this.isPinned,
+    required this.onTap,
+    required this.onLongPress,
+  });
+
+  final _ToolItem tool;
+  final bool isDark;
+  final bool isPinned;
+  final VoidCallback onTap;
+  final VoidCallback onLongPress;
+
+  @override
+  Widget build(BuildContext context) {
+    final surface = SoftUi.surface(context);
+    final hairline = SoftUi.hairline(context);
+    final onSurface = Theme.of(context).colorScheme.onSurface;
+    final iconColor = isDark
+        ? Color.lerp(tool.color, Colors.white, 0.35)!
+        : tool.color;
+
+    return Material(
+      color: surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: hairline),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        onLongPress: onLongPress,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+          child: Row(
+            children: [
+              Container(
+                width: 32,
+                height: 32,
+                decoration: BoxDecoration(
+                  color: iconColor.withValues(alpha: isDark ? 0.2 : 0.1),
+                  borderRadius: BorderRadius.circular(9),
+                  border: Border.all(
+                    color: iconColor.withValues(alpha: 0.18),
+                    width: 0.8,
+                  ),
+                ),
+                child: Icon(tool.icon, size: 17, color: iconColor),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  tool.title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    height: 1.25,
+                    color: onSurface.withValues(alpha: 0.9),
+                  ),
+                ),
+              ),
+              if (isPinned) ...[
+                const SizedBox(width: 4),
+                const Icon(
+                  Icons.star_rounded,
+                  size: 14,
+                  color: AppColors.goldDeep,
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

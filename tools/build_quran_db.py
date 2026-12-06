@@ -26,7 +26,7 @@ from quran_layout import merge_layout
 from quran_metadata import load_hizb_lookup, load_revelation_order_lookup, load_rub_lookup, load_sajda_lookup
 from quran_mutashabihat import merge_mutashabihat
 from quran_texts import merge_texts
-from text_normalize import normalize_search_text, strip_diacritics_for_display
+from text_normalize import build_quran_search_field, normalize_search_text, strip_diacritics_for_display
 from update_surah_names import CANONICAL_SURAHS
 
 ROOT = Path(__file__).resolve().parent
@@ -194,7 +194,7 @@ def main() -> None:
                     v["manzil"],
                     sajda_lookup.get(key),
                     text,
-                    normalize_search_text(text),
+                    build_quran_search_field(text),
                 ),
             )
 

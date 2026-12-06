@@ -1,13 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../../core/data/user/khatma_prefs.dart';
 import '../../core/data/user/user_prefs.dart';
 import '../../core/data/user/user_repository.dart' show UserCategories;
+import '../../core/text/time_format.dart';
 import '../../core/theme/app_card.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/widgets/app_confirmation_dialog.dart';
 import '../mushaf/mushaf_screen.dart';
 import '../mushaf/mushaf_surah_index_sheet.dart';
+import '../notifications/smart_reminder_sync.dart';
 
 Color _textSoft(BuildContext c) => Theme.of(c).brightness == Brightness.dark
     ? AppColors.inkSoftOnDark
@@ -32,12 +36,59 @@ class KhatmaScreen extends ConsumerWidget {
     final suggestedStartPage = userPrefs.lastReadPage ?? 1;
 
     return Scaffold(
-      // هيدر بتدرّج كحلي مطابق للوحة التصميم المعتمدة (`Plans.dc.html`) —
-      // بقي `AppBar` عادياً بلا لمس هيكل الجسم (`body`)، فقط زُيِّن بصرياً
-      // (`flexibleSpace` + شكل حواف سفلية دائرية) بدل خلفية بيضاء مسطّحة.
-      appBar: const GradientAppBar(
-        title: 'خطة الختمة',
-        colors: [AppColors.blue, AppColors.navy],
+      appBar: GradientAppBar(
+        title: 'وِرد الختمة',
+        colors: const [Color(0xFF0D3F33), Color(0xFF081C17)],
+        actions: [
+          IconButton(
+            tooltip: ref.watch(showHomeKhatmaCardProvider)
+                ? 'إخفاء بطاقة الختمة من الواجهة الرئيسية'
+                : 'إظهار بطاقة الختمة في الواجهة الرئيسية',
+            icon: Icon(
+              ref.watch(showHomeKhatmaCardProvider)
+                  ? Icons.visibility_rounded
+                  : Icons.visibility_off_rounded,
+              color: Colors.white,
+            ),
+            onPressed: () {
+              final current = ref.read(showHomeKhatmaCardProvider);
+              ref.read(showHomeKhatmaCardProvider.notifier).toggle();
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(
+                    current
+                        ? 'تم إخفاء بطاقة الختمة من الواجهة الرئيسية'
+                        : 'تم إظهار بطاقة الختمة في الواجهة الرئيسية',
+                  ),
+                  duration: const Duration(seconds: 1),
+                ),
+              );
+            },
+          ),
+        ],
+        titleWidget: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(
+              'وِرد الختمة',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 17,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+            if (plans.isNotEmpty)
+              Text(
+                'الخطة الحالية · ${toArabicDigits(plans.first.targetDays)} يومًا',
+                style: const TextStyle(
+                  color: AppColors.goldSoft,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+          ],
+        ),
       ),
       body: plans.isEmpty
           ? _StartPlanView(
@@ -53,6 +104,10 @@ class KhatmaScreen extends ConsumerWidget {
                     plan: plan,
                     streakDays: userPrefs.streakDays,
                     onCancel: () => _confirmCancel(context, ref, plan),
+                    onStartCompensation: (pagesPerDay) =>
+                        _startCompensation(context, ref, plan.id, pagesPerDay),
+                    onCancelCompensation: () =>
+                        _cancelCompensation(context, ref, plan.id),
                   ),
                   const SizedBox(height: 16),
                 ],
@@ -108,29 +163,51 @@ class KhatmaScreen extends ConsumerWidget {
     WidgetRef ref,
     KhatmaPlan plan,
   ) async {
-    // تأكيد قبل الحذف — بلا تراجع، نفس نمط `hifz_screen.dart._confirmDelete`.
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('إلغاء خطة الختمة؟'),
-        content: const Text(
-          'لن يمكن التراجع عن هذا — يمكنك بدء خطة جديدة لاحقاً.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('تراجع'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('إلغاء الخطة'),
-          ),
-        ],
-      ),
+    final confirmed = await AppConfirmationDialog.show(
+      context,
+      title: 'إلغاء خطة الختمة؟',
+      message: 'لن يمكن التراجع عن هذا — يمكنك بدء خطة جديدة لاحقاً.',
+      confirmLabel: 'إلغاء الخطة',
+      cancelLabel: 'تراجع',
+      isDestructive: true,
+      icon: Icons.bookmark_remove_rounded,
     );
     if (confirmed != true) return;
     await ref.read(khatmaPrefsProvider).cancel(plan.id);
     ref.read(khatmaVersionProvider.notifier).bump();
+  }
+
+  Future<void> _startCompensation(
+    BuildContext context,
+    WidgetRef ref,
+    int planId,
+    int pagesPerDay,
+  ) async {
+    await ref
+        .read(khatmaPrefsProvider)
+        .startCompensation(planId, pagesPerDay);
+    ref.read(khatmaVersionProvider.notifier).bump();
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          'تم تفعيل خطة التعويض: ${toArabicDigits(pagesPerDay)} صفحات يوميًا',
+        ),
+      ),
+    );
+  }
+
+  Future<void> _cancelCompensation(
+    BuildContext context,
+    WidgetRef ref,
+    int planId,
+  ) async {
+    await ref.read(khatmaPrefsProvider).cancelCompensation(planId);
+    ref.read(khatmaVersionProvider.notifier).bump();
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('تم إلغاء التعويض — عدنا للجدول الأصلي')),
+    );
   }
 }
 
@@ -160,7 +237,7 @@ String _quarterHizbLabel(int quarters) {
     return switch (juz) {
       1 => 'جزء',
       2 => 'جزءان',
-      _ => '$juz أجزاء',
+      _ => '${toArabicDigits(juz)} أجزاء',
     };
   }
   final hizb = quarters ~/ 4;
@@ -169,7 +246,7 @@ String _quarterHizbLabel(int quarters) {
   final hizbPart = switch (hizb) {
     1 => 'حزب',
     2 => 'حزبان',
-    _ => '$hizb أحزاب',
+    _ => '${toArabicDigits(hizb)} أحزاب',
   };
   return rest == 0 ? hizbPart : '$hizbPart و${_kFractionLabel[rest]}';
 }
@@ -236,8 +313,8 @@ class _StartPlanViewState extends State<_StartPlanView> {
               icon: const Icon(Icons.bookmark_border, size: 18),
               label: Text(
                 _startPage == widget.initialStartPage
-                    ? 'نقطة البداية: صفحة $_startPage (من حيث توقّفت)'
-                    : 'نقطة البداية: صفحة $_startPage',
+                    ? 'نقطة البداية: صفحة ${toArabicDigits(_startPage)} (من حيث توقّفت)'
+                    : 'نقطة البداية: صفحة ${toArabicDigits(_startPage)}',
               ),
               onPressed: _pickStartPage,
             ),
@@ -264,7 +341,7 @@ class _StartPlanViewState extends State<_StartPlanView> {
                 max: 604,
                 onChanged: (v) => setState(() => _days = v),
                 summary:
-                    'الورد اليومي: ${(_totalPagesToRead / _days).ceil()} صفحة تقريباً',
+                    'الورد اليومي: ${toArabicDigits((_totalPagesToRead / _days).ceil())} صفحة تقريباً',
               ),
               // بلا شرائح جاهزة هون — بطلب صاحب المشروع "مقدار القراءة...
               // شيل الثوابت خليه عداد": عدّاد +/- بحت لمقدار القراءة (خلافاً
@@ -277,7 +354,7 @@ class _StartPlanViewState extends State<_StartPlanView> {
                 onChanged: (v) => setState(() => _quarters = v),
                 labelBuilder: _quarterHizbLabel,
                 summary:
-                    'كل يوم ~${_unitPages.toStringAsFixed(1)} صفحة — ختمة كل ~$_computedDays يوماً',
+                    'كل يوم ~${toArabicDigits(_unitPages.toStringAsFixed(1))} صفحة — ختمة كل ~${toArabicDigits(_computedDays)} يوماً',
               ),
             },
             const SizedBox(height: 24),
@@ -318,7 +395,7 @@ class _PresetStepper extends StatelessWidget {
   final String summary;
   final String Function(int)? labelBuilder;
 
-  String _label(int v) => labelBuilder?.call(v) ?? '$v $presetSuffix';
+  String _label(int v) => labelBuilder?.call(v) ?? '${toArabicDigits(v)} $presetSuffix';
 
   @override
   Widget build(BuildContext context) {
@@ -344,6 +421,7 @@ class _PresetStepper extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             IconButton(
+              tooltip: 'إنقاص',
               icon: const Icon(Icons.remove_circle_outline),
               onPressed: value > min ? () => onChanged(value - 1) : null,
             ),
@@ -359,6 +437,7 @@ class _PresetStepper extends StatelessWidget {
               ),
             ),
             IconButton(
+              tooltip: 'زيادة',
               icon: const Icon(Icons.add_circle_outline),
               onPressed: value < max ? () => onChanged(value + 1) : null,
             ),
@@ -380,168 +459,422 @@ class _ActivePlanView extends StatelessWidget {
     required this.plan,
     required this.streakDays,
     required this.onCancel,
+    required this.onStartCompensation,
+    required this.onCancelCompensation,
   });
   final KhatmaPlan plan;
   final int streakDays;
   final VoidCallback onCancel;
+  final Future<void> Function(int pagesPerDay) onStartCompensation;
+  final Future<void> Function() onCancelCompensation;
 
   @override
   Widget build(BuildContext context) {
-    final onTrack = plan.currentPage >= plan.expectedPageByNow;
-    final onSurface = Theme.of(context).colorScheme.onSurface;
+    // مقارنة **القراءة الفعلية** بالجدول (لا `currentPage` الذي قد يتقدّم
+    // بـ«انتقال فقط») — راجع `KhatmaPlan.pagesRead`. أثناء التعويض نعتمد
+    // على وتيرة التعويض نفسها بدل جدول `targetDays` الأصلي.
+    final expectedYesterdayPages = plan.pagesByEndOfDay(plan.daysElapsed - 1);
+    final behind =
+        !plan.isCompensating && plan.pagesRead < expectedYesterdayPages;
+    final portionStart = plan.resumePage;
+    final portionEnd = plan.activePortionEndPage;
+    final isNextPortion = plan.isTodayDone && !plan.isCompleted;
 
-    // بطاقة واحدة موحَّدة (بدل بطاقة متداخلة بإطار خارجي مضاعف) — بطلب
-    // صاحب المشروع "لو تحسّن شكلها"، بنفس لغة التصميم المعتمدة بباقي
-    // الشاشات (حلقة تقدّم دائرية، شبكة إحصاءات مصغّرة، بطاقة حالة ملوّنة).
-    return AppCard(
-      padding: const EdgeInsets.all(18),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // ---------- Hero Card (v2 Emerald) ----------
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(22),
+            gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xFF16614F), Color(0xFF0D4A3D), Color(0xFF093A30)],
+            ),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x38093529),
+                blurRadius: 20,
+                offset: Offset(0, 8),
+              ),
+            ],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              SizedBox(
-                width: 76,
-                height: 76,
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    SizedBox.expand(
-                      child: CircularProgressIndicator(
-                        value: plan.progress.clamp(0.0, 1.0),
-                        strokeWidth: 8,
-                        strokeCap: StrokeCap.round,
-                        backgroundColor: themeAccent(
-                          context,
-                        ).withValues(alpha: 0.13),
-                        valueColor: AlwaysStoppedAnimation(
-                          themeAccent(context),
-                        ),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    'الختمة الحالية',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w900,
+                      color: AppColors.goldSoft,
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.08),
+                      borderRadius: BorderRadius.circular(99),
+                      border: Border.all(
+                        color: AppColors.goldSoft.withValues(alpha: 0.3),
+                        width: 0.9,
                       ),
                     ),
-                    Text(
-                      '${(plan.progress * 100).round()}٪',
+                    child: Text(
+                      'اليوم ${toArabicDigits(plan.daysElapsed)} من ${toArabicDigits(plan.targetDays)}',
                       style: TextStyle(
-                        fontSize: 15,
+                        fontSize: 10.5,
                         fontWeight: FontWeight.w800,
-                        color: themeAccent(context),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'صفحة ${plan.currentPage} من ٦٠٤',
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w800,
-                        color: onSurface,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      onTrack
-                          ? (plan.currentPage > plan.expectedPageByNow
-                              ? 'متقدّم على الخطة 🌟'
-                              : 'ملتزم بالخطة تماماً 👍')
-                          : 'متأخّر بـ ${plan.expectedPageByNow - plan.currentPage} صفحة — المتوقع اليوم: صفحة ${plan.expectedPageByNow}',
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w700,
-                        color: onTrack
-                            ? AppColors.tealDeep
-                            : const Color(0xFFB3261E),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          // --- شريط التقدم اليومي ---
-          _DailyProgressBar(plan: plan),
-          const SizedBox(height: 14),
-          // شبكة إحصاءات مصغّرة (بدل قائمة تسمية/قيمة مسطّحة طويلة).
-          Row(
-            children: [
-              Expanded(
-                child: _StatChip(
-                  icon: Icons.local_fire_department_outlined,
-                  label: 'سلسلة القراءة',
-                  value: '$streakDays 🔥',
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _StatChip(
-                  icon: Icons.menu_book_outlined,
-                  label: 'الورد اليومي',
-                  value: '${plan.dailyPages} صفحة',
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              Expanded(
-                child: _StatChip(
-                  icon: Icons.flag_outlined,
-                  label: 'نقطة البداية',
-                  value: plan.startPage == 1
-                      ? 'صفحة ١'
-                      : 'صفحة ${plan.startPage}',
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _StatChip(
-                  icon: Icons.event_available_outlined,
-                  label: 'الانتهاء المتوقّع',
-                  value: _formatDate(plan.expectedEndDate),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              Expanded(
-                child: FilledButton(
-                  // تابع من موضع **هذه الخطة تحديداً** (`plan.currentPage`)، لا
-                  // آخر صفحة قراءة عامة — بطلب صاحب المشروع: "التقدم يكون
-                  // مختلف عن التقدم الحالي". راجع `MushafScreen.khatmaPracticeMode`.
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => MushafScreen(
-                        initialPage: plan.currentPage,
-                        khatmaPracticeMode: true,
-                        khatmaPlanId: plan.id,
-                        wirdTargetPage: plan.expectedPageByNow,
+                        color: Colors.white.withValues(alpha: 0.85),
                       ),
                     ),
                   ),
-                  child: const Text('تابع القراءة'),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Text(
+                              toArabicDigits(plan.displayPage),
+                              style: const TextStyle(
+                                fontSize: 32,
+                                fontWeight: FontWeight.w900,
+                                color: Colors.white,
+                                height: 1,
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              'من ٦٠٤',
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                                color: Colors.white.withValues(alpha: 0.6),
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            IconButton(
+                              padding: EdgeInsets.zero,
+                              constraints: const BoxConstraints(),
+                              visualDensity: VisualDensity.compact,
+                              icon: const Icon(
+                                Icons.edit_outlined,
+                                size: 16,
+                                color: AppColors.goldSoft,
+                              ),
+                              tooltip: 'تعديل صفحة الختمة يدوياً',
+                              onPressed: () => _showEditPageDialog(context, plan),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          plan.isCompleted
+                              ? 'أكملت الختمة بحمد الله 🎉'
+                              : 'آخر ما قرأت: صفحة ${toArabicDigits(plan.resumePage)}',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: Colors.white.withValues(alpha: 0.7),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  // Conic Progress Ring
+                  SizedBox(
+                    width: 58,
+                    height: 58,
+                    child: Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        CircularProgressIndicator(
+                          value: plan.progress.clamp(0.0, 1.0),
+                          strokeWidth: 6,
+                          strokeCap: StrokeCap.round,
+                          backgroundColor: Colors.white.withValues(alpha: 0.12),
+                          valueColor: const AlwaysStoppedAnimation(AppColors.goldSoft),
+                        ),
+                        Text(
+                          '${toArabicDigits((plan.progress * 100).round())}٪',
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w900,
+                            color: AppColors.goldSoft,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(6),
+                child: LinearProgressIndicator(
+                  value: plan.progress.clamp(0.0, 1.0),
+                  minHeight: 5,
+                  backgroundColor: Colors.white.withValues(alpha: 0.14),
+                  valueColor: const AlwaysStoppedAnimation(AppColors.goldSoft),
                 ),
               ),
-              const SizedBox(width: 8),
-              // زر "تمت القراءة" — يُسجّل صفحات الورد اليومي بدون فتح المصحف
-              // (مفيد لو قرأ المستخدم من مصحف عادي أو بمكان آخر).
-              _MarkDoneButton(plan: plan),
-              const SizedBox(width: 4),
-              IconButton(
-                onPressed: onCancel,
-                icon: const Icon(Icons.delete_outline),
-                tooltip: 'إلغاء الخطة',
-                color: _textSoft(context),
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.only(top: 10),
+                decoration: BoxDecoration(
+                  border: Border(
+                    top: BorderSide(
+                      color: Colors.white.withValues(alpha: 0.1),
+                      width: 1,
+                    ),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    _HeroStat(
+                      value: toArabicDigits(plan.pagesRead),
+                      label: 'صفحة قرأتها',
+                    ),
+                    Container(
+                      width: 1,
+                      height: 24,
+                      color: Colors.white.withValues(alpha: 0.12),
+                    ),
+                    _HeroStat(
+                      value: toArabicDigits(plan.remainingPages),
+                      label: 'صفحة متبقية',
+                    ),
+                    Container(
+                      width: 1,
+                      height: 24,
+                      color: Colors.white.withValues(alpha: 0.12),
+                    ),
+                    _HeroStat(
+                      value: toArabicDigits(
+                        (plan.targetDays - plan.daysElapsed).clamp(0, 604),
+                      ),
+                      label: 'يومًا متبقيًا',
+                    ),
+                  ],
+                ),
               ),
             ],
+          ),
+        ),
+
+        // ---------- Gentle Compensation ----------
+        if (plan.isCompensating) ...[
+          const SizedBox(height: 10),
+          _CompensationStatusCard(
+            plan: plan,
+            onCancel: onCancelCompensation,
+          ),
+        ] else if (behind && !plan.isCompleted) ...[
+          const SizedBox(height: 10),
+          _CompensationPromptCard(
+            plan: plan,
+            onStart: onStartCompensation,
+          ),
+        ],
+
+        // ---------- Weekly Momentum Chart ----------
+        const SizedBox(height: 10),
+        _WeeklyChart(plan: plan, streakDays: streakDays),
+
+        // ---------- Today's Wird Card ----------
+        const SizedBox(height: 10),
+        AppCard(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: AppColors.tealSoft,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    alignment: Alignment.center,
+                    child: const Icon(
+                      Icons.menu_book_rounded,
+                      size: 19,
+                      color: AppColors.green,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'ورد اليوم · ${toArabicDigits(plan.readToday)} من ${toArabicDigits(plan.todayTarget)} صفحة',
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'تبدأ من صفحة ${toArabicDigits(portionStart)}',
+                          style: const TextStyle(
+                            fontSize: 10.5,
+                            color: AppColors.inkSoft,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              _DailyProgressBar(plan: plan),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Expanded(
+                    child: Tooltip(
+                      message: plan.isCompleted
+                          ? 'مراجعة الختمة'
+                          : 'ورد هذه الجلسة: من صفحة ${toArabicDigits(portionStart)} إلى صفحة ${toArabicDigits(portionEnd)}',
+                      child: FilledButton(
+                        onPressed: () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => MushafScreen(
+                              initialPage: portionStart,
+                              khatmaPracticeMode: true,
+                              khatmaPlanId: plan.id,
+                              wirdTargetPage: plan.isCompleted ? null : portionEnd,
+                            ),
+                          ),
+                        ),
+                        child: Text(isNextPortion ? 'التالي' : 'تابع القراءة'),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  _MarkDoneButton(plan: plan),
+                  const SizedBox(width: 4),
+                  IconButton(
+                    onPressed: () {
+                      final pct = (plan.progress * 100).round();
+                      final text = plan.isCompleted
+                          ? '🎉 أتممت بحمد الله وفضله ختمة القرآن الكريم كاملة عبر تطبيق هُمَام! 📖✨'
+                          : '📖 أقرأ في ختمة القرآن الكريم عبر تطبيق هُمَام:\n'
+                              '✨ أنجزت ${toArabicDigits(pct)}٪ (صفحة ${toArabicDigits(plan.displayPage)} من ٦٠٤)\n'
+                              '🔥 سلسلة الانتظام: ${toArabicDigits(streakDays)} يوم\n'
+                              'رزقنا الله وإياكم تلاوته وتدبره والعمل به.';
+                      SharePlus.instance.share(ShareParams(text: text));
+                    },
+                    icon: const Icon(Icons.share_outlined),
+                    tooltip: 'مشاركة تقدّم الختمة',
+                    color: themeAccent(context),
+                  ),
+                  const SizedBox(width: 4),
+                  IconButton(
+                    onPressed: onCancel,
+                    icon: const Icon(Icons.delete_outline),
+                    tooltip: 'إلغاء الخطة',
+                    color: _textSoft(context),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _showEditPageDialog(BuildContext context, KhatmaPlan plan) async {
+    final controller = TextEditingController(text: '${plan.displayPage}');
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => Consumer(
+        builder: (dialogCtx, ref, _) => AppConfirmationDialog(
+          title: 'تعديل صفحة الختمة',
+          icon: Icons.edit_note_rounded,
+          confirmLabel: 'حفظ',
+          cancelLabel: 'إلغاء',
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'أدخل رقم الصفحة التي وصلت إليها في قراءتك (١ - ٦٠٤):',
+                style: TextStyle(fontSize: 13),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: controller,
+                keyboardType: TextInputType.number,
+                autofocus: true,
+                decoration: InputDecoration(
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  labelText: 'رقم الصفحة',
+                  suffixText: '/ ٦٠٤',
+                ),
+              ),
+            ],
+          ),
+          onConfirm: () async {
+            final page = int.tryParse(controller.text.trim());
+            if (page == null || page < 1 || page > 604) return;
+            Navigator.of(dialogCtx).pop();
+            await ref
+                .read(khatmaPrefsProvider)
+                .markProgress(plan.id, page);
+            ref.read(khatmaVersionProvider.notifier).bump();
+          },
+          onCancel: () => Navigator.of(dialogCtx).pop(),
+        ),
+      ),
+    );
+  }
+}
+
+class _HeroStat extends StatelessWidget {
+  const _HeroStat({required this.value, required this.label});
+  final String value;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: Column(
+        children: [
+          Text(
+            value,
+            style: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w900,
+              color: Colors.white,
+            ),
+          ),
+          const SizedBox(height: 1),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 8.5,
+              fontWeight: FontWeight.w700,
+              color: Colors.white.withValues(alpha: 0.55),
+            ),
           ),
         ],
       ),
@@ -549,49 +882,304 @@ class _ActivePlanView extends StatelessWidget {
   }
 }
 
-/// إحصاء مصغَّر بأيقونة — يعرض تسمية/قيمة داخل صندوق خفيف الصبغة، مطابق
-/// لأسلوب "شبكة الإحصاءات" باقي الشاشات المُعاد تصميمها (بدل قائمة
-/// تسمية/قيمة نصية طويلة `_InfoRow` سابقاً).
-class _StatChip extends StatelessWidget {
-  const _StatChip({
-    required this.icon,
-    required this.label,
-    required this.value,
-  });
-  final IconData icon;
-  final String label;
-  final String value;
+class _WeeklyChart extends StatelessWidget {
+  const _WeeklyChart({required this.plan, required this.streakDays});
+  final KhatmaPlan plan;
+  final int streakDays;
+
+  static const _days = ['سبت', 'أحد', 'اثنين', 'ثلاثاء', 'أربعاء', 'خميس', 'جمعة'];
+
+  int get _todayIndex => switch (DateTime.now().weekday) {
+        DateTime.saturday => 0,
+        DateTime.sunday => 1,
+        DateTime.monday => 2,
+        DateTime.tuesday => 3,
+        DateTime.wednesday => 4,
+        DateTime.thursday => 5,
+        DateTime.friday => 6,
+        _ => 0,
+      };
 
   @override
   Widget build(BuildContext context) {
-    final onSurface = Theme.of(context).colorScheme.onSurface;
+    final todayIdx = _todayIndex;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    return AppCard(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                Icons.bar_chart_rounded,
+                size: 16,
+                color: AppColors.goldDeep,
+              ),
+              const SizedBox(width: 6),
+              const Text(
+                'هذا الأسبوع',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+              const Spacer(),
+              Flexible(
+                child: Text(
+                  '${toArabicDigits(streakDays)} يوم 🔥',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w700,
+                    color: isDark ? AppColors.goldSoft : AppColors.goldDeep,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            height: 72,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                for (var i = 0; i < 7; i++) ...[
+                  Expanded(
+                    child: _DayBarCol(
+                      dayName: _days[i],
+                      isToday: i == todayIdx,
+                      isDone: i == todayIdx
+                          ? (plan.readToday >= plan.todayTarget && plan.todayTarget > 0)
+                          : (i < todayIdx && plan.daysElapsed > (todayIdx - i)),
+                      valueText: i == todayIdx
+                          ? (plan.readToday > 0 ? toArabicDigits(plan.readToday) : '—')
+                          : (i < todayIdx && plan.daysElapsed > (todayIdx - i)
+                              ? toArabicDigits(plan.todayTarget)
+                              : '—'),
+                      ratio: i == todayIdx
+                          ? (plan.todayTarget > 0
+                              ? (plan.readToday / plan.todayTarget).clamp(0.15, 1.0)
+                              : 0.15)
+                          : (i < todayIdx && plan.daysElapsed > (todayIdx - i)
+                              ? 0.75
+                              : 0.15),
+                    ),
+                  ),
+                  if (i < 6) const SizedBox(width: 4),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DayBarCol extends StatelessWidget {
+  const _DayBarCol({
+    required this.dayName,
+    required this.isToday,
+    required this.isDone,
+    required this.valueText,
+    required this.ratio,
+  });
+
+  final String dayName;
+  final bool isToday;
+  final bool isDone;
+  final String valueText;
+  final double ratio;
+
+  @override
+  Widget build(BuildContext context) {
+    final barHeight = (42 * ratio).clamp(8.0, 42.0);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    final barColor = isToday
+        ? const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xFFE0C17C), Color(0xFFC9A24B)],
+          )
+        : isDone
+            ? const LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Color(0xFF2B856C), Color(0xFF135B4C)],
+              )
+            : LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: isDark
+                    ? [Colors.white12, Colors.white10]
+                    : [const Color(0xFFE8E2D2), const Color(0xFFDDD6C5)],
+              );
+
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.end,
+      children: [
+        Text(
+          valueText,
+          style: TextStyle(
+            fontSize: 8,
+            fontWeight: FontWeight.w800,
+            color: isToday
+                ? AppColors.goldDeep
+                : isDone
+                    ? AppColors.green
+                    : (isDark ? AppColors.inkSoftOnDark : AppColors.inkFaint),
+          ),
+        ),
+        const SizedBox(height: 3),
+        Container(
+          height: barHeight,
+          width: double.infinity,
+          decoration: BoxDecoration(
+            gradient: barColor,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(5)),
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          isToday ? 'اليوم' : dayName,
+          style: TextStyle(
+            fontSize: 8,
+            fontWeight: isToday ? FontWeight.w900 : FontWeight.w700,
+            color: isToday
+                ? AppColors.goldDeep
+                : (isDark ? AppColors.inkSoftOnDark : AppColors.inkFaint),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// بطاقة تنبيه عند التأخّر عن الجدول — مدخل خطة التعويض اللطيف.
+class _CompensationPromptCard extends StatelessWidget {
+  const _CompensationPromptCard({required this.plan, required this.onStart});
+
+  final KhatmaPlan plan;
+  final Future<void> Function(int pagesPerDay) onStart;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    Future<void> openSheet() async {
+      final pages = await showModalBottomSheet<int>(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: Colors.transparent,
+        builder: (_) => _CompensationSheet(plan: plan),
+      );
+      if (pages != null) await onStart(pages);
+    }
+
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: onSurface.withValues(alpha: 0.04),
-        borderRadius: BorderRadius.circular(12),
+        color: isDark ? const Color(0xFF262013) : const Color(0xFFFBF1DC),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: isDark ? const Color(0xFF4A3C1C) : const Color(0xFFE9D6AB),
+          width: 1,
+        ),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x14A9822F),
+            blurRadius: 12,
+            offset: Offset(0, 4),
+          ),
+        ],
       ),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 16, color: _textSoft(context)),
-          const SizedBox(width: 6),
+          Container(
+            width: 32,
+            height: 32,
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: isDark ? 0.1 : 0.7),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            alignment: Alignment.center,
+            child: const Icon(
+              Icons.refresh_rounded,
+              size: 18,
+              color: AppColors.goldDeep,
+            ),
+          ),
+          const SizedBox(width: 10),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  label,
-                  style: TextStyle(fontSize: 9.5, color: _textSoft(context)),
+                Row(
+                  children: [
+                    const Text(
+                      'متأخّر عن الخطة',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w900,
+                        color: AppColors.goldDeep,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                      decoration: BoxDecoration(
+                        color: AppColors.goldDeep.withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      child: const Text(
+                        'تعويض لطيف',
+                        style: TextStyle(
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.goldDeep,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
+                const SizedBox(height: 2),
                 Text(
-                  value,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                  'نوزّع ${toArabicDigits(plan.remainingPages)} صفحة على الأيام الباقية، '
+                  'بلا يوم صعب وبلا مشقة.',
                   style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: onSurface,
+                    fontSize: 11,
+                    height: 1.5,
+                    color: isDark ? AppColors.goldPale : const Color(0xFF7F6525),
                   ),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    FilledButton.icon(
+                      onPressed: openSheet,
+                      icon: const Icon(Icons.check, size: 14),
+                      label: const Text('تعويض'),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: AppColors.green,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                        minimumSize: Size.zero,
+                        visualDensity: VisualDensity.compact,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        textStyle: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -602,7 +1190,352 @@ class _StatChip extends StatelessWidget {
   }
 }
 
-String _formatDate(DateTime d) => '${d.year}/${d.month}/${d.day}';
+/// حالة خطة التعويض النشطة — الوتيرة وتاريخ الانتهاء الجديد وزر الإلغاء.
+class _CompensationStatusCard extends StatelessWidget {
+  const _CompensationStatusCard({required this.plan, required this.onCancel});
+
+  final KhatmaPlan plan;
+  final Future<void> Function() onCancel;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final onSurface = Theme.of(context).colorScheme.onSurface;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: AppColors.tealSoft.withValues(alpha: isDark ? 0.15 : 0.7),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: AppColors.green.withValues(alpha: 0.3),
+        ),
+      ),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(7),
+            decoration: BoxDecoration(
+              color: AppColors.green.withValues(alpha: 0.12),
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(
+              Icons.speed_rounded,
+              size: 18,
+              color: AppColors.green,
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'خطة التعويض نشطة — ${toArabicDigits(plan.compensationPagesPerDay)} صفحات يوميًا',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w900,
+                    color: AppColors.green,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  'المتبقّي ${toArabicDigits(plan.remainingPages)} صفحة · '
+                  'الانتهاء ${_formatDate(plan.expectedEndDate)}',
+                  style: TextStyle(
+                    fontSize: 11,
+                    height: 1.5,
+                    color: onSurface.withValues(alpha: 0.65),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          TextButton(
+            onPressed: onCancel,
+            style: TextButton.styleFrom(
+              foregroundColor: onSurface.withValues(alpha: 0.6),
+              visualDensity: VisualDensity.compact,
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+            ),
+            child: const Text('إلغاء', style: TextStyle(fontSize: 11.5)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// اختيار وتيرة التعويض مع معاينة فورية للمدة وتاريخ الانتهاء الجديد.
+class _CompensationSheet extends StatefulWidget {
+  const _CompensationSheet({required this.plan});
+
+  final KhatmaPlan plan;
+
+  @override
+  State<_CompensationSheet> createState() => _CompensationSheetState();
+}
+
+class _CompensationSheetState extends State<_CompensationSheet> {
+  int _pages = 4;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final onSurface = Theme.of(context).colorScheme.onSurface;
+    final remaining = widget.plan.remainingPages;
+    final days = remaining <= 0 ? 0 : (remaining / _pages).ceil();
+    final end = DateTime.now().add(
+      Duration(days: days > 0 ? days - 1 : 0),
+    );
+
+    return Container(
+      decoration: BoxDecoration(
+        color: AppCard.surface(context),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
+      ),
+      padding: const EdgeInsets.fromLTRB(20, 10, 20, 18),
+      child: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 42,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: onSurface.withValues(alpha: 0.2),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  const Icon(
+                    Icons.speed_rounded,
+                    size: 20,
+                    color: AppColors.tealDeep,
+                  ),
+                  const SizedBox(width: 8),
+                  const Expanded(
+                    child: Text(
+                      'خطة تعويض',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'إغلاق',
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: const Icon(Icons.close_rounded, size: 20),
+                  ),
+                ],
+              ),
+              Text(
+                'المتبقّي ${toArabicDigits(remaining.clamp(0, 604))} صفحة. اختر وتيرة يومية '
+                'واقعية، وسنعيد حساب تاريخ انتهاء الختمة من اليوم.',
+                style: TextStyle(
+                  fontSize: 12,
+                  height: 1.6,
+                  color: onSurface.withValues(alpha: 0.65),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  for (final pages in const [2, 4, 6]) ...[
+                    Expanded(
+                      child: _PagesPerDayOption(
+                        pages: pages,
+                        selected: _pages == pages,
+                        onTap: () => setState(() => _pages = pages),
+                      ),
+                    ),
+                    if (pages != 6) const SizedBox(width: 8),
+                  ],
+                ],
+              ),
+              const SizedBox(height: 16),
+              Container(
+                padding: const EdgeInsets.all(13),
+                decoration: BoxDecoration(
+                  color: isDark
+                      ? Colors.white.withValues(alpha: 0.04)
+                      : const Color(0xFFF7F8FA),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: isDark ? AppColors.lineDark : AppColors.line,
+                  ),
+                ),
+                child: Column(
+                  children: [
+                    _SummaryLine(
+                      label: 'المتبقّي',
+                      value: '${toArabicDigits(remaining)} صفحة',
+                    ),
+                    const SizedBox(height: 7),
+                    _SummaryLine(
+                      label: 'المدة المتوقّعة',
+                      value: days <= 0 ? '—' : '${toArabicDigits(days)} يوم',
+                    ),
+                    const SizedBox(height: 7),
+                    _SummaryLine(
+                      label: 'تاريخ الانتهاء الجديد',
+                      value: days <= 0 ? '—' : _formatDate(end),
+                      highlight: true,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+              FilledButton.icon(
+                onPressed: remaining <= 0
+                    ? null
+                    : () => Navigator.of(context).pop(_pages),
+                icon: const Icon(Icons.check_circle_outline_rounded, size: 18),
+                label: const Text('ابدأ خطة التعويض'),
+                style: FilledButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(vertical: 13),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'يبدأ التعويض من اليوم، ولا يغيّر الصفحات المسجَّلة سابقًا. '
+                'يمكنك إلغاؤه والعودة للجدول الأصلي في أي وقت.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 10.5,
+                  height: 1.5,
+                  color: onSurface.withValues(alpha: 0.45),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PagesPerDayOption extends StatelessWidget {
+  const _PagesPerDayOption({
+    required this.pages,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final int pages;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final onSurface = Theme.of(context).colorScheme.onSurface;
+
+    return InkWell(
+      borderRadius: BorderRadius.circular(14),
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        padding: const EdgeInsets.symmetric(vertical: 14),
+        decoration: BoxDecoration(
+          color: selected
+              ? AppColors.tealDeep.withValues(alpha: isDark ? 0.18 : 0.09)
+              : Colors.transparent,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: selected
+                ? AppColors.tealDeep
+                : (isDark ? AppColors.lineDark : AppColors.line),
+            width: selected ? 1.6 : 1,
+          ),
+        ),
+        child: Column(
+          children: [
+            Text(
+              toArabicDigits(pages),
+              style: TextStyle(
+                fontSize: 22,
+                fontWeight: FontWeight.w900,
+                color: selected
+                    ? AppColors.tealDeep
+                    : onSurface.withValues(alpha: 0.8),
+              ),
+            ),
+            const SizedBox(height: 1),
+            Text(
+              'صفحات / يوم',
+              style: TextStyle(
+                fontSize: 10.5,
+                fontWeight: FontWeight.w600,
+                color: selected
+                    ? AppColors.tealDeep
+                    : onSurface.withValues(alpha: 0.55),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SummaryLine extends StatelessWidget {
+  const _SummaryLine({
+    required this.label,
+    required this.value,
+    this.highlight = false,
+  });
+
+  final String label;
+  final String value;
+  final bool highlight;
+
+  @override
+  Widget build(BuildContext context) {
+    final onSurface = Theme.of(context).colorScheme.onSurface;
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 12,
+              color: onSurface.withValues(alpha: 0.6),
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Flexible(
+          child: Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.end,
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w800,
+              color: highlight
+                  ? AppColors.tealDeep
+                  : onSurface.withValues(alpha: 0.85),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+String _formatDate(DateTime d) => toArabicDigits('${d.year}/${d.month}/${d.day}');
 
 // ---------------------------------------------------------------------------
 // شريط التقدم اليومي
@@ -620,14 +1553,13 @@ class _DailyProgressBar extends StatelessWidget {
     final accent = themeAccent(context);
     final onSurface = Theme.of(context).colorScheme.onSurface;
 
-    final wirdPages = wirdPagesForToday(plan);
-    final targetPage = plan.expectedPageByNow;
-    final bool done = plan.currentPage >= targetPage;
-    final int remainingToday = done
-        ? 0
-        : (targetPage - plan.currentPage).clamp(0, wirdPages);
-    final int readToday = done ? wirdPages : (wirdPages - remainingToday).clamp(0, wirdPages);
-    final double ratio = wirdPages > 0 ? (readToday / wirdPages).clamp(0.0, 1.0) : 1.0;
+    final int todayTarget = plan.todayTarget;
+    final int readToday = plan.readToday;
+    final bool done = plan.isTodayDone;
+    final int remainingToday = plan.remainingToday;
+    final double ratio = plan.isCompleted || todayTarget <= 0
+        ? 1.0
+        : (readToday / todayTarget).clamp(0.0, 1.0);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -642,18 +1574,22 @@ class _DailyProgressBar extends StatelessWidget {
             const SizedBox(width: 5),
             Expanded(
               child: Text(
-                done
+                plan.isCompleted
+                    ? 'أكملت الختمة بحمد الله 🎉'
+                    : done
                     ? 'أتممت ورد اليوم بحمد الله 🎉'
-                    : 'ورد اليوم: $readToday من $wirdPages صفحة (متبقٍّ $remainingToday)',
+                    : 'ورد اليوم: ${toArabicDigits(readToday)} من ${toArabicDigits(todayTarget)} صفحة (متبقٍّ ${toArabicDigits(remainingToday)})',
                 style: TextStyle(
                   fontSize: 11.5,
                   fontWeight: FontWeight.w700,
-                  color: done ? AppColors.tealDeep : onSurface.withValues(alpha: 0.8),
+                  color: done
+                      ? AppColors.tealDeep
+                      : onSurface.withValues(alpha: 0.8),
                 ),
               ),
             ),
             Text(
-              '${(ratio * 100).round()}٪',
+              '${toArabicDigits((ratio * 100).round())}٪',
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w700,
@@ -669,7 +1605,9 @@ class _DailyProgressBar extends StatelessWidget {
             value: ratio,
             minHeight: 7,
             backgroundColor: accent.withValues(alpha: 0.12),
-            valueColor: AlwaysStoppedAnimation(done ? AppColors.tealDeep : accent),
+            valueColor: AlwaysStoppedAnimation(
+              done ? AppColors.tealDeep : accent,
+            ),
           ),
         ),
       ],
@@ -688,12 +1626,7 @@ class _MarkDoneButton extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final wirdPages = wirdPagesForToday(plan);
-    final targetPage = plan.expectedPageByNow;
-    final bool done = plan.currentPage >= targetPage;
-    final int remainingToday = done
-        ? 0
-        : (targetPage - plan.currentPage).clamp(0, wirdPages);
+    final bool done = plan.isTodayDone;
 
     return Tooltip(
       message: done ? 'أتممت ورد اليوم' : 'تمت القراءة من مصحف آخر',
@@ -720,25 +1653,38 @@ class _MarkDoneButton extends ConsumerWidget {
         onPressed: done
             ? null
             : () async {
-                final pagesToAdd = remainingToday > 0 ? remainingToday : wirdPages;
-                final newPage = (plan.currentPage + pagesToAdd).clamp(
-                  plan.currentPage,
-                  604,
-                );
-                await ref
-                    .read(khatmaPrefsProvider)
-                    .updateCurrentPage(plan.id, newPage);
-                // تحديث سلسلة القراءة اليومية وسلسلة الورد أيضاً
-                await ref.read(userPrefsProvider).bumpStreakIfNewDay();
-                await ref
-                    .read(userPrefsProvider)
-                    .bumpCategoryStreakIfNewDay(UserCategories.dailyWird);
+                // نُسجّل **بقدر ورد اليوم المتبقّي فقط** من آخر موضع فعلي —
+                // لا قفزة إلى `expectedPageByNow` (كانت تحتسب مئات الصفحات
+                // كقراءة عند التأخّر). المصحف الورقي يعني قراءة ورد اليوم،
+                // لا «إكمال كل المتأخّر».
+                final pagesToLog = plan.remainingToday > 0
+                    ? plan.remainingToday
+                    : plan.todayTarget;
+                final logged = pagesToLog <= 0
+                    ? 0
+                    : await ref
+                          .read(khatmaPrefsProvider)
+                          .markPortionRead(
+                            plan.id,
+                            fromPage: plan.resumePage,
+                            pagesToRead: pagesToLog,
+                          );
+                if (logged > 0) {
+                  // تحديث سلسلة القراءة اليومية وسلسلة الورد أيضاً
+                  await ref.read(userPrefsProvider).bumpStreakIfNewDay();
+                  await ref
+                      .read(userPrefsProvider)
+                      .bumpCategoryStreakIfNewDay(UserCategories.dailyWird);
+                  await syncDailyWirdReminder(ref.read(userPrefsProvider));
+                }
                 ref.read(khatmaVersionProvider.notifier).bump();
                 if (context.mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
                       content: Text(
-                        'بارك الله فيك، تم احتساب الورد — الصفحة $newPage من ٦٠٤ 📖',
+                        logged > 0
+                            ? 'بارك الله فيك، تم احتساب ${toArabicDigits(logged)} صفحة من ورد اليوم 📖'
+                            : 'لم تُسجَّل صفحات جديدة — ورد اليوم مسجَّل مسبقاً',
                       ),
                       duration: const Duration(seconds: 3),
                     ),
@@ -749,4 +1695,3 @@ class _MarkDoneButton extends ConsumerWidget {
     );
   }
 }
-

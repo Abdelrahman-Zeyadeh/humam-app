@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/text/time_format.dart' show toArabicDigits;
+
 /// كرت "فوائد وتأملات نبوية": يعرض الدروس المستنبطة من الحديث الحالي
 /// مرقّمة بشكل عمودي.
 class DailyHadithFawaidCard extends StatelessWidget {
@@ -46,7 +48,7 @@ class DailyHadithFawaidCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    '${i + 1}. ',
+                    '${toArabicDigits(i + 1)}. ',
                     style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFFC89218)),
                   ),
                   Expanded(

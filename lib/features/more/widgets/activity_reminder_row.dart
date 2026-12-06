@@ -128,9 +128,10 @@ class ActivityReminderRow extends ConsumerWidget {
         await svc.requestPermissions();
         if (interval != null) {
           await svc.cancelActivityReminder(category);
+          final reminderBody = _bodyForCategory(category, label);
           await svc.scheduleRepeatingReminder(
             category: category,
-            body: 'حان وقت التذكير الذي اخترته لـ$label',
+            body: reminderBody,
             startHour: hour,
             startMinute: userPrefs.reminderMinuteFor(category),
             intervalMinutes: interval,
@@ -152,6 +153,19 @@ class ActivityReminderRow extends ConsumerWidget {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('تعذّر ضبط التذكير على هذا الجهاز: $e')),
       );
+    }
+  }
+
+  String _bodyForCategory(String category, String label) {
+    switch (category) {
+      case UserCategories.morningAzkar:
+        return '«أَصْبَحْنَا وَأَصْبَحَ الْمُلْكُ لِلَّهِ» — وقت أذكار الصباح وحصن المسلم';
+      case UserCategories.eveningAzkar:
+        return '«أَمْسَيْنَا وَأَمْسَى الْمُلْكُ لِلَّهِ» — وقت أذكار المساء وحفظ الرحمن';
+      case UserCategories.dailyWird:
+        return '«اقْرَؤُوا القُرْآنَ فَإِنَّهُ يَأْتِي يَوْمَ القِيَامَةِ شَفِيعاً لأَصْحَابِهِ» — موعد وردك اليومي';
+      default:
+        return 'تذكير بطاعة $label — تقبل الله طاعتكم';
     }
   }
 }

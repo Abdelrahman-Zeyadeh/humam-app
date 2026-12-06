@@ -745,6 +745,51 @@ class $KhatmaPlansTable extends KhatmaPlans
     requiredDuringInsert: false,
     defaultValue: const Constant(1),
   );
+  static const VerificationMeta _lastPositionPageMeta = const VerificationMeta(
+    'lastPositionPage',
+  );
+  @override
+  late final GeneratedColumn<int> lastPositionPage = GeneratedColumn<int>(
+    'last_position_page',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _baselinePageMeta = const VerificationMeta(
+    'baselinePage',
+  );
+  @override
+  late final GeneratedColumn<int> baselinePage = GeneratedColumn<int>(
+    'baseline_page',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _compensationPagesPerDayMeta =
+      const VerificationMeta('compensationPagesPerDay');
+  @override
+  late final GeneratedColumn<int> compensationPagesPerDay =
+      GeneratedColumn<int>(
+        'compensation_pages_per_day',
+        aliasedName,
+        true,
+        type: DriftSqlType.int,
+        requiredDuringInsert: false,
+      );
+  static const VerificationMeta _compensationStartDateMeta =
+      const VerificationMeta('compensationStartDate');
+  @override
+  late final GeneratedColumn<DateTime> compensationStartDate =
+      GeneratedColumn<DateTime>(
+        'compensation_start_date',
+        aliasedName,
+        true,
+        type: DriftSqlType.dateTime,
+        requiredDuringInsert: false,
+      );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -753,6 +798,10 @@ class $KhatmaPlansTable extends KhatmaPlans
     active,
     startPage,
     currentPage,
+    lastPositionPage,
+    baselinePage,
+    compensationPagesPerDay,
+    compensationStartDate,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -806,6 +855,42 @@ class $KhatmaPlansTable extends KhatmaPlans
         ),
       );
     }
+    if (data.containsKey('last_position_page')) {
+      context.handle(
+        _lastPositionPageMeta,
+        lastPositionPage.isAcceptableOrUnknown(
+          data['last_position_page']!,
+          _lastPositionPageMeta,
+        ),
+      );
+    }
+    if (data.containsKey('baseline_page')) {
+      context.handle(
+        _baselinePageMeta,
+        baselinePage.isAcceptableOrUnknown(
+          data['baseline_page']!,
+          _baselinePageMeta,
+        ),
+      );
+    }
+    if (data.containsKey('compensation_pages_per_day')) {
+      context.handle(
+        _compensationPagesPerDayMeta,
+        compensationPagesPerDay.isAcceptableOrUnknown(
+          data['compensation_pages_per_day']!,
+          _compensationPagesPerDayMeta,
+        ),
+      );
+    }
+    if (data.containsKey('compensation_start_date')) {
+      context.handle(
+        _compensationStartDateMeta,
+        compensationStartDate.isAcceptableOrUnknown(
+          data['compensation_start_date']!,
+          _compensationStartDateMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -839,6 +924,22 @@ class $KhatmaPlansTable extends KhatmaPlans
         DriftSqlType.int,
         data['${effectivePrefix}current_page'],
       )!,
+      lastPositionPage: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}last_position_page'],
+      ),
+      baselinePage: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}baseline_page'],
+      )!,
+      compensationPagesPerDay: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}compensation_pages_per_day'],
+      ),
+      compensationStartDate: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}compensation_start_date'],
+      ),
     );
   }
 
@@ -855,6 +956,10 @@ class KhatmaPlan extends DataClass implements Insertable<KhatmaPlan> {
   final bool active;
   final int startPage;
   final int currentPage;
+  final int? lastPositionPage;
+  final int baselinePage;
+  final int? compensationPagesPerDay;
+  final DateTime? compensationStartDate;
   const KhatmaPlan({
     required this.id,
     required this.startDate,
@@ -862,6 +967,10 @@ class KhatmaPlan extends DataClass implements Insertable<KhatmaPlan> {
     required this.active,
     required this.startPage,
     required this.currentPage,
+    this.lastPositionPage,
+    required this.baselinePage,
+    this.compensationPagesPerDay,
+    this.compensationStartDate,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -872,6 +981,20 @@ class KhatmaPlan extends DataClass implements Insertable<KhatmaPlan> {
     map['active'] = Variable<bool>(active);
     map['start_page'] = Variable<int>(startPage);
     map['current_page'] = Variable<int>(currentPage);
+    if (!nullToAbsent || lastPositionPage != null) {
+      map['last_position_page'] = Variable<int>(lastPositionPage);
+    }
+    map['baseline_page'] = Variable<int>(baselinePage);
+    if (!nullToAbsent || compensationPagesPerDay != null) {
+      map['compensation_pages_per_day'] = Variable<int>(
+        compensationPagesPerDay,
+      );
+    }
+    if (!nullToAbsent || compensationStartDate != null) {
+      map['compensation_start_date'] = Variable<DateTime>(
+        compensationStartDate,
+      );
+    }
     return map;
   }
 
@@ -883,6 +1006,16 @@ class KhatmaPlan extends DataClass implements Insertable<KhatmaPlan> {
       active: Value(active),
       startPage: Value(startPage),
       currentPage: Value(currentPage),
+      lastPositionPage: lastPositionPage == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastPositionPage),
+      baselinePage: Value(baselinePage),
+      compensationPagesPerDay: compensationPagesPerDay == null && nullToAbsent
+          ? const Value.absent()
+          : Value(compensationPagesPerDay),
+      compensationStartDate: compensationStartDate == null && nullToAbsent
+          ? const Value.absent()
+          : Value(compensationStartDate),
     );
   }
 
@@ -898,6 +1031,14 @@ class KhatmaPlan extends DataClass implements Insertable<KhatmaPlan> {
       active: serializer.fromJson<bool>(json['active']),
       startPage: serializer.fromJson<int>(json['startPage']),
       currentPage: serializer.fromJson<int>(json['currentPage']),
+      lastPositionPage: serializer.fromJson<int?>(json['lastPositionPage']),
+      baselinePage: serializer.fromJson<int>(json['baselinePage']),
+      compensationPagesPerDay: serializer.fromJson<int?>(
+        json['compensationPagesPerDay'],
+      ),
+      compensationStartDate: serializer.fromJson<DateTime?>(
+        json['compensationStartDate'],
+      ),
     );
   }
   @override
@@ -910,6 +1051,14 @@ class KhatmaPlan extends DataClass implements Insertable<KhatmaPlan> {
       'active': serializer.toJson<bool>(active),
       'startPage': serializer.toJson<int>(startPage),
       'currentPage': serializer.toJson<int>(currentPage),
+      'lastPositionPage': serializer.toJson<int?>(lastPositionPage),
+      'baselinePage': serializer.toJson<int>(baselinePage),
+      'compensationPagesPerDay': serializer.toJson<int?>(
+        compensationPagesPerDay,
+      ),
+      'compensationStartDate': serializer.toJson<DateTime?>(
+        compensationStartDate,
+      ),
     };
   }
 
@@ -920,6 +1069,10 @@ class KhatmaPlan extends DataClass implements Insertable<KhatmaPlan> {
     bool? active,
     int? startPage,
     int? currentPage,
+    Value<int?> lastPositionPage = const Value.absent(),
+    int? baselinePage,
+    Value<int?> compensationPagesPerDay = const Value.absent(),
+    Value<DateTime?> compensationStartDate = const Value.absent(),
   }) => KhatmaPlan(
     id: id ?? this.id,
     startDate: startDate ?? this.startDate,
@@ -927,6 +1080,16 @@ class KhatmaPlan extends DataClass implements Insertable<KhatmaPlan> {
     active: active ?? this.active,
     startPage: startPage ?? this.startPage,
     currentPage: currentPage ?? this.currentPage,
+    lastPositionPage: lastPositionPage.present
+        ? lastPositionPage.value
+        : this.lastPositionPage,
+    baselinePage: baselinePage ?? this.baselinePage,
+    compensationPagesPerDay: compensationPagesPerDay.present
+        ? compensationPagesPerDay.value
+        : this.compensationPagesPerDay,
+    compensationStartDate: compensationStartDate.present
+        ? compensationStartDate.value
+        : this.compensationStartDate,
   );
   KhatmaPlan copyWithCompanion(KhatmaPlansCompanion data) {
     return KhatmaPlan(
@@ -940,6 +1103,18 @@ class KhatmaPlan extends DataClass implements Insertable<KhatmaPlan> {
       currentPage: data.currentPage.present
           ? data.currentPage.value
           : this.currentPage,
+      lastPositionPage: data.lastPositionPage.present
+          ? data.lastPositionPage.value
+          : this.lastPositionPage,
+      baselinePage: data.baselinePage.present
+          ? data.baselinePage.value
+          : this.baselinePage,
+      compensationPagesPerDay: data.compensationPagesPerDay.present
+          ? data.compensationPagesPerDay.value
+          : this.compensationPagesPerDay,
+      compensationStartDate: data.compensationStartDate.present
+          ? data.compensationStartDate.value
+          : this.compensationStartDate,
     );
   }
 
@@ -951,14 +1126,28 @@ class KhatmaPlan extends DataClass implements Insertable<KhatmaPlan> {
           ..write('targetDays: $targetDays, ')
           ..write('active: $active, ')
           ..write('startPage: $startPage, ')
-          ..write('currentPage: $currentPage')
+          ..write('currentPage: $currentPage, ')
+          ..write('lastPositionPage: $lastPositionPage, ')
+          ..write('baselinePage: $baselinePage, ')
+          ..write('compensationPagesPerDay: $compensationPagesPerDay, ')
+          ..write('compensationStartDate: $compensationStartDate')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode =>
-      Object.hash(id, startDate, targetDays, active, startPage, currentPage);
+  int get hashCode => Object.hash(
+    id,
+    startDate,
+    targetDays,
+    active,
+    startPage,
+    currentPage,
+    lastPositionPage,
+    baselinePage,
+    compensationPagesPerDay,
+    compensationStartDate,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -968,7 +1157,11 @@ class KhatmaPlan extends DataClass implements Insertable<KhatmaPlan> {
           other.targetDays == this.targetDays &&
           other.active == this.active &&
           other.startPage == this.startPage &&
-          other.currentPage == this.currentPage);
+          other.currentPage == this.currentPage &&
+          other.lastPositionPage == this.lastPositionPage &&
+          other.baselinePage == this.baselinePage &&
+          other.compensationPagesPerDay == this.compensationPagesPerDay &&
+          other.compensationStartDate == this.compensationStartDate);
 }
 
 class KhatmaPlansCompanion extends UpdateCompanion<KhatmaPlan> {
@@ -978,6 +1171,10 @@ class KhatmaPlansCompanion extends UpdateCompanion<KhatmaPlan> {
   final Value<bool> active;
   final Value<int> startPage;
   final Value<int> currentPage;
+  final Value<int?> lastPositionPage;
+  final Value<int> baselinePage;
+  final Value<int?> compensationPagesPerDay;
+  final Value<DateTime?> compensationStartDate;
   const KhatmaPlansCompanion({
     this.id = const Value.absent(),
     this.startDate = const Value.absent(),
@@ -985,6 +1182,10 @@ class KhatmaPlansCompanion extends UpdateCompanion<KhatmaPlan> {
     this.active = const Value.absent(),
     this.startPage = const Value.absent(),
     this.currentPage = const Value.absent(),
+    this.lastPositionPage = const Value.absent(),
+    this.baselinePage = const Value.absent(),
+    this.compensationPagesPerDay = const Value.absent(),
+    this.compensationStartDate = const Value.absent(),
   });
   KhatmaPlansCompanion.insert({
     this.id = const Value.absent(),
@@ -993,6 +1194,10 @@ class KhatmaPlansCompanion extends UpdateCompanion<KhatmaPlan> {
     this.active = const Value.absent(),
     this.startPage = const Value.absent(),
     this.currentPage = const Value.absent(),
+    this.lastPositionPage = const Value.absent(),
+    this.baselinePage = const Value.absent(),
+    this.compensationPagesPerDay = const Value.absent(),
+    this.compensationStartDate = const Value.absent(),
   }) : startDate = Value(startDate),
        targetDays = Value(targetDays);
   static Insertable<KhatmaPlan> custom({
@@ -1002,6 +1207,10 @@ class KhatmaPlansCompanion extends UpdateCompanion<KhatmaPlan> {
     Expression<bool>? active,
     Expression<int>? startPage,
     Expression<int>? currentPage,
+    Expression<int>? lastPositionPage,
+    Expression<int>? baselinePage,
+    Expression<int>? compensationPagesPerDay,
+    Expression<DateTime>? compensationStartDate,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -1010,6 +1219,12 @@ class KhatmaPlansCompanion extends UpdateCompanion<KhatmaPlan> {
       if (active != null) 'active': active,
       if (startPage != null) 'start_page': startPage,
       if (currentPage != null) 'current_page': currentPage,
+      if (lastPositionPage != null) 'last_position_page': lastPositionPage,
+      if (baselinePage != null) 'baseline_page': baselinePage,
+      if (compensationPagesPerDay != null)
+        'compensation_pages_per_day': compensationPagesPerDay,
+      if (compensationStartDate != null)
+        'compensation_start_date': compensationStartDate,
     });
   }
 
@@ -1020,6 +1235,10 @@ class KhatmaPlansCompanion extends UpdateCompanion<KhatmaPlan> {
     Value<bool>? active,
     Value<int>? startPage,
     Value<int>? currentPage,
+    Value<int?>? lastPositionPage,
+    Value<int>? baselinePage,
+    Value<int?>? compensationPagesPerDay,
+    Value<DateTime?>? compensationStartDate,
   }) {
     return KhatmaPlansCompanion(
       id: id ?? this.id,
@@ -1028,6 +1247,12 @@ class KhatmaPlansCompanion extends UpdateCompanion<KhatmaPlan> {
       active: active ?? this.active,
       startPage: startPage ?? this.startPage,
       currentPage: currentPage ?? this.currentPage,
+      lastPositionPage: lastPositionPage ?? this.lastPositionPage,
+      baselinePage: baselinePage ?? this.baselinePage,
+      compensationPagesPerDay:
+          compensationPagesPerDay ?? this.compensationPagesPerDay,
+      compensationStartDate:
+          compensationStartDate ?? this.compensationStartDate,
     );
   }
 
@@ -1052,6 +1277,22 @@ class KhatmaPlansCompanion extends UpdateCompanion<KhatmaPlan> {
     if (currentPage.present) {
       map['current_page'] = Variable<int>(currentPage.value);
     }
+    if (lastPositionPage.present) {
+      map['last_position_page'] = Variable<int>(lastPositionPage.value);
+    }
+    if (baselinePage.present) {
+      map['baseline_page'] = Variable<int>(baselinePage.value);
+    }
+    if (compensationPagesPerDay.present) {
+      map['compensation_pages_per_day'] = Variable<int>(
+        compensationPagesPerDay.value,
+      );
+    }
+    if (compensationStartDate.present) {
+      map['compensation_start_date'] = Variable<DateTime>(
+        compensationStartDate.value,
+      );
+    }
     return map;
   }
 
@@ -1063,7 +1304,365 @@ class KhatmaPlansCompanion extends UpdateCompanion<KhatmaPlan> {
           ..write('targetDays: $targetDays, ')
           ..write('active: $active, ')
           ..write('startPage: $startPage, ')
-          ..write('currentPage: $currentPage')
+          ..write('currentPage: $currentPage, ')
+          ..write('lastPositionPage: $lastPositionPage, ')
+          ..write('baselinePage: $baselinePage, ')
+          ..write('compensationPagesPerDay: $compensationPagesPerDay, ')
+          ..write('compensationStartDate: $compensationStartDate')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $KhatmaReadingLogTable extends KhatmaReadingLog
+    with TableInfo<$KhatmaReadingLogTable, KhatmaReadingLogData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $KhatmaReadingLogTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _planIdMeta = const VerificationMeta('planId');
+  @override
+  late final GeneratedColumn<int> planId = GeneratedColumn<int>(
+    'plan_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _dateDayMeta = const VerificationMeta(
+    'dateDay',
+  );
+  @override
+  late final GeneratedColumn<String> dateDay = GeneratedColumn<String>(
+    'date_day',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _pageMeta = const VerificationMeta('page');
+  @override
+  late final GeneratedColumn<int> page = GeneratedColumn<int>(
+    'page',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _sourceMeta = const VerificationMeta('source');
+  @override
+  late final GeneratedColumn<String> source = GeneratedColumn<String>(
+    'source',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('mushaf'),
+  );
+  static const VerificationMeta _readAtMeta = const VerificationMeta('readAt');
+  @override
+  late final GeneratedColumn<DateTime> readAt = GeneratedColumn<DateTime>(
+    'read_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [planId, dateDay, page, source, readAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'khatma_reading_log';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<KhatmaReadingLogData> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('plan_id')) {
+      context.handle(
+        _planIdMeta,
+        planId.isAcceptableOrUnknown(data['plan_id']!, _planIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_planIdMeta);
+    }
+    if (data.containsKey('date_day')) {
+      context.handle(
+        _dateDayMeta,
+        dateDay.isAcceptableOrUnknown(data['date_day']!, _dateDayMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_dateDayMeta);
+    }
+    if (data.containsKey('page')) {
+      context.handle(
+        _pageMeta,
+        page.isAcceptableOrUnknown(data['page']!, _pageMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_pageMeta);
+    }
+    if (data.containsKey('source')) {
+      context.handle(
+        _sourceMeta,
+        source.isAcceptableOrUnknown(data['source']!, _sourceMeta),
+      );
+    }
+    if (data.containsKey('read_at')) {
+      context.handle(
+        _readAtMeta,
+        readAt.isAcceptableOrUnknown(data['read_at']!, _readAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_readAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {planId, dateDay, page};
+  @override
+  KhatmaReadingLogData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return KhatmaReadingLogData(
+      planId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}plan_id'],
+      )!,
+      dateDay: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}date_day'],
+      )!,
+      page: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}page'],
+      )!,
+      source: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}source'],
+      )!,
+      readAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}read_at'],
+      )!,
+    );
+  }
+
+  @override
+  $KhatmaReadingLogTable createAlias(String alias) {
+    return $KhatmaReadingLogTable(attachedDatabase, alias);
+  }
+}
+
+class KhatmaReadingLogData extends DataClass
+    implements Insertable<KhatmaReadingLogData> {
+  final int planId;
+  final String dateDay;
+  final int page;
+
+  /// `mushaf` (قلب صفحة بالمصحف) أو `manual` (زر «تمت القراءة»/ورد خارجي).
+  final String source;
+  final DateTime readAt;
+  const KhatmaReadingLogData({
+    required this.planId,
+    required this.dateDay,
+    required this.page,
+    required this.source,
+    required this.readAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['plan_id'] = Variable<int>(planId);
+    map['date_day'] = Variable<String>(dateDay);
+    map['page'] = Variable<int>(page);
+    map['source'] = Variable<String>(source);
+    map['read_at'] = Variable<DateTime>(readAt);
+    return map;
+  }
+
+  KhatmaReadingLogCompanion toCompanion(bool nullToAbsent) {
+    return KhatmaReadingLogCompanion(
+      planId: Value(planId),
+      dateDay: Value(dateDay),
+      page: Value(page),
+      source: Value(source),
+      readAt: Value(readAt),
+    );
+  }
+
+  factory KhatmaReadingLogData.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return KhatmaReadingLogData(
+      planId: serializer.fromJson<int>(json['planId']),
+      dateDay: serializer.fromJson<String>(json['dateDay']),
+      page: serializer.fromJson<int>(json['page']),
+      source: serializer.fromJson<String>(json['source']),
+      readAt: serializer.fromJson<DateTime>(json['readAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'planId': serializer.toJson<int>(planId),
+      'dateDay': serializer.toJson<String>(dateDay),
+      'page': serializer.toJson<int>(page),
+      'source': serializer.toJson<String>(source),
+      'readAt': serializer.toJson<DateTime>(readAt),
+    };
+  }
+
+  KhatmaReadingLogData copyWith({
+    int? planId,
+    String? dateDay,
+    int? page,
+    String? source,
+    DateTime? readAt,
+  }) => KhatmaReadingLogData(
+    planId: planId ?? this.planId,
+    dateDay: dateDay ?? this.dateDay,
+    page: page ?? this.page,
+    source: source ?? this.source,
+    readAt: readAt ?? this.readAt,
+  );
+  KhatmaReadingLogData copyWithCompanion(KhatmaReadingLogCompanion data) {
+    return KhatmaReadingLogData(
+      planId: data.planId.present ? data.planId.value : this.planId,
+      dateDay: data.dateDay.present ? data.dateDay.value : this.dateDay,
+      page: data.page.present ? data.page.value : this.page,
+      source: data.source.present ? data.source.value : this.source,
+      readAt: data.readAt.present ? data.readAt.value : this.readAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('KhatmaReadingLogData(')
+          ..write('planId: $planId, ')
+          ..write('dateDay: $dateDay, ')
+          ..write('page: $page, ')
+          ..write('source: $source, ')
+          ..write('readAt: $readAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(planId, dateDay, page, source, readAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is KhatmaReadingLogData &&
+          other.planId == this.planId &&
+          other.dateDay == this.dateDay &&
+          other.page == this.page &&
+          other.source == this.source &&
+          other.readAt == this.readAt);
+}
+
+class KhatmaReadingLogCompanion extends UpdateCompanion<KhatmaReadingLogData> {
+  final Value<int> planId;
+  final Value<String> dateDay;
+  final Value<int> page;
+  final Value<String> source;
+  final Value<DateTime> readAt;
+  final Value<int> rowid;
+  const KhatmaReadingLogCompanion({
+    this.planId = const Value.absent(),
+    this.dateDay = const Value.absent(),
+    this.page = const Value.absent(),
+    this.source = const Value.absent(),
+    this.readAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  KhatmaReadingLogCompanion.insert({
+    required int planId,
+    required String dateDay,
+    required int page,
+    this.source = const Value.absent(),
+    required DateTime readAt,
+    this.rowid = const Value.absent(),
+  }) : planId = Value(planId),
+       dateDay = Value(dateDay),
+       page = Value(page),
+       readAt = Value(readAt);
+  static Insertable<KhatmaReadingLogData> custom({
+    Expression<int>? planId,
+    Expression<String>? dateDay,
+    Expression<int>? page,
+    Expression<String>? source,
+    Expression<DateTime>? readAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (planId != null) 'plan_id': planId,
+      if (dateDay != null) 'date_day': dateDay,
+      if (page != null) 'page': page,
+      if (source != null) 'source': source,
+      if (readAt != null) 'read_at': readAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  KhatmaReadingLogCompanion copyWith({
+    Value<int>? planId,
+    Value<String>? dateDay,
+    Value<int>? page,
+    Value<String>? source,
+    Value<DateTime>? readAt,
+    Value<int>? rowid,
+  }) {
+    return KhatmaReadingLogCompanion(
+      planId: planId ?? this.planId,
+      dateDay: dateDay ?? this.dateDay,
+      page: page ?? this.page,
+      source: source ?? this.source,
+      readAt: readAt ?? this.readAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (planId.present) {
+      map['plan_id'] = Variable<int>(planId.value);
+    }
+    if (dateDay.present) {
+      map['date_day'] = Variable<String>(dateDay.value);
+    }
+    if (page.present) {
+      map['page'] = Variable<int>(page.value);
+    }
+    if (source.present) {
+      map['source'] = Variable<String>(source.value);
+    }
+    if (readAt.present) {
+      map['read_at'] = Variable<DateTime>(readAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('KhatmaReadingLogCompanion(')
+          ..write('planId: $planId, ')
+          ..write('dateDay: $dateDay, ')
+          ..write('page: $page, ')
+          ..write('source: $source, ')
+          ..write('readAt: $readAt, ')
+          ..write('rowid: $rowid')
           ..write(')'))
         .toString();
   }
@@ -5700,7 +6299,7 @@ class $AppThemeSettingsTable extends AppThemeSettings
     false,
     type: DriftSqlType.string,
     requiredDuringInsert: false,
-    defaultValue: const Constant('gold'),
+    defaultValue: const Constant('emerald'),
   );
   @override
   List<GeneratedColumn> get $columns => [id, accentColorId];
@@ -8631,6 +9230,9 @@ abstract class _$UserDatabase extends GeneratedDatabase {
     this,
   );
   late final $KhatmaPlansTable khatmaPlans = $KhatmaPlansTable(this);
+  late final $KhatmaReadingLogTable khatmaReadingLog = $KhatmaReadingLogTable(
+    this,
+  );
   late final $AudioSettingsTable audioSettings = $AudioSettingsTable(this);
   late final $LocationSettingsTable locationSettings = $LocationSettingsTable(
     this,
@@ -8682,6 +9284,7 @@ abstract class _$UserDatabase extends GeneratedDatabase {
     bookmarks,
     readingProgress,
     khatmaPlans,
+    khatmaReadingLog,
     audioSettings,
     locationSettings,
     tasbihCounter,
@@ -9096,6 +9699,10 @@ typedef $$KhatmaPlansTableCreateCompanionBuilder =
       Value<bool> active,
       Value<int> startPage,
       Value<int> currentPage,
+      Value<int?> lastPositionPage,
+      Value<int> baselinePage,
+      Value<int?> compensationPagesPerDay,
+      Value<DateTime?> compensationStartDate,
     });
 typedef $$KhatmaPlansTableUpdateCompanionBuilder =
     KhatmaPlansCompanion Function({
@@ -9105,6 +9712,10 @@ typedef $$KhatmaPlansTableUpdateCompanionBuilder =
       Value<bool> active,
       Value<int> startPage,
       Value<int> currentPage,
+      Value<int?> lastPositionPage,
+      Value<int> baselinePage,
+      Value<int?> compensationPagesPerDay,
+      Value<DateTime?> compensationStartDate,
     });
 
 class $$KhatmaPlansTableFilterComposer
@@ -9143,6 +9754,26 @@ class $$KhatmaPlansTableFilterComposer
 
   ColumnFilters<int> get currentPage => $composableBuilder(
     column: $table.currentPage,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get lastPositionPage => $composableBuilder(
+    column: $table.lastPositionPage,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get baselinePage => $composableBuilder(
+    column: $table.baselinePage,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get compensationPagesPerDay => $composableBuilder(
+    column: $table.compensationPagesPerDay,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get compensationStartDate => $composableBuilder(
+    column: $table.compensationStartDate,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -9185,6 +9816,26 @@ class $$KhatmaPlansTableOrderingComposer
     column: $table.currentPage,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<int> get lastPositionPage => $composableBuilder(
+    column: $table.lastPositionPage,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get baselinePage => $composableBuilder(
+    column: $table.baselinePage,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get compensationPagesPerDay => $composableBuilder(
+    column: $table.compensationPagesPerDay,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get compensationStartDate => $composableBuilder(
+    column: $table.compensationStartDate,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$KhatmaPlansTableAnnotationComposer
@@ -9215,6 +9866,26 @@ class $$KhatmaPlansTableAnnotationComposer
 
   GeneratedColumn<int> get currentPage => $composableBuilder(
     column: $table.currentPage,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get lastPositionPage => $composableBuilder(
+    column: $table.lastPositionPage,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get baselinePage => $composableBuilder(
+    column: $table.baselinePage,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get compensationPagesPerDay => $composableBuilder(
+    column: $table.compensationPagesPerDay,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get compensationStartDate => $composableBuilder(
+    column: $table.compensationStartDate,
     builder: (column) => column,
   );
 }
@@ -9256,6 +9927,10 @@ class $$KhatmaPlansTableTableManager
                 Value<bool> active = const Value.absent(),
                 Value<int> startPage = const Value.absent(),
                 Value<int> currentPage = const Value.absent(),
+                Value<int?> lastPositionPage = const Value.absent(),
+                Value<int> baselinePage = const Value.absent(),
+                Value<int?> compensationPagesPerDay = const Value.absent(),
+                Value<DateTime?> compensationStartDate = const Value.absent(),
               }) => KhatmaPlansCompanion(
                 id: id,
                 startDate: startDate,
@@ -9263,6 +9938,10 @@ class $$KhatmaPlansTableTableManager
                 active: active,
                 startPage: startPage,
                 currentPage: currentPage,
+                lastPositionPage: lastPositionPage,
+                baselinePage: baselinePage,
+                compensationPagesPerDay: compensationPagesPerDay,
+                compensationStartDate: compensationStartDate,
               ),
           createCompanionCallback:
               ({
@@ -9272,6 +9951,10 @@ class $$KhatmaPlansTableTableManager
                 Value<bool> active = const Value.absent(),
                 Value<int> startPage = const Value.absent(),
                 Value<int> currentPage = const Value.absent(),
+                Value<int?> lastPositionPage = const Value.absent(),
+                Value<int> baselinePage = const Value.absent(),
+                Value<int?> compensationPagesPerDay = const Value.absent(),
+                Value<DateTime?> compensationStartDate = const Value.absent(),
               }) => KhatmaPlansCompanion.insert(
                 id: id,
                 startDate: startDate,
@@ -9279,6 +9962,10 @@ class $$KhatmaPlansTableTableManager
                 active: active,
                 startPage: startPage,
                 currentPage: currentPage,
+                lastPositionPage: lastPositionPage,
+                baselinePage: baselinePage,
+                compensationPagesPerDay: compensationPagesPerDay,
+                compensationStartDate: compensationStartDate,
               ),
           withReferenceMapper: (p0) => p0
               .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
@@ -9303,6 +9990,216 @@ typedef $$KhatmaPlansTableProcessedTableManager =
         BaseReferences<_$UserDatabase, $KhatmaPlansTable, KhatmaPlan>,
       ),
       KhatmaPlan,
+      PrefetchHooks Function()
+    >;
+typedef $$KhatmaReadingLogTableCreateCompanionBuilder =
+    KhatmaReadingLogCompanion Function({
+      required int planId,
+      required String dateDay,
+      required int page,
+      Value<String> source,
+      required DateTime readAt,
+      Value<int> rowid,
+    });
+typedef $$KhatmaReadingLogTableUpdateCompanionBuilder =
+    KhatmaReadingLogCompanion Function({
+      Value<int> planId,
+      Value<String> dateDay,
+      Value<int> page,
+      Value<String> source,
+      Value<DateTime> readAt,
+      Value<int> rowid,
+    });
+
+class $$KhatmaReadingLogTableFilterComposer
+    extends Composer<_$UserDatabase, $KhatmaReadingLogTable> {
+  $$KhatmaReadingLogTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get planId => $composableBuilder(
+    column: $table.planId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get dateDay => $composableBuilder(
+    column: $table.dateDay,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get page => $composableBuilder(
+    column: $table.page,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get source => $composableBuilder(
+    column: $table.source,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get readAt => $composableBuilder(
+    column: $table.readAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$KhatmaReadingLogTableOrderingComposer
+    extends Composer<_$UserDatabase, $KhatmaReadingLogTable> {
+  $$KhatmaReadingLogTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get planId => $composableBuilder(
+    column: $table.planId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get dateDay => $composableBuilder(
+    column: $table.dateDay,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get page => $composableBuilder(
+    column: $table.page,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get source => $composableBuilder(
+    column: $table.source,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get readAt => $composableBuilder(
+    column: $table.readAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$KhatmaReadingLogTableAnnotationComposer
+    extends Composer<_$UserDatabase, $KhatmaReadingLogTable> {
+  $$KhatmaReadingLogTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get planId =>
+      $composableBuilder(column: $table.planId, builder: (column) => column);
+
+  GeneratedColumn<String> get dateDay =>
+      $composableBuilder(column: $table.dateDay, builder: (column) => column);
+
+  GeneratedColumn<int> get page =>
+      $composableBuilder(column: $table.page, builder: (column) => column);
+
+  GeneratedColumn<String> get source =>
+      $composableBuilder(column: $table.source, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get readAt =>
+      $composableBuilder(column: $table.readAt, builder: (column) => column);
+}
+
+class $$KhatmaReadingLogTableTableManager
+    extends
+        RootTableManager<
+          _$UserDatabase,
+          $KhatmaReadingLogTable,
+          KhatmaReadingLogData,
+          $$KhatmaReadingLogTableFilterComposer,
+          $$KhatmaReadingLogTableOrderingComposer,
+          $$KhatmaReadingLogTableAnnotationComposer,
+          $$KhatmaReadingLogTableCreateCompanionBuilder,
+          $$KhatmaReadingLogTableUpdateCompanionBuilder,
+          (
+            KhatmaReadingLogData,
+            BaseReferences<
+              _$UserDatabase,
+              $KhatmaReadingLogTable,
+              KhatmaReadingLogData
+            >,
+          ),
+          KhatmaReadingLogData,
+          PrefetchHooks Function()
+        > {
+  $$KhatmaReadingLogTableTableManager(
+    _$UserDatabase db,
+    $KhatmaReadingLogTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$KhatmaReadingLogTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$KhatmaReadingLogTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$KhatmaReadingLogTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> planId = const Value.absent(),
+                Value<String> dateDay = const Value.absent(),
+                Value<int> page = const Value.absent(),
+                Value<String> source = const Value.absent(),
+                Value<DateTime> readAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => KhatmaReadingLogCompanion(
+                planId: planId,
+                dateDay: dateDay,
+                page: page,
+                source: source,
+                readAt: readAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required int planId,
+                required String dateDay,
+                required int page,
+                Value<String> source = const Value.absent(),
+                required DateTime readAt,
+                Value<int> rowid = const Value.absent(),
+              }) => KhatmaReadingLogCompanion.insert(
+                planId: planId,
+                dateDay: dateDay,
+                page: page,
+                source: source,
+                readAt: readAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$KhatmaReadingLogTableProcessedTableManager =
+    ProcessedTableManager<
+      _$UserDatabase,
+      $KhatmaReadingLogTable,
+      KhatmaReadingLogData,
+      $$KhatmaReadingLogTableFilterComposer,
+      $$KhatmaReadingLogTableOrderingComposer,
+      $$KhatmaReadingLogTableAnnotationComposer,
+      $$KhatmaReadingLogTableCreateCompanionBuilder,
+      $$KhatmaReadingLogTableUpdateCompanionBuilder,
+      (
+        KhatmaReadingLogData,
+        BaseReferences<
+          _$UserDatabase,
+          $KhatmaReadingLogTable,
+          KhatmaReadingLogData
+        >,
+      ),
+      KhatmaReadingLogData,
       PrefetchHooks Function()
     >;
 typedef $$AudioSettingsTableCreateCompanionBuilder =
@@ -13880,6 +14777,8 @@ class $UserDatabaseManager {
       $$ReadingProgressTableTableManager(_db, _db.readingProgress);
   $$KhatmaPlansTableTableManager get khatmaPlans =>
       $$KhatmaPlansTableTableManager(_db, _db.khatmaPlans);
+  $$KhatmaReadingLogTableTableManager get khatmaReadingLog =>
+      $$KhatmaReadingLogTableTableManager(_db, _db.khatmaReadingLog);
   $$AudioSettingsTableTableManager get audioSettings =>
       $$AudioSettingsTableTableManager(_db, _db.audioSettings);
   $$LocationSettingsTableTableManager get locationSettings =>

@@ -55,17 +55,6 @@ class MushafFontService {
       return family;
     }
 
-    // تنزيل فوري إذا كان خط V1 أو خط صفحة مطلوب
-    try {
-      await _downloads.downloadPage(page, edition);
-      if (await downloadedFile.exists() && (await downloadedFile.length()) > 0) {
-        final loader = FontLoader(family)..addFont(downloadedFile.readAsBytes().then(ByteData.sublistView));
-        await loader.load();
-        _loaded.add(family);
-        return family;
-      }
-    } catch (_) {}
-
     throw PageFontNotBundledException(page, edition);
   }
 }

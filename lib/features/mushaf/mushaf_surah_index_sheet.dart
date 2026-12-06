@@ -32,7 +32,9 @@ int _juzForPage(Map<int, int> juzStarts, int page) {
 
 Color _surface(BuildContext c) => AppCard.surface(c);
 Color _border(BuildContext c) => AppCard.border(c);
-Color _soft(BuildContext c) => Theme.of(c).brightness == Brightness.dark ? AppColors.inkSoftOnDark : AppColors.inkSoft;
+Color _soft(BuildContext c) => Theme.of(c).brightness == Brightness.dark
+    ? AppColors.inkSoftOnDark
+    : AppColors.inkSoft;
 
 /// نافذة سفلية بفهرس المصحف: تبويبان (السور/الأجزاء — "الصفحات" أُلغيت
 /// بطلب صاحب المشروع)، بطاقات مدوّرة بظل ناعم بدل قوائم `ListTile` بخطوط
@@ -41,21 +43,33 @@ Color _soft(BuildContext c) => Theme.of(c).brightness == Brightness.dark ? AppCo
 /// تلقائياً عند الفتح (راجع `_PageIdentityBar` بـ`mushaf_screen.dart`: لمسة
 /// اسم السورة تفتح هون بـ[openJuzTab]=false، لمسة الجزء/الحزب بـ`true`).
 class MushafSurahIndexSheet extends ConsumerStatefulWidget {
-  const MushafSurahIndexSheet({super.key, required this.currentPage, this.openJuzTab = false});
+  const MushafSurahIndexSheet({
+    super.key,
+    required this.currentPage,
+    this.openJuzTab = false,
+  });
   final int currentPage;
   final bool openJuzTab;
 
-  static Future<int?> show(BuildContext context, {required int currentPage, bool openJuzTab = false}) {
+  static Future<int?> show(
+    BuildContext context, {
+    required int currentPage,
+    bool openJuzTab = false,
+  }) {
     return showModalBottomSheet<int>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      builder: (_) => MushafSurahIndexSheet(currentPage: currentPage, openJuzTab: openJuzTab),
+      builder: (_) => MushafSurahIndexSheet(
+        currentPage: currentPage,
+        openJuzTab: openJuzTab,
+      ),
     );
   }
 
   @override
-  ConsumerState<MushafSurahIndexSheet> createState() => _MushafSurahIndexSheetState();
+  ConsumerState<MushafSurahIndexSheet> createState() =>
+      _MushafSurahIndexSheetState();
 }
 
 class _MushafSurahIndexSheetState extends ConsumerState<MushafSurahIndexSheet> {
@@ -71,9 +85,23 @@ class _MushafSurahIndexSheetState extends ConsumerState<MushafSurahIndexSheet> {
         child: Column(
           children: [
             const SizedBox(height: 12),
-            Container(width: 40, height: 4, decoration: BoxDecoration(color: AppColors.line, borderRadius: BorderRadius.circular(2))),
+            Container(
+              width: 42,
+              height: 4,
+              decoration: BoxDecoration(
+                color: AppColors.gold.withValues(alpha: 0.4),
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
             const SizedBox(height: 12),
-            Text('فهرس المصحف', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: onSurface)),
+            Text(
+              'فهرس المصحف الشريف',
+              style: TextStyle(
+                fontSize: 16.5,
+                fontWeight: FontWeight.w800,
+                color: onSurface,
+              ),
+            ),
             const SizedBox(height: 12),
             // **بطاقة "فاصل الصفحة" أُزيلت من هون** — بطلب صاحب المشروع
             // "شيله من الفهرس لأن التقدم محفوظ أصلاً" (كانت تكراراً: نفس
@@ -83,22 +111,32 @@ class _MushafSurahIndexSheetState extends ConsumerState<MushafSurahIndexSheet> {
             // `MushafScreen._saveCurrentPageBookmark`).
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
-              // بديل عن `SegmentedButton`: شرائح عربية (خصوصاً مع علامة
-              // الاختيار) ما كانت تسع بعرض الشاشة — `SegmentedButton` لا
-              // "يقلّص" نفسه ليطابق العرض المتاح، فيفيض ببساطة. صف بعرض
-              // متساوٍ إجباري (`Expanded` لكل شريحة) يضمن عدم الفيضان أياً
-              // كان طول النص. **تبويب "الصفحات" أُلغي** (بطلب صاحب المشروع
-              // "الغي خانة الصفحات وخلي خانة السور بدالها") — "السور" الآن
-              // أول شريحة (بدل مكان "الصفحات") وهي المختارة افتراضياً.
               child: Container(
                 padding: const EdgeInsets.all(4),
-                decoration: BoxDecoration(color: _surface(context), borderRadius: BorderRadius.circular(12), border: Border.all(color: _border(context))),
+                decoration: BoxDecoration(
+                  color: _surface(context),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(
+                    color: AppColors.gold.withValues(alpha: 0.3),
+                    width: 1.0,
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.03),
+                      blurRadius: 6,
+                      offset: const Offset(0, 2),
+                    ),
+                  ],
+                ),
                 child: Row(
                   children: [
                     for (final tab in _IndexTab.values)
                       Expanded(
                         child: _TabSegment(
-                          label: switch (tab) { _IndexTab.juz => 'الأجزاء', _IndexTab.surahs => 'السور' },
+                          label: switch (tab) {
+                            _IndexTab.juz => 'الأجزاء',
+                            _IndexTab.surahs => 'السور',
+                          },
                           selected: _tab == tab,
                           onTap: () => setState(() => _tab = tab),
                         ),
@@ -121,10 +159,13 @@ class _MushafSurahIndexSheetState extends ConsumerState<MushafSurahIndexSheet> {
   }
 }
 
-/// شريحة تبويب واحدة من صف التبويبات المخصَّص — راجع تعليق استبدال
-/// `SegmentedButton` أعلاه لسبب وجودها.
+/// شريحة تبويب واحدة بنمط الأقواس الأندلسية الفاخرة
 class _TabSegment extends StatelessWidget {
-  const _TabSegment({required this.label, required this.selected, required this.onTap});
+  const _TabSegment({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
   final String label;
   final bool selected;
   final VoidCallback onTap;
@@ -132,20 +173,113 @@ class _TabSegment extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final onSurface = Theme.of(context).colorScheme.onSurface;
+    final accent = themeAccent(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return Material(
-      color: selected ? themeAccent(context) : Colors.transparent,
-      borderRadius: BorderRadius.circular(9),
+      color: Colors.transparent,
       child: InkWell(
-        borderRadius: BorderRadius.circular(9),
+        borderRadius: BorderRadius.circular(12),
         onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 9),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          decoration: BoxDecoration(
+            gradient: selected
+                ? LinearGradient(
+                    begin: AlignmentDirectional.topStart,
+                    end: AlignmentDirectional.bottomEnd,
+                    colors: [accent, accent.withValues(alpha: 0.85)],
+                  )
+                : null,
+            borderRadius: BorderRadius.circular(12),
+            border: selected
+                ? Border.all(
+                    color: AppColors.gold.withValues(alpha: 0.5),
+                    width: 1.2,
+                  )
+                : null,
+            boxShadow: selected
+                ? [
+                    BoxShadow(
+                      color: accent.withValues(alpha: 0.28),
+                      blurRadius: 8,
+                      offset: const Offset(0, 2),
+                    ),
+                  ]
+                : null,
+          ),
           child: Text(
             label,
             textAlign: TextAlign.center,
             softWrap: false,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: selected ? AppColors.navy : onSurface),
+            style: TextStyle(
+              fontSize: 13.5,
+              fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+              color: selected
+                  ? (isDark ? Colors.white : AppColors.navy)
+                  : onSurface.withValues(alpha: 0.7),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// شارة رقم السورة أو الجزء بنمط ميدالية دائرية أندلسية ناعمة
+class _CartoucheBadge extends StatelessWidget {
+  const _CartoucheBadge({
+    required this.numberText,
+    required this.color,
+    required this.highlighted,
+  });
+
+  final String numberText;
+  final Color color;
+  final bool highlighted;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final bg = highlighted
+        ? Colors.white.withValues(alpha: 0.22)
+        : (isDark
+              ? color.withValues(alpha: 0.16)
+              : AppColors.goldPale.withValues(alpha: 0.65));
+    final fg = highlighted
+        ? Colors.white
+        : (isDark ? AppColors.goldSoft : AppColors.greenDeep);
+    final borderColor = highlighted
+        ? Colors.white.withValues(alpha: 0.65)
+        : AppColors.gold.withValues(alpha: isDark ? 0.55 : 0.45);
+
+    return Container(
+      width: 40,
+      height: 40,
+      padding: const EdgeInsets.all(2.5),
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(color: borderColor, width: 1.1),
+      ),
+      child: Container(
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: bg,
+          shape: BoxShape.circle,
+          border: Border.all(
+            color: borderColor.withValues(alpha: 0.45),
+            width: 0.8,
+          ),
+        ),
+        child: Text(
+          numberText,
+          style: TextStyle(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w800,
+            color: fg,
+            fontFamily: 'Amiri',
           ),
         ),
       ),
@@ -164,16 +298,15 @@ Widget _surahTitleWidget(
   required String name,
   required bool highlighted,
 }) {
-  final color = highlighted ? Colors.white : Theme.of(context).colorScheme.onSurface;
+  final color = highlighted
+      ? Colors.white
+      : Theme.of(context).colorScheme.onSurface;
   return Semantics(
     label: name,
     child: ExcludeSemantics(
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // `surah-icon` من نفس خط SurahNameV4 — نفس الرسم العثماني الأصيل
-          // لغليف "سورة" بدل نص AmiriQuran (بطلب صاحب المشروع، راجع
-          // توثيق `mushaf_page_widget.dart`).
           Text(
             'surah-icon',
             style: TextStyle(
@@ -199,9 +332,7 @@ Widget _surahTitleWidget(
   );
 }
 
-/// بطاقة صف موحَّدة للتبويبات الثلاثة — شارة دائرية ملوَّنة + عنوان/عنوان
-/// فرعي + طرف اختياري، حاوية مدوّرة بظل ناعم بدل `ListTile`+`Divider`
-/// (بطلب صاحب المشروع "تعديل شكل فهرس المصحف... تصميم البطاقات الجديد").
+/// بطاقة صف موحَّدة للتبويبات — بنمط الخرطوشة الملكية المذهبة
 class _IndexCard extends StatelessWidget {
   const _IndexCard({
     super.key,
@@ -215,73 +346,81 @@ class _IndexCard extends StatelessWidget {
     this.titleFontFamily,
     this.highlighted = false,
     required this.onTap,
-  }) : assert(badgeWidget != null || (badgeText != null && badgeColor != null), 'مرِّر إما badgeWidget أو badgeText+badgeColor');
+  }) : assert(
+         badgeWidget != null || (badgeText != null && badgeColor != null),
+         'مرِّر إما badgeWidget أو badgeText+badgeColor',
+       );
   final String? badgeText;
   final Color? badgeColor;
-  /// شارة مخصَّصة تحل محل الدائرة النصية الافتراضية — راجع
-  /// `_QuarterCircleBadge` بـ`_RubList` لمثال (دائرة كسرية بدل رقم).
   final Widget? badgeWidget;
   final String title;
-  /// بديل اختياري لعرض [title] الافتراضي (`Text` بخط [titleFontFamily]) —
-  /// تستخدمه بطاقات السور لعرض خط "سُورَةُ" الزخرفي V4 (راجع
-  /// `_surahTitleWidget` بالأسفل)؛ [title] يبقى مُمرَّراً دايماً كـSemantics
-  /// label بغضّ النظر (قارئ الشاشة يقرأ الاسم الحقيقي دايماً).
   final Widget? titleWidget;
   final String? subtitle;
   final String? trailing;
-  /// `true` = هذه البطاقة تطابق الموقع الحالي بالمصحف (السورة/الجزء
-  /// الحالي) — تُملأ بخلفية ذهبية صريحة بدل الحد الفاتح المعتاد، بطلب
-  /// صاحب المشروع "زي الصورة" (تصميم مرجعي: صف مظلَّل داكن للسورة الحالية
-  /// بفهرس السور).
   final bool highlighted;
-  /// خط عرض اختياري للعنوان فقط — أسماء السور (`nameAr`) مشكولة بالرسم
-  /// القرآني الأصيل (ألف خنجرية `U+0670`، وسورة الإسراء فيها علامة ضبط
-  /// قرآنية خاصة `U+06E1`)، وخط الواجهة العام (Cairo) لا يعرضهما بشكل
-  /// صحيح فيظهران "مقطوعين/مكسورين". الحل هون: خط `AmiriQuran` المُضمَّن
-  /// أصلاً للبسملة (مصمَّم خصيصاً للرسم العثماني، يدعم هذه العلامات
-  /// كاملة) بدل تحريف التسمية الأصيلة أو الاكتفاء بتجريدها من علاماتها.
   final String? titleFontFamily;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    final titleColor = highlighted ? Colors.white : Theme.of(context).colorScheme.onSurface;
-    final subtitleColor = highlighted ? Colors.white.withValues(alpha: 0.85) : _soft(context);
-    final badgeBg = highlighted ? Colors.white.withValues(alpha: 0.22) : badgeColor?.withValues(alpha: 0.15);
-    final badgeFg = highlighted ? Colors.white : badgeColor;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final titleColor = highlighted
+        ? Colors.white
+        : Theme.of(context).colorScheme.onSurface;
+    final subtitleColor = highlighted
+        ? Colors.white.withValues(alpha: 0.85)
+        : _soft(context);
+
     return Material(
-      color: highlighted ? themeAccent(context) : _surface(context),
-      borderRadius: BorderRadius.circular(14),
+      color: Colors.transparent,
+      borderRadius: BorderRadius.circular(16),
       child: InkWell(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(16),
         onTap: onTap,
-        child: Container(
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: highlighted ? themeAccent(context) : _border(context)),
-            boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 6, offset: const Offset(0, 2))],
+            gradient: highlighted
+                ? LinearGradient(
+                    begin: AlignmentDirectional.topStart,
+                    end: AlignmentDirectional.bottomEnd,
+                    colors: [themeAccent(context), const Color(0xFF104B3B)],
+                  )
+                : null,
+            color: highlighted ? null : _surface(context),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: highlighted
+                  ? AppColors.gold.withValues(alpha: 0.6)
+                  : (isDark ? AppColors.lineDark : AppColors.line).withValues(
+                      alpha: 0.8,
+                    ),
+              width: highlighted ? 1.2 : 1.0,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: highlighted
+                    ? themeAccent(context).withValues(alpha: 0.25)
+                    : Colors.black.withValues(alpha: isDark ? 0.2 : 0.03),
+                blurRadius: highlighted ? 10 : 6,
+                offset: const Offset(0, 2),
+              ),
+            ],
           ),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
           child: Row(
             children: [
               badgeWidget ??
-                  Container(
-                    width: 34,
-                    height: 34,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(color: badgeBg, shape: BoxShape.circle),
-                    child: Text(badgeText!, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: badgeFg)),
+                  _CartoucheBadge(
+                    numberText: badgeText!,
+                    color: badgeColor ?? themeAccent(context),
+                    highlighted: highlighted,
                   ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // `height: 1.5` مقصودة: أسماء السور (`nameAr`) مشكولة
-                    // بالكامل ("سُوْرَةُ الْفَاتِحَةِ") بحركات متراكبة (شدّة+حركة
-                    // فوق نفس الحرف أحياناً) — بلا ارتفاع سطر إضافي كانت
-                    // الحركات العلوية تُقصّ بصرياً لأن صندوق النص لا يترك
-                    // مساحة كافية فوق الحرف الأساسي.
                     titleWidget ??
                         Text(
                           title,
@@ -289,8 +428,12 @@ class _IndexCard extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             color: titleColor,
-                            fontWeight: titleFontFamily == 'AmiriQuran' ? FontWeight.normal : FontWeight.w700,
-                            fontSize: titleFontFamily == 'AmiriQuran' ? 17.5 : 14.5,
+                            fontWeight: titleFontFamily == 'AmiriQuran'
+                                ? FontWeight.normal
+                                : FontWeight.w700,
+                            fontSize: titleFontFamily == 'AmiriQuran'
+                                ? 17.5
+                                : 14.5,
                             height: 1.35,
                             fontFamily: titleFontFamily,
                           ),
@@ -298,14 +441,43 @@ class _IndexCard extends StatelessWidget {
                         ),
                     if (subtitle != null) ...[
                       const SizedBox(height: 2),
-                      Text(subtitle!, style: TextStyle(fontSize: 12, color: subtitleColor, height: 1.4), textDirection: TextDirection.rtl),
+                      Text(
+                        subtitle!,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: subtitleColor,
+                          height: 1.4,
+                        ),
+                        textDirection: TextDirection.rtl,
+                      ),
                     ],
                   ],
                 ),
               ),
               if (trailing != null) ...[
                 const SizedBox(width: 8),
-                Text(trailing!, style: TextStyle(fontSize: 12, color: subtitleColor, fontWeight: FontWeight.w600)),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: highlighted
+                        ? Colors.white.withValues(alpha: 0.18)
+                        : (isDark
+                              ? Colors.white.withValues(alpha: 0.06)
+                              : Colors.black.withValues(alpha: 0.04)),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    trailing!,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: subtitleColor,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
               ],
             ],
           ),
@@ -324,19 +496,26 @@ class _SurahsTab extends ConsumerStatefulWidget {
 }
 
 class _SurahsTabState extends ConsumerState<_SurahsTab> {
+  final ScrollController _scrollController = ScrollController();
   String _query = '';
-  // مفتاح بطاقة السورة الحالية — يُستخدَم للتمرير التلقائي إليها بعد أول
-  // رسم (`Scrollable.ensureVisible`) بدل حساب إزاحة يدوي (ارتفاع البطاقة
-  // متغيّر مع فواصل الأجزاء المُدرَجة بينها). مرة واحدة فقط لكل فتحة
-  // للشيت — راجع [_scrolledToCurrent].
   final _currentItemKey = GlobalKey();
   bool _scrolledToCurrent = false;
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final surahsAsync = ref.watch(_allSurahsProvider);
     final juzStartsAsync = ref.watch(_juzStartPagesProvider);
-    final currentSurahId = ref.watch(_currentSurahIdProvider(widget.currentPage)).value;
+    final currentSurahId = ref
+        .watch(_currentSurahIdProvider(widget.currentPage))
+        .value;
+    final onSurface = Theme.of(context).colorScheme.onSurface;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Column(
       children: [
@@ -346,12 +525,43 @@ class _SurahsTabState extends ConsumerState<_SurahsTab> {
             textAlign: TextAlign.right,
             decoration: InputDecoration(
               hintText: 'ابحث باسم السورة...',
-              prefixIcon: const Icon(Icons.search, size: 20),
+              hintStyle: TextStyle(
+                fontSize: 13,
+                color: onSurface.withValues(alpha: 0.45),
+              ),
+              prefixIcon: const Icon(
+                Icons.search,
+                size: 20,
+                color: AppColors.goldDeep,
+              ),
+              suffixIcon: _query.isNotEmpty
+                  ? IconButton(
+                      tooltip: 'مسح البحث',
+                      icon: const Icon(Icons.close_rounded, size: 18),
+                      onPressed: () => setState(() => _query = ''),
+                    )
+                  : null,
               filled: true,
               fillColor: _surface(context),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: 12,
+              ),
               isDense: true,
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: _border(context))),
-              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: _border(context))),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(16),
+                borderSide: BorderSide(color: _border(context)),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(16),
+                borderSide: BorderSide(
+                  color: AppColors.gold.withValues(alpha: isDark ? 0.25 : 0.2),
+                ),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(16),
+                borderSide: const BorderSide(color: AppColors.gold, width: 1.2),
+              ),
             ),
             onChanged: (v) => setState(() => _query = v.trim()),
           ),
@@ -359,38 +569,61 @@ class _SurahsTabState extends ConsumerState<_SurahsTab> {
         const SizedBox(height: 10),
         Expanded(
           child: surahsAsync.when(
-            loading: () => const Center(child: CircularProgressIndicator()),
-            error: (e, _) => const Center(child: Text('تعذّر تحميل فهرس السور')),
+            loading: () => const LoadingState(label: 'جارٍ تحميل الفهرس…'),
+            error: (e, _) =>
+                const Center(child: Text('تعذّر تحميل فهرس السور')),
             data: (surahs) {
-              final filtered = _query.isEmpty ? surahs : surahs.where((s) => s.nameAr.contains(_query) || s.nameArPlain.contains(_query)).toList();
-              if (filtered.isEmpty) return const Center(child: Text('لا نتائج'));
+              final filtered = _query.isEmpty
+                  ? surahs
+                  : surahs
+                        .where(
+                          (s) =>
+                              s.nameAr.contains(_query) ||
+                              s.nameArPlain.contains(_query),
+                        )
+                        .toList();
+              if (filtered.isEmpty) {
+                return const EmptyState(
+                  icon: Icons.search_off_rounded,
+                  message: 'لا توجد سورة بهذا الاسم',
+                );
+              }
 
-              // تمرير تلقائي للسورة الحالية — فقط بلا بحث فعّال (نتائج
-              // البحث لها ترتيب/عدد مختلف، لا معنى للتمرير التلقائي فيها)،
-              // ومرة واحدة فقط (`_scrolledToCurrent`) حتى لا يقاطع تمرير
-              // المستخدم اليدوي اللاحق بإعادة بناء الودجت.
-              if (!_scrolledToCurrent && _query.isEmpty && currentSurahId != null) {
-                _scrolledToCurrent = true;
-                WidgetsBinding.instance.addPostFrameCallback((_) {
-                  final ctx = _currentItemKey.currentContext;
-                  if (ctx != null && mounted) {
-                    Scrollable.ensureVisible(ctx, alignment: 0.3, duration: const Duration(milliseconds: 300));
-                  }
-                });
+              if (!_scrolledToCurrent &&
+                  _query.isEmpty &&
+                  currentSurahId != null) {
+                final targetIndex = filtered.indexWhere((s) => s.id == currentSurahId);
+                if (targetIndex >= 0) {
+                  _scrolledToCurrent = true;
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    if (!mounted || !_scrollController.hasClients) return;
+                    final maxScroll = _scrollController.position.maxScrollExtent;
+                    final estimatedOffset = (targetIndex * 78.0).clamp(0.0, maxScroll);
+                    _scrollController.jumpTo(estimatedOffset);
+                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                      final ctx = _currentItemKey.currentContext;
+                      if (ctx != null && mounted) {
+                        Scrollable.ensureVisible(
+                          ctx,
+                          alignment: 0.25,
+                          duration: const Duration(milliseconds: 250),
+                        );
+                      }
+                    });
+                  });
+                }
               }
 
               final juzStarts = _query.isEmpty ? juzStartsAsync.value : null;
               int? lastJuz;
               return ListView.builder(
+                controller: _scrollController,
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 itemCount: filtered.length,
                 itemBuilder: (context, i) {
                   final s = filtered[i];
                   final isCurrent = s.id == currentSurahId;
 
-                  // فاصل "الجزء N" — يظهر فقط أول سورة يبدأ جزء جديد عندها
-                  // أو قبلها (بطلب صاحب المشروع "زي الصورة": فاصل جزء يظهر
-                  // وسط قائمة السور المسطّحة، لا تبويب منفصل).
                   Widget? juzDivider;
                   if (juzStarts != null) {
                     final juz = _juzForPage(juzStarts, s.startPage);
@@ -418,7 +651,8 @@ class _SurahsTabState extends ConsumerState<_SurahsTab> {
                             name: sanitizeSurahNameForDisplay(s.nameAr),
                             highlighted: isCurrent,
                           ),
-                          subtitle: '${s.revelationPlace == 'makkah' ? 'مكية' : 'مدنية'} · ${s.ayahCount} آية',
+                          subtitle:
+                              '${s.revelationPlace == 'makkah' ? 'مكية' : 'مدنية'} · ${s.ayahCount} آية',
                           trailing: 'ص ${s.startPage}',
                           onTap: () => Navigator.of(context).pop(s.startPage),
                         ),
@@ -435,8 +669,7 @@ class _SurahsTabState extends ConsumerState<_SurahsTab> {
   }
 }
 
-/// فاصل "الجزء N" وسط قائمة السور المسطّحة — راجع توثيق استخدامه بـ
-/// [_SurahsTabState.build].
+/// فاصل "الجزء N" بنمط أندلسي فاخر
 class _JuzDividerLabel extends StatelessWidget {
   const _JuzDividerLabel({required this.juz});
   final int juz;
@@ -444,14 +677,45 @@ class _JuzDividerLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final onSurface = Theme.of(context).colorScheme.onSurface;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Padding(
-      padding: const EdgeInsets.only(top: 2, bottom: 8),
+      padding: const EdgeInsets.only(top: 8, bottom: 8),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.end,
         children: [
-          Text('الجزء $juz', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: onSurface.withValues(alpha: 0.7))),
-          const SizedBox(width: 6),
-          Container(width: 2, height: 14, decoration: BoxDecoration(color: themeAccent(context), borderRadius: BorderRadius.circular(1))),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            decoration: BoxDecoration(
+              color: isDark ? const Color(0xFF1B2838) : AppColors.paper,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(
+                color: AppColors.gold.withValues(alpha: 0.35),
+                width: 1.0,
+              ),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'الجزء $juz',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w800,
+                    color: onSurface.withValues(alpha: 0.85),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Container(
+                  width: 3,
+                  height: 12,
+                  decoration: BoxDecoration(
+                    color: AppColors.gold,
+                    borderRadius: BorderRadius.circular(1.5),
+                  ),
+                ),
+              ],
+            ),
+          ),
         ],
       ),
     );
@@ -467,14 +731,16 @@ class _JuzTab extends ConsumerStatefulWidget {
 }
 
 class _JuzTabState extends ConsumerState<_JuzTab> {
+  final ScrollController _scrollController = ScrollController();
   int? _expandedJuz;
-  // مرة واحدة فقط: أول جزء تصله بيانات الجزء الحالي يوسِّعه ويمرِّر إليه
-  // تلقائياً — بطلب صاحب المشروع "لما يضغط على الجزء فوق يعطيه الربع
-  // الحالي". تعديل `_expandedJuz` هون مباشرة (لا `setState`) آمن: يحصل
-  // أثناء نفس مسار `build` قبل استخدامه، ومرة واحدة بفضل هذا الحارس —
-  // نفس نمط `_PageNavStripState.initState` (حساب تحليلي بلا `setState`).
   bool _initialized = false;
   final _currentJuzKey = GlobalKey();
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -485,10 +751,20 @@ class _JuzTabState extends ConsumerState<_JuzTab> {
       _initialized = true;
       _expandedJuz = currentJuz;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        final ctx = _currentJuzKey.currentContext;
-        if (ctx != null && mounted) {
-          Scrollable.ensureVisible(ctx, alignment: 0.1, duration: const Duration(milliseconds: 300));
-        }
+        if (!mounted || !_scrollController.hasClients) return;
+        final maxScroll = _scrollController.position.maxScrollExtent;
+        final estimatedOffset = ((currentJuz - 1) * 94.0).clamp(0.0, maxScroll);
+        _scrollController.jumpTo(estimatedOffset);
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          final ctx = _currentJuzKey.currentContext;
+          if (ctx != null && mounted) {
+            Scrollable.ensureVisible(
+              ctx,
+              alignment: 0.15,
+              duration: const Duration(milliseconds: 250),
+            );
+          }
+        });
       });
     }
 
@@ -497,9 +773,10 @@ class _JuzTabState extends ConsumerState<_JuzTab> {
     // رقم الجزء + رقم الصفحة كافيان، ومصدرهما `quran.db` نفسه لا نص مكتوب
     // بالكود.
     return juzAsync.when(
-      loading: () => const Center(child: CircularProgressIndicator()),
+      loading: () => const LoadingState(label: 'جارٍ تحميل فهرس الأجزاء…'),
       error: (e, _) => const Center(child: Text('تعذّر تحميل فهرس الأجزاء')),
       data: (starts) => ListView.separated(
+        controller: _scrollController,
         padding: const EdgeInsets.symmetric(horizontal: 16),
         itemCount: starts.length,
         separatorBuilder: (_, _) => const SizedBox(height: 8),
@@ -521,10 +798,13 @@ class _JuzTabState extends ConsumerState<_JuzTab> {
                 // أيقونة التوسيع لعرض الأرباع الأربعة منفصلة عمداً (فتح
                 // الأرباع لا يجب أن يقفز للمصحف بالخطأ، وبالعكس).
                 trailing: page == null ? null : 'ص $page',
-                onTap: page == null ? null : () => Navigator.of(context).pop(page),
+                onTap: page == null
+                    ? null
+                    : () => Navigator.of(context).pop(page),
               ),
               InkWell(
-                onTap: () => setState(() => _expandedJuz = expanded ? null : juz),
+                onTap: () =>
+                    setState(() => _expandedJuz = expanded ? null : juz),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 4),
                   child: Row(
@@ -535,14 +815,27 @@ class _JuzTabState extends ConsumerState<_JuzTab> {
                         // حزبان، وكل حزب ٤ أرباع (٨ إجمالاً)، راجع توثيق
                         // [_RubList].
                         expanded ? 'إخفاء التفاصيل' : 'عرض تفاصيل الأحزاب',
-                        style: TextStyle(fontSize: 11.5, color: _soft(context), fontWeight: FontWeight.w600),
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: _soft(context),
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
-                      Icon(expanded ? Icons.expand_less : Icons.expand_more, size: 16, color: _soft(context)),
+                      Icon(
+                        expanded ? Icons.expand_less : Icons.expand_more,
+                        size: 16,
+                        color: _soft(context),
+                      ),
                     ],
                   ),
                 ),
               ),
-              if (expanded) _RubList(juz: juz, juzStarts: starts, currentPage: isCurrent ? widget.currentPage : null),
+              if (expanded)
+                _RubList(
+                  juz: juz,
+                  juzStarts: starts,
+                  currentPage: isCurrent ? widget.currentPage : null,
+                ),
             ],
           );
         },
@@ -552,7 +845,12 @@ class _JuzTabState extends ConsumerState<_JuzTab> {
 }
 
 /// تسمية الربع التقليدية بالمصحف ضمن حزبه — راجع توثيق [_RubList].
-const _kHizbQuarterLabel = {1: 'ربع الحزب', 2: 'نصف الحزب', 3: 'ثلاثة أرباع الحزب', 4: 'الحزب كاملاً'};
+const _kHizbQuarterLabel = {
+  1: 'ربع الحزب',
+  2: 'نصف الحزب',
+  3: 'ثلاثة أرباع الحزب',
+  4: 'الحزب كاملاً',
+};
 
 /// أرباع الحزبين (٨ دوماً — كل جزء حزبان، وكل حزب ٤ أرباع، **تحقّق مباشر
 /// بالبيانات**: `Ayahs.rub` ١..٢٤٠ = ٤ لكل حزب بالضبط ٦٠×٤). **مجمَّعة
@@ -564,7 +862,11 @@ const _kHizbQuarterLabel = {1: 'ربع الحزب', 2: 'نصف الحزب', 3: '
 /// ناقص ١، أو آخر صفحة بالمصحف لآخر ربع). [currentPage] (لو غير `null`، أي
 /// هذا جزء الصفحة الحالية) يحدّد أي ربع يُظلَّل.
 class _RubList extends ConsumerWidget {
-  const _RubList({required this.juz, required this.juzStarts, this.currentPage});
+  const _RubList({
+    required this.juz,
+    required this.juzStarts,
+    this.currentPage,
+  });
   final int juz;
   final Map<int, int> juzStarts;
   final int? currentPage;
@@ -609,9 +911,13 @@ class _RubList extends ConsumerWidget {
             children.add(_HizbDividerLabel(hizb: hizb));
             lastHizb = hizb;
           }
-          final surahName = ref.watch(_surahNameProvider(r.startAyah.surah)).value;
+          final surahName = ref
+              .watch(_surahNameProvider(r.startAyah.surah))
+              .value;
           final endPage = endPageFor(i);
-          final pageRange = endPage > r.startPage ? 'ص ${r.startPage}-$endPage' : 'ص ${r.startPage}';
+          final pageRange = endPage > r.startPage
+              ? 'ص ${r.startPage}-$endPage'
+              : 'ص ${r.startPage}';
           children.add(
             _IndexCard(
               highlighted: isCurrentRub,
@@ -650,13 +956,44 @@ class _HizbDividerLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final onSurface = Theme.of(context).colorScheme.onSurface;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Padding(
-      padding: const EdgeInsets.only(top: 4, bottom: 6),
+      padding: const EdgeInsets.only(top: 8, bottom: 6),
       child: Row(
         children: [
-          Container(width: 3, height: 14, decoration: BoxDecoration(color: AppColors.blue, borderRadius: BorderRadius.circular(1.5))),
-          const SizedBox(width: 6),
-          Text('الحزب $hizb', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: onSurface.withValues(alpha: 0.75))),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3.5),
+            decoration: BoxDecoration(
+              color: isDark ? const Color(0xFF1B2838) : AppColors.paper,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(
+                color: AppColors.teal.withValues(alpha: 0.35),
+                width: 1.0,
+              ),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 3,
+                  height: 12,
+                  decoration: BoxDecoration(
+                    color: AppColors.teal,
+                    borderRadius: BorderRadius.circular(1.5),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  'الحزب $hizb',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                    color: onSurface.withValues(alpha: 0.85),
+                  ),
+                ),
+              ],
+            ),
+          ),
         ],
       ),
     );
@@ -667,7 +1004,11 @@ class _HizbDividerLabel extends StatelessWidget {
 /// المشروع "دائرة شكلها حسب الربع، أول النصف وهيك" بدل شارة نصية. قطاع
 /// مملوء (لا حلقة تقدّم) يبدأ من الأعلى (١٢ بالساعة) باتجاه عقارب الساعة.
 class _QuarterCircleBadge extends StatelessWidget {
-  const _QuarterCircleBadge({required this.fraction, required this.color, required this.highlighted});
+  const _QuarterCircleBadge({
+    required this.fraction,
+    required this.color,
+    required this.highlighted,
+  });
   final double fraction;
   final Color color;
   final bool highlighted;
@@ -678,7 +1019,10 @@ class _QuarterCircleBadge extends StatelessWidget {
       width: 34,
       height: 34,
       child: CustomPaint(
-        painter: _QuarterCirclePainter(fraction: fraction, color: highlighted ? Colors.white : color),
+        painter: _QuarterCirclePainter(
+          fraction: fraction,
+          color: highlighted ? Colors.white : color,
+        ),
       ),
     );
   }
@@ -693,18 +1037,51 @@ class _QuarterCirclePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final center = size.center(Offset.zero);
     final radius = size.width / 2;
-    canvas.drawCircle(center, radius, Paint()..color = color.withValues(alpha: 0.18));
+    // خلفية الدائرة الكاملة
+    canvas.drawCircle(
+      center,
+      radius,
+      Paint()..color = color.withValues(alpha: 0.14),
+    );
+    // القطاع المملوء بحسب الربع (١..٤)
     if (fraction >= 1) {
       canvas.drawCircle(center, radius, Paint()..color = color);
-      return;
+    } else if (fraction > 0) {
+      final sweep = fraction * 2 * pi;
+      final path = Path()
+        ..moveTo(center.dx, center.dy)
+        ..arcTo(
+          Rect.fromCircle(center: center, radius: radius),
+          -pi / 2,
+          sweep,
+          false,
+        )
+        ..close();
+      canvas.drawPath(path, Paint()..color = color);
     }
-    if (fraction <= 0) return;
-    final sweep = fraction * 2 * pi;
-    final path = Path()
-      ..moveTo(center.dx, center.dy)
-      ..arcTo(Rect.fromCircle(center: center, radius: radius), -pi / 2, sweep, false)
-      ..close();
-    canvas.drawPath(path, Paint()..color = color);
+    // تقسيم الدائرة لأربعة أرباع بخطوط واضحة لمعرفة رقم الربع بصرياً
+    final dividerPaint = Paint()
+      ..color = Colors.white.withValues(alpha: 0.72)
+      ..strokeWidth = 1.3
+      ..style = PaintingStyle.stroke;
+    canvas.drawLine(
+      Offset(center.dx, center.dy - radius),
+      Offset(center.dx, center.dy + radius),
+      dividerPaint,
+    );
+    canvas.drawLine(
+      Offset(center.dx - radius, center.dy),
+      Offset(center.dx + radius, center.dy),
+      dividerPaint,
+    );
+    canvas.drawCircle(
+      center,
+      radius - 0.6,
+      Paint()
+        ..color = color.withValues(alpha: 0.65)
+        ..strokeWidth = 1.2
+        ..style = PaintingStyle.stroke,
+    );
   }
 
   @override
@@ -712,7 +1089,10 @@ class _QuarterCirclePainter extends CustomPainter {
       oldDelegate.fraction != fraction || oldDelegate.color != color;
 }
 
-final _currentSurahIdProvider = FutureProvider.family<int, int>((ref, page) async {
+final _currentSurahIdProvider = FutureProvider.family<int, int>((
+  ref,
+  page,
+) async {
   final ayahs = await ref.watch(quranRepositoryProvider).ayahsForPage(page);
   return ayahs.isEmpty ? 1 : ayahs.first.surah;
 });
@@ -722,7 +1102,10 @@ final _currentJuzProvider = FutureProvider.family<int, int>((ref, page) async {
   return ayahs.isEmpty ? 1 : ayahs.first.juz;
 });
 
-final _surahNameProvider = FutureProvider.family<String, int>((ref, surahId) async {
+final _surahNameProvider = FutureProvider.family<String, int>((
+  ref,
+  surahId,
+) async {
   final surah = await ref.watch(quranRepositoryProvider).surahById(surahId);
   return surah.nameArPlain;
 });
@@ -735,6 +1118,9 @@ final _juzStartPagesProvider = FutureProvider<Map<int, int>>((ref) {
   return ref.watch(quranRepositoryProvider).juzStartPages();
 });
 
-final _rubDetailsProvider = FutureProvider.family<List<RubDetail>, int>((ref, juz) {
+final _rubDetailsProvider = FutureProvider.family<List<RubDetail>, int>((
+  ref,
+  juz,
+) {
   return ref.watch(quranRepositoryProvider).rubDetailsForJuz(juz);
 });

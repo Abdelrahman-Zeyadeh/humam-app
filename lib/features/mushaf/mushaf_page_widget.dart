@@ -1,16 +1,15 @@
-
-import 'dart:math' as math;
-
 import 'package:flutter/gestures.dart'
     show GestureRecognizer, LongPressGestureRecognizer, TapGestureRecognizer;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/data/quran/quran_providers.dart';
-import '../../core/data/quran/quran_repository.dart' show MushafPageLineInfo, MushafWord;
+import '../../core/data/quran/quran_repository.dart'
+    show MushafPageLineInfo, MushafWord;
 import '../../core/data/user/user_prefs.dart';
 import '../../core/text/arabic_normalizer.dart'
     show sanitizeSurahNameForDisplay;
+import '../../core/theme/app_card.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/mushaf_palettes.dart';
 import '../audio/quran_audio_controller.dart';
@@ -19,6 +18,7 @@ import 'font_download_service.dart';
 import 'mushaf_font_service.dart';
 import 'mushaf_page_provider.dart';
 import 'mushaf_settings.dart';
+import 'widgets/surah_frame_ornaments.dart';
 
 /// وسم مؤقّت (لا Riverpod، لا يستحق ودجت حالة لأجله) يمنع ازدواج ضغطة كلمة
 /// **بوضعَي كشف الحفظ واختيار نطاق الحفظ فقط** (كلاهما يستخدم `onTap`
@@ -32,16 +32,32 @@ import 'mushaf_settings.dart';
 /// ويُصفّر الوسم لللمسة التالية.
 bool wordTapConsumedThisGesture = false;
 
-/// اسم سورة سطر `surah_name` — استعلام صغير مستقل بدل تحميل كل السور
-/// دفعة واحدة. Riverpod يخزّنه تلقائياً فلا يتكرر الاستعلام لنفس السورة.
-final _surahNameProvider = FutureProvider.family<String, int>((
-  ref,
-  surahId,
-) async {
-  if (surahId == 5) return 'سُورَةُ الْمَائِدَةِ';
-  final surah = await ref.watch(quranRepositoryProvider).surahById(surahId);
-  return sanitizeSurahNameForDisplay(surah.nameAr);
-});
+/// بيانات السورة الكاملة (الاسم، مكان النزول، عدد الآيات، ترتيب النزول)
+/// لإطار ترويسة السورة الفاخر
+final _surahHeaderProvider =
+    FutureProvider.family<
+      ({String name, String place, int ayahCount, int? revelationOrder}),
+      int
+    >((ref, surahId) async {
+      final surah = await ref.watch(quranRepositoryProvider).surahById(surahId);
+      return (
+        name: surahId == 5
+            ? 'سُورَةُ الْمَائِدَةِ'
+            : sanitizeSurahNameForDisplay(surah.nameAr),
+        place: surah.revelationPlace,
+        ayahCount: surah.ayahCount,
+        revelationOrder: surah.revelationOrder,
+      );
+    });
+
+/// تحويل الأرقام إلى الأرقام العربية المشرقية (الهندية)
+String _toArabicIndicDigits(int number) {
+  const arabicDigits = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
+  return number.toString().split('').map((c) {
+    final digit = int.tryParse(c);
+    return digit != null ? arabicDigits[digit] : c;
+  }).join();
+}
 
 /// معرّفات الآيات التي عليها ملاحظة — لعلامة صغيرة تُرسَم عند رمز نهاية
 /// الآية (`Word.charType == 'ayah_marker'`) مباشرة، فتظهر بمجرد فتح
@@ -74,10 +90,7 @@ final _ayahColorTagMapProvider = Provider<Map<int, Color>>((ref) {
 /// رسم صفحة مصحف واحدة: يحمّل تخطيطها وخطها الخاص (`p{page}.ttf`)، ثم
 /// يرسم أسطرها الخمسة عشر بالترتيب. حالة تحميل/خطأ مستقلة عن باقي التطبيق.
 class MushafPageWidget extends ConsumerWidget {
-  const MushafPageWidget({
-    super.key,
-    required this.page,
-  });
+  const MushafPageWidget({super.key, required this.page});
   final int page;
 
   @override
@@ -105,7 +118,13 @@ class MushafPageWidget extends ConsumerWidget {
     }
 
     if (!fontAsync.hasValue || !layoutAsync.hasValue) {
-      return const Center(child: CircularProgressIndicator());
+      // أثناء تنزيل حزمة الخطوط الكاملة نعرض تقدّماً حقيقياً وزر إيقاف
+      // مؤقت بدل الدائرة الصامتة — راجع `_BulkDownloadProgress`.
+      final downloadState = ref.watch(fontDownloadControllerProvider);
+      if (downloadState.isBulkRunning) {
+        return const _BulkDownloadProgress();
+      }
+      return const LoadingState(label: 'جارٍ تجهيز الصفحة…');
     }
 
     if (layoutAsync.hasError) {
@@ -162,8 +181,6 @@ class MushafPageWidget extends ConsumerWidget {
   }
 }
 
-
-
 /// مصفوفة Night Mode دافئة مستوحاة من تطبيق quran_android الرسمي —
 /// تقلب ألوان الصفحة مع تحيّز للدفء (sepia): الأحمر يحتفظ بإزاحة أعلى
 /// (255) والأزرق أقل (245) مما يُنتج نبرة ذهبية دافئة أريح للعين من
@@ -192,8 +209,6 @@ bool _effectivePaletteIsDark(BuildContext context, UserPrefs userPrefs) {
   return themeDark && !nightModeActive;
 }
 
-
-
 class _PageLineWidget extends ConsumerWidget {
   const _PageLineWidget({
     required this.line,
@@ -218,27 +233,15 @@ class _PageLineWidget extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     switch (line.lineType) {
       case 'surah_name':
-        ref.watch(mushafPaletteVersionProvider);
-        ref.watch(accentColorVersionProvider);
-        final userPrefs = ref.watch(userPrefsProvider);
-        final isDark = _effectivePaletteIsDark(context, userPrefs);
-        final accent = themeAccent(context);
-        final nameAsync = ref.watch(_surahNameProvider(line.surahRef ?? 1));
-
-        // إطار خفيف حول اسم السورة — لمسة زخرفية بسيطة بلون التمييز
-        // المختار (تلقائياً بلون كل باقة/ثيم)، بدل النص العاري بلا حدود
-        // سابقاً. حدّ شعري رفيع + خلفية بشفافية خافتة جداً + زخرفتان
-        // صغيرتان معينيّتان على الجانبين — بلا ظل ولا تدرّج ولا حركة
-        // (بطلب صاحب المشروع "خفيف لطيف بدون حركات كثيرة مريح للعين").
-        // ترويسة اسم السورة المطابقة تماماً لمصحف المدينة المنورة (مجمع الملك فهد):
-        // شريط زخرفي مذهب مع خرطوشة اسم السورة وجناحين زخرفيين بشموس إسلامية وتوريق نباتي
+        final headerAsync = ref.watch(_surahHeaderProvider(line.surahRef ?? 1));
         return Semantics(
-          label: nameAsync.value,
+          label: headerAsync.value?.name ?? '',
           child: MushafSurahHeaderBanner(
             surahNumber: line.surahRef ?? 1,
-            surahName: nameAsync.value ?? '',
-            accent: accent,
-            isDark: isDark,
+            surahName: headerAsync.value?.name ?? '',
+            revelationPlace: headerAsync.value?.place,
+            ayahCount: headerAsync.value?.ayahCount,
+            revelationOrder: headerAsync.value?.revelationOrder,
           ),
         );
       case 'basmallah':
@@ -271,7 +274,9 @@ class _PageLineWidget extends ConsumerWidget {
           basmallahText = 'بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ';
         }
 
-        final basmallahFontSize = (line.page <= 2) ? 36.0 : (p1FontFamily != null ? 30.0 : 23.0);
+        final basmallahFontSize = (line.page <= 2)
+            ? 36.0
+            : (p1FontFamily != null ? 30.0 : 23.0);
         return Center(
           child: FittedBox(
             fit: BoxFit.scaleDown,
@@ -478,8 +483,12 @@ class _TappableAyahLineState extends ConsumerState<_TappableAyahLine> {
             text: glyphText,
             recognizer: recognizer,
             style: TextStyle(
-              color: (widget.style.color ?? Colors.black).withValues(alpha: 0.04),
-              backgroundColor: (widget.style.color ?? Colors.black).withValues(alpha: 0.12),
+              color: (widget.style.color ?? Colors.black).withValues(
+                alpha: 0.04,
+              ),
+              backgroundColor: (widget.style.color ?? Colors.black).withValues(
+                alpha: 0.12,
+              ),
             ),
           ),
         );
@@ -548,7 +557,9 @@ class _TappableAyahLineState extends ConsumerState<_TappableAyahLine> {
             style: isHighlighted
                 ? TextStyle(backgroundColor: highlightColor)
                 : (tagColor != null
-                      ? TextStyle(backgroundColor: tagColor.withValues(alpha: 0.22))
+                      ? TextStyle(
+                          backgroundColor: tagColor.withValues(alpha: 0.22),
+                        )
                       : null),
           ),
         );
@@ -568,6 +579,71 @@ class _TappableAyahLineState extends ConsumerState<_TappableAyahLine> {
 /// **الحالة الاستثنائية**: لو لم يبدأ تنزيل تلقائي أصلاً لهذه الصفحة بعد
 /// (مثلاً قفزة مباشرة من فهرس/بحث بعيدة عن مدى الأولوية، أو فشل التنزيل
 /// التلقائي سابقاً) يظهر الزر اليدوي كخيار احتياطي واضح.
+/// تقدّم تنزيل حزمة خطوط المصحف — يظهر أثناء `isBulkRunning` بدل الدائرة
+/// الصامتة، مع نسبة مئوية وزر «إيقاف مؤقت» (لا إلغاء: الاستئناف يكمل من
+/// حيث توقّف، راجع `FontDownloadController.cancelBulk`).
+class _BulkDownloadProgress extends ConsumerWidget {
+  const _BulkDownloadProgress();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final state = ref.watch(fontDownloadControllerProvider);
+    final progress = state.downloadProgress.clamp(0.0, 1.0);
+    final percent = (progress * 100).round();
+
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              Icons.downloading_rounded,
+              size: 34,
+              color: AppColors.inkSoft,
+            ),
+            const SizedBox(height: 10),
+            const Text(
+              'جارٍ تنزيل خطوط المصحف',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: AppColors.inkSoft,
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 10),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: LinearProgressIndicator(
+                value: progress > 0 ? progress : null,
+                minHeight: 6,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              '$percent٪',
+              style: const TextStyle(
+                color: AppColors.inkSoft,
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              onPressed: () => ref
+                  .read(fontDownloadControllerProvider.notifier)
+                  .cancelBulk(),
+              icon: const Icon(Icons.pause_rounded, size: 18),
+              label: const Text('إيقاف مؤقت'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _PageDownloadPrompt extends ConsumerWidget {
   const _PageDownloadPrompt({required this.page});
   final int page;
@@ -577,6 +653,12 @@ class _PageDownloadPrompt extends ConsumerWidget {
     final downloadState = ref.watch(fontDownloadControllerProvider);
     final alreadyDownloading = downloadState.isBulkRunning;
     final autoDownloading = downloadState.inFlightPages.contains(page);
+
+    // حزمة كاملة جارية: التقدّم الحقيقي + إيقاف مؤقت أهم من مؤشر صغير
+    // بزاوية الشاشة، حتى لو كانت هذه الصفحة ضمن طابور الأولوية.
+    if (alreadyDownloading) {
+      return const _BulkDownloadProgress();
+    }
 
     if (autoDownloading) {
       return const Stack(
@@ -617,13 +699,14 @@ class _PageDownloadPrompt extends ConsumerWidget {
             const SizedBox(height: 12),
             FilledButton.icon(
               icon: const Icon(Icons.download),
-              label: const Text('تنزيل هذه الصفحة'),
+              label: const Text('تنزيل خطوط المصحف'),
               onPressed: alreadyDownloading
                   ? null
                   : () async {
+                      final edition = ref.read(mushafFontEditionProvider);
                       await ref
                           .read(fontDownloadControllerProvider.notifier)
-                          .downloadPage(page);
+                          .downloadRemaining(edition);
                       ref.invalidate(pageFontFamilyProvider(page));
                     },
             ),
@@ -639,75 +722,91 @@ class MushafSurahHeaderBanner extends StatelessWidget {
     super.key,
     required this.surahNumber,
     required this.surahName,
-    required this.accent,
-    required this.isDark,
+    this.revelationPlace,
+    this.ayahCount,
+    this.revelationOrder,
   });
 
   final int surahNumber;
   final String surahName;
-  final Color accent;
-  final bool isDark;
+
+  /// مكان النزول من قاعدة البيانات (makkah/madinah) — يُعرض «مَكِّيَّةٌ/مَدَنِيَّةٌ»
+  final String? revelationPlace;
+
+  /// عدد آيات السورة
+  final int? ayahCount;
+
+  /// ترتيب نزول السورة
+  final int? revelationOrder;
+
+  static const String _frameEndL = 'assets/images/surah_frame_end_l.png';
+  static const String _frameEndR = 'assets/images/surah_frame_end_r.png';
+  static const String _frameMid = 'assets/images/surah_frame_mid.png';
+
+  static const Color _inkName = Color(0xFF6B4B0D);
+  static const Color _inkSide = Color(0xFF8A6516);
+
+  /// ارتفاع اللوحة — مخفّض إلى 30.0 مع زيادة العرض بطلب صاحب المشروع
+  static const double _bannerHeight = 30.0;
+
+  /// عرض الطرف الزخرفي المنسوب لارتفاع الترويسة: 455/297 × 30 ≈ 46.0
+  static double get _endWidthLog => _bannerHeight * 455 / 297;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      height: 35.0,
-      margin: const EdgeInsets.symmetric(vertical: 1.5),
-      child: CustomPaint(
-        painter: MushafSurahHeaderPainter(
-          accent: accent,
-          isDark: isDark,
-        ),
-        child: Center(
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                'surah-icon',
-                style: const TextStyle(
-                  color: Color(0xFFFFDF7D),
-                  fontSize: 22.5,
-                  height: 1.05,
-                  fontFamily: 'SurahNameV4',
-                  fontFeatures: [FontFeature.enable('liga')],
-                  shadows: [
-                    Shadow(
-                      color: Color(0x99D4AF37),
-                      blurRadius: 4.0,
-                      offset: Offset(0, 0.5),
+    // الهامش السالب ممنوع في `Container` (assertion في Flutter الحديث) —
+    // نوسّع اللوحة ٦px من كل جهة عبر `OverflowBox` بدل `margin` سالب،
+    // فتحافظ على امتدادها داخل هامش صفحة المصحف بلا كسر التخطيط.
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 1.0),
+      child: LayoutBuilder(
+        builder: (context, constraints) => SizedBox(
+          height: _bannerHeight,
+          child: OverflowBox(
+            minWidth: constraints.maxWidth + 12,
+            maxWidth: constraints.maxWidth + 12,
+            child: SizedBox(
+              height: _bannerHeight,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  // 1) خلفية الإطار: طرف زخرفي + شريط ممدد + طرف بمرآته
+                  Directionality(
+                    textDirection: TextDirection.ltr,
+                    child: Row(
+                      children: [
+                        Image.asset(_frameEndL, fit: BoxFit.fitHeight),
+                        Expanded(
+                          child: Image.asset(_frameMid, fit: BoxFit.fill),
+                        ),
+                        Image.asset(_frameEndR, fit: BoxFit.fitHeight),
+                      ],
                     ),
-                    Shadow(
-                      color: Color(0x66000000),
-                      blurRadius: 2.0,
-                      offset: Offset(0, 1.0),
+                  ),
+                  // 2) الشمصتان المركزيتان
+                  Positioned.fill(
+                    child: CustomPaint(
+                      painter: SurahFrameFinialPainter(
+                        scale: _bannerHeight / 42.0,
+                      ),
                     ),
-                  ],
-                ),
+                  ),
+                  // 3) المحتوى: الخيار 3 (مكان وترتيب النزول يميناً، الآيات
+                  // وترتيب المصحف يساراً، والاسم بالوسط)
+                  Padding(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: _endWidthLog * 0.72,
+                    ),
+                    child: _BannerContent(
+                      surahNumber: surahNumber,
+                      revelationPlace: revelationPlace,
+                      ayahCount: ayahCount,
+                      revelationOrder: revelationOrder,
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(width: 4),
-              Text(
-                'surah${surahNumber.toString().padLeft(3, '0')}',
-                style: const TextStyle(
-                  color: Color(0xFFFFDF7D),
-                  fontSize: 22.5,
-                  height: 1.05,
-                  fontFamily: 'SurahNameV4',
-                  fontFeatures: [FontFeature.enable('liga')],
-                  shadows: [
-                    Shadow(
-                      color: Color(0x99D4AF37),
-                      blurRadius: 4.0,
-                      offset: Offset(0, 0.5),
-                    ),
-                    Shadow(
-                      color: Color(0x66000000),
-                      blurRadius: 2.0,
-                      offset: Offset(0, 1.0),
-                    ),
-                  ],
-                ),
-              ),
-            ],
+            ),
           ),
         ),
       ),
@@ -715,134 +814,201 @@ class MushafSurahHeaderBanner extends StatelessWidget {
   }
 }
 
-class MushafSurahHeaderPainter extends CustomPainter {
-  const MushafSurahHeaderPainter({required this.accent, required this.isDark});
-  final Color accent;
-  final bool isDark;
+class _BannerContent extends StatelessWidget {
+  const _BannerContent({
+    required this.surahNumber,
+    required this.revelationPlace,
+    required this.ayahCount,
+    this.revelationOrder,
+  });
+
+  static const _nameGlyphStyle = TextStyle(
+    color: MushafSurahHeaderBanner._inkName,
+    fontSize: 18.5,
+    height: 1.05,
+    fontFamily: 'SurahNameV4',
+    fontFeatures: [FontFeature.enable('liga')],
+  );
+
+  static const _sideStyle = TextStyle(
+    color: MushafSurahHeaderBanner._inkSide,
+    fontSize: 10.5,
+    fontWeight: FontWeight.w700,
+    height: 1.15,
+    fontFamily: 'AmiriQuran',
+  );
+
+  static const _subSideStyle = TextStyle(
+    color: Color(0xFFB3923B),
+    fontSize: 8.0,
+    fontWeight: FontWeight.w600,
+    height: 1.1,
+    fontFamily: 'AmiriQuran',
+  );
+
+  static const _rosetteStyle = TextStyle(
+    color: Color(0xFFC9A85C),
+    fontSize: 11.5,
+    fontFamily: 'AmiriQuran',
+  );
+
+  final int surahNumber;
+  final String? revelationPlace;
+  final int? ayahCount;
+  final int? revelationOrder;
+
+  Widget _buildNameRun(String glyphs) => Directionality(
+    textDirection: TextDirection.rtl,
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text('surah-icon', style: _nameGlyphStyle),
+        const SizedBox(width: 4),
+        Text(glyphs, style: _nameGlyphStyle),
+      ],
+    ),
+  );
 
   @override
-  void paint(Canvas canvas, Size size) {
-    if (size.width <= 0 || size.height <= 0) return;
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, box) {
+        final w = box.maxWidth;
+        final glyphs = 'surah${surahNumber.toString().padLeft(3, '0')}';
 
-    final w = size.width;
-    final h = size.height;
-    final midY = h / 2;
+        if (revelationPlace == null || ayahCount == null) {
+          return Center(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: _buildNameRun(glyphs),
+            ),
+          );
+        }
 
-    // ألوان فاخرة ومتناسقة تتبع لوحة المصحف والوضع الليلي/النهاري
-    final goldMain = isDark
-        ? const Color(0xFFD4AF37).withValues(alpha: 0.9)
-        : const Color(0xFF9E782F).withValues(alpha: 0.85);
-    final goldSoft = isDark
-        ? const Color(0xFFC59B27).withValues(alpha: 0.4)
-        : const Color(0xFFC59B27).withValues(alpha: 0.35);
-    final bgFill = isDark
-        ? const Color(0xFF1E2430).withValues(alpha: 0.6)
-        : const Color(0xFFF7F3E9).withValues(alpha: 0.8);
+        final revelPlaceLabel = revelationPlace == 'madinah'
+            ? 'مَدَنِيَّةٌ'
+            : 'مَكِّيَّةٌ';
+        final revelOrderLabel = revelationOrder != null
+            ? 'نُزُولُهَا ${_toArabicIndicDigits(revelationOrder!)}'
+            : null;
+        final surahOrderLabel =
+            'تَرْتِيبُهَا ${_toArabicIndicDigits(surahNumber)}';
+        final versesLabel = 'وَآيَاتُهَا ${_toArabicIndicDigits(ayahCount!)}';
 
-    // 1. الإطار الخارجي المنحني بنعومة
-    final outerRRect = RRect.fromRectAndRadius(
-      Rect.fromLTWH(1, 1, w - 2, h - 2),
-      const Radius.circular(8),
-    );
+        final revelWidth = measureTextWidth(revelPlaceLabel, _sideStyle);
+        final versesWidth = measureTextWidth(versesLabel, _sideStyle);
+        final nameWidth =
+            measureTextWidth('surah-icon', _nameGlyphStyle) +
+            4 +
+            measureTextWidth(glyphs, _nameGlyphStyle);
 
-    canvas.drawRRect(
-      outerRRect,
-      Paint()
-        ..color = bgFill
-        ..style = PaintingStyle.fill,
-    );
+        const sideInset = 56.0;
+        final innerGapR = (w - nameWidth) / 2 - revelWidth - sideInset;
+        final innerGapL = (w - nameWidth) / 2 - versesWidth - sideInset;
 
-    canvas.drawRRect(
-      outerRRect,
-      Paint()
-        ..color = goldMain
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.1,
-    );
+        // الوضع الضيق: صف متلاصق بالوسط مع فواصل الزهور القرآنية ۞
+        if (innerGapR < 6 || innerGapL < 6) {
+          return Center(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Directionality(
+                textDirection: TextDirection.rtl,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(revelPlaceLabel, style: _sideStyle),
+                    const SizedBox(width: 4),
+                    const Text('۞', style: _rosetteStyle),
+                    const SizedBox(width: 4),
+                    Text('surah-icon', style: _nameGlyphStyle),
+                    const SizedBox(width: 4),
+                    Text(glyphs, style: _nameGlyphStyle),
+                    const SizedBox(width: 4),
+                    Text('۞', style: _rosetteStyle),
+                    const SizedBox(width: 4),
+                    Text(versesLabel, style: _sideStyle),
+                  ],
+                ),
+              ),
+            ),
+          );
+        }
 
-    // 2. خط داخلي خفيف
-    final innerRRect = RRect.fromRectAndRadius(
-      Rect.fromLTWH(3.5, 3.5, w - 7, h - 7),
-      const Radius.circular(5.5),
-    );
-    canvas.drawRRect(
-      innerRRect,
-      Paint()
-        ..color = goldSoft
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 0.6,
-    );
-
-    // 3. زخرفة نجمية ثمانية إسلامية رقيقة وناعمة على الجانبين (شمسات مصحف المدينة)
-    final sideOffset = (w * 0.08).clamp(24.0, 48.0);
-    _drawDelicateStar(canvas, Offset(sideOffset, midY), h * 0.28, goldMain);
-    _drawDelicateStar(canvas, Offset(w - sideOffset, midY), h * 0.28, goldMain);
-
-    // 4. خط فاصل زخرفي صغير بجانب النجمتين
-    final linePaint = Paint()
-      ..color = goldSoft
-      ..strokeWidth = 0.8;
-    canvas.drawLine(
-      Offset(sideOffset + 12, midY),
-      Offset(sideOffset + 24, midY),
-      linePaint,
-    );
-    canvas.drawLine(
-      Offset(w - sideOffset - 24, midY),
-      Offset(w - sideOffset - 12, midY),
-      linePaint,
+        // الوضع المتسع: مكان وترتيب النزول يميناً، والآيات وترتيب المصحف يساراً، والاسم بالوسط
+        // مع إزاحة كافية (56px) عن طرفي الإطار الذهبيين ليبقى النص في الجزء الفارغ الصافي تماماً
+        return Directionality(
+          textDirection: TextDirection.ltr,
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              // اليمين: مكان النزول + ترتيب النزول (في الجزء الصافي المريح)
+              Positioned(
+                right: sideInset,
+                top: 0,
+                bottom: 0,
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text(revelPlaceLabel, style: _sideStyle),
+                      if (revelOrderLabel != null)
+                        Text(revelOrderLabel, style: _subSideStyle),
+                    ],
+                  ),
+                ),
+              ),
+              // اليسار: عدد الآيات + ترتيب السورة في المصحف (في الجزء الصافي المريح)
+              Positioned(
+                left: sideInset,
+                top: 0,
+                bottom: 0,
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(versesLabel, style: _sideStyle),
+                      Text(surahOrderLabel, style: _subSideStyle),
+                    ],
+                  ),
+                ),
+              ),
+              // المنتصف: اسم السورة
+              Positioned.fill(
+                child: Center(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: _buildNameRun(glyphs),
+                  ),
+                ),
+              ),
+              // فاصل الزهرة القرآنية في الفراغ الأيمن
+              if (innerGapR >= 14)
+                Positioned(
+                  right: sideInset + revelWidth,
+                  width: innerGapR,
+                  top: 0,
+                  bottom: 0,
+                  child: const Center(child: Text('۞', style: _rosetteStyle)),
+                ),
+              // فاصل الزهرة القرآنية في الفراغ الأيسر
+              if (innerGapL >= 14)
+                Positioned(
+                  left: sideInset + versesWidth,
+                  width: innerGapL,
+                  top: 0,
+                  bottom: 0,
+                  child: const Center(child: Text('۞', style: _rosetteStyle)),
+                ),
+            ],
+          ),
+        );
+      },
     );
   }
-
-  void _drawDelicateStar(
-    Canvas canvas,
-    Offset center,
-    double radius,
-    Color color,
-  ) {
-    final starPath = Path();
-    const points = 8;
-    final innerR = radius * 0.55;
-    for (int i = 0; i < points * 2; i++) {
-      final r = (i % 2 == 0) ? radius : innerR;
-      final angle = i * (math.pi / points) - math.pi / 2;
-      final x = center.dx + r * math.cos(angle);
-      final y = center.dy + r * math.sin(angle);
-      if (i == 0) {
-        starPath.moveTo(x, y);
-      } else {
-        starPath.lineTo(x, y);
-      }
-    }
-    starPath.close();
-
-    canvas.drawPath(
-      starPath,
-      Paint()
-        ..color = color.withValues(alpha: 0.15)
-        ..style = PaintingStyle.fill,
-    );
-    canvas.drawPath(
-      starPath,
-      Paint()
-        ..color = color
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 0.9,
-    );
-
-    // نقطة مركزية
-    canvas.drawCircle(
-      center,
-      1.5,
-      Paint()
-        ..color = color
-        ..style = PaintingStyle.fill,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant MushafSurahHeaderPainter oldDelegate) =>
-      oldDelegate.accent != accent || oldDelegate.isDark != isDark;
 }
 
 class MushafPageBorderPainter extends CustomPainter {
@@ -896,10 +1062,26 @@ class MushafPageBorderPainter extends CustomPainter {
     );
 
     // 3. Four Corner Islamic Rosette Knots
-    _drawCornerKnot(canvas, Offset(outerMargin + 1.5, outerMargin + 1.5), primaryColor);
-    _drawCornerKnot(canvas, Offset(size.width - outerMargin - 1.5, outerMargin + 1.5), primaryColor);
-    _drawCornerKnot(canvas, Offset(outerMargin + 1.5, size.height - outerMargin - 1.5), primaryColor);
-    _drawCornerKnot(canvas, Offset(size.width - outerMargin - 1.5, size.height - outerMargin - 1.5), primaryColor);
+    _drawCornerKnot(
+      canvas,
+      Offset(outerMargin + 1.5, outerMargin + 1.5),
+      primaryColor,
+    );
+    _drawCornerKnot(
+      canvas,
+      Offset(size.width - outerMargin - 1.5, outerMargin + 1.5),
+      primaryColor,
+    );
+    _drawCornerKnot(
+      canvas,
+      Offset(outerMargin + 1.5, size.height - outerMargin - 1.5),
+      primaryColor,
+    );
+    _drawCornerKnot(
+      canvas,
+      Offset(size.width - outerMargin - 1.5, size.height - outerMargin - 1.5),
+      primaryColor,
+    );
   }
 
   void _drawCornerKnot(Canvas canvas, Offset center, Color color) {

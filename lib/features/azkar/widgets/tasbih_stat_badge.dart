@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
+import '../../../core/theme/app_colors.dart';
 
-/// بطاقة إحصائية صغيرة (الدورات المكتملة / إجمالي التسبيحات) بأعلى شاشة
-/// المسبحة — استُخرجت من `tasbih_screen.dart` أثناء تفكيكه بلا أي تغيير
-/// سلوكي.
+/// بطاقة إحصائية فاخرة (الدورات المكتملة / إجمالي التسبيحات) بأعلى شاشة المسبحة:
+/// بتدرج إسلامي ناعم، إطار مذهب خافت، وأيقونة دائرية مضيئة.
 class TasbihStatBadge extends StatelessWidget {
   const TasbihStatBadge({
     super.key,
@@ -25,24 +25,57 @@ class TasbihStatBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final goldColor = isDark ? const Color(0xFFE2C078) : AppColors.goldDeep;
+
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
         color: surface,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: border),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: goldColor.withValues(alpha: isDark ? 0.2 : 0.25),
+          width: 1,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.03),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
       ),
       child: Row(
         children: [
           Container(
-            width: 32,
-            height: 32,
+            width: 36,
+            height: 36,
             decoration: BoxDecoration(
-              color: accent.withValues(alpha: 0.12),
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: isDark
+                    ? [
+                        goldColor.withValues(alpha: 0.25),
+                        goldColor.withValues(alpha: 0.08),
+                      ]
+                    : [
+                        accent.withValues(alpha: 0.14),
+                        accent.withValues(alpha: 0.05),
+                      ],
+              ),
               shape: BoxShape.circle,
+              border: Border.all(
+                color: goldColor.withValues(alpha: 0.3),
+                width: 0.8,
+              ),
             ),
             alignment: Alignment.center,
-            child: Icon(icon, size: 17, color: accent),
+            child: Icon(
+              icon,
+              size: 18,
+              color: isDark ? goldColor : accent,
+            ),
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -55,17 +88,22 @@ class TasbihStatBadge extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 10.5,
-                    color: fg.withValues(alpha: 0.6),
+                    fontSize: 11,
+                    color: fg.withValues(alpha: 0.65),
                     fontWeight: FontWeight.w600,
                   ),
                 ),
+                const SizedBox(height: 2),
                 Text(
                   value,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w800,
-                    color: fg,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w900,
+                    color: isDark ? Colors.white : const Color(0xFF1C2B3A),
+                    fontFamily: 'Cairo',
+                    letterSpacing: -0.3,
                   ),
                 ),
               ],

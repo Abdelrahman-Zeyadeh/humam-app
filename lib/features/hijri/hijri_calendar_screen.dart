@@ -6,7 +6,9 @@ import '../../core/data/user/location_prefs.dart';
 import '../../core/hijri/hijri_date.dart';
 import '../../core/hijri/hijri_occasions.dart';
 import '../../core/text/time_format.dart';
+import '../../core/theme/app_card.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/islamic_pattern.dart';
 import '../prayer/prayer_times_service.dart';
 
 /// شاشة التقويم الهجري الكامل:
@@ -89,48 +91,50 @@ class _HijriCalendarScreenState extends ConsumerState<HijriCalendarScreen> {
     final todayTruncated = DateTime(now.year, now.month, now.day);
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('التقويم الهجري'),
+      appBar: GradientAppBar(
+        title: 'التقويم الهجري',
+        colors: const [Color(0xFF0F3B32), Color(0xFF08221D)],
         actions: [
           IconButton(
-            icon: const Icon(Icons.today_outlined),
+            icon: const Icon(Icons.today_outlined, color: Colors.white),
             tooltip: 'اليوم',
             onPressed: _goToToday,
           ),
           IconButton(
-            icon: const Icon(Icons.swap_horiz_outlined),
+            icon: const Icon(Icons.swap_horiz_outlined, color: Colors.white),
             tooltip: 'تحويل التاريخ',
             onPressed: _showDateConverterSheet,
           ),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        children: [
-          // كرت رأس الشهر وأزرار التنقل
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      body: IslamicPatternBackground(
+        child: ListView(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          children: [
+            // كرت رأس الشهر وأزرار التنقل
+            AppCard(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   IconButton(
-                    icon: const Icon(Icons.chevron_right),
+                    icon: const Icon(Icons.chevron_right_rounded),
                     tooltip: 'الشهر السابق',
                     onPressed: _prevMonth,
                   ),
                   Column(
                     children: [
                       Text(
-                        '$monthName $_hYear هـ',
+                        '$monthName ${toArabicDigits(_hYear)} هـ',
                         style: TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.w800,
+                          fontFamily: 'Amiri',
+                          fontSize: 20,
+                          fontWeight: FontWeight.w700,
                           color: onSurface,
                         ),
                       ),
                       Text(
-                        '${firstDayGregorian.year}/${firstDayGregorian.month}',
+                        '${toArabicDigits(firstDayGregorian.year)}/${toArabicDigits(firstDayGregorian.month)} م',
                         style: TextStyle(
                           fontSize: 11.5,
                           color: onSurface.withValues(alpha: 0.55),
@@ -139,26 +143,24 @@ class _HijriCalendarScreenState extends ConsumerState<HijriCalendarScreen> {
                     ],
                   ),
                   IconButton(
-                    icon: const Icon(Icons.chevron_left),
+                    icon: const Icon(Icons.chevron_left_rounded),
                     tooltip: 'الشهر القادم',
                     onPressed: _nextMonth,
                   ),
                 ],
               ),
             ),
-          ),
-          const SizedBox(height: 8),
+            const SizedBox(height: 10),
 
-          // عناوين أيام الأسبوع (السبت..الجمعة)
-          Card(
-            margin: EdgeInsets.zero,
-            child: Padding(
+            // عناوين أيام الأسبوع وشبكة الشهر
+            AppCard(
+              margin: EdgeInsets.zero,
               padding: const EdgeInsets.all(12),
               child: Column(
                 children: [
-                  Row(
+                  const Row(
                     mainAxisAlignment: MainAxisAlignment.spaceAround,
-                    children: const [
+                    children: [
                       _WeekdayLabel('س'),
                       _WeekdayLabel('ح'),
                       _WeekdayLabel('ن'),
@@ -168,15 +170,17 @@ class _HijriCalendarScreenState extends ConsumerState<HijriCalendarScreen> {
                       _WeekdayLabel('ج'),
                     ],
                   ),
-                  const Divider(height: 16),
+                  const AndalusiDivider(margin: EdgeInsets.symmetric(vertical: 8)),
 
-                  // شبكة أيام الشهر
+                  // شبكة أيام الشهر (ارتفاع متجاوب مع تكبير الخط)
                   GridView.builder(
                     shrinkWrap: true,
                     physics: const NeverScrollableScrollPhysics(),
-                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                       crossAxisCount: 7,
-                      childAspectRatio: 0.95,
+                      mainAxisExtent: MediaQuery.textScalerOf(context)
+                          .scale(54)
+                          .clamp(54.0, 78.0),
                     ),
                     itemCount: firstWeekdaySaturdayBased + monthLength,
                     itemBuilder: (context, index) {
@@ -254,8 +258,7 @@ class _HijriCalendarScreenState extends ConsumerState<HijriCalendarScreen> {
                 ],
               ),
             ),
-          ),
-          const SizedBox(height: 12),
+            const SizedBox(height: 12),
 
           // تفاصيل اليوم المحدد
           _SelectedDayCard(
@@ -265,6 +268,7 @@ class _HijriCalendarScreenState extends ConsumerState<HijriCalendarScreen> {
           ),
           const SizedBox(height: 16),
         ],
+      ),
       ),
     );
   }
@@ -499,3 +503,4 @@ class _DateConverterSheetState extends State<_DateConverterSheet> {
     );
   }
 }
+

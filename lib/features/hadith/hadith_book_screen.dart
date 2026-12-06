@@ -8,15 +8,20 @@ import '../../core/theme/app_card.dart';
 import '../../core/theme/app_colors.dart';
 import 'hadith_chapter_screen.dart';
 
-final _chaptersForBookProvider = FutureProvider.family<List<HadithChapterWithCount>, int>((ref, bookId) {
-  return ref.watch(hadithRepositoryProvider).chaptersForBook(bookId);
-});
+final _chaptersForBookProvider =
+    FutureProvider.family<List<HadithChapterWithCount>, int>((ref, bookId) {
+      return ref.watch(hadithRepositoryProvider).chaptersForBook(bookId);
+    });
 
 /// أبواب كتاب واحد (مثلاً كتاب الإيمان، كتاب الصلاة...) — كل حديث تحت
 /// بابه بدل قائمة مسطّحة. راجع `hadith_chapter_names_ar.py` لمصدر
 /// الأسماء العربية (ترجمة/معرفة عامة موثَّقة، وليست من ملف بيانات مصدر).
 class HadithBookScreen extends ConsumerStatefulWidget {
-  const HadithBookScreen({super.key, required this.bookId, required this.bookNameAr});
+  const HadithBookScreen({
+    super.key,
+    required this.bookId,
+    required this.bookNameAr,
+  });
   final int bookId;
   final String bookNameAr;
 
@@ -70,6 +75,7 @@ class _HadithBookScreenState extends ConsumerState<HadithBookScreen> {
                     prefixIcon: const Icon(Icons.search, size: 18),
                     suffixIcon: _filter.isNotEmpty
                         ? IconButton(
+                            tooltip: 'مسح البحث',
                             icon: const Icon(Icons.clear, size: 16),
                             onPressed: () {
                               _searchCtrl.clear();
@@ -86,9 +92,19 @@ class _HadithBookScreenState extends ConsumerState<HadithBookScreen> {
             const Divider(height: 1),
             Expanded(
               child: chaptersAsync.when(
-                loading: () => const Center(child: CircularProgressIndicator()),
-                error: (e, _) => Center(
-                  child: Text(e is HadithBookNotDownloadedException ? e.toString() : 'تعذّر تحميل الأبواب'),
+                loading: () => const LoadingState(label: 'جارٍ تحميل الأبواب…'),
+                error: (e, _) => ErrorState(
+                  icon: e is HadithBookNotDownloadedException
+                      ? Icons.download_for_offline_outlined
+                      : Icons.cloud_off_rounded,
+                  title: e is HadithBookNotDownloadedException
+                      ? 'هذا الكتاب غير منزَّل بعد'
+                      : 'تعذّر تحميل الأبواب',
+                  subtitle: e is HadithBookNotDownloadedException
+                      ? 'نزّل الكتاب من شاشة مكتبة الحديث ثم عُد إلى هنا.'
+                      : 'تأكد من اتصالك بالإنترنت وحاول مرة أخرى.',
+                  onRetry: () =>
+                      ref.invalidate(_chaptersForBookProvider(widget.bookId)),
                 ),
                 data: (chapters) {
                   final filtered = chapters.where((c) {
@@ -102,11 +118,10 @@ class _HadithBookScreenState extends ConsumerState<HadithBookScreen> {
                   }).toList();
 
                   if (filtered.isEmpty) {
-                    return Center(
-                      child: Text(
-                        'لا توجد أبواب مطابقة',
-                        style: TextStyle(color: onSurface.withValues(alpha: 0.6)),
-                      ),
+                    return const EmptyState(
+                      icon: Icons.search_off_rounded,
+                      message: 'لا توجد أبواب مطابقة',
+                      subtitle: 'جرّب كلمة بحث أخرى أو امسح خانة البحث.',
                     );
                   }
 
@@ -122,7 +137,10 @@ class _HadithBookScreenState extends ConsumerState<HadithBookScreen> {
                       );
                       return AppCard(
                         margin: const EdgeInsets.symmetric(vertical: 5),
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 12,
+                        ),
                         onTap: () {
                           Navigator.of(context).push(
                             MaterialPageRoute(
@@ -137,9 +155,14 @@ class _HadithBookScreenState extends ConsumerState<HadithBookScreen> {
                         child: Row(
                           children: [
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 5,
+                              ),
                               decoration: BoxDecoration(
-                                color: themeAccent(context).withValues(alpha: 0.15),
+                                color: themeAccent(
+                                  context,
+                                ).withValues(alpha: 0.15),
                                 borderRadius: BorderRadius.circular(20),
                               ),
                               child: Text(

@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../../../core/theme/app_card.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/widgets/search_highlight_text.dart';
 import '../../../story_maker/models/story_content.dart';
 import '../../../story_maker/ui/ayah_story_maker_screen.dart';
 import '../../models/dorar_hadith_result.dart';
@@ -27,6 +28,7 @@ class DorarResultCard extends StatefulWidget {
     required this.result,
     required this.accent,
     required this.isDark,
+    this.query = '',
     required this.onOpenFullPage,
     required this.onShare,
   });
@@ -34,6 +36,9 @@ class DorarResultCard extends StatefulWidget {
   final DorarHadithResult result;
   final Color accent;
   final bool isDark;
+
+  /// كلمة البحث — تُظلَّل داخل المتن بدل إعادة عرض النص بلا تمييز.
+  final String query;
   final VoidCallback onOpenFullPage;
   final VoidCallback onShare;
 
@@ -164,15 +169,20 @@ class _DorarResultCardState extends State<DorarResultCard> {
                 ],
               ),
               const SizedBox(height: 10),
-              Text(
-                result.matn,
+              SearchHighlightText(
+                text: result.matn,
+                query: widget.query,
                 maxLines: _expanded ? null : 4,
-                overflow: _expanded ? TextOverflow.visible : TextOverflow.ellipsis,
+                overflow: _expanded
+                    ? TextOverflow.visible
+                    : TextOverflow.ellipsis,
+                highlightColor: widget.accent,
                 style: TextStyle(
-                  fontSize: 14.5,
-                  height: 1.7,
-                  fontWeight: FontWeight.w600,
-                  color: isDark ? Colors.white : AppColors.ink,
+                  fontFamily: 'AmiriQuran',
+                  fontSize: 17,
+                  height: 1.9,
+                  fontWeight: FontWeight.w500,
+                  color: isDark ? const Color(0xFFE8EEF5) : const Color(0xFF1E2835),
                 ),
               ),
               AnimatedSize(
@@ -337,12 +347,14 @@ class _DorarResultCardState extends State<DorarResultCard> {
           color: isDark ? Colors.white54 : AppColors.inkSoft,
         ),
         const SizedBox(width: 4),
-        Text(
-          value,
-          style: TextStyle(
-            fontSize: 11.5,
-            fontWeight: FontWeight.w700,
-            color: isDark ? Colors.white70 : AppColors.ink,
+        Flexible(
+          child: Text(
+            value,
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w700,
+              color: isDark ? Colors.white70 : AppColors.ink,
+            ),
           ),
         ),
       ],

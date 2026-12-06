@@ -35,9 +35,13 @@ void showEditProfileDialog(
           children: [
             Icon(Icons.edit_note_rounded, size: 24, color: AppColors.goldDeep),
             SizedBox(width: 8),
-            Text(
-              'تعديل الملف الشخصي',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+            Expanded(
+              child: Text(
+                'تعديل الملف الشخصي',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              ),
             ),
           ],
         ),
@@ -85,8 +89,11 @@ void showEditProfileDialog(
                 ),
               ),
               const SizedBox(height: 12),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
+              Wrap(
+                alignment: WrapAlignment.center,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 8,
                 children: [
                   OutlinedButton.icon(
                     icon: const Icon(Icons.photo_library_outlined, size: 18),
@@ -140,14 +147,12 @@ void showEditProfileDialog(
                       }
                     },
                   ),
-                  if (avatarPath.isNotEmpty && File(avatarPath).existsSync()) ...[
-                    const SizedBox(width: 8),
+                  if (avatarPath.isNotEmpty && File(avatarPath).existsSync())
                     IconButton(
                       tooltip: 'حذف الصورة',
                       icon: const Icon(Icons.delete_outline, color: Colors.red),
                       onPressed: () => setDlgState(() => avatarPath = ''),
                     ),
-                  ],
                 ],
               ),
               const SizedBox(height: 16),

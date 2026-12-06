@@ -5,11 +5,10 @@ import 'package:just_audio/just_audio.dart';
 import '../../../core/data/user/location_prefs.dart';
 import '../../../core/data/user/user_prefs.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../notifications/adhan_notification_prefs.dart';
-import '../../notifications/adhan_notification_service.dart';
 import '../../onboarding/onboarding_target_keys.dart';
 import '../adhan_download_service.dart';
 import '../adhan_voices.dart';
+import '../prayer_location_controller.dart';
 
 /// بطاقة اختيار صوت الأذان والمؤذن مباشرة من شاشة الصلاة مع الاستماع والمعاينة
 class AdhanVoiceCard extends ConsumerStatefulWidget {
@@ -77,22 +76,7 @@ class _AdhanVoiceCardState extends ConsumerState<AdhanVoiceCard> {
     if (mounted) setState(() => _previewingId = null);
     await ref.read(userPrefsProvider).setAdhanVoiceId(voice.id);
     ref.read(adhanVoiceVersionProvider.notifier).bump();
-    final loc = ref.read(locationPrefsProvider);
-    if (!loc.hasLocation) return;
-    final notifPrefs = ref.read(adhanNotificationPrefsProvider);
-    final userPrefs = ref.read(userPrefsProvider);
-    await AdhanNotificationService.instance.rescheduleUpcoming(
-      lat: loc.lat!,
-      lon: loc.lon!,
-      methodKey: loc.calculationMethod,
-      isEnabled: notifPrefs.effectivelyEnabled,
-      voiceId: userPrefs.adhanVoiceId,
-      checkinEnabled: userPrefs.prayerCheckinEnabled,
-      checkinFirstDelayMinutes: userPrefs.prayerCheckinFirstDelayMinutes,
-      postPrayerAzkarEnabled: userPrefs.postPrayerAzkarEnabled,
-      postPrayerAzkarDelayMinutes: userPrefs.postPrayerAzkarDelayMinutes,
-      getIqamahMinutesFor: (m) => userPrefs.iqamahMinutesFor(m.name),
-    );
+    await rescheduleAdhanNotifications(ref, widget.prefs);
   }
 
   void _showAllVoicesSheet() {
@@ -106,7 +90,9 @@ class _AdhanVoiceCardState extends ConsumerState<AdhanVoiceCard> {
       builder: (sheetCtx) {
         return StatefulBuilder(
           builder: (ctx, setModalState) {
-            final currentSelected = ref.watch(userPrefsProvider).adhanVoiceId;
+            final currentSelected = adhanVoiceById(
+              ref.watch(userPrefsProvider).adhanVoiceId,
+            ).id;
             final onSurface = Theme.of(context).colorScheme.onSurface;
             final downloadedVoices = ref.watch(adhanDownloadedVoicesProvider);
 
@@ -230,51 +216,99 @@ class _AdhanVoiceCardState extends ConsumerState<AdhanVoiceCard> {
                               trailing: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  if (voice.remoteUrl != null && !isDownloaded)
-                                    IconButton(
-                                      icon: const Icon(
-                                        Icons.download_for_offline_outlined,
-                                        size: 20,
-                                      ),
-                                      tooltip: 'تنزيل للاستماع بلا إنترنت',
-                                      onPressed: () async {
-                                        ScaffoldMessenger.of(
-                                          context,
-                                        ).showSnackBar(
-                                          SnackBar(
-                                            content: Text(
-                                              'جاري تنزيل أذان ${voice.label}...',
+                                  ValueListenableBuilder<Map<String, double>>(
+                                    valueListenable: AdhanDownloadService
+                                        .instance
+                                        .downloadProgress,
+                                    builder: (context, progressMap, _) {
+                                      final progress = progressMap[voice.id];
+                                      if (progress != null) {
+                                        final percent = (progress * 100)
+                                            .toInt();
+                                        return Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 8,
+                                            vertical: 4,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: themeAccent(
+                                              context,
+                                            ).withValues(alpha: 0.12),
+                                            borderRadius: BorderRadius.circular(
+                                              12,
                                             ),
                                           ),
-                                        );
-                                        final success =
-                                            await AdhanDownloadService.instance
-                                                .downloadVoice(voice);
-                                        if (success) {
-                                          await ref
-                                              .read(
-                                                adhanDownloadedVoicesProvider
-                                                    .notifier,
-                                              )
-                                              .refresh();
-                                          setModalState(() {});
-                                          if (mounted) {
-                                            ScaffoldMessenger.of(
-                                              context,
-                                            ).showSnackBar(
-                                              SnackBar(
-                                                content: Text(
-                                                  'تم تنزيل أذان ${voice.label} بنجاح ✓',
-                                                ),
-                                                backgroundColor: const Color(
-                                                  0xFF1B8A72,
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              SizedBox(
+                                                width: 14,
+                                                height: 14,
+                                                child:
+                                                    CircularProgressIndicator(
+                                                      value: progress > 0
+                                                          ? progress
+                                                          : null,
+                                                      strokeWidth: 2,
+                                                      color: themeAccent(
+                                                        context,
+                                                      ),
+                                                    ),
+                                              ),
+                                              const SizedBox(width: 5),
+                                              Text(
+                                                '$percent%',
+                                                style: TextStyle(
+                                                  fontSize: 11,
+                                                  fontWeight: FontWeight.bold,
+                                                  color: themeAccent(context),
                                                 ),
                                               ),
-                                            );
-                                          }
-                                        }
-                                      },
-                                    ),
+                                            ],
+                                          ),
+                                        );
+                                      }
+
+                                      if (voice.remoteUrl != null &&
+                                          !isDownloaded) {
+                                        return IconButton(
+                                          icon: const Icon(
+                                            Icons.download_for_offline_outlined,
+                                            size: 20,
+                                          ),
+                                          tooltip: 'تنزيل للاستماع بلا إنترنت',
+                                          onPressed: () async {
+                                            final messenger =
+                                                ScaffoldMessenger.of(context);
+                                            final success =
+                                                await AdhanDownloadService
+                                                    .instance
+                                                    .downloadVoice(voice);
+                                            if (success) {
+                                              await ref
+                                                  .read(
+                                                    adhanDownloadedVoicesProvider
+                                                        .notifier,
+                                                  )
+                                                  .refresh();
+                                              setModalState(() {});
+                                              messenger.showSnackBar(
+                                                SnackBar(
+                                                  content: Text(
+                                                    'تم تنزيل أذان ${voice.label} بنجاح ✓',
+                                                  ),
+                                                  backgroundColor: const Color(
+                                                    0xFF1B8A72,
+                                                  ),
+                                                ),
+                                              );
+                                            }
+                                          },
+                                        );
+                                      }
+                                      return const SizedBox.shrink();
+                                    },
+                                  ),
                                   if (voice.assetPath != null ||
                                       voice.remoteUrl != null)
                                     IconButton(

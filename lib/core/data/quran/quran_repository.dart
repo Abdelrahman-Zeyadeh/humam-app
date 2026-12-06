@@ -55,6 +55,7 @@ class MushafWord {
   const MushafWord({
     required this.id,
     required this.ayahId,
+    required this.position,
     required this.lineNo,
     required this.charType,
     required this.glyph,
@@ -64,6 +65,10 @@ class MushafWord {
   /// **ليس** `position` (رقم الكلمة داخل آيتها فقط، يرجع لـ١ بكل آية).
   final int id;
   final int ayahId;
+
+  /// رقم الكلمة داخل آيتها (١، ٢، ٣...) — يُستخدم لربط كلمة الرسم بنص
+  /// `ayahs.text_uthmani` عند الضغط المطوّل على كلمة في التجويد.
+  final int position;
   final int lineNo;
   final String charType; // word | ayah_marker
   final String glyph;
@@ -242,7 +247,7 @@ class QuranRepository {
     for (final w in words) {
       final glyph = (preferV1 && w.glyphV1 != null) ? w.glyphV1! : w.glyph;
       wordsByLine.putIfAbsent(w.lineNo, () => []).add(
-            MushafWord(id: w.id, ayahId: w.ayahId, lineNo: w.lineNo, charType: w.charType, glyph: glyph),
+            MushafWord(id: w.id, ayahId: w.ayahId, position: w.position, lineNo: w.lineNo, charType: w.charType, glyph: glyph),
           );
     }
 
@@ -279,7 +284,7 @@ class QuranRepository {
     final wordsByLine = <int, List<MushafWord>>{};
     for (final w in words) {
       wordsByLine.putIfAbsent(w.lineNo, () => []).add(
-            MushafWord(id: w.id, ayahId: w.ayahId, lineNo: w.lineNo, charType: w.charType, glyph: w.glyph),
+            MushafWord(id: w.id, ayahId: w.ayahId, position: w.position, lineNo: w.lineNo, charType: w.charType, glyph: w.glyph),
           );
     }
 
@@ -299,13 +304,18 @@ class QuranRepository {
     );
   }
 
-  /// بحث نصي عبر فهرس FTS5 `fts_ayahs`. يطبّق نفس دالة التطبيع المستخدمة
-  /// عند بناء الفهرس على مدخل المستخدم قبل المطابقة.
+  /// بحث نصي عبر فهرس FTS5 `fts_ayahs` مع fallback بـ LIKE.
+  /// يطبّق تطبيع النص القرآني المتوافق مع الرسمين العثماني والقياسي.
   Future<List<AyahSearchResult>> search(String query, {int limit = 50}) async {
     final normalized = normalizeArabicSearch(query.trim());
     if (normalized.isEmpty) return const [];
 
-    final rows = await _db
+    final tokens = normalized.split(' ').where((t) => t.isNotEmpty).toList();
+    if (tokens.isEmpty) return const [];
+
+    final ftsQuery = '${tokens.join(' ')}*';
+
+    var rows = await _db
         .customSelect(
           '''
           SELECT ayahs.*, surahs.name_ar AS surah_name_ar
@@ -316,10 +326,28 @@ class QuranRepository {
           ORDER BY ayahs.id
           LIMIT ?
           ''',
-          variables: [Variable.withString('$normalized*'), Variable.withInt(limit)],
+          variables: [Variable.withString(ftsQuery), Variable.withInt(limit)],
           readsFrom: {_db.ayahs, _db.surahs},
         )
         .get();
+
+    // بحث احتياطي بـ LIKE لضمان عدم ضياع أي مطابقة حتى لو كان الإدخال جزئياً
+    if (rows.isEmpty) {
+      rows = await _db
+          .customSelect(
+            '''
+            SELECT ayahs.*, surahs.name_ar AS surah_name_ar
+            FROM ayahs
+            JOIN surahs ON surahs.id = ayahs.surah
+            WHERE ayahs.text_search LIKE ?
+            ORDER BY ayahs.id
+            LIMIT ?
+            ''',
+            variables: [Variable.withString('%$normalized%'), Variable.withInt(limit)],
+            readsFrom: {_db.ayahs, _db.surahs},
+          )
+          .get();
+    }
 
     return rows.map((row) {
       final ayah = _db.ayahs.map(row.data);
@@ -327,59 +355,124 @@ class QuranRepository {
     }).toList();
   }
 
-  /// كل الآيات المتشابهة لفظاً بهذه الآية (قد تكون بسور مختلفة تماماً) —
-  /// راجع `tools/raw/README.md` "المتشابهات". كل صف بجدول `mutashabihat`
-  /// اتجاه واحد فقط (`ayah_id → similar_ayah_id`)، والمصدر يخزّن الاتجاهين
-  /// كصفّين مستقلّين بالفعل — فاستعلام `WHERE ayah_id = ?` وحده كافٍ، بلا
-  /// حاجة لـ`OR` أو تطبيع طرف.
-  Future<List<SimilarAyahResult>> similarAyahsFor(int ayahId) async {
+  /// كل الآيات المتشابهة لفظاً بهذه الآية (قد تكون بسور مختلفة تماماً)
+  Future<List<SimilarAyahResult>> similarAyahsFor(
+    int ayahId, {
+    String? filterQuery,
+  }) async {
     final rows = await _db
         .customSelect(
           '''
           SELECT ayahs.*, surahs.name_ar AS surah_name_ar
           FROM mutashabihat
-          JOIN ayahs ON ayahs.id = mutashabihat.similar_ayah_id
+          JOIN ayahs ON (ayahs.id = mutashabihat.similar_ayah_id AND mutashabihat.ayah_id = ?)
+                     OR (ayahs.id = mutashabihat.ayah_id AND mutashabihat.similar_ayah_id = ?)
           JOIN surahs ON surahs.id = ayahs.surah
-          WHERE mutashabihat.ayah_id = ?
+          WHERE ayahs.id != ?
+          GROUP BY ayahs.id
           ORDER BY ayahs.id
           ''',
-          variables: [Variable.withInt(ayahId)],
+          variables: [
+            Variable.withInt(ayahId),
+            Variable.withInt(ayahId),
+            Variable.withInt(ayahId),
+          ],
           readsFrom: {_db.mutashabihat, _db.ayahs, _db.surahs},
         )
         .get();
 
-    return rows.map((row) {
+    final results = rows.map((row) {
       final ayah = _db.ayahs.map(row.data);
       return SimilarAyahResult(ayah: ayah, surahNameAr: row.read<String>('surah_name_ar'));
     }).toList();
+
+    // إذا تم تمرير نص بحث محدد، نضمن إضافة أي مواضع أخرى في القرآن كله تطابق نفس المقطع
+    if (filterQuery != null && filterQuery.trim().isNotEmpty) {
+      final trimmed = filterQuery.trim();
+      final norm = normalizeArabicSearch(trimmed);
+      final existingIds = {ayahId, ...results.map((r) => r.ayah.id)};
+
+      final quranRows = await _db
+          .customSelect(
+            '''
+            SELECT ayahs.*, surahs.name_ar AS surah_name_ar
+            FROM ayahs
+            JOIN surahs ON surahs.id = ayahs.surah
+            WHERE (ayahs.text_search LIKE ? OR ayahs.text_uthmani LIKE ?)
+              AND ayahs.id != ?
+            ORDER BY ayahs.id
+            LIMIT 50
+            ''',
+            variables: [
+              Variable.withString('%$norm%'),
+              Variable.withString('%$trimmed%'),
+              Variable.withInt(ayahId),
+            ],
+            readsFrom: {_db.ayahs, _db.surahs},
+          )
+          .get();
+
+      for (final r in quranRows) {
+        final a = _db.ayahs.map(r.data);
+        if (!existingIds.contains(a.id)) {
+          results.add(
+            SimilarAyahResult(
+              ayah: a,
+              surahNameAr: r.read<String>('surah_name_ar'),
+            ),
+          );
+        }
+      }
+    }
+
+    return results;
   }
 
-  /// آيات "الأصل" (`mutashabihat.ayah_id`) اللي نصها **أو** نص أي واحدة من
-  /// متشابهاتها يطابق [query] — بحث عام بكل القرآن بلا تحديد سورة مسبقاً،
-  /// بطلب صريح "بحث بالمتشابهة اللي بدك اياها بدون ما تحدد السورة... حالياً
-  /// البحث مقتصر على السورة المحدَّدة فقط" (`mutashabihat_screen.dart`).
-  /// استعلام SQL واحد على جدول `mutashabihat` مباشرة (`JOIN` مزدوج لنص
-  /// الأصل والمتشابهة معاً) بدل تكرار [similarAyahsFor] على كل آيات
-  /// القرآن الـ٦٢٣٦ (كان سيكون بطيئاً جداً لكل ضغطة مفتاح بحث).
+  /// آيات "الأصل" التي تطابق نص [query] حصراً (لا يُعرض أي أصل لا يحتوي على الكلمة المبحوثة)
+  /// مع تجميع مواضع التشابه اللفظي عبر كامل القرآن
   Future<List<Ayah>> searchMutashabihatOrigins(String query) async {
+    final trimmed = query.trim();
+    if (trimmed.isEmpty) return const [];
+    final norm = normalizeArabicSearch(trimmed);
+
     final rows = await _db
         .customSelect(
           '''
           SELECT DISTINCT origin.*
-          FROM mutashabihat
-          JOIN ayahs AS origin ON origin.id = mutashabihat.ayah_id
-          JOIN ayahs AS sim ON sim.id = mutashabihat.similar_ayah_id
-          WHERE origin.text_uthmani LIKE ? OR sim.text_uthmani LIKE ?
+          FROM ayahs AS origin
+          WHERE (origin.text_search LIKE ? OR origin.text_uthmani LIKE ?)
+            AND (
+              EXISTS (
+                SELECT 1 FROM mutashabihat 
+                WHERE (ayah_id = origin.id OR similar_ayah_id = origin.id)
+              )
+              OR (
+                SELECT COUNT(*) FROM ayahs AS a2 
+                WHERE a2.text_search LIKE ? OR a2.text_uthmani LIKE ?
+              ) > 1
+            )
           ORDER BY origin.id
+          LIMIT 100
           ''',
           variables: [
-            Variable.withString('%$query%'),
-            Variable.withString('%$query%'),
+            Variable.withString('%$norm%'),
+            Variable.withString('%$trimmed%'),
+            Variable.withString('%$norm%'),
+            Variable.withString('%$trimmed%'),
           ],
           readsFrom: {_db.mutashabihat, _db.ayahs},
         )
         .get();
 
-    return rows.map((row) => _db.ayahs.map(row.data)).toList();
+    final allMatchedAyahs = rows.map((row) => _db.ayahs.map(row.data)).toList();
+    if (allMatchedAyahs.isEmpty) return const [];
+
+    // إذا كانت الآيات تنتمي لمجموعة مشتركة لنص البحث نفسه، نكتفي بالآية الأولى كأصل
+    // وباقي الآيات ستظهر كمواضع متشابهة تحتها منعاً لتكرار نفس المجموعة عدة مرات
+    if (allMatchedAyahs.length > 1) {
+      return [allMatchedAyahs.first];
+    }
+
+    return allMatchedAyahs;
   }
 }

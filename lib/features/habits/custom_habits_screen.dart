@@ -3,7 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/data/user/custom_habits_prefs.dart';
 import '../../core/text/time_format.dart';
+import '../../core/theme/app_card.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/widgets/app_confirmation_dialog.dart';
 import '../notifications/adhan_notification_service.dart';
 
 /// تقدّم اليوم لعادة معيّنة — `FutureProvider.family` لأن الاستعلام مباشر
@@ -30,12 +32,17 @@ final _habitStreakProvider =
 /// بلا وقت تذكير محدَّد أصلاً **تبقى مفتوحة دائماً** (لا مرجع زمني نقفلها
 /// عليه، ولا داعي لإجبار المستخدم على اختيار وقت لمجرّد رفع القفل — نفس
 /// فلسفة "لا نقفل ميزة كاملة بسبب غياب بيانات" المعتمدة بالمشروع).
+/// كذلك عادة **أُوقف تذكيرها** تعود مفتوحة (بند ٤-٤): القفل كان مرتبطاً
+/// بوقت التذكير الفعّال، وبعد الإيقاف لا مرجع زمني فعّال يبرّر القفل.
 bool _habitTimeArrived(CustomHabit habit) {
-  if (habit.reminderHour == null) return true;
+  if (!habit.remindersEnabled || habit.reminderHour == null) return true;
   final now = TimeOfDay.now();
   return now.hour * 60 + now.minute >=
       habit.reminderHour! * 60 + habit.reminderMinute;
 }
+
+/// خيارا تعديل التذكير المفعّل — «إيقافه» لم يكن ممكناً إطلاقاً (بند ٤-٤).
+enum _ReminderAction { changeTime, disable }
 
 /// شاشة "عاداتي" — عادات يعرّفها المستخدم بنفسه (عنوان/هدف يومي/تذكير حرّ)،
 /// **مستقلة تماماً** عن أنظمة الأنشطة المتخصّصة الجاهزة (أذكار/قيام/حفظ/
@@ -49,7 +56,10 @@ class CustomHabitsScreen extends ConsumerWidget {
     final habits = ref.watch(customHabitsPrefsProvider).habits;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('عاداتي')),
+      appBar: const GradientAppBar(
+        title: 'عاداتي',
+        colors: [Color(0xFF0F3B32), Color(0xFF0A221C)],
+      ),
       floatingActionButton: FloatingActionButton.extended(
         icon: const Icon(Icons.add),
         label: const Text('عادة جديدة'),
@@ -82,42 +92,178 @@ class CustomHabitsScreen extends ConsumerWidget {
   }
 }
 
-class _EmptyState extends StatelessWidget {
+class _HabitPresetItem {
+  const _HabitPresetItem({
+    required this.title,
+    required this.target,
+    required this.subtitle,
+    required this.icon,
+  });
+  final String title;
+  final int target;
+  final String subtitle;
+  final IconData icon;
+}
+
+const _kSuggestedPresets = [
+  _HabitPresetItem(
+    title: 'ركعتا الضحى',
+    target: 1,
+    subtitle: 'صلاة الأوابين بعد الشروق',
+    icon: Icons.wb_sunny_outlined,
+  ),
+  _HabitPresetItem(
+    title: 'قيام الليل والوتر',
+    target: 1,
+    subtitle: 'شرف المؤمن وسكون الأسحار',
+    icon: Icons.nightlight_round_outlined,
+  ),
+  _HabitPresetItem(
+    title: 'ورد القرآن اليومي',
+    target: 5,
+    subtitle: 'قراءة ٥ صفحات تدبراً',
+    icon: Icons.menu_book_rounded,
+  ),
+  _HabitPresetItem(
+    title: 'الاستغفار والتسبيح',
+    target: 100,
+    subtitle: '١٠٠ مرة في اليوم والليلة',
+    icon: Icons.fingerprint_rounded,
+  ),
+  _HabitPresetItem(
+    title: 'صيام الإثنين والخميس',
+    target: 1,
+    subtitle: 'سنة المصطفى ﷺ أسبوعياً',
+    icon: Icons.event_available_rounded,
+  ),
+];
+
+class _EmptyState extends ConsumerWidget {
   const _EmptyState({required this.onCreate});
   final VoidCallback onCreate;
 
+  Future<void> _addPreset(BuildContext context, WidgetRef ref, _HabitPresetItem preset) async {
+    final prefs = ref.read(customHabitsPrefsProvider);
+    await prefs.create(
+      title: preset.title,
+      targetDaily: preset.target,
+    );
+    ref.read(customHabitsVersionProvider.notifier).bump();
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('أُضيفت عادة "${preset.title}" بنجاح ✓'),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
   @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 24),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            Icons.checklist_rtl_outlined,
-            size: 48,
-            color: themeAccent(context),
+  Widget build(BuildContext context, WidgetRef ref) {
+    final onSurface = Theme.of(context).colorScheme.onSurface;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 24, 20, 100),
+      children: [
+        Center(
+          child: Container(
+            width: 72,
+            height: 72,
+            decoration: BoxDecoration(
+              color: AppColors.tealDeep.withValues(alpha: 0.12),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(
+              Icons.checklist_rtl_rounded,
+              size: 40,
+              color: themeAccent(context),
+            ),
           ),
-          const SizedBox(height: 16),
-          const Text(
-            'لا عادات مخصّصة بعد',
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: 8),
-          const Text(
-            'أضف أي نشاط تريد تتبّعه بنفسك — اسمه، هدفه اليومي، ووقت تذكير اختياري.',
-            textAlign: TextAlign.center,
-            style: TextStyle(color: AppColors.inkSoft, fontSize: 13),
-          ),
-          const SizedBox(height: 24),
-          FilledButton.icon(
-            icon: const Icon(Icons.add),
-            label: const Text('أضف عادة'),
-            onPressed: onCreate,
+        ),
+        const SizedBox(height: 16),
+        const Text(
+          'بناء العادات الصالحة',
+          style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+          textAlign: TextAlign.center,
+        ),
+        const SizedBox(height: 6),
+        const Text(
+          'اختر من النماذج المباركة المقترحة أدناه بنقرة واحدة، أو أنشئ عادتك الخاصة:',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: AppColors.inkSoft, fontSize: 13),
+        ),
+        const SizedBox(height: 20),
+        for (final item in _kSuggestedPresets) ...[
+          Container(
+            margin: const EdgeInsets.only(bottom: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            decoration: BoxDecoration(
+              color: isDark ? const Color(0xFF161F2C) : Colors.white,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: isDark ? AppColors.lineDark : AppColors.line,
+              ),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: themeAccent(context).withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Icon(item.icon, color: themeAccent(context), size: 20),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        item.title,
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: onSurface,
+                        ),
+                      ),
+                      Text(
+                        item.subtitle,
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          color: AppColors.inkSoft,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                TextButton.icon(
+                  icon: const Icon(Icons.add, size: 16),
+                  label: const Text('إضافة'),
+                  style: TextButton.styleFrom(
+                    foregroundColor: themeAccent(context),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  ),
+                  onPressed: () => _addPreset(context, ref, item),
+                ),
+              ],
+            ),
           ),
         ],
-      ),
+        const SizedBox(height: 14),
+        Center(
+          child: OutlinedButton.icon(
+            icon: const Icon(Icons.edit_note_rounded),
+            label: const Text('إنشاء عادة مخصصة أخرى'),
+            style: OutlinedButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            ),
+            onPressed: onCreate,
+          ),
+        ),
+      ],
     );
   }
 }
@@ -279,6 +425,44 @@ class _HabitCard extends ConsumerWidget {
   }
 
   Future<void> _pickReminder(BuildContext context, WidgetRef ref) async {
+    // كان التذكير يُشغَّل من هنا بلا **أي** طريق لإيقافه بعد ذلك (بند ٤-٤):
+    // لو مفعّلاً نعرض خياري التغيير/الإيقاف أولاً، وإلا ننتقل للوقت مباشرة.
+    if (habit.remindersEnabled) {
+      final action = await showModalBottomSheet<_ReminderAction>(
+        context: context,
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+        builder: (sheetContext) => SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: const Icon(Icons.schedule_outlined),
+                title: const Text('تغيير وقت التذكير'),
+                subtitle: habit.reminderHour == null
+                    ? null
+                    : Text(
+                        'حالياً ${formatTimeOfDay(habit.reminderHour!, habit.reminderMinute)}',
+                      ),
+                onTap: () =>
+                    Navigator.of(sheetContext).pop(_ReminderAction.changeTime),
+              ),
+              ListTile(
+                leading: const Icon(Icons.notifications_off_outlined),
+                title: const Text('إيقاف التذكير اليومي'),
+                onTap: () =>
+                    Navigator.of(sheetContext).pop(_ReminderAction.disable),
+              ),
+            ],
+          ),
+        ),
+      );
+      if (action == null || !context.mounted) return;
+      if (action == _ReminderAction.disable) {
+        await _disableReminder(context, ref);
+        return;
+      }
+    }
+
     final initial = TimeOfDay(
       hour: habit.reminderHour ?? 20,
       minute: habit.reminderMinute,
@@ -299,48 +483,92 @@ class _HabitCard extends ConsumerWidget {
     );
     ref.read(customHabitsVersionProvider.notifier).bump();
     if (!context.mounted) return;
+    await _scheduleReminder(
+      context,
+      ref,
+      hour: picked.hour,
+      minute: picked.minute,
+    );
+  }
+
+  /// جدولة تذكير العادة مع رسالة فشل صريحة وزر إعادة محاولة (بند ٤-٤) —
+  /// كان الخطأ هنا سيُعرض كاستثناء خام، وفي مسار الإنشاء يُبتلع كلياً.
+  Future<void> _scheduleReminder(
+    BuildContext context,
+    WidgetRef ref, {
+    required int hour,
+    required int minute,
+  }) async {
     try {
       await AdhanNotificationService.instance.requestPermissions();
       await AdhanNotificationService.instance.scheduleCustomHabitReminder(
         habit.id,
         title: habit.title,
-        hour: picked.hour,
-        minute: picked.minute,
+        hour: hour,
+        minute: minute,
       );
     } catch (e) {
+      debugPrint('جدولة تذكير "${habit.title}" فشلت: $e');
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('تعذّر ضبط تذكير "${habit.title}" على هذا الجهاز: $e'),
+          content: Text('تعذّر ضبط تذكير "${habit.title}" على هذا الجهاز'),
+          action: SnackBarAction(
+            label: 'إعادة المحاولة',
+            onPressed: () {
+              if (!context.mounted) return;
+              _scheduleReminder(context, ref, hour: hour, minute: minute);
+            },
+          ),
         ),
       );
     }
   }
 
+  /// إيقاف التذكير اليومي — يُوقف الإعداد ويلغي الإشعار المجدول، وبفشل
+  /// الإلغاء نُخبر بصراحة بدل الفشل الصامت (بند ٤-٤).
+  Future<void> _disableReminder(BuildContext context, WidgetRef ref) async {
+    await ref
+        .read(customHabitsPrefsProvider)
+        .setReminder(habit.id, enabled: false);
+    try {
+      await AdhanNotificationService.instance.cancelCustomHabitReminder(
+        habit.id,
+      );
+    } catch (e) {
+      debugPrint('إلغاء إشعار تذكير "${habit.title}" تعذّر: $e');
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'أُوقف التذكير، لكن تعذّر مسح الإشعار المجدول على هذا الجهاز',
+            ),
+          ),
+        );
+      }
+    }
+    ref.read(customHabitsVersionProvider.notifier).bump();
+  }
+
   Future<void> _confirmDelete(BuildContext context, WidgetRef ref) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('حذف العادة؟'),
-        content: Text('سيُحذف "${habit.title}" وسلسلة استمراره نهائياً.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('إلغاء'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('حذف'),
-          ),
-        ],
-      ),
+    final confirmed = await AppConfirmationDialog.show(
+      context,
+      title: 'حذف العادة؟',
+      message: 'سيُحذف "${habit.title}" وسلسلة استمراره نهائياً.',
+      confirmLabel: 'حذف',
+      isDestructive: true,
+      icon: Icons.delete_outline_rounded,
     );
     if (confirmed != true) return;
     await ref.read(customHabitsPrefsProvider).delete(habit.id);
     if (habit.remindersEnabled) {
-      await AdhanNotificationService.instance.cancelCustomHabitReminder(
-        habit.id,
-      );
+      try {
+        await AdhanNotificationService.instance.cancelCustomHabitReminder(
+          habit.id,
+        );
+      } catch (e) {
+        debugPrint('إلغاء تذكير العادة المحذوفة تعذّر: $e');
+      }
     }
     ref.read(customHabitsVersionProvider.notifier).bump();
   }
@@ -416,6 +644,7 @@ class _CreateHabitSheetState extends ConsumerState<_CreateHabitSheet> {
                 const Text('الهدف اليومي'),
                 const Spacer(),
                 IconButton(
+                  tooltip: 'إنقاص الهدف',
                   icon: const Icon(Icons.remove_circle_outline),
                   onPressed: _target > 1
                       ? () => setState(() => _target--)
@@ -429,6 +658,7 @@ class _CreateHabitSheetState extends ConsumerState<_CreateHabitSheet> {
                   ),
                 ),
                 IconButton(
+                  tooltip: 'زيادة الهدف',
                   icon: const Icon(Icons.add_circle_outline),
                   onPressed: () => setState(() => _target++),
                 ),
@@ -445,6 +675,7 @@ class _CreateHabitSheetState extends ConsumerState<_CreateHabitSheet> {
               ),
               trailing: _reminderTime != null
                   ? IconButton(
+                      tooltip: 'إلغاء التذكير',
                       icon: const Icon(Icons.close),
                       onPressed: () => setState(() => _reminderTime = null),
                     )
@@ -489,6 +720,7 @@ class _CreateHabitSheetState extends ConsumerState<_CreateHabitSheet> {
       reminderMinute: _reminderTime?.minute ?? 0,
     );
 
+    var reminderFailed = false;
     if (_reminderTime != null) {
       try {
         await AdhanNotificationService.instance.requestPermissions();
@@ -498,13 +730,25 @@ class _CreateHabitSheetState extends ConsumerState<_CreateHabitSheet> {
           hour: _reminderTime!.hour,
           minute: _reminderTime!.minute,
         );
-      } catch (_) {
-        // فشل جدولة التذكير لا يمنع حفظ العادة نفسها — نفس تسامح بقية
-        // مسارات التذكير بالمشروع (`_ReminderSection._applyReminderState`).
+      } catch (e) {
+        // العادة تُحفظ دائماً، لكن لا يُبتلع فشل الجدولة بصمت (بند ٤-٤) —
+        // نُخبر المستخدم بصراحة مع خطوة واضحة لضبط التذكير يدوياً.
+        reminderFailed = true;
+        debugPrint('جدولة تذكير العادة الجديدة "${habit.title}" فشلت: $e');
       }
     }
 
     if (!mounted) return;
+    if (reminderFailed) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'حُفظت العادة، لكن تعذّر ضبط تذكيرها على هذا الجهاز — اضبطه من أيقونة الجرس ببطاقة العادة',
+          ),
+        ),
+      );
+    }
     Navigator.of(context).pop(true);
   }
 }
+

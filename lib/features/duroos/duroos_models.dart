@@ -131,10 +131,26 @@ class DuroosLecture {
 /// نتيجة جلب صفحة واحدة: إما قائمة تصنيفات (يُختار منها) أو قائمة
 /// محاضرات (تُشغَّل مباشرة) — islamweb قد يعطي كليهما بصفحة الجذر
 /// (تصنيفات) أو الورقة الفرعية (محاضرات)، وrss يعطي محاضرات فقط دائماً.
+///
+/// [page]/[lastPage] يحملان ترقيم المصدر الفعلي (إسلام ويب يعرض ٣٠ محاضرة
+/// بالصفحة الواحدة، ومداد ١٥ عنصراً بالصفحة) — كانت الشاشة تجلب الصفحة
+/// الأولى فقط (أو صفحات ٢-٣ كحد أقصى بـislamweb) فتختفي محاضرات كثيرة من
+/// الأرشيف (مثال حقيقي: صفحة ابن باز بها ٥ صفحات، ونور على الدرب ٣٤ صفحة).
+/// الآن تُجلَب الصفحة الأولى فقط ويُكمَل التحميل أثناء التمرير عبر
+/// [hasMore] بدل انتظار تحميل الأرشيف كله دفعة واحدة.
 class DuroosPage {
-  const DuroosPage({required this.categories, required this.lectures});
+  const DuroosPage({
+    required this.categories,
+    required this.lectures,
+    this.page = 1,
+    this.lastPage = 1,
+  });
   final List<DuroosCategory> categories;
   final List<DuroosLecture> lectures;
+  final int page;
+  final int lastPage;
+
+  bool get hasMore => page < lastPage;
 }
 
 /// قيم [DuroosSource.category] — نفس الثلاثة المعروضة كشرائح تصفية

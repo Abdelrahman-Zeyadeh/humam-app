@@ -6,14 +6,9 @@ import '../../core/theme/app_colors.dart';
 /// أدوات ألوان/ظلال مشتركة بين بطاقات الشاشة الرئيسية (`home_screen.dart`
 /// وودجتاتها الفرعية بـ`widgets/`) — استُخرجت من `home_screen.dart` أثناء
 /// تفكيك الملف (كان ~٢١٠٠ سطر بكل شي بملف واحد)، بلا أي تغيير سلوكي.
-Color homeCardSurface(BuildContext c) =>
-    Theme.of(c).brightness == Brightness.dark
-    ? AppColors.surfaceDark
-    : Colors.white;
+Color homeCardSurface(BuildContext c) => AppCard.surface(c);
 
-Color homeCardBorder(BuildContext c) => Theme.of(c).brightness == Brightness.dark
-    ? AppColors.lineDark
-    : AppColors.line;
+Color homeCardBorder(BuildContext c) => AppCard.border(c);
 
 Color homeTextStrong(BuildContext c) => Theme.of(c).brightness == Brightness.dark
     ? AppColors.inkOnDark

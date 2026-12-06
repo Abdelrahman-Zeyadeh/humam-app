@@ -38,8 +38,10 @@ class DuroosParseException implements Exception {
 /// المصدر. لو غيّر المصدر سياساته، تتأثر الميزة لا غير.
 class DuroosRepository {
   DuroosRepository({Dio? dio})
-      : _dio = dio ??
-            Dio(BaseOptions(
+    : _dio =
+          dio ??
+          Dio(
+            BaseOptions(
               connectTimeout: const Duration(seconds: 15),
               receiveTimeout: const Duration(seconds: 30),
               headers: const {
@@ -49,25 +51,43 @@ class DuroosRepository {
                     'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
                 'Accept-Language': 'ar,en-US;q=0.9,en;q=0.8',
               },
-            ));
+            ),
+          );
 
   final Dio _dio;
   static final Map<String, DuroosPage> _cache = {};
 
   /// وسوم `<a ...>` كاملة — نطابق الوسم ثم نستخرج سماته بأي ترتيب،
   /// لا تعبيراً مفترضاً تسلسلاً ثابتاً هشّاً.
-  static final _aTagRe = RegExp(r'<a\b[^>]*>', caseSensitive: false, dotAll: true);
-  static final _urlAttrRe = RegExp("\\burl\\s*=\\s*'([^']*)'");
-  static final _titleAttrRe = RegExp(r'\btitle_data\s*=\s*"([^"]*)"');
+  static final _aTagRe = RegExp(
+    r'<a\b[^>]*>',
+    caseSensitive: false,
+    dotAll: true,
+  );
+  static final _urlAttrRe = RegExp(
+    r'''\b(?:url|data-file)\s*=\s*(?:'([^']*)'|"([^"]*)")''',
+  );
+  static final _titleAttrRe = RegExp(
+    r'''\btitle_data\s*=\s*(?:"([^"]*)"|'([^']*)')''',
+  );
   static final _lgAttrRe = RegExp(r'\blg\s*=\s*(\d+)');
-  static final _labelRe = RegExp(r'<label[^>]*>(.*?)</label>', caseSensitive: false, dotAll: true);
+  static final _pagenoRe = RegExp(r'pageno=(\d+)');
+  static final _labelRe = RegExp(
+    r'<label[^>]*>(.*?)</label>',
+    caseSensitive: false,
+    dotAll: true,
+  );
 
-  Future<DuroosPage> fetchIslamweb(int sid, int lg) async {
-    final cacheKey = 'iw-$sid-$lg';
+  /// صفحة واحدة من أرشيف إسلام ويب — [page] يبدأ من ١، و[lastPage] يُقرأ من
+  /// روابط الترقيم داخل الصفحة نفسها (`&pageno=N`) فلا يُفترض عدد صفحات
+  /// ثابت. الشاشة تطلب الصفحة التالية عند التمرير (راجع `DuroosPage`).
+  Future<DuroosPage> fetchIslamweb(int sid, int lg, {int page = 1}) async {
+    final cacheKey = 'iw-$sid-$lg-p$page';
     if (_cache.containsKey(cacheKey)) return _cache[cacheKey]!;
 
+    final pageQuery = page > 1 ? '&pageno=$page' : '';
     final url =
-        'https://audio.islamweb.net/audio/index.php?page=lecview&sid=$sid&read=0&lg=$lg&kh=0';
+        'https://audio.islamweb.net/audio/index.php?page=lecview&sid=$sid&read=0&lg=$lg&kh=0$pageQuery';
     final response = await _dio.get<String>(
       url,
       options: Options(responseType: ResponseType.plain),
@@ -80,7 +100,7 @@ class DuroosRepository {
     }
 
     final categories = <DuroosCategory>[];
-    if (lg == 0) {
+    if (lg == 0 && page == 1) {
       final seen = <int>{};
       for (final tag in _aTagRe.allMatches(html)) {
         final tagHtml = tag.group(0)!;
@@ -91,7 +111,12 @@ class DuroosRepository {
         final id = lgMatch == null ? 0 : int.parse(lgMatch.group(1)!);
         if (id == 0 || !seen.add(id)) continue;
         // اسم التصنيف: سمة `title_data` أولاً، وإلا النص داخل `<label>`.
-        var title = _titleAttrRe.firstMatch(tagHtml)?.group(1)?.trim() ?? '';
+        final catTitleMatch = _titleAttrRe.firstMatch(tagHtml);
+        var title =
+            (catTitleMatch == null
+                    ? ''
+                    : (catTitleMatch.group(1) ?? catTitleMatch.group(2) ?? ''))
+                .trim();
         if (title.isEmpty) {
           final label = _labelRe.firstMatch(html.substring(tag.end));
           title = label?.group(1)?.trim() ?? '';
@@ -103,41 +128,30 @@ class DuroosRepository {
     }
 
     final lectures = <DuroosLecture>[];
+    final seenUrls = <String>{};
     for (final tag in _aTagRe.allMatches(html)) {
       final tagHtml = tag.group(0)!;
       final urlMatch = _urlAttrRe.firstMatch(tagHtml);
-      if (urlMatch == null) continue;
-      final title = _decodeEntities(_titleAttrRe.firstMatch(tagHtml)?.group(1)?.trim() ?? '');
+      final resolvedUrl = urlMatch == null
+          ? ''
+          : (urlMatch.group(1) ?? urlMatch.group(2) ?? '').trim();
+      if (resolvedUrl.isEmpty) continue;
+      final titleMatch = _titleAttrRe.firstMatch(tagHtml);
+      final title = _decodeEntities(
+        (titleMatch == null ? '' : (titleMatch.group(1) ?? titleMatch.group(2) ?? ''))
+            .trim(),
+      );
       if (title.isEmpty) continue;
-      lectures.add(DuroosLecture(title: title, audioUrl: urlMatch.group(1)!));
+      // بعض الصفحات تعيد محاضرة "مثبّتة" بنفس رابط الصوت — لا نكرّرها.
+      if (!seenUrls.add(resolvedUrl)) continue;
+      lectures.add(DuroosLecture(title: title, audioUrl: resolvedUrl));
     }
 
-    // جلب الصفحات التالية للمحاضرات لو كان القسم يحتوي على أكثر من ٣٠ محاضرة
-    // نطلب الصفحتين بالتوازي لتوفير الوقت وسرعة الاستجابة الخاطفة مع مهلة سريعة
-    if (categories.isEmpty && lectures.length >= 30) {
-      try {
-        final pagesResponses = await Future.wait([
-          _dio.get<String>(
-            'https://audio.islamweb.net/audio/index.php?page=lecview&sid=$sid&read=0&lg=$lg&kh=0&pageno=2',
-            options: Options(responseType: ResponseType.plain),
-          ),
-          _dio.get<String>(
-            'https://audio.islamweb.net/audio/index.php?page=lecview&sid=$sid&read=0&lg=$lg&kh=0&pageno=3',
-            options: Options(responseType: ResponseType.plain),
-          ),
-        ]).timeout(const Duration(seconds: 4), onTimeout: () => []);
-        for (final pResp in pagesResponses) {
-          final pHtml = pResp.data ?? '';
-          for (final tag in _aTagRe.allMatches(pHtml)) {
-            final tagHtml = tag.group(0)!;
-            final urlMatch = _urlAttrRe.firstMatch(tagHtml);
-            if (urlMatch == null) continue;
-            final title = _decodeEntities(_titleAttrRe.firstMatch(tagHtml)?.group(1)?.trim() ?? '');
-            if (title.isEmpty) continue;
-            lectures.add(DuroosLecture(title: title, audioUrl: urlMatch.group(1)!));
-          }
-        }
-      } catch (_) {}
+    // روابط الترقيم قد تغيب في الأقسام القصيرة — إذن صفحة واحدة فقط.
+    var lastPage = 1;
+    for (final match in _pagenoRe.allMatches(html)) {
+      final n = int.tryParse(match.group(1)!) ?? 1;
+      if (n > lastPage) lastPage = n;
     }
 
     if (categories.isEmpty && lectures.isEmpty) {
@@ -146,7 +160,12 @@ class DuroosRepository {
       );
     }
 
-    final result = DuroosPage(categories: categories, lectures: lectures);
+    final result = DuroosPage(
+      categories: categories,
+      lectures: lectures,
+      page: page,
+      lastPage: lastPage,
+    );
     _cache[cacheKey] = result;
     return result;
   }
@@ -164,7 +183,8 @@ class DuroosRepository {
     final jsonEnd = html.indexOf('</script>', jsonStart);
     if (jsonEnd == -1) return null;
     try {
-      return jsonDecode(html.substring(jsonStart, jsonEnd)) as Map<String, dynamic>;
+      return jsonDecode(html.substring(jsonStart, jsonEnd))
+          as Map<String, dynamic>;
     } catch (_) {
       return null;
     }
@@ -208,35 +228,43 @@ class DuroosRepository {
           if (item is! Map) continue;
           final id = item['id'] is int ? item['id'] as int : null;
           final title = _decodeEntities(
-              (item['title'] as String? ?? '').replaceAll(_emTagRe, '').trim());
+            (item['title'] as String? ?? '').replaceAll(_emTagRe, '').trim(),
+          );
           if (id != null && title.isNotEmpty && seenCat.add(id)) {
-            final count = item['items_count'] ??
+            final count =
+                item['items_count'] ??
                 item['entries_count'] ??
                 item['count'] ??
                 item['total'];
-            categories.add(DuroosCategory(
-              lg: id,
-              title: title,
-              count: count is int ? count : null,
-            ));
+            categories.add(
+              DuroosCategory(
+                lg: id,
+                title: title,
+                count: count is int ? count : null,
+              ),
+            );
           }
         }
       } else if (key == 'lesson' || key == 'recitation' || key == 'video') {
         // 2. محاضرات ومقاطع فردية
-        final segment =
-            key == 'video' ? 'video' : (isRecitation ? 'recitation' : 'lesson');
+        final segment = key == 'video'
+            ? 'video'
+            : (isRecitation ? 'recitation' : 'lesson');
         for (final item in entries) {
           if (item is! Map) continue;
           final id = item['id'] is int ? item['id'] as int : null;
           final title = _decodeEntities(
-              (item['title'] as String? ?? '').replaceAll(_emTagRe, '').trim());
+            (item['title'] as String? ?? '').replaceAll(_emTagRe, '').trim(),
+          );
           if (id != null && title.isNotEmpty && seenLec.add(id)) {
-            lectures.add(DuroosLecture(
-              title: title,
-              midadLessonId: id,
-              midadEntryType: segment,
-              midadIsRecitation: isRecitation,
-            ));
+            lectures.add(
+              DuroosLecture(
+                title: title,
+                midadLessonId: id,
+                midadEntryType: segment,
+                midadIsRecitation: isRecitation,
+              ),
+            );
           }
         }
       }
@@ -263,7 +291,9 @@ class DuroosRepository {
     final cacheKey = 'midad-$query-$isRecitation';
     if (_cache.containsKey(cacheKey)) return _cache[cacheKey]!;
 
-    final entryType = isRecitation ? 'recitation' : 'lesson-article-audiobook-video';
+    final entryType = isRecitation
+        ? 'recitation'
+        : 'lesson-article-audiobook-video';
     final categories = <DuroosCategory>[];
     final lectures = <DuroosLecture>[];
     final seen = <int>{};
@@ -272,7 +302,8 @@ class DuroosRepository {
     // جلب الصفحات بالتوازي للحصول على استجابة فورية دون أي تأخير
     Future<List<dynamic>> fetchPageHits(int page) async {
       try {
-        final url = 'https://midad.com/search'
+        final url =
+            'https://midad.com/search'
             '?q=${Uri.encodeQueryComponent(query)}'
             '&entry_type=$entryType'
             '&type=collection-entry'
@@ -283,7 +314,8 @@ class DuroosRepository {
         );
         final html = response.data ?? '';
         final json = _extractInertiaJson(html);
-        return (json?['props']?['data']?['data']?['data']?['hits'] as List?) ?? const [];
+        return (json?['props']?['data']?['data']?['data']?['hits'] as List?) ??
+            const [];
       } catch (_) {
         return const [];
       }
@@ -292,7 +324,9 @@ class DuroosRepository {
     final pagesHits = await Future.wait([fetchPageHits(1), fetchPageHits(2)]);
     final allHits = [...pagesHits[0], ...pagesHits[1]];
 
-    final entryIdRe = RegExp(r'/(?:lesson|video|audiobook|recitation|entry)/(\d+)');
+    final entryIdRe = RegExp(
+      r'/(?:lesson|video|audiobook|recitation|entry)/(\d+)',
+    );
     final collIdRe = RegExp(r'/collection/(\d+)');
 
     for (final hit in allHits) {
@@ -311,12 +345,15 @@ class DuroosRepository {
             ? int.tryParse(idMatch.group(1)!)
             : (hit['id'] is int ? hit['id'] as int : null);
         if (id != null && seenColl.add(id)) {
-          final count = hit['items_count'] ?? hit['entries_count'] ?? hit['count'];
-          categories.add(DuroosCategory(
-            lg: id,
-            title: title,
-            count: count is int ? count : null,
-          ));
+          final count =
+              hit['items_count'] ?? hit['entries_count'] ?? hit['count'];
+          categories.add(
+            DuroosCategory(
+              lg: id,
+              title: title,
+              count: count is int ? count : null,
+            ),
+          );
         }
         continue;
       }
@@ -327,7 +364,9 @@ class DuroosRepository {
       final id = int.parse(idMatch.group(1)!);
       if (!seen.add(id)) continue;
 
-      final segment = url.contains('/video/') ? 'video' : (isRecitation ? 'recitation' : 'lesson');
+      final segment = url.contains('/video/')
+          ? 'video'
+          : (isRecitation ? 'recitation' : 'lesson');
       lectures.add(
         DuroosLecture(
           title: title,
@@ -350,27 +389,37 @@ class DuroosRepository {
     return result;
   }
 
-  /// جلب محتويات سلسلة/مجموعة دروس كاملة من موقع مداد
-  Future<DuroosPage> fetchMidadCollection(int collectionId) async {
-    final cacheKey = 'coll-$collectionId';
+  /// جلب محتويات سلسلة/مجموعة دروس كاملة من موقع مداد — صفحة واحدة كل
+  /// مرة ([page] يبدأ من ١). الصفحة الأولى كانت وحدها تُجلَب سابقاً رغم أن
+  /// المداد يعرض ١٥ عنصراً بالصفحة (رابط `entries.meta.last_page`)، فكانت
+  /// السلاسل الأطول من ١٥ محاضرة تظهر مبتورة.
+  Future<DuroosPage> fetchMidadCollection(
+    int collectionId, {
+    int page = 1,
+  }) async {
+    final cacheKey = 'coll-$collectionId-p$page';
     if (_cache.containsKey(cacheKey)) return _cache[cacheKey]!;
 
+    final pageQuery = page > 1 ? '?page=$page' : '';
     final response = await _dio.get<String>(
-      'https://midad.com/collection/$collectionId',
+      'https://midad.com/collection/$collectionId$pageQuery',
       options: Options(responseType: ResponseType.plain),
     );
     final html = response.data ?? '';
     final json = _extractInertiaJson(html);
     final data = json?['props']?['data'] as Map<String, dynamic>?;
 
-    final dynamic entriesRaw = data?['entries']?['data'] ??
+    final dynamic entriesRaw =
+        data?['entries']?['data'] ??
         data?['collection']?['entries'] ??
         data?['entries'];
 
     final entries = entriesRaw is List ? entriesRaw : const [];
     final lectures = <DuroosLecture>[];
     final seen = <int>{};
-    final entryIdRe = RegExp(r'/(?:lesson|video|audiobook|recitation|entry)/(\d+)');
+    final entryIdRe = RegExp(
+      r'/(?:lesson|video|audiobook|recitation|entry)/(\d+)',
+    );
 
     for (final e in entries) {
       if (e is! Map) continue;
@@ -378,19 +427,35 @@ class DuroosRepository {
       final rawTitle = (e['title'] as String? ?? '').replaceAll(_emTagRe, '');
       final title = _decodeEntities(rawTitle.trim());
       final url = e['url'] as String? ?? '';
-      final matchedId = id ?? (entryIdRe.firstMatch(url) != null ? int.parse(entryIdRe.firstMatch(url)!.group(1)!) : null);
+      final matchedId =
+          id ??
+          (entryIdRe.firstMatch(url) != null
+              ? int.parse(entryIdRe.firstMatch(url)!.group(1)!)
+              : null);
       if (matchedId == null || !seen.add(matchedId) || title.isEmpty) continue;
 
       final typeStr = (e['type'] as String? ?? url);
       final segment = typeStr.contains('video') ? 'video' : 'lesson';
-      lectures.add(DuroosLecture(
-        title: title,
-        midadLessonId: matchedId,
-        midadEntryType: segment,
-      ));
+      lectures.add(
+        DuroosLecture(
+          title: title,
+          midadLessonId: matchedId,
+          midadEntryType: segment,
+        ),
+      );
     }
 
-    final result = DuroosPage(categories: const [], lectures: lectures);
+    final entriesNode = data?['entries'];
+    final entriesMeta = entriesNode is Map ? entriesNode['meta'] : null;
+    final lastPageRaw = entriesMeta is Map ? entriesMeta['last_page'] : null;
+    final lastPage = lastPageRaw is int && lastPageRaw > 0 ? lastPageRaw : 1;
+
+    final result = DuroosPage(
+      categories: const [],
+      lectures: lectures,
+      page: page,
+      lastPage: lastPage,
+    );
     _cache[cacheKey] = result;
     return result;
   }
@@ -510,5 +575,7 @@ class DuroosRepository {
   }
 
   static String _codePointToString(int codePoint) =>
-      codePoint > 0 && codePoint <= 0x10FFFF ? String.fromCharCode(codePoint) : '';
+      codePoint > 0 && codePoint <= 0x10FFFF
+      ? String.fromCharCode(codePoint)
+      : '';
 }

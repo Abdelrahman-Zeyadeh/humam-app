@@ -222,6 +222,7 @@ class _FaithWrappedScreenState extends ConsumerState<FaithWrappedScreen>
                             ],
                           ),
                           IconButton(
+                            tooltip: 'إغلاق',
                             icon: const Icon(Icons.close_rounded, color: Colors.white),
                             onPressed: () => Navigator.pop(context),
                           ),

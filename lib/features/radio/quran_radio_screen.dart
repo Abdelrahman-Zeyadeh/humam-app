@@ -7,7 +7,9 @@ import 'package:just_audio/just_audio.dart';
 import '../../core/theme/app_card.dart';
 import '../../core/theme/app_colors.dart';
 import '../audio/quran_audio_handler.dart';
+import '../audio/services/app_audio_coordinator.dart';
 import 'radio_audio_providers.dart';
+import 'widgets/islamic_radio_player_card.dart';
 
 /// خيارات مدة مؤقّت النوم
 const List<int> _kRadioSleepTimerMinutes = [10, 20, 30, 45, 60, 90];
@@ -20,13 +22,15 @@ class QuranRadioStation {
     required this.category,
     required this.streamUrl,
     required this.icon,
+    this.imageAsset,
   });
 
   final String id;
   final String name;
-  final String category; // 'live' | 'reciters' | 'general'
+  final String category; // 'live' | 'reciters' | 'general' | 'scholars' | 'haramain' | 'sunnah'
   final String streamUrl;
   final IconData icon;
+  final String? imageAsset;
 }
 
 const List<QuranRadioStation> kQuranRadioStations = [
@@ -37,6 +41,21 @@ const List<QuranRadioStation> kQuranRadioStations = [
     category: 'scholars',
     streamUrl: 'https://qurango.net/radio/fatwa',
     icon: Icons.school_outlined,
+    imageAsset: 'assets/images/scholars/othaymeen.png',
+  ),
+  QuranRadioStation(
+    id: 'seerah_zilal_radio',
+    name: 'إذاعة في ظلال السيرة النبوية (٤٠٠ حلقة)',
+    category: 'scholars',
+    streamUrl: 'https://backup.qurango.net/radio/fi_zilal_alsiyra',
+    icon: Icons.history_edu_outlined,
+  ),
+  QuranRadioStation(
+    id: 'mukhtasar_tafsir_radio',
+    name: 'إذاعة المختصر في تفسير القرآن الكريم',
+    category: 'scholars',
+    streamUrl: 'https://backup.qurango.net/radio/mukhtasartafsir',
+    icon: Icons.menu_book_outlined,
   ),
   QuranRadioStation(
     id: 'tafsir_scholars',
@@ -48,11 +67,20 @@ const List<QuranRadioStation> kQuranRadioStations = [
 
   // 2. أئمة الحرمين الشريفين
   QuranRadioStation(
+    id: 'sudais_radio',
+    name: 'إذاعة الشيخ عبد الرحمن السديس (إمام الحرم المكي)',
+    category: 'haramain',
+    streamUrl: 'https://qurango.net/radio/abdulrahman_alsudaes',
+    icon: Icons.record_voice_over_outlined,
+    imageAsset: 'assets/images/reciters/sudais.jpg',
+  ),
+  QuranRadioStation(
     id: 'shuraim_radio',
     name: 'إذاعة الشيخ سعود الشريم (إمام الحرم المكي السابق)',
     category: 'haramain',
     streamUrl: 'https://qurango.net/radio/saud_alshuraim',
     icon: Icons.record_voice_over_outlined,
+    imageAsset: 'assets/images/reciters/shuraym.jpg',
   ),
   QuranRadioStation(
     id: 'muaiqly_radio',
@@ -60,6 +88,7 @@ const List<QuranRadioStation> kQuranRadioStations = [
     category: 'haramain',
     streamUrl: 'https://qurango.net/radio/maher',
     icon: Icons.record_voice_over_outlined,
+    imageAsset: 'assets/images/reciters/muaiqly.jpg',
   ),
   QuranRadioStation(
     id: 'dossari_radio',
@@ -67,6 +96,7 @@ const List<QuranRadioStation> kQuranRadioStations = [
     category: 'haramain',
     streamUrl: 'https://qurango.net/radio/yasser_aldosari',
     icon: Icons.record_voice_over_outlined,
+    imageAsset: 'assets/images/reciters/dossari.jpg',
   ),
   QuranRadioStation(
     id: 'juhaynee_radio',
@@ -74,6 +104,7 @@ const List<QuranRadioStation> kQuranRadioStations = [
     category: 'haramain',
     streamUrl: 'https://qurango.net/radio/abdullah_aljohany',
     icon: Icons.record_voice_over_outlined,
+    imageAsset: 'assets/images/reciters/juhaynee.jpg',
   ),
   QuranRadioStation(
     id: 'balilah_radio',
@@ -81,6 +112,7 @@ const List<QuranRadioStation> kQuranRadioStations = [
     category: 'haramain',
     streamUrl: 'https://qurango.net/radio/bandar_balilah',
     icon: Icons.record_voice_over_outlined,
+    imageAsset: 'assets/images/reciters/baleela.jpg',
   ),
   QuranRadioStation(
     id: 'ali_jaber_radio',
@@ -88,6 +120,7 @@ const List<QuranRadioStation> kQuranRadioStations = [
     category: 'haramain',
     streamUrl: 'https://qurango.net/radio/ali_jaber',
     icon: Icons.record_voice_over_outlined,
+    imageAsset: 'assets/images/reciters/jaber.jpg',
   ),
   QuranRadioStation(
     id: 'hudhaify_radio',
@@ -95,6 +128,7 @@ const List<QuranRadioStation> kQuranRadioStations = [
     category: 'haramain',
     streamUrl: 'https://qurango.net/radio/ali_alhuthaifi',
     icon: Icons.record_voice_over_outlined,
+    imageAsset: 'assets/images/reciters/hudhaify.jpg',
   ),
   QuranRadioStation(
     id: 'qasim_radio',
@@ -102,6 +136,7 @@ const List<QuranRadioStation> kQuranRadioStations = [
     category: 'haramain',
     streamUrl: 'https://qurango.net/radio/abdulmohsen_alqasim',
     icon: Icons.record_voice_over_outlined,
+    imageAsset: 'assets/images/reciters/qasim.jpg',
   ),
   QuranRadioStation(
     id: 'budair_radio',
@@ -109,13 +144,15 @@ const List<QuranRadioStation> kQuranRadioStations = [
     category: 'haramain',
     streamUrl: 'https://qurango.net/radio/salah_albudair',
     icon: Icons.record_voice_over_outlined,
+    imageAsset: 'assets/images/reciters/budair.jpg',
   ),
   QuranRadioStation(
     id: 'ayyoub_radio',
     name: 'إذاعة الشيخ محمد أيوب رحمه الله (إمام الحرم النبوي)',
     category: 'haramain',
-    streamUrl: 'https://qurango.net/radio/mohammed_ayyub',
+    streamUrl: 'https://backup.qurango.net/radio/mohammed_ayyub',
     icon: Icons.record_voice_over_outlined,
+    imageAsset: 'assets/images/reciters/ayyoub.jpg',
   ),
 
   // 3. كبار القراء ومشاهير التلاوة
@@ -126,6 +163,7 @@ const List<QuranRadioStation> kQuranRadioStations = [
     streamUrl:
         'https://qurango.net/radio/mohammed_siddiq_alminshawi_mojawwad',
     icon: Icons.record_voice_over_outlined,
+    imageAsset: 'assets/images/reciters/minshawy_mujawwad.jpg',
   ),
   QuranRadioStation(
     id: 'minshawy_murattal',
@@ -133,6 +171,7 @@ const List<QuranRadioStation> kQuranRadioStations = [
     category: 'reciters',
     streamUrl: 'https://qurango.net/radio/mohammed_siddiq_alminshawi',
     icon: Icons.record_voice_over_outlined,
+    imageAsset: 'assets/images/reciters/minshawy.jpg',
   ),
   QuranRadioStation(
     id: 'husary_murattal',
@@ -140,6 +179,7 @@ const List<QuranRadioStation> kQuranRadioStations = [
     category: 'reciters',
     streamUrl: 'https://qurango.net/radio/mahmoud_khalil_alhussary',
     icon: Icons.record_voice_over_outlined,
+    imageAsset: 'assets/images/reciters/husary.jpg',
   ),
   QuranRadioStation(
     id: 'husary_mojawwad',
@@ -148,6 +188,7 @@ const List<QuranRadioStation> kQuranRadioStations = [
     streamUrl:
         'https://qurango.net/radio/mahmoud_khalil_alhussary_mojawwad',
     icon: Icons.record_voice_over_outlined,
+    imageAsset: 'assets/images/reciters/husary_mujawwad.jpg',
   ),
   QuranRadioStation(
     id: 'abdulbasit_mojawwad',
@@ -156,6 +197,7 @@ const List<QuranRadioStation> kQuranRadioStations = [
     streamUrl:
         'https://qurango.net/radio/abdulbasit_abdulsamad_mojawwad',
     icon: Icons.record_voice_over_outlined,
+    imageAsset: 'assets/images/reciters/abdulbasit_mujawwad.jpg',
   ),
   QuranRadioStation(
     id: 'abdulbasit_murattal',
@@ -163,6 +205,7 @@ const List<QuranRadioStation> kQuranRadioStations = [
     category: 'reciters',
     streamUrl: 'https://qurango.net/radio/abdulbasit_abdulsamad',
     icon: Icons.record_voice_over_outlined,
+    imageAsset: 'assets/images/reciters/abdulbasit.jpg',
   ),
   QuranRadioStation(
     id: 'mustafa_ismail',
@@ -170,6 +213,7 @@ const List<QuranRadioStation> kQuranRadioStations = [
     category: 'reciters',
     streamUrl: 'https://qurango.net/radio/mustafa_ismail',
     icon: Icons.record_voice_over_outlined,
+    imageAsset: 'assets/images/reciters/mustafa_ismail.jpg',
   ),
   QuranRadioStation(
     id: 'banna_radio',
@@ -177,6 +221,7 @@ const List<QuranRadioStation> kQuranRadioStations = [
     category: 'reciters',
     streamUrl: 'https://qurango.net/radio/mahmoud_ali__albanna',
     icon: Icons.record_voice_over_outlined,
+    imageAsset: 'assets/images/reciters/banna.jpg',
   ),
   QuranRadioStation(
     id: 'alafasy_radio',
@@ -184,6 +229,7 @@ const List<QuranRadioStation> kQuranRadioStations = [
     category: 'reciters',
     streamUrl: 'https://qurango.net/radio/mishary_alafasi',
     icon: Icons.record_voice_over_outlined,
+    imageAsset: 'assets/images/reciters/alafasy.jpg',
   ),
   QuranRadioStation(
     id: 'qatami_radio',
@@ -191,6 +237,7 @@ const List<QuranRadioStation> kQuranRadioStations = [
     category: 'reciters',
     streamUrl: 'https://qurango.net/radio/nasser_alqatami',
     icon: Icons.record_voice_over_outlined,
+    imageAsset: 'assets/images/reciters/qatami.jpg',
   ),
   QuranRadioStation(
     id: 'ajmy_radio',
@@ -198,13 +245,15 @@ const List<QuranRadioStation> kQuranRadioStations = [
     category: 'reciters',
     streamUrl: 'https://qurango.net/radio/ahmad_alajmy',
     icon: Icons.record_voice_over_outlined,
+    imageAsset: 'assets/images/reciters/ajamy.jpg',
   ),
   QuranRadioStation(
     id: 'ghamadi_radio',
     name: 'إذاعة الشيخ سعد الغامدي',
     category: 'reciters',
-    streamUrl: 'https://qurango.net/radio/saad_alghamdi',
+    streamUrl: 'https://backup.qurango.net/radio/saad_alghamdi',
     icon: Icons.record_voice_over_outlined,
+    imageAsset: 'assets/images/reciters/ghamadi.jpg',
   ),
   QuranRadioStation(
     id: 'fares_abbad',
@@ -212,6 +261,7 @@ const List<QuranRadioStation> kQuranRadioStations = [
     category: 'reciters',
     streamUrl: 'https://qurango.net/radio/fares_abbad',
     icon: Icons.record_voice_over_outlined,
+    imageAsset: 'assets/images/reciters/fares_abbad.jpg',
   ),
   QuranRadioStation(
     id: 'shatri_radio',
@@ -219,6 +269,7 @@ const List<QuranRadioStation> kQuranRadioStations = [
     category: 'reciters',
     streamUrl: 'https://qurango.net/radio/shaik_abu_bakr_al_shatri',
     icon: Icons.record_voice_over_outlined,
+    imageAsset: 'assets/images/reciters/shatri.jpg',
   ),
   QuranRadioStation(
     id: 'abkar_radio',
@@ -226,6 +277,7 @@ const List<QuranRadioStation> kQuranRadioStations = [
     category: 'reciters',
     streamUrl: 'https://qurango.net/radio/idrees_abkr',
     icon: Icons.record_voice_over_outlined,
+    imageAsset: 'assets/images/reciters/abkar.jpg',
   ),
   QuranRadioStation(
     id: 'hazza_radio',
@@ -233,6 +285,7 @@ const List<QuranRadioStation> kQuranRadioStations = [
     category: 'reciters',
     streamUrl: 'https://qurango.net/radio/hazza_alblushi',
     icon: Icons.record_voice_over_outlined,
+    imageAsset: 'assets/images/reciters/hazza.jpg',
   ),
   QuranRadioStation(
     id: 'khalid_jileel',
@@ -343,10 +396,15 @@ String _categoryLabel(String category) => switch (category) {
 };
 
 class QuranRadioScreen extends ConsumerStatefulWidget {
-  const QuranRadioScreen({super.key, this.isStandalone = true});
+  const QuranRadioScreen({
+    super.key,
+    this.isStandalone = true,
+    this.initialTabIndex = 0,
+  });
 
   /// إذا كانت الشاشة بمفردها (مع AppBar ومؤقت نوم) أو داخل تبويب مدمج
   final bool isStandalone;
+  final int initialTabIndex;
 
   @override
   ConsumerState<QuranRadioScreen> createState() => _QuranRadioScreenState();
@@ -362,16 +420,11 @@ class _QuranRadioScreenState extends ConsumerState<QuranRadioScreen> {
   bool _isLoading = false;
   String _searchQuery = '';
   String _selectedCategory = 'all';
-  final Set<String> _favoriteStationIds = {};
+
+  Set<String> get _favoriteStationIds => ref.watch(radioFavoriteStationIdsProvider);
 
   void _toggleFavorite(String id) {
-    setState(() {
-      if (_favoriteStationIds.contains(id)) {
-        _favoriteStationIds.remove(id);
-      } else {
-        _favoriteStationIds.add(id);
-      }
-    });
+    ref.read(radioFavoriteStationIdsProvider.notifier).toggle(id);
   }
 
   @override
@@ -516,6 +569,7 @@ class _QuranRadioScreenState extends ConsumerState<QuranRadioScreen> {
 
     final isNewStation = active?.id != station.id;
     setState(() => _isLoading = true);
+    await ref.read(appAudioCoordinatorProvider).prepareForPlayback(AudioCategory.radio);
     activeNotifier.set(station);
 
     // قائمة الروابط المرشحة للبث (الرابط الأساسي السريع + الرابط الاحتياطي التلقائي)
@@ -538,8 +592,7 @@ class _QuranRadioScreenState extends ConsumerState<QuranRadioScreen> {
         if (isNewStation) {
           await _player.setUrl(url);
         }
-        await _player.play();
-        if (isNewStation && mounted) {
+        if (mounted) {
           ref.read(quranAudioHandlerProvider).attachExternalSession(
             _player,
             MediaItem(
@@ -550,6 +603,7 @@ class _QuranRadioScreenState extends ConsumerState<QuranRadioScreen> {
             ),
           );
         }
+        await _player.play();
         return; // نجح التشغيل بنجاح وفوراً
       } catch (e) {
         debugPrint('Radio play failed for $url: $e');
@@ -558,6 +612,9 @@ class _QuranRadioScreenState extends ConsumerState<QuranRadioScreen> {
     }
 
     if (!mounted) return;
+    if (ref.read(activeRadioStationProvider)?.id == station.id) {
+      activeNotifier.set(null);
+    }
     setState(() => _isLoading = false);
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
@@ -575,13 +632,17 @@ class _QuranRadioScreenState extends ConsumerState<QuranRadioScreen> {
     // حالة مشتركة بين الشاشة وأي منطق آخر (إشعار النظام) — راجع
     // radio_audio_providers.dart.
     final activeStation = ref.watch(activeRadioStationProvider);
+    final favoriteStationIds = ref.watch(radioFavoriteStationIdsProvider);
 
     final filtered = kQuranRadioStations.where((s) {
-      final matchesCat = _selectedCategory == 'all'
-          ? true
-          : _selectedCategory == 'favorites'
-              ? _favoriteStationIds.contains(s.id)
-              : s.category == _selectedCategory;
+      final matchesCat = switch (_selectedCategory) {
+        'all' => true,
+        'favorites' => favoriteStationIds.contains(s.id),
+        'haramain' => s.category == 'haramain',
+        'reciters' => s.category == 'reciters',
+        'scholars' => s.category == 'scholars' || s.category == 'sunnah' || s.category == 'general',
+        _ => s.category == _selectedCategory,
+      };
       final matchesQuery =
           _searchQuery.isEmpty || s.name.contains(_searchQuery.trim());
       return matchesCat && matchesQuery;
@@ -594,180 +655,25 @@ class _QuranRadioScreenState extends ConsumerState<QuranRadioScreen> {
 
     final content = Column(
       children: [
-        // 1. البطاقة التفاعلية العلوية (Hero Banner)
+        // 1. البطاقة التفاعلية العلوية لمشغل الإذاعة
         if (activeStation != null)
-          // بطاقة المحطة النشطة قيد الاستماع حالياً مع موجات صوتية حية
-          Container(
-            margin: const EdgeInsets.fromLTRB(16, 12, 16, 6),
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(20),
-              gradient: LinearGradient(
-                begin: Alignment.topRight,
-                end: Alignment.bottomLeft,
-                colors: isDark
-                    ? [const Color(0xFF132A25), const Color(0xFF0F1E2E)]
-                    : [const Color(0xFF0D473B), const Color(0xFF0B2545)],
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: (isDark ? Colors.black : const Color(0xFF0D473B)).withValues(alpha: 0.35),
-                  blurRadius: 18,
-                  offset: const Offset(0, 6),
-                ),
-              ],
-              border: Border.all(
-                color: AppColors.gold.withValues(alpha: 0.35),
-                width: 1.2,
-              ),
-            ),
-            child: Column(
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: Colors.red.withValues(alpha: 0.25),
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: Colors.redAccent.withValues(alpha: 0.5)),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Container(
-                            width: 7,
-                            height: 7,
-                            decoration: const BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: Color(0xFFFF5252),
-                            ),
-                          ),
-                          const SizedBox(width: 5),
-                          Text(
-                            _isPlaying ? 'بث مباشر الآن' : 'البث متوقف مؤقتاً',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const Spacer(),
-                    if (remainingMinutes != null)
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                        margin: const EdgeInsetsDirectional.only(end: 6),
-                        decoration: BoxDecoration(
-                          color: AppColors.gold.withValues(alpha: 0.2),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(Icons.bedtime, size: 12, color: AppColors.gold),
-                            const SizedBox(width: 4),
-                            Text(
-                              '$remainingMinutes د',
-                              style: const TextStyle(
-                                fontSize: 10.5,
-                                color: AppColors.gold,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    IconButton(
-                      icon: const Icon(Icons.close, size: 18, color: Colors.white70),
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(),
-                      tooltip: 'إيقاف وإغلاق البث',
-                      onPressed: () {
-                        _player.stop();
-                        ref.read(quranAudioHandlerProvider).detachExternalSession();
-                        ref.read(activeRadioStationProvider.notifier).set(null);
-                      },
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: Colors.white.withValues(alpha: 0.12),
-                        border: Border.all(color: Colors.white.withValues(alpha: 0.2)),
-                      ),
-                      child: Icon(activeStation.icon, color: AppColors.gold, size: 24),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            activeStation.name,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w800,
-                              fontSize: 14,
-                              height: 1.3,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            _categoryLabel(activeStation.category),
-                            style: TextStyle(
-                              color: Colors.white.withValues(alpha: 0.7),
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    // زر التشغيل الفخم الكبير
-                    Material(
-                      color: AppColors.gold,
-                      shape: const CircleBorder(),
-                      child: InkWell(
-                        customBorder: const CircleBorder(),
-                        onTap: () => _togglePlay(activeStation),
-                        child: Container(
-                          padding: const EdgeInsets.all(12),
-                          child: _isLoading
-                              ? const SizedBox(
-                                  width: 22,
-                                  height: 22,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2.2,
-                                    color: Colors.black87,
-                                  ),
-                                )
-                              : Icon(
-                                  _isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
-                                  size: 26,
-                                  color: Colors.black87,
-                                ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                if (_isPlaying) ...[
-                  const SizedBox(height: 10),
-                  _HeroEqualizerVisualizer(color: AppColors.gold.withValues(alpha: 0.85)),
-                ],
-              ],
-            ),
+          IslamicRadioPlayerCard(
+            station: activeStation,
+            isPlaying: _isPlaying,
+            isLoading: _isLoading,
+            onTogglePlay: () => _togglePlay(activeStation),
+            onNext: () {
+              final idx = kQuranRadioStations.indexOf(activeStation);
+              final nextIdx = (idx + 1) % kQuranRadioStations.length;
+              _togglePlay(kQuranRadioStations[nextIdx]);
+            },
+            onPrevious: () {
+              final idx = kQuranRadioStations.indexOf(activeStation);
+              final prevIdx = (idx - 1 + kQuranRadioStations.length) % kQuranRadioStations.length;
+              _togglePlay(kQuranRadioStations[prevIdx]);
+            },
+            remainingMinutes: remainingMinutes,
+            onTapSleepTimer: _showSleepTimerSheet,
           )
         else
           // بطاقة التعريف الفخمة عند عدم تشغيل أي إذاعة مع خيار التشغيل السريع
@@ -898,7 +804,8 @@ class _QuranRadioScreenState extends ConsumerState<QuranRadioScreen> {
                 return Material(
                   color: isCurrent
                       ? themeAccent(context).withValues(alpha: 0.18)
-                      : (isDark ? const Color(0xFF1E2836) : Colors.white),
+                      : (Theme.of(context).cardTheme.color ??
+                            (isDark ? const Color(0xFF1E2836) : Colors.white)),
                   borderRadius: BorderRadius.circular(14),
                   child: InkWell(
                     borderRadius: BorderRadius.circular(14),
@@ -954,6 +861,7 @@ class _QuranRadioScreenState extends ConsumerState<QuranRadioScreen> {
               prefixIcon: const Icon(Icons.search_rounded, size: 20),
               suffixIcon: _searchQuery.isNotEmpty
                   ? IconButton(
+                      tooltip: 'مسح البحث',
                       icon: const Icon(Icons.close, size: 18),
                       onPressed: () => setState(() => _searchQuery = ''),
                     )
@@ -969,7 +877,7 @@ class _QuranRadioScreenState extends ConsumerState<QuranRadioScreen> {
           ),
         ),
 
-        // 4. تصنيفات الإذاعات بأيقونات واضحة
+        // 4. تصنيفات الإذاعات المجمعة في 4 أقسام رئيسية أنيقة + المفضلة
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
@@ -984,36 +892,36 @@ class _QuranRadioScreenState extends ConsumerState<QuranRadioScreen> {
               ),
               const SizedBox(width: 8),
               _CategoryChip(
-                label: 'المفضلة ❤️ (${_favoriteStationIds.length})',
+                label: 'أئمة الحرمين',
+                icon: Icons.mosque_rounded,
+                color: AppColors.goldDeep,
+                isSelected: _selectedCategory == 'haramain',
+                onTap: () => setState(() => _selectedCategory = 'haramain'),
+              ),
+              const SizedBox(width: 8),
+              _CategoryChip(
+                label: 'كبار القراء',
+                icon: Icons.record_voice_over_rounded,
+                color: AppColors.tealDeep,
+                isSelected: _selectedCategory == 'reciters',
+                onTap: () => setState(() => _selectedCategory = 'reciters'),
+              ),
+              const SizedBox(width: 8),
+              _CategoryChip(
+                label: 'فتاوى ودروس',
+                icon: Icons.school_rounded,
+                color: AppColors.purple,
+                isSelected: _selectedCategory == 'scholars',
+                onTap: () => setState(() => _selectedCategory = 'scholars'),
+              ),
+              const SizedBox(width: 8),
+              _CategoryChip(
+                label: 'المفضلة (${_favoriteStationIds.length})',
                 icon: Icons.favorite_rounded,
                 color: const Color(0xFFE91E63),
                 isSelected: _selectedCategory == 'favorites',
                 onTap: () => setState(() => _selectedCategory = 'favorites'),
               ),
-              for (final cat in [
-                'haramain',
-                'live',
-                'reciters',
-                'scholars',
-                'sunnah',
-                'general',
-              ]) ...[
-                const SizedBox(width: 8),
-                _CategoryChip(
-                  label: _categoryLabel(cat),
-                  icon: switch (cat) {
-                    'haramain' => Icons.mosque_rounded,
-                    'live' => Icons.podcasts_rounded,
-                    'reciters' => Icons.record_voice_over_rounded,
-                    'scholars' => Icons.school_rounded,
-                    'sunnah' => Icons.menu_book_rounded,
-                    _ => Icons.spa_rounded,
-                  },
-                  color: _categoryColor(cat),
-                  isSelected: _selectedCategory == cat,
-                  onTap: () => setState(() => _selectedCategory = cat),
-                ),
-              ],
             ],
           ),
         ),
@@ -1070,28 +978,62 @@ class _QuranRadioScreenState extends ConsumerState<QuranRadioScreen> {
                           ),
                           child: Row(
                             children: [
-                              // أيقونة المحطة الدائرية الفخمة
+                              // صورة الشيخ أو أيقونة المحطة الدائرية الفخمة
                               Container(
-                                width: 44,
-                                height: 44,
+                                width: 48,
+                                height: 48,
                                 decoration: BoxDecoration(
                                   shape: BoxShape.circle,
-                                  gradient: LinearGradient(
-                                    begin: Alignment.topLeft,
-                                    end: Alignment.bottomRight,
-                                    colors: isActive
-                                        ? [catColor, catColor.withValues(alpha: 0.75)]
-                                        : [
-                                            catColor.withValues(alpha: isDark ? 0.25 : 0.15),
-                                            catColor.withValues(alpha: isDark ? 0.12 : 0.05),
-                                          ],
+                                  border: Border.all(
+                                    color: isActive
+                                        ? catColor
+                                        : (isDark ? AppColors.lineDark : AppColors.line),
+                                    width: isActive ? 2.2 : 1.2,
                                   ),
+                                  boxShadow: isActive
+                                      ? [
+                                          BoxShadow(
+                                            color: catColor.withValues(alpha: 0.35),
+                                            blurRadius: 8,
+                                            spreadRadius: 1,
+                                          ),
+                                        ]
+                                      : null,
                                 ),
-                                child: Icon(
-                                  station.icon,
-                                  color: isActive ? Colors.white : catColor,
-                                  size: 22,
-                                ),
+                                child: station.imageAsset != null
+                                    ? ClipOval(
+                                        child: Image.asset(
+                                          station.imageAsset!,
+                                          width: 48,
+                                          height: 48,
+                                          fit: BoxFit.cover,
+                                          errorBuilder: (_, __, ___) => Icon(
+                                            station.icon,
+                                            color: catColor,
+                                            size: 22,
+                                          ),
+                                        ),
+                                      )
+                                    : Container(
+                                        decoration: BoxDecoration(
+                                          shape: BoxShape.circle,
+                                          gradient: LinearGradient(
+                                            begin: Alignment.topLeft,
+                                            end: Alignment.bottomRight,
+                                            colors: isActive
+                                                ? [catColor, catColor.withValues(alpha: 0.75)]
+                                                : [
+                                                    catColor.withValues(alpha: isDark ? 0.25 : 0.15),
+                                                    catColor.withValues(alpha: isDark ? 0.12 : 0.05),
+                                                  ],
+                                          ),
+                                        ),
+                                        child: Icon(
+                                          station.icon,
+                                          color: isActive ? Colors.white : catColor,
+                                          size: 22,
+                                        ),
+                                      ),
                               ),
                               const SizedBox(width: 12),
                               Expanded(
@@ -1151,20 +1093,21 @@ class _QuranRadioScreenState extends ConsumerState<QuranRadioScreen> {
                               ),
                               IconButton(
                                 icon: Icon(
-                                  _favoriteStationIds.contains(station.id)
+                                  favoriteStationIds.contains(station.id)
                                       ? Icons.favorite_rounded
                                       : Icons.favorite_border_rounded,
                                   size: 20,
-                                  color: _favoriteStationIds.contains(station.id)
+                                  color: favoriteStationIds.contains(station.id)
                                       ? const Color(0xFFE91E63)
                                       : Colors.grey.withValues(alpha: 0.6),
                                 ),
-                                tooltip: _favoriteStationIds.contains(station.id)
+                                tooltip: favoriteStationIds.contains(station.id)
                                     ? 'إزالة من المفضلة'
                                     : 'إضافة للمفضلة',
                                 onPressed: () => _toggleFavorite(station.id),
                               ),
                               IconButton.filledTonal(
+                                tooltip: (isActive && _isPlaying) ? 'إيقاف مؤقت' : 'تشغيل',
                                 style: IconButton.styleFrom(
                                   backgroundColor: isActive ? catColor : null,
                                   foregroundColor: isActive ? Colors.white : null,
@@ -1192,10 +1135,10 @@ class _QuranRadioScreenState extends ConsumerState<QuranRadioScreen> {
       ],
     );
 
-    return Scaffold(
+    final scaffold = Scaffold(
       appBar: widget.isStandalone
           ? GradientAppBar(
-              title: 'إذاعات القرآن والبث المباشر',
+              title: 'إذاعة القرآن الكريم (مباشر)',
               colors: const [AppColors.tealDeep, AppColors.navy],
               actions: [
                 IconButton(
@@ -1213,101 +1156,9 @@ class _QuranRadioScreenState extends ConsumerState<QuranRadioScreen> {
             )
           : null,
       body: content,
-
-      // المشغل السفلي العائم الراقي (Floating Dock)
-      bottomSheet: activeStation == null
-          ? null
-          : Container(
-              margin: const EdgeInsets.fromLTRB(14, 0, 14, 10),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF141E28) : Colors.white,
-                borderRadius: BorderRadius.circular(22),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: isDark ? 0.45 : 0.16),
-                    blurRadius: 20,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
-                border: Border.all(
-                  color: (isDark ? AppColors.lineDark : AppColors.gold.withValues(alpha: 0.35)),
-                  width: 1.2,
-                ),
-              ),
-              child: SafeArea(
-                top: false,
-                child: Row(
-                  children: [
-                    IconButton(
-                      icon: const Icon(Icons.close, size: 18),
-                      tooltip: 'إغلاق',
-                      onPressed: () {
-                        _player.stop();
-                        ref.read(quranAudioHandlerProvider).detachExternalSession();
-                        ref.read(activeRadioStationProvider.notifier).set(null);
-                      },
-                    ),
-                    const SizedBox(width: 4),
-                    Expanded(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            activeStation.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w800,
-                              fontSize: 13,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Row(
-                            children: [
-                              Text(
-                                _isPlaying ? 'بث مباشر 🔴' : 'متوقف',
-                                style: TextStyle(
-                                  fontSize: 10.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: _isPlaying ? Colors.redAccent : Colors.grey,
-                                ),
-                              ),
-                              if (_isPlaying) ...[
-                                const SizedBox(width: 8),
-                                _MiniSoundWave(color: themeAccent(context)),
-                              ],
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                    IconButton.filled(
-                      style: IconButton.styleFrom(
-                        backgroundColor: themeAccent(context),
-                      ),
-                      icon: _isLoading
-                          ? const SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Colors.white,
-                              ),
-                            )
-                          : Icon(
-                              _isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
-                              color: Colors.white,
-                              size: 24,
-                            ),
-                      onPressed: () => _togglePlay(activeStation),
-                    ),
-                  ],
-                ),
-              ),
-            ),
     );
+
+    return scaffold;
   }
 }
 

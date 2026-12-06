@@ -28,7 +28,7 @@ class GroupsEmptyState extends StatelessWidget {
             style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.bold,
-              fontFamily: 'Kitab',
+              fontFamily: 'Amiri',
             ),
           ),
           const SizedBox(height: 8),

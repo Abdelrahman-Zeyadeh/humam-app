@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/data/tajweed/tajweed_color_legends.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/widgets/app_confirmation_dialog.dart';
 
-/// شيت دلالات ألوان التجويد في المصحف الشريف
+/// شيت دلالات ألوان التجويد في المصحف الشريف — يقرأ نفس بيانات
+/// [kTajweedColorLegends] التي يعتمدها شريط الألوان أسفل صفحة المعاينة،
+/// فلا يختلف الدليل عمّا يراه المستخدم على الصفحة.
 class TajweedColorLegendSheet extends StatelessWidget {
   const TajweedColorLegendSheet({super.key});
 
@@ -20,51 +24,6 @@ class TajweedColorLegendSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    // **قيم مستخرَجة فعلياً من جدول ألوان (CPAL) خط QCF V4 Tajweed نفسه**
-    // (فحص مباشر لملف p5.ttf، لا تخمين) — لا توثيق رسمي منشور من QUL يربط
-    // كل لون برقمه بحكمه بالاسم صراحة، فالمطابقة هون بمستوى "أقرب لون
-    // بنفس العائلة اللونية" (أحمر غامق/أحمر/برتقالي/أخضر/أزرق/تركواز/
-    // رمادي) لا تحقّق حرفي طبقة-بطبقة لكل كلمة. القيم القديمة (قبل هالتعديل)
-    // كانت تخميناً عاماً من اصطلاح "المصحف الملوّن" الشائع بلا مصدر محدد؛
-    // هاي أدق لأنها فعلياً نفس بكسلات V4 يلي المستخدم شايفها بالمصحف.
-    final colorLegends = [
-      (
-        const Color(0xFFB50000),
-        'المد اللازم (٦ حركات)',
-        'أحمر غامق — مد لازم كلمي أو حرفي مشبع ٦ حركات (مثل: الضَّالِّينَ، الحَاقَّةُ)',
-      ),
-      (
-        const Color(0xFFF40000),
-        'المد المتصل والمنفصل (٤-٥ حركات)',
-        'أحمر — مد متصل واجب أو منفصل جائز ٤ إلى ٥ حركات (مثل: جَاءَ، السَّمَاءِ، إِنَّا أَعْطَيْنَاكَ)',
-      ),
-      (
-        const Color(0xFFFF7B00),
-        'المد الطبيعي والعارض (٢-٤-٦ حركات)',
-        'برتقالي — مد طبيعي حركتان أو عارض للسكون (مثل: قَالُوا، كِتَابٌ، نَسْتَعِينُ)',
-      ),
-      (
-        const Color(0xFF09B000),
-        'الغنة والإخفاء والإدغام بغنة (حركتان)',
-        'أخضر — إخفاء حقيقي، غنة النون والميم المشددتين، والإدغام بغنة (مثل: مِن شَرِّ، إِنَّ، مَن يَعْمَلْ)',
-      ),
-      (
-        const Color(0xFF3F48E6),
-        'الإقلاب (قلب النون ميماً)',
-        'أزرق — قلب النون الساكنة أو التنوين ميماً مخفاة عند حرف الباء (مثل: أَنبِئْهُم، مِن بَعْدِ)',
-      ),
-      (
-        const Color(0xFF2CA4AB),
-        'القلقلة (قطب جد)',
-        'تركواز — اضطراب الحرف الساكن من حروف قطب جد (مثل: الفَلَقْ، أَحَدٌ، يَطْمَعُ)',
-      ),
-      (
-        const Color(0xFFA5A5A5),
-        'الحروف التي لا تُنطق (الساقطة وصلاً)',
-        'رمادي — الحروف المكتوبة التي لا تلفظ عند الوصل كألف الوصل واللام الشمسية (مثل: وَالشَّمْسِ، ادْعُ)',
-      ),
-    ];
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
@@ -104,71 +63,185 @@ class TajweedColorLegendSheet extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Text(
-            'دلالات الألوان المعتمدة لضبط التلاوة وأحكام التجويد برواية حفص عن عاصم:',
+            'هذه هي الألوان السبعة نفسها المستخدمة في خط V4 الملوّن. اضغط على أي لون لعرض مثاله بحجم أكبر.',
             style: TextStyle(
               fontSize: 12.5,
               color: isDark ? Colors.white60 : Colors.black54,
+              height: 1.45,
             ),
           ),
           const SizedBox(height: 14),
           const Divider(height: 1),
-          const SizedBox(height: 10),
+          const SizedBox(height: 4),
           Flexible(
             child: ListView.separated(
               shrinkWrap: true,
-              itemCount: colorLegends.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 10),
+              itemCount: kTajweedColorLegends.length,
+              separatorBuilder: (_, _) => Divider(
+                height: 1,
+                color: isDark ? AppColors.lineDark : AppColors.line,
+              ),
               itemBuilder: (ctx, i) {
-                final item = colorLegends[i];
-                return Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Container(
-                      width: 16,
-                      height: 16,
-                      margin: const EdgeInsets.only(top: 3),
-                      decoration: BoxDecoration(
-                        color: item.$1,
-                        shape: BoxShape.circle,
-                        boxShadow: [
-                          BoxShadow(
-                            color: item.$1.withValues(alpha: 0.4),
-                            blurRadius: 4,
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            item.$2,
-                            style: const TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            item.$3,
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: isDark ? Colors.white70 : Colors.black87,
-                              height: 1.4,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                );
+                final legend = kTajweedColorLegends[i];
+                return _LegendRow(legend: legend, isDark: isDark);
               },
             ),
           ),
         ],
       ),
+    );
+  }
+}
+
+class _LegendRow extends StatelessWidget {
+  const _LegendRow({required this.legend, required this.isDark});
+
+  final TajweedColorLegend legend;
+  final bool isDark;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: () => _showExample(context),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 16,
+              height: 16,
+              margin: const EdgeInsets.only(top: 3),
+              decoration: BoxDecoration(
+                color: legend.color,
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: isDark
+                      ? Colors.white.withValues(alpha: 0.2)
+                      : Colors.black.withValues(alpha: 0.08),
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: legend.color.withValues(alpha: 0.35),
+                    blurRadius: 4,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    legend.title,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    legend.description,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: isDark ? Colors.white70 : Colors.black87,
+                      height: 1.45,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: legend.color.withValues(alpha: isDark ? 0.2 : 0.1),
+                      borderRadius: BorderRadius.circular(7),
+                      border: Border.all(
+                        color: legend.color.withValues(alpha: 0.3),
+                      ),
+                    ),
+                    child: Text(
+                      'مثال: ${legend.example}',
+                      textDirection: TextDirection.rtl,
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontFamily: 'AmiriQuran',
+                        color: legend.color,
+                        height: 1.6,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Icon(
+              Icons.chevron_left_rounded,
+              size: 18,
+              color: Theme.of(
+                context,
+              ).colorScheme.onSurface.withValues(alpha: 0.3),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showExample(BuildContext context) {
+    showDialog<void>(
+      context: context,
+      builder: (ctx) {
+        final isDark = Theme.of(ctx).brightness == Brightness.dark;
+        return AppConfirmationDialog(
+          title: legend.title,
+          icon: Icons.palette_rounded,
+          iconColor: legend.color,
+          confirmLabel: 'تم',
+          showCancel: false,
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 18,
+                ),
+                decoration: BoxDecoration(
+                  color: isDark
+                      ? Colors.white.withValues(alpha: 0.04)
+                      : const Color(0xFFFCF8EE),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Text(
+                  legend.example,
+                  textAlign: TextAlign.center,
+                  textDirection: TextDirection.rtl,
+                  style: TextStyle(
+                    fontFamily: 'AmiriQuran',
+                    fontSize: 30,
+                    height: 1.6,
+                    color: legend.color,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Text(
+                legend.description,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  height: 1.55,
+                  color: isDark ? Colors.white70 : Colors.black87,
+                ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

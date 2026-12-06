@@ -1,14 +1,20 @@
+import 'dart:io' show exit;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/data/user/backup_service.dart' show BackupRestoreResult;
 import '../../../core/data/user/user_prefs.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/widgets/app_confirmation_dialog.dart';
+import '../../audio/services/app_audio_coordinator.dart';
 import '../../auth/auth_dialog.dart';
 import '../../auth/cloud_sync_service.dart';
 import '../../auth/sync_status_indicator.dart';
 import '../../onboarding/onboarding_screen.dart';
 import '../about_screen.dart';
+import '../storage_management_sheet.dart';
 import 'settings_section_helpers.dart';
 
 /// قسم "الحساب والبيانات" — نسخة احتياطية + كتالوج التطبيق/الجولة
@@ -42,6 +48,23 @@ class AccountDataSection extends ConsumerWidget {
               Navigator.of(context).pop();
               ref.read(tourActiveProvider.notifier).start();
             },
+          ),
+        ),
+        const SizedBox(height: 10),
+        Card(
+          margin: EdgeInsets.zero,
+          child: ListTile(
+            leading: const Icon(
+              Icons.storage_rounded,
+              color: AppColors.tealDeep,
+            ),
+            title: const Text('إدارة مساحة التخزين والذاكرة'),
+            subtitle: const Text(
+              'التحكم بحجم التلاوات المحملة وتنظيف الذاكرة المؤقتة (الكاش)',
+              style: TextStyle(fontSize: 12),
+            ),
+            trailing: const Icon(Icons.chevron_left_rounded),
+            onTap: () => StorageManagementSheet.show(context),
           ),
         ),
         const SizedBox(height: 10),
@@ -247,30 +270,21 @@ class _BackupSectionState extends ConsumerState<_BackupSection> {
   }
 
   Future<void> _confirmAndImport() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('استيراد نسخة احتياطية؟'),
-        content: const Text(
+    final confirmed = await AppConfirmationDialog.show(
+      context,
+      title: 'استيراد نسخة احتياطية؟',
+      message:
           'سيستبدل هذا كل بيانات هذا الجهاز الحالية (علامات، خطط حفظ، سلاسل استمرار...) بمحتوى الملف المختار، ولا يمكن التراجع بعدها.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('إلغاء'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('متابعة'),
-          ),
-        ],
-      ),
+      confirmLabel: 'متابعة',
+      isDestructive: true,
+      icon: Icons.restore_page_outlined,
     );
     if (confirmed != true || !mounted) return;
 
     setState(() => _busy = true);
     BackupRestoreResult result;
     try {
+      await ref.read(appAudioCoordinatorProvider).stopAll();
       result = await ref.read(userPrefsProvider).backup.pickAndInstallBackup();
     } catch (e) {
       if (mounted) setState(() => _busy = false);
@@ -297,20 +311,24 @@ class _BackupSectionState extends ConsumerState<_BackupSection> {
         );
         return;
       case BackupRestoreResult.success:
+        if (!context.mounted) return;
         await showDialog<void>(
           context: context,
           barrierDismissible: false,
-          builder: (dialogContext) => AlertDialog(
-            title: const Text('تمّت الاستعادة'),
-            content: const Text(
-              'أُعيدت بياناتك بنجاح — أغلق التطبيق الآن وأعد فتحه ليظهر التغيير.',
+          builder: (dialogContext) => PopScope(
+            canPop: false,
+            child: AppConfirmationDialog(
+              title: 'تمّت الاستعادة بنجاح',
+              message:
+                  'أُعيدت بياناتك بنجاح. يجب إغلاق التطبيق الآن وإعادة فتحه لتحميل البيانات المستعادة بالكامل دون أي تعارض.',
+              icon: Icons.check_circle_outline_rounded,
+              confirmLabel: 'إغلاق التطبيق الآن',
+              showCancel: false,
+              onConfirm: () async {
+                await SystemNavigator.pop();
+                exit(0);
+              },
             ),
-            actions: [
-              FilledButton(
-                onPressed: () => Navigator.of(dialogContext).pop(),
-                child: const Text('حسناً'),
-              ),
-            ],
           ),
         );
     }

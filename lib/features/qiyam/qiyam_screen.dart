@@ -9,267 +9,249 @@ import '../../core/data/user/user_repository.dart'
 import '../../core/text/time_format.dart';
 import '../../core/theme/app_card.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/islamic_pattern.dart';
 import '../azkar/streak_status_row.dart';
-import '../mushaf/mushaf_screen.dart';
-import '../mushaf/mushaf_settings.dart' show qiyamSessionProvider;
 import '../notifications/adhan_notification_service.dart';
 import '../notifications/reminder_messages.dart' show qiyamReminderMessages;
-import '../prayer/prayer_times_service.dart' show isWithinQiyamWindow;
+import '../prayer/prayer_times_service.dart' show qiyamLogicalDay;
 import 'widgets/ayah_goal_plan.dart';
+import 'widgets/qiyam_celestial_card.dart';
+import 'widgets/qiyam_rakat_tracker.dart';
+import 'widgets/qiyam_sahar_card.dart';
 import 'widgets/qiyam_section_card.dart';
 import 'widgets/qiyam_virtue_card.dart';
 import 'widgets/qiyam_week_tracker.dart';
 
-/// عدد آيات جلسات القيام المتراكم لليوم الحالي — يُعاد جلبه بعد كل إنهاء
-/// جلسة (`categoryStreakVersionProvider` يُنبَّه به أيضاً، راجع
-/// `MushafScreen._endQiyamSession`).
-final _todayQiyamAyahCountProvider = FutureProvider<int>((ref) {
-  ref.watch(categoryStreakVersionProvider);
-  final dateKey = UserRepository.dateKeyFor(DateTime.now());
-  return ref.watch(userPrefsProvider).qiyamAyahCountFor(dateKey);
-});
-
-/// شاشة قيام الليل: تسجيل يدوي (لا طريقة لرصد قيامك تلقائياً) بسلسلة
-/// استمرار مستقلة (`UserCategories.qiyam`، معروضة أيضاً بالداشبورد)، +
-/// تذكير يومي اختياري بساعة يحدّدها المستخدم (`AdhanNotificationService.
-/// scheduleQiyamReminder` — تكرار يومي حقيقي على مستوى النظام، لا إعادة
-/// جدولة يدوية كإشعارات الأذان).
-///
-/// الشاشة نفسها مجرّد تنسيق (composition): كل قسم (بطاقة الفضل/تتبّع
-/// الأسبوع/خطة الآيات) استُخرج لملفه الخاص بمجلد `widgets/` (كان ~٩٦٣
-/// سطراً بملف واحد)، بلا أي تغيير سلوكي.
-class QiyamScreen extends ConsumerWidget {
+/// شاشة قيام الليل: محراب العبادة وساعة السحر وتسجيل تفاعلي للركعات بسلسلة استمرار متصلة
+class QiyamScreen extends ConsumerStatefulWidget {
   const QiyamScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    // **باج حقيقي مُصلَح هون**: الشاشة كانت لا تراقب `categoryStreakVersionProvider`
-    // إطلاقاً رغم أن `_toggleEnabled`/`_pickTime` يبمّانه بعد كل تفعيل/تعطيل
-    // — يعني `SwitchListTile` أسفل (`prefs.qiyamEnabled`) لم يكن يُعاد بناؤه
-    // أبداً بعد الضغط، فيبدو المفتاح "لا يستجيب"/يرجع لحالته القديمة بصرياً
-    // رغم أن القيمة فعلياً اتخزّنت بقاعدة البيانات. بلاغ صاحب المشروع "بقدرش
-    // افعل التذكير" كان بالضبط بهذا السبب.
+  ConsumerState<QiyamScreen> createState() => _QiyamScreenState();
+}
+
+class _QiyamScreenState extends ConsumerState<QiyamScreen> {
+  @override
+  Widget build(BuildContext context) {
     ref.watch(categoryStreakVersionProvider);
     final prefs = ref.watch(userPrefsProvider);
     final onSurface = Theme.of(context).colorScheme.onSurface;
-    final loggedToday = prefs.completedTodayFor(UserCategories.qiyam);
-    // بطلب صاحب المشروع: "قسم... القيام خليه كل اشي بوقته" ثم "خليه
-    // المدة تبعته من العشا الى الفجر" — يُفتح التسجيل بدخول وقت العشاء
-    // ويُغلق مجدداً بدخول وقت الفجر (لا يبقى مفتوحاً طوال اليوم التالي).
+
     final loc = ref.watch(locationPrefsProvider);
-    final locked = !isWithinQiyamWindow(
+    final qiyamDay = qiyamLogicalDay(
       lat: loc.lat,
       lon: loc.lon,
       methodKey: loc.calculationMethod,
     );
+    final qiyamDayKey = UserRepository.dateKeyFor(qiyamDay);
 
     return Scaffold(
-      // هيدر بتدرّج كحلي مطابق لأسلوب لوحة التصميم المعتمدة — `AppBar`
-      // عادي بلا لمس هيكل الجسم، فقط زُيِّن بصرياً.
       appBar: const GradientAppBar(
-        title: 'قيام الليل',
-        colors: [AppColors.navy, AppColors.navyDeep],
+        title: 'قيام الليل وساعة السحر',
+        centerTitle: true,
+        colors: [AppColors.tealDeep, AppColors.greenDeep],
       ),
-      body: ListView(
-        padding: const EdgeInsets.symmetric(vertical: 16),
-        children: [
-          const Padding(
-            padding: EdgeInsets.fromLTRB(16, 0, 16, 12),
-            child: QiyamVirtueCard(),
-          ),
-          // نفس صف الحالة المستخدَم بكل خانات الأذكار الأخرى ("زي الثانيات")
-          // — سلسلة الاستمرار + هل تمّت اليوم أم لا، بنفس التصميم حرفياً.
-          const StreakStatusRow(category: UserCategories.qiyam),
-          const Padding(
-            padding: EdgeInsets.fromLTRB(16, 16, 16, 0),
-            child: QiyamWeekTracker(category: UserCategories.qiyam),
-          ),
-          // بطاقة التسجيل الليلي: "ابدأ قيام" + "سجّل قيامك الليلة"
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-            child: QiyamSectionCard(
-              accent: AppColors.gold,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // "ابدأ قيام" — يفتح المصحف بوضع تتبّع (`qiyamSessionMode`)
-                  // يعدّ آيات هذه الجلسة، وينهيها بزر بشريط علوي داخل المصحف
-                  // نفسه (`MushafScreen._endQiyamSession`) — بطلب صاحب المشروع
-                  // "تتبع كم اية تمت قراءتها بجلسة قيام الليل".
-                  OutlinedButton.icon(
-                    icon: const Icon(Icons.menu_book_outlined),
-                    label: const Text('ابدأ قيام (تتبّع عدد الآيات)'),
-                    onPressed: () {
-                      // `start()` هون **قبل** الفتح مباشرة — لا بـ`initState`
-                      // بـ`MushafScreen` (كانت تُسبّب "Tried to modify a
-                      // provider while the widget tree was building" فعلياً،
-                      // راجع توثيق `MushafScreen.initState`/`dispose`).
-                      ref.read(qiyamSessionProvider.notifier).start();
-                      Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) =>
-                              const MushafScreen(qiyamSessionMode: true),
-                        ),
-                      );
-                    },
+      body: IslamicPatternBackground(
+        child: ListView(
+          padding: const EdgeInsets.only(bottom: 32, top: 12),
+          children: [
+            // 1. حديث فضل قيام الليل في أعلى الصفحة
+            const StaggeredEntrance(
+              index: 0,
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(16, 0, 16, 12),
+                child: QiyamVirtueCard(),
+              ),
+            ),
+
+            // 2. سجل الأسبوع وسلسلة الاستمرار بالأعلى للتحفيز
+            StaggeredEntrance(
+              index: 1,
+              child: StreakStatusRow(
+                category: UserCategories.qiyam,
+                dateKey: qiyamDayKey,
+              ),
+            ),
+            const StaggeredEntrance(
+              index: 2,
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(16, 10, 16, 12),
+                child: QiyamWeekTracker(category: UserCategories.qiyam),
+              ),
+            ),
+
+            // 3. بطاقة الفلك الليلي وساعة الثلث الأخير
+            const StaggeredEntrance(
+              index: 3,
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(16, 0, 16, 12),
+                child: QiyamCelestialCard(),
+              ),
+            ),
+
+            // 4. مراتب القيام بعدد الآيات (مرفوعة للأعلى مع إظهار السور المقترحة)
+            StaggeredEntrance(
+              index: 4,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                child: QiyamSectionCard(
+                  accent: AppColors.goldDeep,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(7),
+                            decoration: BoxDecoration(
+                              color: AppColors.goldDeep.withValues(alpha: 0.15),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: const Icon(
+                              Icons.menu_book_rounded,
+                              size: 19,
+                              color: AppColors.goldDeep,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'مراتب القيام بعدد الآيات (١٠ · ١٠٠ · ١٠٠٠)',
+                                  style: TextStyle(
+                                    color: onSurface,
+                                    fontSize: 14.5,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                                const SizedBox(height: 1),
+                                Text(
+                                  'اختر هدفك لعرض فضله الشريف وبدء قراءته بالسور المناسبة',
+                                  style: TextStyle(
+                                    color: onSurface.withValues(alpha: 0.65),
+                                    fontSize: 11.5,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      const AyahGoalButtons(),
+                    ],
                   ),
-                  const SizedBox(height: 6),
-                  Consumer(
-                    builder: (context, ref, _) {
-                      final countAsync = ref.watch(
-                        _todayQiyamAyahCountProvider,
-                      );
-                      final count = countAsync.value ?? 0;
-                      if (count == 0) return const SizedBox.shrink();
-                      return Padding(
-                        padding: const EdgeInsets.only(bottom: 4),
-                        child: Text(
-                          'قرأت $count آية بجلسات القيام الليلة.',
-                          textAlign: TextAlign.center,
+                ),
+              ),
+            ),
+
+            // 5. بطاقة ساعة السحر والاستغفار المبارك
+            const Padding(
+              padding: EdgeInsets.fromLTRB(16, 0, 16, 12),
+              child: QiyamSaharCard(),
+            ),
+
+            // 6. تذكير القيام الليلي اليومي في موضع واضح
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+              child: QiyamSectionCard(
+                accent: AppColors.green,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.notifications_active_outlined,
+                          size: 17,
+                          color: themeAccent(context),
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          'تذكير القيام الليلي اليومي',
                           style: TextStyle(
-                            color: onSurface.withValues(alpha: 0.6),
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
+                            color: onSurface,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
-                      );
-                    },
-                  ),
-                  const SizedBox(height: 6),
-                  AppPrimaryButton(
-                    icon: loggedToday
-                        ? Icons.check_circle
-                        : (locked ? Icons.lock_outline : Icons.bedtime_outlined),
-                    label: loggedToday
-                        ? 'سجّلت قيامك الليلة'
-                        : (locked
-                              ? 'وقت القيام غير متاح الآن'
-                              : 'سجّل قيامك الليلة'),
-                    onPressed: loggedToday || locked
-                        ? null
-                        : () async {
-                            await prefs.bumpCategoryStreakIfNewDay(
-                              UserCategories.qiyam,
-                            );
-                            ref
-                                .read(categoryStreakVersionProvider.notifier)
-                                .bump();
-                          },
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    locked
-                        ? 'وقت القيام من دخول العشاء حتى دخول الفجر.'
-                        : 'التسجيل اليدوي متاح أيضاً بلا فتح المصحف — فقط اضغط الزر بعد ما تصلّي.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: onSurface.withValues(alpha: 0.55),
-                      fontSize: 11.5,
+                      ],
                     ),
-                  ),
-                ],
+                    const SizedBox(height: 4),
+                    Text(
+                      'إشعار يتكرر كل ليلة بالساعة التي تختارها لتذكيرك بالقيام.',
+                      style: TextStyle(
+                        color: onSurface.withValues(alpha: 0.6),
+                        fontSize: 12.5,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('تفعيل التذكير'),
+                      value: prefs.qiyamEnabled,
+                      onChanged: (v) => _toggleEnabled(context, ref, v),
+                    ),
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(Icons.access_time_rounded),
+                      title: Text(
+                        prefs.qiyamHour != null
+                            ? formatTimeOfDayArabic(
+                                prefs.qiyamHour!,
+                                prefs.qiyamMinute,
+                              )
+                            : 'اختر الساعة',
+                      ),
+                      trailing: const Icon(Icons.chevron_left_rounded),
+                      onTap: () => _pickTime(context, ref),
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
 
-          // بطاقة "خطة قيام بعدد آيات"
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
-            child: QiyamSectionCard(
-              accent: AppColors.teal,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.flag_outlined,
-                        size: 16,
-                        color: themeAccent(context),
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        'خطة قيام بعدد آيات',
-                        style: TextStyle(
-                          color: onSurface,
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'اختر عدد آيات هدفك — تشوف فضله بالحديث، وتقدر تبدأ فوراً بمجموعة سور مقترحة تصل له.',
-                    style: TextStyle(
-                      color: onSurface.withValues(alpha: 0.6),
-                      fontSize: 12.5,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  const AyahGoalButtons(),
-                ],
-              ),
+            // 7. تسجيل الركعات مصغّر في الأسفل
+            const Padding(
+              padding: EdgeInsets.fromLTRB(16, 0, 16, 12),
+              child: QiyamRakatTracker(),
             ),
-          ),
 
-          // بطاقة "تذكير يومي"
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
-            child: QiyamSectionCard(
-              accent: AppColors.navy,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.notifications_active_outlined,
-                        size: 16,
-                        color: themeAccent(context),
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        'تذكير يومي',
-                        style: TextStyle(
-                          color: onSurface,
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'إشعار يتكرر كل يوم بالساعة اللي تختارها لتذكيرك بالقيام.',
-                    style: TextStyle(
-                      color: onSurface.withValues(alpha: 0.6),
-                      fontSize: 12.5,
+            // 8. بطاقة دعاء القنوت وسنن الوتر
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
+              child: AppCard(
+                padding: EdgeInsets.zero,
+                onTap: () => _showQunootSheet(context),
+                child: ListTile(
+                  leading: Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: AppColors.green.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: const Icon(
+                      Icons.front_hand_rounded,
+                      color: AppColors.green,
+                      size: 20,
                     ),
                   ),
-                  const SizedBox(height: 4),
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('تفعيل التذكير'),
-                    value: prefs.qiyamEnabled,
-                    onChanged: (v) => _toggleEnabled(context, ref, v),
+                  title: const Text(
+                    'دعاء القنوت وسنن صلاة الوتر',
+                    style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold),
                   ),
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: const Icon(Icons.access_time),
-                    title: Text(
-                      prefs.qiyamHour != null
-                          ? formatTimeOfDay(prefs.qiyamHour!, prefs.qiyamMinute)
-                          : 'اختر الساعة',
-                    ),
-                    trailing: const Icon(Icons.chevron_left),
-                    onTap: () => _pickTime(context, ref),
+                  subtitle: const Text(
+                    'نص دعاء القنوت كاملاً بخط كبير مع صفة صلاة الوتر المسنونة',
+                    style: TextStyle(fontSize: 11),
                   ),
-                ],
+                  trailing: const Icon(Icons.chevron_left_rounded),
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -282,7 +264,6 @@ class QiyamScreen extends ConsumerWidget {
     );
     final picked = await showTimePicker(
       context: context,
-      initialEntryMode: TimePickerEntryMode.input,
       initialTime: initial,
     );
     if (picked == null || !context.mounted) return;
@@ -342,4 +323,158 @@ class QiyamScreen extends ConsumerWidget {
       );
     }
   }
+}
+
+void _showQunootSheet(BuildContext context) {
+  final isDark = Theme.of(context).brightness == Brightness.dark;
+  final onSurface = Theme.of(context).colorScheme.onSurface;
+
+  showModalBottomSheet(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    builder: (ctx) {
+      return DraggableScrollableSheet(
+        initialChildSize: 0.85,
+        minChildSize: 0.5,
+        maxChildSize: 0.95,
+        builder: (ctx, scrollCtrl) {
+          return Container(
+            decoration: BoxDecoration(
+              color: isDark ? const Color(0xFF13201D) : Colors.white,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+            ),
+            child: Column(
+              children: [
+                const SizedBox(height: 12),
+                Center(
+                  child: Container(
+                    width: 44,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: isDark ? Colors.white24 : Colors.black12,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      IconButton(
+                        tooltip: 'إغلاق',
+                        icon: const Icon(Icons.close_rounded),
+                        onPressed: () => Navigator.of(ctx).pop(),
+                      ),
+                      const Text(
+                        'دعاء القنوت وصفة صلاة الوتر',
+                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                      ),
+                      const SizedBox(width: 48),
+                    ],
+                  ),
+                ),
+                const Divider(height: 1),
+                Expanded(
+                  child: ListView(
+                    controller: scrollCtrl,
+                    padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+                    children: [
+                      // صفة صلاة الوتر
+                      Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF1B8A72).withValues(alpha: isDark ? 0.15 : 0.08),
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: const Color(0xFF1B8A72).withValues(alpha: 0.25)),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Row(
+                              children: [
+                                Icon(Icons.info_outline_rounded, color: Color(0xFF1B8A72), size: 18),
+                                SizedBox(width: 6),
+                                Text(
+                                  'صفة صلاة الوتر المسنونة',
+                                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF1B8A72)),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              '• أقل الوتر ركعة واحدة بعد الشفع.\n'
+                              '• والسنة إن أوتر بثلاث أن يقرأ في الأولى بعد الفاتحة بسورة ﴿الأعلى﴾، وفي الثانية بـ ﴿الكافرون﴾، وفي الثالثة بـ ﴿الإخلاص﴾ والمعوذتين.\n'
+                              '• يكون دعاء القنوت في الركعة الأخيرة بعد الرفع من الركوع (أو قبله).',
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                height: 1.6,
+                                color: onSurface.withValues(alpha: 0.85),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 20),
+
+                      // نص دعاء القنوت كاملاً
+                      const Center(
+                        child: Text(
+                          '— دُعَاءُ الْقُنُوتِ الْمَأْثُورُ —',
+                          style: TextStyle(
+                            fontFamily: 'Cairo',
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                            color: Color(0xFFD4AF37),
+                            letterSpacing: 1,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 20),
+                        decoration: BoxDecoration(
+                          color: isDark ? const Color(0xFF0F2620) : const Color(0xFFFFFDF7),
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(
+                            color: const Color(0xFFD4AF37).withValues(alpha: 0.35),
+                            width: 1.2,
+                          ),
+                        ),
+                        child: Text(
+                          '«اللَّهُمَّ اهْدِنِي فِيمَنْ هَدَيْتَ، وَعَافِنِي فِيمَنْ عَافَيْتَ، وَتَوَلَّنِي فِيمَنْ تَوَلَّيْتَ، وَبَارِكْ لِي فِيمَا أَعْطَيْتَ، وَقِنِي شَرَّ مَا قَضَيْتَ، فَإِنَّكَ تَقْضِي وَلَا يُقْضَىٰ عَلَيْكَ، وَإِنَّهُ لَا يَذِلُّ مَنْ وَالَيْتَ، وَلَا يَعِزُّ مَنْ عَادَيْتَ، تَبَارَكْتَ رَبَّنَا وَتَعَالَيْتَ»\n\n'
+                          '«اللَّهُمَّ إِنِّي أَعُوذُ بِرِضَاكَ مِنْ سَخَطِكَ، وَبِمُعَافَاتِكَ مِنْ عُقُوبَتِكَ، وَأَعُوذُ بِكَ مِنْكَ، لَا أُحْصِي ثَنَاءً عَلَيْكَ، أَنْتَ كَمَا أَثْنَيْتَ عَلَىٰ نَفْسِكَ»',
+                          textAlign: TextAlign.center,
+                          textDirection: TextDirection.rtl,
+                          style: TextStyle(
+                            fontFamily: 'AmiriQuran',
+                            fontSize: 20,
+                            height: 2.1,
+                            fontWeight: FontWeight.w600,
+                            color: isDark ? const Color(0xFFF1ECE4) : const Color(0xFF132E27),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      Text(
+                        'ويُستحب بعد السلام من الوتر أن يقول ثلاثاً:\n'
+                        '«سُبْحَانَ الْمَلِكِ الْقُدُّوسِ»، ويمدّ بها صوته في الثالثة.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: onSurface.withValues(alpha: 0.65),
+                          height: 1.6,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      );
+    },
+  );
 }

@@ -69,7 +69,12 @@ class HadithDownloadController extends Notifier<HadithDownloadState> {
   }
 
   Future<void> _scanExisting() async {
-    state = state.copyWith(downloadedKeys: await scanDownloadedHadithBookKeys());
+    try {
+      final keys = await scanDownloadedHadithBookKeys();
+      state = state.copyWith(downloadedKeys: keys);
+    } catch (_) {
+      // Ignore if storage is inaccessible or in test environment
+    }
   }
 
   Future<void> downloadBook(String bookKey) async {
@@ -83,7 +88,7 @@ class HadithDownloadController extends Notifier<HadithDownloadState> {
 
     try {
       final result = await downloadAndExtractZip(
-        dio: Dio(),
+        dio: createDownloadDio(),
         url: hadithBookDownloadUrl(bookKey),
         zipDestination: zipFile,
         targetDir: file.parent,
@@ -120,6 +125,8 @@ class HadithDownloadController extends Notifier<HadithDownloadState> {
   }
 
   void cancelDownload() => _cancelToken?.cancel();
+
+  void clearError() => state = state.copyWith(errorMessage: null);
 
   Future<void> deleteBook(String bookKey) async {
     if (kEmbeddedHadithBookKeys.contains(bookKey)) return;

@@ -68,4 +68,42 @@ void main() {
       );
     },
   );
+
+  // **بند ٥-٤**: اليوم المنطقي لليلة قيام الليل — ما قبل الفجر يخصّ ليلة
+  // أمس، وما بعد العشاء (وقبل منتصف الليل) يخصّ الليلة نفسها.
+  test('qiyamLogicalDay: ٠٠:٣٠ قبل الفجر ⇒ يوم أمس المنطقي', () {
+    final day = qiyamLogicalDay(
+      lat: 31.9539,
+      lon: 35.9106,
+      methodKey: 'jordan',
+      now: DateTime(2026, 10, 19, 0, 30),
+    );
+    expect(day.year, 2026);
+    expect(day.month, 10);
+    expect(day.day, 18);
+  });
+
+  test('qiyamLogicalDay: ٢٣:٣٠ بعد العشاء ⇒ نفس اليوم التقويمي', () {
+    final day = qiyamLogicalDay(
+      lat: 31.9539,
+      lon: 35.9106,
+      methodKey: 'jordan',
+      now: DateTime(2026, 10, 19, 23, 30),
+    );
+    expect(day.year, 2026);
+    expect(day.month, 10);
+    expect(day.day, 19);
+  });
+
+  test('qiyamLogicalDay: أول يوم بالشهر بعد منتصف الليل ⇒ آخر يوم بالشهر السابق', () {
+    final day = qiyamLogicalDay(
+      lat: 31.9539,
+      lon: 35.9106,
+      methodKey: 'jordan',
+      now: DateTime(2026, 11, 1, 2, 0),
+    );
+    expect(day.year, 2026);
+    expect(day.month, 10);
+    expect(day.day, 31);
+  });
 }

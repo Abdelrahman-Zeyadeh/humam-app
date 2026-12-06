@@ -19,6 +19,7 @@ part 'user_database.g.dart';
     Bookmarks,
     ReadingProgress,
     KhatmaPlans,
+    KhatmaReadingLog,
     AudioSettings,
     LocationSettings,
     TasbihCounter,
@@ -54,10 +55,10 @@ class UserDatabase extends _$UserDatabase {
   @visibleForTesting
   UserDatabase.forTesting(super.executor);
 
-  // رُفعت لـ٢١ لإضافة جدول `AyahColorTags` — تصنيف ملوَّن حرّ متعدّد الآيات
-  // (راجع توثيقه بـ`user_tables.dart`).
+  // رُفعت لـ٢٣ لإضافة عمودَي خطة التعويض (`compensationPagesPerDay`/
+  // `compensationStartDate`) بـ`KhatmaPlans` — راجع `user_tables.dart`.
   @override
-  int get schemaVersion => 21;
+  int get schemaVersion => 23;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -148,6 +149,37 @@ class UserDatabase extends _$UserDatabase {
       if (from < 21) {
         await m.createTable(ayahColorTags);
       }
+      if (from < 22) {
+        await m.createTable(khatmaReadingLog);
+        try {
+          await m.addColumn(khatmaPlans, khatmaPlans.lastPositionPage);
+        } catch (_) {}
+        try {
+          await m.addColumn(khatmaPlans, khatmaPlans.baselinePage);
+        } catch (_) {}
+        // الخطط الموجودة قبل السجل الفعلي لا تملك تاريخ صفحات؛ نعتبر
+        // `currentPage` الحالي هو الأساس المحسوب مسبقاً كي لا يظهر تقدّمها
+        // صفراً بعد الترقية، ونطابق موضع «متابعة» معه (لا معلومة أدق).
+        await customStatement(
+          'UPDATE "khatma_plans" SET '
+          '"last_position_page" = "current_page", '
+          '"baseline_page" = "current_page"',
+        );
+      }
+      if (from < 23) {
+        try {
+          await m.addColumn(
+            khatmaPlans,
+            khatmaPlans.compensationPagesPerDay,
+          );
+        } catch (_) {}
+        try {
+          await m.addColumn(
+            khatmaPlans,
+            khatmaPlans.compensationStartDate,
+          );
+        } catch (_) {}
+      }
     },
     beforeOpen: (details) async {
       // شبكة أمان دفاعية لضمان وجود الجداول حتى لو تم تخطي الهجرة أو حدث انقطاع
@@ -221,6 +253,16 @@ class UserDatabase extends _$UserDatabase {
           "ayah_id" INTEGER NOT NULL,
           "tagged_at" INTEGER NOT NULL,
           PRIMARY KEY ("type", "ayah_id")
+        );
+      ''');
+      await customStatement('''
+        CREATE TABLE IF NOT EXISTS "khatma_reading_log" (
+          "plan_id" INTEGER NOT NULL,
+          "date_day" TEXT NOT NULL,
+          "page" INTEGER NOT NULL,
+          "source" TEXT NOT NULL DEFAULT 'mushaf',
+          "read_at" INTEGER NOT NULL,
+          PRIMARY KEY ("plan_id", "date_day", "page")
         );
       ''');
     },

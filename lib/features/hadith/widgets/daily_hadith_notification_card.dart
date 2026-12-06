@@ -36,8 +36,8 @@ class DailyHadithNotificationCard extends StatelessWidget {
                         style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5),
                       ),
                       Text(
-                        'يصلك يومياً حديث شريف مع شرحه في موعده المحدد',
-                        style: TextStyle(fontSize: 11, color: onSurface.withValues(alpha: 0.6)),
+                        'يصلك يومياً حديث شريف في موعده. عند تنزيل كتب الحديث (كصحيح البخاري) يتجدد الحديث اليومي تلقائياً من الكتب المنزلة محلياً.',
+                        style: TextStyle(fontSize: 11, color: onSurface.withValues(alpha: 0.65)),
                       ),
                     ],
                   ),
@@ -51,13 +51,26 @@ class DailyHadithNotificationCard extends StatelessWidget {
                   child: OutlinedButton.icon(
                     onPressed: () async {
                       final messenger = ScaffoldMessenger.of(context);
-                      await AdhanNotificationService.instance.requestPermissions();
-                      messenger.showSnackBar(
-                        const SnackBar(
-                          content: Text('تم تفعيل التذكير اليومي بحديث اليوم بنجاح 🔔'),
-                          backgroundColor: Color(0xFF1B8A72),
-                        ),
-                      );
+                      try {
+                        await AdhanNotificationService.instance.requestPermissions();
+                        await AdhanNotificationService.instance.scheduleDailyReminder(
+                          id: 7742,
+                          title: 'حديث اليوم',
+                          body: 'اقرأ حديث اليوم وتأمل فوائده المباركة في تطبيق همام',
+                          hour: 13,
+                          minute: 0,
+                        );
+                        messenger.showSnackBar(
+                          const SnackBar(
+                            content: Text('تم تفعيل وجدولة التذكير اليومي بحديث اليوم (١:٠٠ م)'),
+                            backgroundColor: Color(0xFF1B8A72),
+                          ),
+                        );
+                      } catch (e) {
+                        messenger.showSnackBar(
+                          SnackBar(content: Text('تعذر جدولة الإشعار على هذا الجهاز: $e')),
+                        );
+                      }
                     },
                     icon: const Icon(Icons.alarm_on, size: 16),
                     label: const Text('تفعيل التنبيه اليومي (١:٠٠ م)', style: TextStyle(fontSize: 11.5)),

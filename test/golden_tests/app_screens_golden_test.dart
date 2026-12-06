@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:humam_app/core/clock.dart';
 import 'package:humam_app/core/data/quran/quran_database.dart';
 import 'package:humam_app/core/data/quran/quran_providers.dart';
 import 'package:humam_app/core/data/quran/quran_repository.dart';
@@ -23,7 +24,13 @@ import 'package:humam_app/features/home/home_dashboard_data.dart';
 import 'package:humam_app/features/home/home_screen.dart';
 import 'package:humam_app/features/more/more_placeholder_screen.dart';
 import 'package:humam_app/features/mushaf/widgets/mushaf_chrome_bars.dart';
+import 'package:humam_app/features/prayer/prayer_countdown_card.dart'
+    show prayerTickProvider;
 import 'package:humam_app/features/prayer/prayer_screen.dart';
+
+/// وقت ثابت لكل لقطات Golden — بدون تثبيته كانت الشاشات التي تعرض تاريخ
+/// اليوم/العدّاد المباشر تتغيّر كل دقيقة أو يوم وتفشل بلا تعديل حقيقي.
+final DateTime _fixedNow = DateTime(2026, 1, 3, 10, 0);
 
 class _TolerantGoldenComparator extends LocalFileComparator {
   _TolerantGoldenComparator(super.testFile, {this.tolerance = 0.02});
@@ -62,13 +69,21 @@ void main() {
     }
 
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(const MethodChannel('home_widget'), (call) async => true);
+        .setMockMethodCallHandler(
+          const MethodChannel('home_widget'),
+          (call) async => true,
+        );
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(const MethodChannel('home_widget/glance'), (call) async => true);
+        .setMockMethodCallHandler(
+          const MethodChannel('home_widget/glance'),
+          (call) async => true,
+        );
 
     final dbFile = File(p.join(p.current, 'assets', 'quran', 'quran.db'));
     quranDb = QuranDatabase.forTesting(NativeDatabase(dbFile));
-    final tafsirRegistry = TafsirEditionRegistry.forTesting(<String, TafsirEditionDatabase>{});
+    final tafsirRegistry = TafsirEditionRegistry.forTesting(
+      <String, TafsirEditionDatabase>{},
+    );
     quranRepo = QuranRepository(quranDb, tafsirRegistry);
   });
 
@@ -86,7 +101,10 @@ void main() {
 
   tearDown(() => userDb.close());
 
-  Widget wrapWithScope({required Widget child, HomeDashboardData? dashboardData}) {
+  Widget wrapWithScope({
+    required Widget child,
+    HomeDashboardData? dashboardData,
+  }) {
     return ProviderScope(
       overrides: [
         sharedPreferencesProvider.overrideWithValue(prefs),
@@ -94,26 +112,23 @@ void main() {
         locationPrefsProvider.overrideWithValue(LocationPrefs(userRepo)),
         hifzPrefsProvider.overrideWithValue(HifzPrefs(userRepo)),
         quranRepositoryProvider.overrideWithValue(quranRepo),
+        clockProvider.overrideWithValue(() => _fixedNow),
+        prayerTickProvider.overrideWith(
+          (ref) => Stream<DateTime>.value(_fixedNow),
+        ),
         if (dashboardData != null)
           homeDashboardDataProvider.overrideWith((ref) async => dashboardData),
       ],
       child: MaterialApp(
         debugShowCheckedModeBanner: false,
-        theme: ThemeData(
-          useMaterial3: true,
-          fontFamily: 'Roboto',
-        ),
+        theme: ThemeData(useMaterial3: true, fontFamily: 'Roboto'),
         home: MediaQuery(
           data: const MediaQueryData(
             size: Size(540, 1000),
             devicePixelRatio: 1.0,
             textScaler: TextScaler.linear(1.0),
           ),
-          child: SizedBox(
-            width: 540,
-            height: 1000,
-            child: child,
-          ),
+          child: SizedBox(width: 540, height: 1000, child: child),
         ),
       ),
     );
@@ -127,7 +142,11 @@ void main() {
       tester.view.resetDevicePixelRatio();
     });
 
-    await userRepo.setLocation(lat: 21.4225, lon: 39.8262, cityName: 'مكة المكرمة');
+    await userRepo.setLocation(
+      lat: 21.4225,
+      lon: 39.8262,
+      cityName: 'مكة المكرمة',
+    );
     final ayah = await quranRepo.ayahById(1);
     final mockDashboard = HomeDashboardData(
       continueReadingSurah: 'سورة الفاتحة',
@@ -137,7 +156,9 @@ void main() {
       audioMinutesThisWeek: 10,
     );
 
-    await tester.pumpWidget(wrapWithScope(child: const HomeScreen(), dashboardData: mockDashboard));
+    await tester.pumpWidget(
+      wrapWithScope(child: const HomeScreen(), dashboardData: mockDashboard),
+    );
     await tester.pumpAndSettle();
 
     await expectLater(
@@ -154,7 +175,9 @@ void main() {
       tester.view.resetDevicePixelRatio();
     });
 
-    await tester.pumpWidget(wrapWithScope(child: const MorePlaceholderScreen()));
+    await tester.pumpWidget(
+      wrapWithScope(child: const MorePlaceholderScreen()),
+    );
     await tester.pumpAndSettle();
 
     await expectLater(
@@ -163,7 +186,9 @@ void main() {
     );
   });
 
-  testWidgets('اختبار جولدن: شاشة مواقيت الصلاة (Prayer Screen)', (tester) async {
+  testWidgets('اختبار جولدن: شاشة مواقيت الصلاة (Prayer Screen)', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(540, 1000);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(() {
@@ -171,7 +196,11 @@ void main() {
       tester.view.resetDevicePixelRatio();
     });
 
-    await userRepo.setLocation(lat: 21.4225, lon: 39.8262, cityName: 'مكة المكرمة');
+    await userRepo.setLocation(
+      lat: 21.4225,
+      lon: 39.8262,
+      cityName: 'مكة المكرمة',
+    );
 
     await tester.pumpWidget(wrapWithScope(child: const PrayerScreen()));
     await tester.pumpAndSettle();
@@ -182,7 +211,9 @@ void main() {
     );
   });
 
-  testWidgets('اختبار جولدن: شاشة الحفظ والمراجعة (Hifz Screen)', (tester) async {
+  testWidgets('اختبار جولدن: شاشة الحفظ والمراجعة (Hifz Screen)', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(540, 1000);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(() {
@@ -192,7 +223,9 @@ void main() {
 
     await userRepo.startHifzPlan(fromAyahId: 1, toAyahId: 7);
 
-    await tester.pumpWidget(wrapWithScope(child: const Scaffold(body: HifzScreen())));
+    await tester.pumpWidget(
+      wrapWithScope(child: const Scaffold(body: HifzScreen())),
+    );
     await tester.pumpAndSettle();
 
     await expectLater(
@@ -215,7 +248,6 @@ void main() {
           TopChromeBar(
             bg: Colors.black87,
             fg: Colors.white,
-            currentPage: 1,
             onSurahIndex: () {},
             onSearch: () {},
             onSave: () {},

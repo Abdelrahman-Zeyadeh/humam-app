@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/data/quran/gharib_quran_data.dart';
 import '../../core/data/quran/quran_database.dart';
 import '../../core/data/quran/quran_providers.dart';
+import '../../core/theme/app_card.dart';
 import '../../core/theme/app_colors.dart';
 
 final _ayahProvider = FutureProvider.family<Ayah, int>((ref, ayahId) {
@@ -67,7 +68,8 @@ class _GharibWordsSheetState extends ConsumerState<GharibWordsSheet> {
                         width: 40,
                         height: 4,
                         decoration: BoxDecoration(
-                          color: (isDark ? Colors.white : Colors.black).withValues(alpha: 0.2),
+                          color: (isDark ? Colors.white : Colors.black)
+                              .withValues(alpha: 0.2),
                           borderRadius: BorderRadius.circular(2),
                         ),
                       ),
@@ -81,7 +83,9 @@ class _GharibWordsSheetState extends ConsumerState<GharibWordsSheet> {
                             Container(
                               padding: const EdgeInsets.all(8),
                               decoration: BoxDecoration(
-                                color: const Color(0xFF2E8071).withValues(alpha: 0.15),
+                                color: const Color(
+                                  0xFF2E8071,
+                                ).withValues(alpha: 0.15),
                                 shape: BoxShape.circle,
                               ),
                               child: const Icon(
@@ -102,6 +106,7 @@ class _GharibWordsSheetState extends ConsumerState<GharibWordsSheet> {
                           ],
                         ),
                         IconButton(
+                          tooltip: 'إغلاق',
                           icon: const Icon(Icons.close_rounded),
                           onPressed: () => Navigator.pop(context),
                         ),
@@ -115,12 +120,21 @@ class _GharibWordsSheetState extends ConsumerState<GharibWordsSheet> {
               // قائمة الكلمات
               Expanded(
                 child: ayahAsync.when(
-                  loading: () => const Center(child: CircularProgressIndicator()),
-                  error: (e, _) => Center(child: Text('تعذر تحميل الآية: $e')),
+                  loading: () => const LoadingState(),
+                  error: (e, _) => const Center(
+                    child: Padding(
+                      padding: EdgeInsets.all(20),
+                      child: Text(
+                        'تعذّر تحميل الآية — تحقّق من توفر بيانات المصحف',
+                      ),
+                    ),
+                  ),
                   data: (ayah) {
                     final words = GharibQuranData.hasGharib(ayah.id)
                         ? GharibQuranData.getWordsForAyah(ayah.id)
-                        : GharibQuranData.generateQuickVocabulary(ayahText: ayah.textUthmani);
+                        : GharibQuranData.generateQuickVocabulary(
+                            ayahText: ayah.textUthmani,
+                          );
 
                     return ListView(
                       controller: scrollController,
@@ -130,10 +144,14 @@ class _GharibWordsSheetState extends ConsumerState<GharibWordsSheet> {
                         Container(
                           padding: const EdgeInsets.all(14),
                           decoration: BoxDecoration(
-                            color: isDark ? const Color(0xFF1E2836) : const Color(0xFFF7F8FA),
+                            color: isDark
+                                ? const Color(0xFF1E2836)
+                                : const Color(0xFFF7F8FA),
                             borderRadius: BorderRadius.circular(14),
                             border: Border.all(
-                              color: (isDark ? AppColors.lineDark : AppColors.line).withValues(alpha: 0.6),
+                              color:
+                                  (isDark ? AppColors.lineDark : AppColors.line)
+                                      .withValues(alpha: 0.6),
                             ),
                           ),
                           child: Text(
@@ -177,12 +195,18 @@ class _GharibWordsSheetState extends ConsumerState<GharibWordsSheet> {
 
               // شريط التنقل
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 8,
+                ),
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF19222E) : const Color(0xFFF9FAFB),
+                  color: isDark
+                      ? const Color(0xFF19222E)
+                      : const Color(0xFFF9FAFB),
                   border: Border(
                     top: BorderSide(
-                      color: (isDark ? AppColors.lineDark : AppColors.line).withValues(alpha: 0.6),
+                      color: (isDark ? AppColors.lineDark : AppColors.line)
+                          .withValues(alpha: 0.6),
                     ),
                   ),
                 ),
@@ -190,9 +214,14 @@ class _GharibWordsSheetState extends ConsumerState<GharibWordsSheet> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     IconButton.filledTonal(
-                      icon: const Icon(Icons.arrow_forward_ios_rounded, size: 16),
+                      icon: const Icon(
+                        Icons.arrow_forward_ios_rounded,
+                        size: 16,
+                      ),
                       tooltip: 'الآية التالية',
-                      onPressed: _ayahId < 6236 ? () => setState(() => _ayahId++) : null,
+                      onPressed: _ayahId < 6236
+                          ? () => setState(() => _ayahId++)
+                          : null,
                     ),
                     Text(
                       'آية $_ayahId من 6236',
@@ -205,7 +234,9 @@ class _GharibWordsSheetState extends ConsumerState<GharibWordsSheet> {
                     IconButton.filledTonal(
                       icon: const Icon(Icons.arrow_back_ios_rounded, size: 16),
                       tooltip: 'الآية السابقة',
-                      onPressed: _ayahId > 1 ? () => setState(() => _ayahId--) : null,
+                      onPressed: _ayahId > 1
+                          ? () => setState(() => _ayahId--)
+                          : null,
                     ),
                   ],
                 ),
@@ -254,7 +285,10 @@ class _WordMeaningCard extends StatelessWidget {
               ),
               if (word.root != null)
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
                   decoration: BoxDecoration(
                     color: const Color(0xFF2E8071).withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(8),
@@ -292,7 +326,11 @@ class _WordMeaningCard extends StatelessWidget {
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.lightbulb_outline_rounded, size: 16, color: AppColors.goldDeep),
+                  const Icon(
+                    Icons.lightbulb_outline_rounded,
+                    size: 16,
+                    color: AppColors.goldDeep,
+                  ),
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(

@@ -60,13 +60,30 @@ class FaithWrappedData {
     final qiyamDays = await prefs.fixedWeekCompletionFor(UserCategories.qiyam);
     qiyamCount = qiyamDays.where((d) => d).length;
 
-    // تقدير صفحات القرآن لهذا الأسبوع بناءً على الورد والستريك
-    final quranPages = (prefs.streakDays > 0 ? (prefs.streakDays % 7 + 1) * 4 : 10);
-    final sunnahCount = (prayersCount * 0.4).round();
+    var sunnahCount = 0;
+    final sunnahCategories = [
+      UserCategories.sunnahFajrQabliyah,
+      UserCategories.sunnahDhuhrQabliyah,
+      UserCategories.sunnahDhuhrBadiyah,
+      UserCategories.sunnahAsrQabliyah,
+      UserCategories.sunnahMaghribQabliyah,
+      UserCategories.sunnahMaghribBadiyah,
+      UserCategories.sunnahIshaBadiyah,
+      UserCategories.sunnahDuha,
+      UserCategories.rawatib,
+    ];
+    for (final cat in sunnahCategories) {
+      final days = await prefs.fixedWeekCompletionFor(cat);
+      sunnahCount += days.where((d) => d).length;
+    }
 
-    // النسبة الإجمالية
+    // إجمالي صفحات القرآن الفعلية المسجلة في السجل التراكمي لهذا الأسبوع
+    final readingStats = await prefs.getReadingLog(7);
+    final quranPages = readingStats.pages;
+
+    // النسبة الإجمالية بناءً على العبادات الفعلية المنجزة
     final totalOpportunities = (daysSinceSaturday + 1) * 7;
-    final completedItems = prayersCount + azkarDays + qiyamCount;
+    final completedItems = prayersCount + azkarDays + qiyamCount + (sunnahCount > 0 ? 1 : 0);
     final score = totalOpportunities > 0
         ? ((completedItems / totalOpportunities) * 100).clamp(20, 100).round()
         : 85;

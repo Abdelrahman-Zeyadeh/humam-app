@@ -11,8 +11,7 @@ import 'backup_service.dart';
 // محلياً فتتظلّل الأسماء المستوردة تلقائياً؛ بعد نقلها لملف مستقل لزم
 // الإخفاء الصريح كي يبقى المعنى نفسه (نماذج النطاق هي المستخدمة هون،
 // مو صفوف الجداول المولّدة).
-import 'user_database.dart'
-    hide CustomHabit, HifzPlan, KhatmaPlan;
+import 'user_database.dart' hide CustomHabit, HifzPlan, KhatmaPlan;
 import 'user_repository_models.dart';
 
 // نماذج البيانات (KhatmaPlan/HifzPlan/UserCategories/CustomHabit/
@@ -40,6 +39,13 @@ class UserRepository {
   int _streakDays = 0;
   String? _streakLastDay;
   List<KhatmaPlan> _khatmaPlans = [];
+  int _historicalCompletedKhatmas = 0;
+  // سجل قراءة الختمة الفعلي — مجموعة صفحات فريدة لكل خطة (كل الأيام) وأخرى
+  // لليوم الحالي. تُحمَّل من `KhatmaReadingLog` بـ[preload] وتُحدَّث مع كل
+  // تسجيل، فتصبح `readToday` و`pagesRead` حقيقيين لا مشتقّين من الجدول.
+  final Map<int, Set<int>> _khatmaReadPages = {};
+  final Map<int, Set<int>> _khatmaTodayPages = {};
+  String _khatmaTodayKey = _isoDateKey(DateTime.now());
   String _reciterId = 'husary';
   double _speed = 1.0;
   bool _liveListenEnabled = false;
@@ -69,6 +75,7 @@ class UserRepository {
   _activityReminders = {};
   Set<int> _azkarFavoriteCategoryIds = {};
   List<HifzPlan> _hifzPlans = [];
+  int _historicalCompletedHifzPlans = 0;
   bool _hifzEnabled = false;
   int? _hifzHour;
   int _hifzMinute = 0;
@@ -119,7 +126,7 @@ class UserRepository {
   /// "بقدر اضيف التكرارات على كل التذكيرات... الصلاة على النبي وغيرها".
   Map<String, int> _reminderIntervalMinutes = {};
 
-  int _preAdhanMinutes = 10;
+  int _preAdhanMinutes = 0;
   final Map<String, int> _iqamahMinutes = {
     'fajr': 20,
     'dhuhr': 15,
@@ -134,6 +141,13 @@ class UserRepository {
   final Map<String, int> _prayerOffsets = {};
 
   bool _preloaded = false;
+  Object? _preloadError;
+
+  /// يرجع الخطأ الذي حدث أثناء [preload] لو فشل، أو `null` لو نجح التحميل.
+  Object? get preloadError => _preloadError;
+
+  /// هل اكتمل التحميل المسبق بنجاح.
+  bool get isPreloaded => _preloaded;
 
   /// النسخ الاحتياطي المحلي (`backup_service.dart`) يحتاج وصولاً مباشراً
   /// لاتصال drift الحقيقي — لا نسخة منفصلة عبر `userDatabaseProvider`
@@ -147,264 +161,315 @@ class UserRepository {
     if (_preloaded) return;
 
     try {
-      final sp = await SharedPreferences.getInstance();
-      _userName = sp.getString('user_display_name') ?? '';
-      _userAvatar = sp.getString('user_profile_avatar') ?? '';
-      _hourlyDhikrEnabled = sp.getBool('hourly_dhikr_enabled') ?? true;
-      _hourlyDhikrStartHour = sp.getInt('hourly_dhikr_start_hour') ?? 8;
-      _hourlyDhikrEndHour = sp.getInt('hourly_dhikr_end_hour') ?? 23;
-      _hourlyDhikrIntervalMinutes = sp.getInt('hourly_dhikr_interval_minutes') ??
-          ((sp.getInt('hourly_dhikr_interval_hours') ?? 1) * 60);
-      _hourlyDhikrIntervalHours = (_hourlyDhikrIntervalMinutes / 60).clamp(1, 24).toInt();
-      final rawIntervals = sp.getString('reminder_interval_minutes_map');
-      if (rawIntervals != null) {
-        final decoded = jsonDecode(rawIntervals) as Map<String, dynamic>;
-        _reminderIntervalMinutes = decoded.map((k, v) => MapEntry(k, v as int));
-      }
-    } catch (_) {}
-
-    // كل استعلام هون مستقل عن البقية — نبدأها كلها دفعة وحدة (بلا `await`
-    // فوري) بدل انتظار كل وحدة الثانية اللي قبلها بالتسلسل. اتصال drift
-    // (`NativeDatabase.createInBackground`) بيصف تنفيذها على عزل الخلفية
-    // بالتتالي برضو، بس بلا فجوة رحلة-ذهاب-وإياب لكل استعلام (العزل
-    // الرئيسي ما بينتظر رد كل استعلام قبل ما يرسل التالي) — فرق حقيقي على
-    // وقت الإقلاع مع تراكم عدد الجداول. الاستهلاك (await) تحت بنفس ترتيب
-    // الكود الأصلي تماماً حتى تبقى منطقياً مطابقة.
-    final bookmarksF = _db.select(_db.bookmarks).get();
-    final progressF = (_db.select(
-      _db.readingProgress,
-    )..where((t) => t.id.equals(1))).getSingleOrNull();
-    final khatmaF = (_db.select(
-      _db.khatmaPlans,
-    )..where((t) => t.active.equals(true))).get();
-    final audioF = (_db.select(
-      _db.audioSettings,
-    )..where((t) => t.id.equals(1))).getSingleOrNull();
-    final locationF = (_db.select(
-      _db.locationSettings,
-    )..where((t) => t.id.equals(1))).getSingleOrNull();
-    final tasbihF = (_db.select(
-      _db.tasbihCounter,
-    )..where((t) => t.id.equals(1))).getSingleOrNull();
-    final streaksF = _db.select(_db.categoryStreaks).get();
-    final qiyamF = (_db.select(
-      _db.qiyamSettings,
-    )..where((t) => t.id.equals(1))).getSingleOrNull();
-    final azkarFavF = _db.select(_db.azkarFavorites).get();
-    final hifzPlansF = (_db.select(
-      _db.hifzPlans,
-    )..where((t) => t.active.equals(true))).get();
-    final hifzSettingsF = (_db.select(
-      _db.hifzSettings,
-    )..where((t) => t.id.equals(1))).getSingleOrNull();
-    final remindersF = _db.select(_db.activityReminders).get();
-    final adhanSettingsF = (_db.select(
-      _db.adhanSettings,
-    )..where((t) => t.id.equals(1))).getSingleOrNull();
-    final activityBookmarksF = _db.select(_db.activityBookmarks).get();
-    final ayahColorTagsF = _db.select(_db.ayahColorTags).get();
-    final adhanNotifF = _db.select(_db.adhanNotificationSettings).get();
-    final mushafColorF = (_db.select(
-      _db.mushafColorSettings,
-    )..where((t) => t.id.equals(1))).getSingleOrNull();
-    final appThemeF = (_db.select(
-      _db.appThemeSettings,
-    )..where((t) => t.id.equals(1))).getSingleOrNull();
-    final checkinF = (_db.select(
-      _db.prayerCheckinSettings,
-    )..where((t) => t.id.equals(1))).getSingleOrNull();
-    final customHabitsF = (_db.select(
-      _db.customHabits,
-    )..where((t) => t.active.equals(true))).get();
-
-    final bookmarkRows = await bookmarksF;
-    _bookmarks = bookmarkRows.map((r) => r.ayahId).toSet();
-
-    final progress = await progressF;
-    _lastPage = progress?.lastPage;
-    _streakDays = progress?.streakDays ?? 0;
-    _streakLastDay = progress?.streakLastDay;
-
-    final khatmaRows = await khatmaF;
-    _khatmaPlans = [
-      for (final r in khatmaRows)
-        KhatmaPlan(
-          id: r.id,
-          startDate: r.startDate,
-          targetDays: r.targetDays,
-          startPage: r.startPage,
-          currentPage: r.currentPage,
-        ),
-    ]..sort((a, b) => b.startDate.compareTo(a.startDate));
-
-    final audio = await audioF;
-    _reciterId = audio?.reciterId ?? 'husary';
-    _speed = audio?.speed ?? 1.0;
-    _liveListenEnabled = audio?.liveListenEnabled ?? false;
-
-    final location = await locationF;
-    _lat = location?.lat;
-    _lon = location?.lon;
-    _cityName = location?.cityName;
-    _calcMethod = location?.calcMethod ?? 'ummAlQura';
-
-    final tasbih = await tasbihF;
-    _tasbihCount = tasbih?.count ?? 0;
-
-    final streakRows = await streaksF;
-    for (final row in streakRows) {
-      _categoryStreakDays[row.category] = row.streakDays;
-      _categoryStreakLastDay[row.category] = row.streakLastDay;
-    }
-
-    final qiyam = await qiyamF;
-    _qiyamEnabled = qiyam?.enabled ?? false;
-    _qiyamHour = qiyam?.reminderHour;
-    _qiyamMinute = qiyam?.reminderMinute ?? 0;
-
-    final favoriteRows = await azkarFavF;
-    _azkarFavoriteCategoryIds = favoriteRows.map((r) => r.categoryId).toSet();
-
-    final hifzRows = await hifzPlansF;
-    _hifzPlans = [
-      for (final r in hifzRows)
-        HifzPlan(
-          id: r.id,
-          fromAyahId: r.fromAyahId,
-          toAyahId: r.toAyahId,
-          currentAyahId: r.currentAyahId,
-          createdAt: r.createdAt,
-        ),
-    ]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
-
-    final hifzSettings = await hifzSettingsF;
-    _hifzEnabled = hifzSettings?.enabled ?? false;
-    _hifzHour = hifzSettings?.reminderHour;
-    _hifzMinute = hifzSettings?.reminderMinute ?? 0;
-
-    // بذر مراجعة SRS **رجعي** لخطط حفظ موجودة من قبل إضافة هذه الميزة —
-    // `startHifzPlan`/`updateHifzCurrentAyah` وحدهما لا يكفيان لأي خطة
-    // أُنشئت قبلهما (لا صف واحد بـ`HifzAyahReviews`، فيبقى زر "مراجعة
-    // اليوم" مخفياً للأبد رغم أن الخطة فيها تقدّم حقيقي بالفعل). تحقّق
-    // بلا صفوف إطلاقاً لهذه الخطة تحديداً (استعلام واحد رخيص) قبل بذر
-    // نطاقها كاملاً (`fromAyahId..currentAyahId`) — مرّة واحدة فقط لكل
-    // خطة قديمة، الإطلاقات التالية تجد صفوفاً موجودة فتتخطّى هذا كلياً.
-    // خطط مختلفة مستقلة عن بعضها — تُفحص/تُبذَر بالتوازي فيما بينها.
-    //
-    // **`try/catch` إلزامي هون — باج حقيقي حصل فعلياً على جهاز حقيقي**:
-    // `preload()` يُنتظَر بـ`main()` **قبل** `runApp` (راجع `main.dart:42`)،
-    // فأي استثناء غير مُمسَك هون يقتل `main()` كاملاً قبل ما يصل `runApp`
-    // إطلاقاً — يعني التطبيق ما يرسم ولا فريم واحد أبداً (لا كراش واضح
-    // بسجلّ Android العادي، فقط شاشة إقلاع أصلية عالقة للأبد لأن Flutter
-    // نفسه ما بدأ). حصل هذا حرفياً: `SqliteException: no such table:
-    // hifz_ayah_reviews` بعد هجرة جزئية/مقاطَعة (`force-stop` أثناء جلسة
-    // تجربة سابقة على الأغلب) — فشل جدول SRS مؤقتاً يجب ألا يمنع فتح
-    // التطبيق كلياً أبداً.
-    await Future.wait(
-      _hifzPlans.map((plan) async {
-        try {
-          final anyReview = await (_db.select(
-            _db.hifzAyahReviews,
-          )..where((t) => t.planId.equals(plan.id))).get();
-          if (anyReview.isEmpty) {
-            await _seedHifzReviewRange(
-              plan.id,
-              plan.fromAyahId,
-              plan.currentAyahId,
-            );
-          }
-        } catch (e) {
-          debugPrint('تعذّر تحميل/بذر مراجعة SRS لخطة الحفظ ${plan.id}: $e');
+      try {
+        final sp = await SharedPreferences.getInstance();
+        _userName = sp.getString('user_display_name') ?? '';
+        _userAvatar = sp.getString('user_profile_avatar') ?? '';
+        _hourlyDhikrEnabled = sp.getBool('hourly_dhikr_enabled') ?? true;
+        _hourlyDhikrStartHour = sp.getInt('hourly_dhikr_start_hour') ?? 8;
+        _hourlyDhikrEndHour = sp.getInt('hourly_dhikr_end_hour') ?? 23;
+        _hourlyDhikrIntervalMinutes =
+            sp.getInt('hourly_dhikr_interval_minutes') ??
+            ((sp.getInt('hourly_dhikr_interval_hours') ?? 1) * 60);
+        _hourlyDhikrIntervalHours = (_hourlyDhikrIntervalMinutes / 60)
+            .clamp(1, 24)
+            .toInt();
+        final rawIntervals = sp.getString('reminder_interval_minutes_map');
+        if (rawIntervals != null) {
+          final decoded = jsonDecode(rawIntervals) as Map<String, dynamic>;
+          _reminderIntervalMinutes = decoded.map(
+            (k, v) => MapEntry(k, v as int),
+          );
         }
-      }),
-    );
+      } catch (_) {}
 
-    final reminderRows = await remindersF;
-    for (final row in reminderRows) {
-      _activityReminders[row.category] = (
-        enabled: row.enabled,
-        hour: row.reminderHour,
-        minute: row.reminderMinute,
-      );
-    }
+      // كل استعلام هون مستقل عن البقية — نبدأها كلها دفعة وحدة (بلا `await`
+      // فوري) بدل انتظار كل وحدة الثانية اللي قبلها بالتسلسل. اتصال drift
+      // (`NativeDatabase.createInBackground`) بيصف تنفيذها على عزل الخلفية
+      // بالتتالي برضو، بس بلا فجوة رحلة-ذهاب-وإياب لكل استعلام (العزل
+      // الرئيسي ما بينتظر رد كل استعلام قبل ما يرسل التالي) — فرق حقيقي على
+      // وقت الإقلاع مع تراكم عدد الجداول. الاستهلاك (await) تحت بنفس ترتيب
+      // الكود الأصلي تماماً حتى تبقى منطقياً مطابقة.
+      final bookmarksF = _db.select(_db.bookmarks).get();
+      final progressF = (_db.select(
+        _db.readingProgress,
+      )..where((t) => t.id.equals(1))).getSingleOrNull();
+      final khatmaF = _db.select(_db.khatmaPlans).get();
+      final khatmaLogF = _db.select(_db.khatmaReadingLog).get();
+      final audioF = (_db.select(
+        _db.audioSettings,
+      )..where((t) => t.id.equals(1))).getSingleOrNull();
+      final locationF = (_db.select(
+        _db.locationSettings,
+      )..where((t) => t.id.equals(1))).getSingleOrNull();
+      final tasbihF = (_db.select(
+        _db.tasbihCounter,
+      )..where((t) => t.id.equals(1))).getSingleOrNull();
+      final streaksF = _db.select(_db.categoryStreaks).get();
+      final qiyamF = (_db.select(
+        _db.qiyamSettings,
+      )..where((t) => t.id.equals(1))).getSingleOrNull();
+      final azkarFavF = _db.select(_db.azkarFavorites).get();
+      final hifzPlansF = (_db.select(
+        _db.hifzPlans,
+      )..where((t) => t.active.equals(true))).get();
+      final completedHifzF = (_db.select(
+        _db.hifzPlans,
+      )..where((t) => t.currentAyahId.isBiggerOrEqual(t.toAyahId))).get();
+      final hifzSettingsF = (_db.select(
+        _db.hifzSettings,
+      )..where((t) => t.id.equals(1))).getSingleOrNull();
+      final remindersF = _db.select(_db.activityReminders).get();
+      final adhanSettingsF = (_db.select(
+        _db.adhanSettings,
+      )..where((t) => t.id.equals(1))).getSingleOrNull();
+      final activityBookmarksF = _db.select(_db.activityBookmarks).get();
+      final ayahColorTagsF = _db.select(_db.ayahColorTags).get();
+      final adhanNotifF = _db.select(_db.adhanNotificationSettings).get();
+      final mushafColorF = (_db.select(
+        _db.mushafColorSettings,
+      )..where((t) => t.id.equals(1))).getSingleOrNull();
+      final appThemeF = (_db.select(
+        _db.appThemeSettings,
+      )..where((t) => t.id.equals(1))).getSingleOrNull();
+      final checkinF = (_db.select(
+        _db.prayerCheckinSettings,
+      )..where((t) => t.id.equals(1))).getSingleOrNull();
+      final customHabitsF = (_db.select(
+        _db.customHabits,
+      )..where((t) => t.active.equals(true))).get();
 
-    final adhanSettings = await adhanSettingsF;
-    _adhanVoiceId = adhanSettings?.voiceId ?? 'system';
+      final bookmarkRows = await bookmarksF;
+      _bookmarks = bookmarkRows.map((r) => r.ayahId).toSet();
 
-    final activityBookmarkRows = await activityBookmarksF;
-    for (final row in activityBookmarkRows) {
-      _activityBookmarks[row.type] = row.ayahId;
-    }
+      final progress = await progressF;
+      _lastPage = progress?.lastPage;
+      _streakDays = progress?.streakDays ?? 0;
+      _streakLastDay = progress?.streakLastDay;
 
-    final ayahColorTagRows = await ayahColorTagsF;
-    for (final row in ayahColorTagRows) {
-      _ayahColorTags.putIfAbsent(row.type, () => {}).add(row.ayahId);
-    }
-
-    final adhanNotifRows = await adhanNotifF;
-    for (final row in adhanNotifRows) {
-      _adhanNotifEnabled[row.prayer] = row.enabled;
-    }
-
-    final mushafColor = await mushafColorF;
-    _mushafPaletteId = mushafColor?.paletteId ?? 'default';
-    _mushafNightMode = mushafColor?.nightMode ?? 'auto';
-
-    final appTheme = await appThemeF;
-    final savedAccent = appTheme?.accentColorId;
-    if (savedAccent == null || savedAccent == 'gold' || !kAppAccentColors.any((c) => c.id == savedAccent)) {
-      _accentColorId = 'emerald';
-    } else {
-      _accentColorId = savedAccent;
-    }
-
-    final checkinSettings = await checkinF;
-    _prayerCheckinEnabled = checkinSettings?.enabled ?? false;
-    _prayerCheckinFirstDelayMinutes = checkinSettings?.firstDelayMinutes ?? 15;
-
-    final customHabitRows = await customHabitsF;
-    _customHabits = [
-      for (final r in customHabitRows)
-        CustomHabit(
-          id: r.id,
-          title: r.title,
-          targetDaily: r.targetDaily,
-          reminderHour: r.reminderHour,
-          reminderMinute: r.reminderMinute,
-          remindersEnabled: r.remindersEnabled,
-          createdAt: r.createdAt,
-        ),
-    ]..sort((a, b) => a.createdAt.compareTo(b.createdAt));
-
-    try {
-      final sp = await SharedPreferences.getInstance();
-      _preAdhanMinutes = sp.getInt('pre_adhan_minutes') ?? 10;
-      _postPrayerAzkarEnabled = sp.getBool('post_prayer_azkar_enabled') ?? true;
-      _postPrayerAzkarDelayMinutes =
-          sp.getInt('post_prayer_azkar_delay_minutes') ?? 5;
-      _rawatibEnabled = sp.getBool('rawatib_reminder_enabled') ?? false;
-      _dailyChallengeCompletedDateKey = sp.getString('daily_challenge_completed_date');
-      _listenOnlyModeEnabled = sp.getBool('listen_only_mode_enabled') ?? false;
-      _dndWhileReadingEnabled = sp.getBool('dnd_while_reading_enabled') ?? false;
-      _dndDuringPrayerEnabled = sp.getBool('dnd_during_prayer_enabled') ?? false;
-      _autoCloudBackupEnabled = sp.getBool('auto_cloud_backup_enabled') ?? true;
-      for (final m in ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha']) {
-        final iq = sp.getInt('iqamah_minutes_$m');
-        if (iq != null) _iqamahMinutes[m] = iq;
-        final iqEn = sp.getBool('iqamah_enabled_$m');
-        if (iqEn != null) _iqamahNotifEnabled[m] = iqEn;
-        final pre = sp.getInt('pre_adhan_$m');
-        if (pre != null) _perPrayerPreAdhan[m] = pre;
-        final v = sp.getString('voice_id_$m');
-        if (v != null) _perPrayerVoices[m] = v;
-        final mode = sp.getString('mode_$m');
-        if (mode != null) _perPrayerModes[m] = mode;
-        final off = sp.getInt('offset_$m');
-        if (off != null) _prayerOffsets[m] = off;
+      final khatmaRows = await khatmaF;
+      final khatmaLogRows = await khatmaLogF;
+      final allKhatmaIds = {for (final r in khatmaRows) r.id};
+      _khatmaReadPages.clear();
+      _khatmaTodayPages.clear();
+      _khatmaTodayKey = _isoDateKey(DateTime.now());
+      for (final row in khatmaLogRows) {
+        if (!allKhatmaIds.contains(row.planId)) continue;
+        (_khatmaReadPages[row.planId] ??= <int>{}).add(row.page);
+        if (row.dateDay == _khatmaTodayKey) {
+          (_khatmaTodayPages[row.planId] ??= <int>{}).add(row.page);
+        }
       }
-    } catch (_) {}
+      final allKhatmaPlans = [
+        for (final r in khatmaRows)
+          _withKhatmaCounts(
+            KhatmaPlan(
+              id: r.id,
+              startDate: r.startDate,
+              targetDays: r.targetDays,
+              startPage: r.startPage,
+              currentPage: r.currentPage,
+              lastPositionPage: r.lastPositionPage,
+              baselinePage: r.baselinePage,
+              compensationPagesPerDay: r.compensationPagesPerDay,
+              compensationStartDate: r.compensationStartDate,
+            ),
+          ),
+      ];
+      _khatmaPlans = [
+        for (final r in khatmaRows)
+          if (r.active)
+            allKhatmaPlans.firstWhere((p) => p.id == r.id),
+      ]..sort((a, b) => b.startDate.compareTo(a.startDate));
+      _historicalCompletedKhatmas = allKhatmaPlans
+          .where((p) => p.isCompleted)
+          .length;
 
-    _preloaded = true;
+      final audio = await audioF;
+      _reciterId = audio?.reciterId ?? 'husary';
+      _speed = audio?.speed ?? 1.0;
+      _liveListenEnabled = audio?.liveListenEnabled ?? false;
+
+      final location = await locationF;
+      _lat = location?.lat;
+      _lon = location?.lon;
+      _cityName = location?.cityName;
+      _calcMethod = location?.calcMethod ?? 'ummAlQura';
+
+      final tasbih = await tasbihF;
+      _tasbihCount = tasbih?.count ?? 0;
+
+      final streakRows = await streaksF;
+      for (final row in streakRows) {
+        _categoryStreakDays[row.category] = row.streakDays;
+        _categoryStreakLastDay[row.category] = row.streakLastDay;
+      }
+
+      final qiyam = await qiyamF;
+      _qiyamEnabled = qiyam?.enabled ?? false;
+      _qiyamHour = qiyam?.reminderHour;
+      _qiyamMinute = qiyam?.reminderMinute ?? 0;
+
+      final favoriteRows = await azkarFavF;
+      _azkarFavoriteCategoryIds = favoriteRows.map((r) => r.categoryId).toSet();
+
+      final hifzRows = await hifzPlansF;
+      _hifzPlans = [
+        for (final r in hifzRows)
+          HifzPlan(
+            id: r.id,
+            fromAyahId: r.fromAyahId,
+            toAyahId: r.toAyahId,
+            currentAyahId: r.currentAyahId,
+            createdAt: r.createdAt,
+          ),
+      ]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+      final completedHifzRows = await completedHifzF;
+      _historicalCompletedHifzPlans = completedHifzRows.length;
+
+      final hifzSettings = await hifzSettingsF;
+      _hifzEnabled = hifzSettings?.enabled ?? false;
+      _hifzHour = hifzSettings?.reminderHour;
+      _hifzMinute = hifzSettings?.reminderMinute ?? 0;
+
+      // بذر مراجعة SRS **رجعي** لخطط حفظ موجودة من قبل إضافة هذه الميزة —
+      // `startHifzPlan`/`updateHifzCurrentAyah` وحدهما لا يكفيان لأي خطة
+      // أُنشئت قبلهما (لا صف واحد بـ`HifzAyahReviews`، فيبقى زر "مراجعة
+      // اليوم" مخفياً للأبد رغم أن الخطة فيها تقدّم حقيقي بالفعل). تحقّق
+      // بلا صفوف إطلاقاً لهذه الخطة تحديداً (استعلام واحد رخيص) قبل بذر
+      // نطاقها كاملاً (`fromAyahId..currentAyahId`) — مرّة واحدة فقط لكل
+      // خطة قديمة، الإطلاقات التالية تجد صفوفاً موجودة فتتخطّى هذا كلياً.
+      // خطط مختلفة مستقلة عن بعضها — تُفحص/تُبذَر بالتوازي فيما بينها.
+      //
+      // **`try/catch` إلزامي هون — باج حقيقي حصل فعلياً على جهاز حقيقي**:
+      // `preload()` يُنتظَر بـ`main()` **قبل** `runApp` (راجع `main.dart:42`)،
+      // فأي استثناء غير مُمسَك هون يقتل `main()` كاملاً قبل ما يصل `runApp`
+      // إطلاقاً — يعني التطبيق ما يرسم ولا فريم واحد أبداً (لا كراش واضح
+      // بسجلّ Android العادي، فقط شاشة إقلاع أصلية عالقة للأبد لأن Flutter
+      // نفسه ما بدأ). حصل هذا حرفياً: `SqliteException: no such table:
+      // hifz_ayah_reviews` بعد هجرة جزئية/مقاطَعة (`force-stop` أثناء جلسة
+      // تجربة سابقة على الأغلب) — فشل جدول SRS مؤقتاً يجب ألا يمنع فتح
+      // التطبيق كلياً أبداً.
+      await Future.wait(
+        _hifzPlans.map((plan) async {
+          try {
+            final anyReview = await (_db.select(
+              _db.hifzAyahReviews,
+            )..where((t) => t.planId.equals(plan.id))).get();
+            if (anyReview.isEmpty) {
+              await _seedHifzReviewRange(
+                plan.id,
+                plan.fromAyahId,
+                plan.currentAyahId,
+              );
+            }
+          } catch (e) {
+            debugPrint('تعذّر تحميل/بذر مراجعة SRS لخطة الحفظ ${plan.id}: $e');
+          }
+        }),
+      );
+
+      final reminderRows = await remindersF;
+      for (final row in reminderRows) {
+        _activityReminders[row.category] = (
+          enabled: row.enabled,
+          hour: row.reminderHour,
+          minute: row.reminderMinute,
+        );
+      }
+
+      final adhanSettings = await adhanSettingsF;
+      _adhanVoiceId = adhanSettings?.voiceId ?? 'system';
+
+      final activityBookmarkRows = await activityBookmarksF;
+      for (final row in activityBookmarkRows) {
+        _activityBookmarks[row.type] = row.ayahId;
+      }
+
+      final ayahColorTagRows = await ayahColorTagsF;
+      for (final row in ayahColorTagRows) {
+        _ayahColorTags.putIfAbsent(row.type, () => {}).add(row.ayahId);
+      }
+
+      final adhanNotifRows = await adhanNotifF;
+      for (final row in adhanNotifRows) {
+        _adhanNotifEnabled[row.prayer] = row.enabled;
+      }
+
+      final mushafColor = await mushafColorF;
+      _mushafPaletteId = mushafColor?.paletteId ?? 'default';
+      _mushafNightMode = mushafColor?.nightMode ?? 'auto';
+
+      final appTheme = await appThemeF;
+      final savedAccent = appTheme?.accentColorId;
+      if (savedAccent == null ||
+          savedAccent == 'gold' ||
+          !kAppAccentColors.any((c) => c.id == savedAccent)) {
+        _accentColorId = 'emerald';
+      } else {
+        _accentColorId = savedAccent;
+      }
+
+      final checkinSettings = await checkinF;
+      _prayerCheckinEnabled = checkinSettings?.enabled ?? false;
+      _prayerCheckinFirstDelayMinutes =
+          checkinSettings?.firstDelayMinutes ?? 15;
+
+      final customHabitRows = await customHabitsF;
+      _customHabits = [
+        for (final r in customHabitRows)
+          CustomHabit(
+            id: r.id,
+            title: r.title,
+            targetDaily: r.targetDaily,
+            reminderHour: r.reminderHour,
+            reminderMinute: r.reminderMinute,
+            remindersEnabled: r.remindersEnabled,
+            createdAt: r.createdAt,
+          ),
+      ]..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+
+      try {
+        final sp = await SharedPreferences.getInstance();
+        _preAdhanMinutes = sp.getInt('pre_adhan_minutes') ?? 0;
+        _postPrayerAzkarEnabled =
+            sp.getBool('post_prayer_azkar_enabled') ?? true;
+        _postPrayerAzkarDelayMinutes =
+            sp.getInt('post_prayer_azkar_delay_minutes') ?? 5;
+        _rawatibEnabled = sp.getBool('rawatib_reminder_enabled') ?? false;
+        _dailyChallengeCompletedDateKey = sp.getString(
+          'daily_challenge_completed_date',
+        );
+        _listenOnlyModeEnabled =
+            sp.getBool('listen_only_mode_enabled') ?? false;
+        _dndWhileReadingEnabled =
+            sp.getBool('dnd_while_reading_enabled') ?? false;
+        _dndDuringPrayerEnabled =
+            sp.getBool('dnd_during_prayer_enabled') ?? false;
+        _autoCloudBackupEnabled =
+            sp.getBool('auto_cloud_backup_enabled') ?? true;
+        for (final m in ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha']) {
+          final iq = sp.getInt('iqamah_minutes_$m');
+          if (iq != null) _iqamahMinutes[m] = iq;
+          final iqEn = sp.getBool('iqamah_enabled_$m');
+          if (iqEn != null) _iqamahNotifEnabled[m] = iqEn;
+          final pre = sp.getInt('pre_adhan_$m');
+          if (pre != null) _perPrayerPreAdhan[m] = pre;
+          final v = sp.getString('voice_id_$m');
+          if (v != null) _perPrayerVoices[m] = v;
+          final mode = sp.getString('mode_$m');
+          if (mode != null) _perPrayerModes[m] = mode;
+          final off = sp.getInt('offset_$m');
+          if (off != null) _prayerOffsets[m] = off;
+        }
+      } catch (_) {}
+
+      _preloaded = true;
+      _preloadError = null;
+    } catch (e) {
+      _preloadError = e;
+      rethrow;
+    }
   }
 
   // --- إعدادات الإقامة والتذكير المبكر والأصوات لكل صلاة ---
@@ -440,7 +505,7 @@ class UserRepository {
   }
 
   bool iqamahNotificationEnabledFor(String prayerKey) =>
-      _iqamahNotifEnabled[prayerKey] ?? true;
+      _iqamahNotifEnabled[prayerKey] ?? false;
 
   Future<void> setIqamahNotificationEnabledFor(
     String prayerKey,
@@ -553,6 +618,18 @@ class UserRepository {
 
   int get streakDays => _streakDays;
 
+  /// عدد أيام الاستمرار الفعّالة للورد اليومي (تُرجع 0 إذا انقطعت السلسلة ولم تُنجَز اليوم ولا أمس)
+  int get activeStreakDays {
+    if (_streakLastDay == null) return 0;
+    final parts = _streakLastDay!.split('-').map(int.parse).toList();
+    if (parts.length < 3) return 0;
+    final last = DateTime(parts[0], parts[1], parts[2]);
+    final today = DateTime.now();
+    final todayMidnight = DateTime(today.year, today.month, today.day);
+    if (todayMidnight.difference(last).inDays > 1) return 0;
+    return _streakDays;
+  }
+
   /// آخر يوم تقويمي محلي سُجّلت فيه قراءة (`yyyy-M-d` أو `null`).
   String? get streakLastDay => _streakLastDay;
 
@@ -635,18 +712,45 @@ class UserRepository {
 
   int streakDaysFor(String category) => _categoryStreakDays[category] ?? 0;
 
+  /// عدد أيام الاستمرار الفعّالة لليوم (تُرجع 0 إذا انقطعت السلسلة ولم تُنجَز اليوم ولا أمس)
+  int activeStreakDaysFor(String category) {
+    final diff = daysSinceLastCompletionFor(category);
+    if (diff == null || diff > 1) return 0;
+    return _categoryStreakDays[category] ?? 0;
+  }
+
+  /// سلسلة الصلوات الخمس المكتوبة معاً — تحسب أدنى سلسلة بين الصلوات الخمس المفروضة
+  int fardPrayersStreakDays({bool activeOnly = true}) {
+    const prayers = [
+      UserCategories.fajr,
+      UserCategories.dhuhr,
+      UserCategories.asr,
+      UserCategories.maghrib,
+      UserCategories.isha,
+    ];
+    int? minStreak;
+    for (final p in prayers) {
+      final s = activeOnly ? activeStreakDaysFor(p) : streakDaysFor(p);
+      if (minStreak == null || s < minStreak) {
+        minStreak = s;
+      }
+    }
+    return minStreak ?? 0;
+  }
+
   /// **أفضل سلسلة نشاط حالية** عبر كل الفئات — لا يوجد بالتطبيق مفهوم
   /// "سلسلة واحدة موحَّدة" (كل نشاط له سلسلته المستقلة عمداً، راجع تعليق
   /// [UserCategories])، فأي مكان يحتاج **رقماً واحداً يمثّل** مدى التزام
   /// المستخدم (مثلاً عرضه لأعضاء مجموعة صحبة بـ`GroupsService`) ياخد أقوى
   /// سلسلة نشطة حالياً بدل اختيار فئة واحدة عشوائياً (قد تكون صفراً لمستخدم
   /// ملتزم بنشاط آخر تماماً). يشمل نفس المجموعة المعروضة بالداشبورد
-  /// (`kAvailableDashboardStreaks`) + [streakDays] (سلسلة القراءة القديمة،
+  /// (`kAvailableDashboardStreaks`) + [activeStreakDays] (سلسلة القراءة القديمة،
   /// مخزَّنة بعمود مستقل خارج [_categoryStreakDays] — راجع تعليق
   /// [UserCategories]).
   int bestCurrentStreakDays() {
-    var best = streakDays;
-    for (final days in _categoryStreakDays.values) {
+    var best = activeStreakDays;
+    for (final cat in _categoryStreakDays.keys) {
+      final days = activeStreakDaysFor(cat);
       if (days > best) best = days;
     }
     return best;
@@ -656,6 +760,12 @@ class UserRepository {
   /// أول تسجيل — قيام الليل مثلاً لا يُعاد تسجيله مرتين بنفس اليوم).
   bool completedTodayFor(String category) =>
       _categoryStreakLastDay[category] == _dateKey(DateTime.now());
+
+  /// نفس [completedTodayFor] لكن بـ**يوم منطقي مخصّص** (`yyyy-M-d`) —
+  /// تحتاجه شاشات قيام الليل: التسجيل بعد منتصف الليل وقبل الفجر يخصّ
+  /// ليلة أمس المنطقية (راجع `qiyamLogicalDay` بـ`prayer_times_service`).
+  bool completedOnFor(String category, String dateKey) =>
+      _categoryStreakLastDay[category] == dateKey;
 
   /// عدد الأيام الكاملة منذ آخر مرّة أُنجز فيها هذا النشاط — `null` لو لم
   /// يُنجَز إطلاقاً بعد (لا نعتبره "فائتاً" حينها، مجرد لم يبدأ). يعتمد على
@@ -676,14 +786,20 @@ class UserRepository {
   /// نفس منطق [bumpStreakIfNewDay] بالضبط لكن معمَّم لأي فئة — يُستدعى
   /// عند اكتمال نشاط اليوم (كل أذكار الصباح مثلاً) أو تسجيل يدوي (قيام
   /// الليل). لا شيء لو استُدعي مرتين بنفس اليوم.
-  Future<void> bumpCategoryStreakIfNewDay(String category) async {
-    final today = _dateKey(DateTime.now());
+  ///
+  /// [onDay]: يوم منطقي مخصّص بدل `DateTime.now()` — يُستخدم لقيام الليل
+  /// حيث التسجيل بعد منتصف الليل وقبل الفجر يخصّ ليلة أمس (بند ٥-٤)،
+  /// فتُبنى مقارنة "أمس" للاستمرارية نسبةً لهذا اليوم لا لليوم التقويمي.
+  Future<void> bumpCategoryStreakIfNewDay(
+    String category, {
+    DateTime? onDay,
+  }) async {
+    final day = onDay ?? DateTime.now();
+    final today = _dateKey(day);
     final lastDay = _categoryStreakLastDay[category];
     if (lastDay == today) return;
 
-    final yesterday = _dateKey(
-      DateTime.now().subtract(const Duration(days: 1)),
-    );
+    final yesterday = _dateKey(DateTime(day.year, day.month, day.day - 1));
     final continued = lastDay == yesterday;
     final newCount = continued ? streakDaysFor(category) + 1 : 1;
 
@@ -753,6 +869,54 @@ class UserRepository {
     return [for (final k in keys) done.contains(k)];
   }
 
+  Future<List<bool>> activityWeekCompletion() async {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final daysSinceSaturday = (today.weekday % 7 + 1) % 7;
+    final saturday = today.subtract(Duration(days: daysSinceSaturday));
+    final days = List.generate(7, (i) => saturday.add(Duration(days: i)));
+    final categoryKeys = [for (final d in days) _dateKey(d)];
+    final isoKeys = [for (final d in days) _isoDateKey(d)];
+    final done = <String>{};
+
+    try {
+      final categoryRows = await (_db.select(
+        _db.categoryDailyLog,
+      )..where((t) => t.dateKey.isIn(categoryKeys))).get();
+      done.addAll(categoryRows.map((r) => r.dateKey));
+
+      final readingRows = await (_db.select(
+        _db.readingLog,
+      )..where((t) => t.dateDay.isIn(isoKeys))).get();
+      for (final row in readingRows) {
+        if (row.pagesRead > 0 || row.ayahsRead > 0 || row.minutesSpent > 0) {
+          done.add(row.dateDay);
+        }
+      }
+
+      final audioRows = await (_db.select(
+        _db.audioLog,
+      )..where((t) => t.dateDay.isIn(isoKeys))).get();
+      for (final row in audioRows) {
+        if (row.seconds > 0) done.add(row.dateDay);
+      }
+
+      final tasbihRows = await (_db.select(
+        _db.tasbihLog,
+      )..where((t) => t.dateDay.isIn(isoKeys))).get();
+      for (final row in tasbihRows) {
+        if (row.count > 0) done.add(row.dateDay);
+      }
+    } catch (e) {
+      debugPrint('تعذّر جلب أيام نشاط الأسبوع: $e');
+    }
+
+    return [
+      for (var i = 0; i < days.length; i++)
+        done.contains(categoryKeys[i]) || done.contains(isoKeys[i]),
+    ];
+  }
+
   // --- تذكير قيام الليل ---
 
   bool get qiyamEnabled => _qiyamEnabled;
@@ -810,7 +974,59 @@ class UserRepository {
 
   // --- خطط الختمة (أكثر من خطة بنفس الوقت، راجع توثيق [KhatmaPlan]) ---
 
-  List<KhatmaPlan> get khatmaPlans => List.unmodifiable(_khatmaPlans);
+  /// يضمن أن مفاتيح «اليوم» تطابق تاريخ اليوم المحلي — لو بقي التطبيق
+  /// مفتوحاً عبر منتصف الليل، يبدأ عدّ اليوم من صفر فوراً بدل أن يظل
+  /// محتفظاً بأرقام الأمس.
+  void _ensureKhatmaTodayKey() {
+    final key = _isoDateKey(DateTime.now());
+    if (key == _khatmaTodayKey) return;
+    _khatmaTodayKey = key;
+    _khatmaTodayPages.clear();
+    if (_khatmaPlans.isNotEmpty) {
+      _khatmaPlans = [
+        for (final p in _khatmaPlans) p.copyWith(todayPagesRead: 0),
+      ];
+    }
+  }
+
+  /// يعيد بناء عدّادات الخطة من مجموعات السجل الفعلي (بلا أي اشتقاق من
+  /// الجدول/التاريخ). `pagesReadCount` يحسب فقط ما بعد [KhatmaPlan.
+  /// baselinePage] كي لا يُحتسب الأساس القديم مرّتين.
+  KhatmaPlan _withKhatmaCounts(KhatmaPlan plan) {
+    final readPages = _khatmaReadPages[plan.id] ?? const <int>{};
+    final todayPages = _khatmaTodayPages[plan.id] ?? const <int>{};
+    return plan.copyWith(
+      pagesReadCount: readPages.where((p) => p > plan.baselinePage).length,
+      todayPagesRead: todayPages.length,
+    );
+  }
+
+  int _khatmaPlanIndex(int planId) =>
+      _khatmaPlans.indexWhere((p) => p.id == planId);
+
+  Future<void> _persistKhatmaPlan(KhatmaPlan plan) =>
+      (_db.update(_db.khatmaPlans)..where((t) => t.id.equals(plan.id))).write(
+        KhatmaPlansCompanion(
+          currentPage: Value(plan.currentPage),
+          lastPositionPage: Value(plan.lastPositionPage),
+          baselinePage: Value(plan.baselinePage),
+          compensationPagesPerDay: Value(plan.compensationPagesPerDay),
+          compensationStartDate: Value(plan.compensationStartDate),
+        ),
+      );
+
+  List<KhatmaPlan> get khatmaPlans {
+    _ensureKhatmaTodayKey();
+    return List.unmodifiable(_khatmaPlans);
+  }
+
+  /// إجمالي الختمات المكتملة تاريخياً — لا ينقص بحذف أو إلغاء خطة مكتملة.
+  int get totalCompletedKhatmasCount {
+    final activeCount = _khatmaPlans.where((p) => p.isCompleted).length;
+    return _historicalCompletedKhatmas > activeCount
+        ? _historicalCompletedKhatmas
+        : activeCount;
+  }
 
   /// **لا تلمس أي خطة سابقة** — نفس مبدأ `startHifzPlan` بالضبط، بطلب
   /// صاحب المشروع توحيد سلوك الختمة مع الحفظ: بدء خطة جديدة لا يلغي
@@ -819,7 +1035,9 @@ class UserRepository {
     int targetDays, {
     required int startPage,
   }) async {
+    _ensureKhatmaTodayKey();
     final now = DateTime.now();
+    final baseline = (startPage - 1).clamp(0, 604);
     final id = await _db
         .into(_db.khatmaPlans)
         .insert(
@@ -827,7 +1045,9 @@ class UserRepository {
             startDate: now,
             targetDays: targetDays,
             startPage: Value(startPage),
-            currentPage: Value(startPage),
+            currentPage: Value(baseline),
+            lastPositionPage: Value(baseline),
+            baselinePage: Value(baseline),
           ),
         );
     final plan = KhatmaPlan(
@@ -835,45 +1055,217 @@ class UserRepository {
       startDate: now,
       targetDays: targetDays,
       startPage: startPage,
-      currentPage: startPage,
+      currentPage: baseline,
+      lastPositionPage: baseline,
+      baselinePage: baseline,
     );
     _khatmaPlans = [plan, ..._khatmaPlans];
     return plan;
   }
 
-  /// حذف خطة واحدة بعينها (`planId`) — الخطط الأخرى تبقى بلا تغيير، نفس
-  /// `cancelHifzPlan`.
+  /// حذف خطة واحدة بعينها (`planId`) وحذف سجلاتها نهائياً من قاعدة البيانات
   Future<void> cancelKhatmaPlan(int planId) async {
+    final index = _khatmaPlans.indexWhere((p) => p.id == planId);
+    if (index != -1 && _khatmaPlans[index].isCompleted) {
+      if (_historicalCompletedKhatmas < totalCompletedKhatmasCount) {
+        _historicalCompletedKhatmas = totalCompletedKhatmasCount;
+      }
+    }
     _khatmaPlans = _khatmaPlans.where((p) => p.id != planId).toList();
-    await (_db.update(_db.khatmaPlans)..where((t) => t.id.equals(planId)))
-        .write(const KhatmaPlansCompanion(active: Value(false)));
+    _khatmaReadPages.remove(planId);
+    _khatmaTodayPages.remove(planId);
+    await (_db.delete(_db.khatmaReadingLog)..where((t) => t.planId.equals(planId))).go();
+    await (_db.delete(_db.khatmaPlans)..where((t) => t.id.equals(planId))).go();
   }
 
-  /// يُستدعى **فقط** أثناء "تابع القراءة" لهذه الخطة تحديداً
-  /// (`khatmaPracticeMode` بـ`mushaf_screen.dart`) — لا علاقة له بـ
-  /// `setLastReadPage`/`bumpStreakIfNewDay` العاديين، نفس مبدأ
-  /// `updateHifzCurrentAyah` بالضبط. لا شيء لو الخطة غير موجودة (حُذفت
-  /// مثلاً بتبويب آخر أثناء القراءة).
-  Future<void> updateKhatmaCurrentPage(int planId, int page) async {
-    final index = _khatmaPlans.indexWhere((p) => p.id == planId);
-    if (index == -1) return;
+  /// تحديث **موضع** الخطة فقط (آخر صفحة فُتحت) — لا يسجّل قراءة ولا يزيد
+  /// «قرأت اليوم» ولا يحرّك `currentPage` (أبعد صفحة **مقروءة**). يُستدعى
+  /// عند فتح المصحف/الرجوع للخلف/اختيار «انتقال فقط» في حوار القفز.
+  Future<int?> recordKhatmaPosition(int planId, int page) async {
+    final index = _khatmaPlanIndex(planId);
+    if (index == -1) return null;
+    _ensureKhatmaTodayKey();
     final plan = _khatmaPlans[index];
-    final clamped = page.clamp(plan.startPage, 604);
-    final updated = KhatmaPlan(
-      id: plan.id,
-      startDate: plan.startDate,
-      targetDays: plan.targetDays,
-      startPage: plan.startPage,
-      currentPage: clamped,
+    final clamped = page.clamp(1, 604);
+    final updated = plan.copyWith(lastPositionPage: clamped);
+    _khatmaPlans = [..._khatmaPlans]..[index] = updated;
+    await _persistKhatmaPlan(updated);
+    return clamped;
+  }
+
+  /// يسجّل صفحات مقروءة فعلاً في نطاق `[fromPage, toPage]` — صف واحد لكل
+  /// صفحة فريدة باليوم (المفتاح المركّب يمنع التكرار)، ويحدّث الموضع.
+  /// يُرجع عدد الصفحات **الجديدة** المسجَّلة فعلاً (قد يكون ٠ لو الكل
+  /// مسجَّل مسبقاً اليوم).
+  Future<int> recordKhatmaPagesRead(
+    int planId,
+    int fromPage,
+    int toPage, {
+    int? positionPage,
+    String source = 'mushaf',
+  }) async {
+    final index = _khatmaPlanIndex(planId);
+    if (index == -1) return 0;
+    _ensureKhatmaTodayKey();
+    final plan = _khatmaPlans[index];
+    final start = fromPage < plan.startPage ? plan.startPage : fromPage;
+    final end = toPage.clamp(1, 604);
+    if (end < start) {
+      if (positionPage != null) {
+        await recordKhatmaPosition(planId, positionPage);
+      }
+      return 0;
+    }
+    final todaySet = _khatmaTodayPages.putIfAbsent(planId, () => <int>{});
+    final allSet = _khatmaReadPages.putIfAbsent(planId, () => <int>{});
+    final newPages = <int>[
+      for (var page = start; page <= end; page++)
+        if (!todaySet.contains(page)) page,
+    ];
+    if (newPages.isNotEmpty) {
+      final now = DateTime.now();
+      try {
+        await _db.batch((batch) {
+          batch.insertAll(
+            _db.khatmaReadingLog,
+            [
+              for (final page in newPages)
+                KhatmaReadingLogCompanion.insert(
+                  planId: planId,
+                  dateDay: _khatmaTodayKey,
+                  page: page,
+                  source: Value(source),
+                  readAt: now,
+                ),
+            ],
+            mode: InsertMode.insertOrIgnore,
+          );
+        });
+      } catch (e) {
+        debugPrint('تعذّر تسجيل صفحات الختمة: $e');
+        return 0;
+      }
+      todaySet.addAll(newPages);
+      allSet.addAll(newPages);
+    }
+    final newCurrent = end > plan.currentPage ? end : plan.currentPage;
+    final position = (positionPage ?? end).clamp(1, 604);
+    final updated = _withKhatmaCounts(
+      plan.copyWith(currentPage: newCurrent, lastPositionPage: position),
+    );
+    final wasCompleted = plan.isCompleted;
+    _khatmaPlans = [..._khatmaPlans]..[index] = updated;
+    if (!wasCompleted && updated.isCompleted) _historicalCompletedKhatmas++;
+    await _persistKhatmaPlan(updated);
+    return newPages.length;
+  }
+
+  /// يسجّل ورداً يدوياً («تمت القراءة» من مصحف آخر): يبدأ من [fromPage]
+  /// ويسجّل [pagesToRead] صفحة **جديدة** فقط، متخطّياً ما سُجّل اليوم
+  /// مسبقاً — بلا قفزة إلى `expectedPageByNow` وبلا احتساب مئات الصفحات.
+  Future<int> markKhatmaPortionRead(
+    int planId, {
+    required int fromPage,
+    required int pagesToRead,
+    String source = 'manual',
+  }) async {
+    final index = _khatmaPlanIndex(planId);
+    if (index == -1 || pagesToRead <= 0) return 0;
+    _ensureKhatmaTodayKey();
+    final plan = _khatmaPlans[index];
+    final todaySet = _khatmaTodayPages.putIfAbsent(planId, () => <int>{});
+    final pages = <int>[];
+    var page = fromPage.clamp(plan.startPage, 604);
+    while (page <= 604 && pages.length < pagesToRead) {
+      if (!todaySet.contains(page)) pages.add(page);
+      page++;
+    }
+    if (pages.isEmpty) return 0;
+    return recordKhatmaPagesRead(
+      planId,
+      pages.first,
+      pages.last,
+      positionPage: pages.last,
+      source: source,
+    );
+  }
+
+  /// يفعّل خطة تعويض بوتيرة [pagesPerDay] (٢/٤/٦ عادةً) بدءاً من اليوم —
+  /// الوتيرة تصبح ورد اليوم، وتاريخ الانتهاء يُحسب من المتبقّي الفعلي.
+  Future<KhatmaPlan?> startKhatmaCompensation(
+    int planId,
+    int pagesPerDay,
+  ) async {
+    final index = _khatmaPlanIndex(planId);
+    if (index == -1) return null;
+    _ensureKhatmaTodayKey();
+    final perDay = pagesPerDay.clamp(1, 604);
+    final plan = _khatmaPlans[index];
+    final updated = _withKhatmaCounts(
+      plan.copyWith(
+        compensationPagesPerDay: perDay,
+        compensationStartDate: DateTime.now(),
+      ),
     );
     _khatmaPlans = [..._khatmaPlans]..[index] = updated;
-    await (_db.update(_db.khatmaPlans)..where((t) => t.id.equals(planId)))
-        .write(KhatmaPlansCompanion(currentPage: Value(clamped)));
+    await _persistKhatmaPlan(updated);
+    return updated;
   }
+
+  /// يلغي خطة التعويض ويعود لتوزيع [KhatmaPlan.targetDays] الأصلي.
+  Future<KhatmaPlan?> cancelKhatmaCompensation(int planId) async {
+    final index = _khatmaPlanIndex(planId);
+    if (index == -1) return null;
+    _ensureKhatmaTodayKey();
+    final plan = _khatmaPlans[index];
+    final updated = _withKhatmaCounts(plan.copyWith(clearCompensation: true));
+    _khatmaPlans = [..._khatmaPlans]..[index] = updated;
+    await _persistKhatmaPlan(updated);
+    return updated;
+  }
+
+  /// تسجيل متعمَّد لتقدّم الختمة بقفزة للأمام (تعديل يدوي/استعادة سحابية) —
+  /// يثبّت [KhatmaPlan.baselinePage] على الصفحة الجديدة كي لا تُحتسب
+  /// الصفحات القديمة مرّتين، ولا يزيد «قرأت اليوم».
+  Future<int?> markKhatmaProgress(int planId, int page) async {
+    final index = _khatmaPlanIndex(planId);
+    if (index == -1) return null;
+    _ensureKhatmaTodayKey();
+    final plan = _khatmaPlans[index];
+    final clamped = page.clamp(1, 604);
+    final effective = clamped > plan.currentPage ? clamped : plan.currentPage;
+    final updated = _withKhatmaCounts(
+      plan.copyWith(
+        currentPage: effective,
+        lastPositionPage: clamped,
+        baselinePage: effective > plan.baselinePage
+            ? effective
+            : plan.baselinePage,
+      ),
+    );
+    final wasCompleted = plan.isCompleted;
+    _khatmaPlans = [..._khatmaPlans]..[index] = updated;
+    if (!wasCompleted && updated.isCompleted) _historicalCompletedKhatmas++;
+    await _persistKhatmaPlan(updated);
+    return effective;
+  }
+
+  /// توافق خلفي مع الاسم القديم: تحديث الموضع فقط، لا احتساب قراءة.
+  /// المسارات الجديدة تستخدم [recordKhatmaPosition]/[recordKhatmaPagesRead].
+  Future<int?> updateKhatmaCurrentPage(int planId, int page) =>
+      recordKhatmaPosition(planId, page);
 
   // --- خطط الحفظ (أكثر من خطة بنفس الوقت، راجع توثيق [HifzPlan]) ---
 
   List<HifzPlan> get hifzPlans => List.unmodifiable(_hifzPlans);
+
+  /// إجمالي خطط الحفظ المكتملة تاريخياً — لا ينقص بحذف أو إلغاء خطة مكتملة.
+  int get totalCompletedHifzPlansCount {
+    final activeCount = _hifzPlans.where((p) => p.isCompleted).length;
+    return _historicalCompletedHifzPlans > activeCount
+        ? _historicalCompletedHifzPlans
+        : activeCount;
+  }
 
   /// **لا تلمس أي خطة سابقة** — بخلاف `startKhatma` (يفرض صفاً نشطاً
   /// واحداً)، هون كل استدعاء يضيف خطة مستقلة جديدة فوق القائمة، بطلب
@@ -929,6 +1321,9 @@ class UserRepository {
     if (index == -1) return;
     final plan = _hifzPlans[index];
     final clamped = ayahId.clamp(plan.fromAyahId, plan.toAyahId);
+    if (clamped >= plan.toAyahId && plan.currentAyahId < plan.toAyahId) {
+      _historicalCompletedHifzPlans++;
+    }
     final updated = HifzPlan(
       id: plan.id,
       fromAyahId: plan.fromAyahId,
@@ -1102,10 +1497,13 @@ class UserRepository {
     try {
       final now = DateTime.now();
       final startOfDay = DateTime(now.year, now.month, now.day);
-      final row = await (_db.select(_db.hifzAyahReviews)
-            ..where((t) => t.lastReviewedAt.isBiggerOrEqualValue(startOfDay))
-            ..limit(1))
-          .getSingleOrNull();
+      final row =
+          await (_db.select(_db.hifzAyahReviews)
+                ..where(
+                  (t) => t.lastReviewedAt.isBiggerOrEqualValue(startOfDay),
+                )
+                ..limit(1))
+              .getSingleOrNull();
       return row != null;
     } catch (e) {
       debugPrint('تعذّر التحقق من مراجعة الحفظ اليوم: $e');
@@ -1134,7 +1532,9 @@ class UserRepository {
         }
       }
 
-      final hifzBookmarks = await (_db.select(_db.bookmarks)..where((t) => t.label.equals('hifz'))).get();
+      final hifzBookmarks = await (_db.select(
+        _db.bookmarks,
+      )..where((t) => t.label.equals('hifz'))).get();
       for (final b in hifzBookmarks) {
         map.putIfAbsent(b.ayahId, () => 'mastered');
       }
@@ -1149,34 +1549,44 @@ class UserRepository {
   /// تعيين حالة إتقان آية محددة يدوياً
   Future<void> setAyahMasteryStatus(int ayahId, String status) async {
     final today = _isoDateKey(DateTime.now());
-    final futureDate = _isoDateKey(DateTime.now().add(const Duration(days: 30)));
+    final futureDate = _isoDateKey(
+      DateTime.now().add(const Duration(days: 30)),
+    );
     final planId = _hifzPlans.isNotEmpty ? _hifzPlans.first.id : 1;
 
     try {
       if (status == 'unmemorized') {
-        await (_db.delete(_db.hifzAyahReviews)..where((t) => t.ayahId.equals(ayahId))).go();
+        await (_db.delete(
+          _db.hifzAyahReviews,
+        )..where((t) => t.ayahId.equals(ayahId))).go();
       } else if (status == 'mastered') {
-        await _db.into(_db.hifzAyahReviews).insertOnConflictUpdate(
-          HifzAyahReviewsCompanion.insert(
-            planId: planId,
-            ayahId: ayahId,
-            dueDate: futureDate,
-            repetitions: const Value(3),
-            easeFactor: const Value(2.5),
-            lastReviewedAt: Value(DateTime.now()),
-          ),
-        );
+        await _db
+            .into(_db.hifzAyahReviews)
+            .insertOnConflictUpdate(
+              HifzAyahReviewsCompanion.insert(
+                planId: planId,
+                ayahId: ayahId,
+                dueDate: futureDate,
+                repetitions: const Value(3),
+                easeFactor: const Value(2.5),
+                lastReviewedAt: Value(DateTime.now()),
+              ),
+            );
       } else if (status == 'needsReview') {
-        await _db.into(_db.hifzAyahReviews).insertOnConflictUpdate(
-          HifzAyahReviewsCompanion.insert(
-            planId: planId,
-            ayahId: ayahId,
-            dueDate: today,
-            repetitions: const Value(1),
-            easeFactor: const Value(2.1),
-            lastReviewedAt: Value(DateTime.now().subtract(const Duration(days: 2))),
-          ),
-        );
+        await _db
+            .into(_db.hifzAyahReviews)
+            .insertOnConflictUpdate(
+              HifzAyahReviewsCompanion.insert(
+                planId: planId,
+                ayahId: ayahId,
+                dueDate: today,
+                repetitions: const Value(1),
+                easeFactor: const Value(2.1),
+                lastReviewedAt: Value(
+                  DateTime.now().subtract(const Duration(days: 2)),
+                ),
+              ),
+            );
       }
     } catch (e) {
       debugPrint('تعذّر تحديث حالة حفظ الآية: $e');
@@ -1184,30 +1594,43 @@ class UserRepository {
   }
 
   /// تعيين حالة إتقان مجموعة آيات دفعة واحدة (لسورة كاملة أو صفحة أو نطاق)
-  Future<void> setMultipleAyahsMasteryStatus(List<int> ayahIds, String status) async {
+  Future<void> setMultipleAyahsMasteryStatus(
+    List<int> ayahIds,
+    String status,
+  ) async {
     if (ayahIds.isEmpty) return;
     final today = _isoDateKey(DateTime.now());
-    final futureDate = _isoDateKey(DateTime.now().add(const Duration(days: 30)));
+    final futureDate = _isoDateKey(
+      DateTime.now().add(const Duration(days: 30)),
+    );
     final planId = _hifzPlans.isNotEmpty ? _hifzPlans.first.id : 1;
 
     try {
       if (status == 'unmemorized') {
-        await (_db.delete(_db.hifzAyahReviews)..where((t) => t.ayahId.isIn(ayahIds))).go();
+        await (_db.delete(
+          _db.hifzAyahReviews,
+        )..where((t) => t.ayahId.isIn(ayahIds))).go();
       } else {
         final isMastered = status == 'mastered';
         await _db.batch((batch) {
           batch.insertAllOnConflictUpdate(
             _db.hifzAyahReviews,
-            ayahIds.map(
-              (id) => HifzAyahReviewsCompanion.insert(
-                planId: planId,
-                ayahId: id,
-                dueDate: isMastered ? futureDate : today,
-                repetitions: Value(isMastered ? 3 : 1),
-                easeFactor: Value(isMastered ? 2.5 : 2.1),
-                lastReviewedAt: Value(isMastered ? DateTime.now() : DateTime.now().subtract(const Duration(days: 2))),
-              ),
-            ).toList(),
+            ayahIds
+                .map(
+                  (id) => HifzAyahReviewsCompanion.insert(
+                    planId: planId,
+                    ayahId: id,
+                    dueDate: isMastered ? futureDate : today,
+                    repetitions: Value(isMastered ? 3 : 1),
+                    easeFactor: Value(isMastered ? 2.5 : 2.1),
+                    lastReviewedAt: Value(
+                      isMastered
+                          ? DateTime.now()
+                          : DateTime.now().subtract(const Duration(days: 2)),
+                    ),
+                  ),
+                )
+                .toList(),
           );
         });
       }
@@ -1446,10 +1869,9 @@ class UserRepository {
     final current = _ayahColorTags.putIfAbsent(type, () => {});
     if (current.contains(ayahId)) {
       current.remove(ayahId);
-      await (_db.delete(_db.ayahColorTags)..where(
-            (t) => t.type.equals(type) & t.ayahId.equals(ayahId),
-          ))
-          .go();
+      await (_db.delete(
+        _db.ayahColorTags,
+      )..where((t) => t.type.equals(type) & t.ayahId.equals(ayahId))).go();
     } else {
       current.add(ayahId);
       await _db
@@ -1631,7 +2053,10 @@ class UserRepository {
       await sp.setBool('hourly_dhikr_enabled', _hourlyDhikrEnabled);
       await sp.setInt('hourly_dhikr_start_hour', _hourlyDhikrStartHour);
       await sp.setInt('hourly_dhikr_end_hour', _hourlyDhikrEndHour);
-      await sp.setInt('hourly_dhikr_interval_minutes', _hourlyDhikrIntervalMinutes);
+      await sp.setInt(
+        'hourly_dhikr_interval_minutes',
+        _hourlyDhikrIntervalMinutes,
+      );
       await sp.setInt('hourly_dhikr_interval_hours', _hourlyDhikrIntervalHours);
     } catch (_) {}
   }
@@ -1793,6 +2218,7 @@ class UserRepository {
     String? streakLastDay,
     DateTime? khatmaStartDate,
     int? khatmaTargetDays,
+    int? khatmaCurrentPage,
   }) async {
     await _db.transaction(() async {
       if (lastPage != null || streakDays != null || streakLastDay != null) {
@@ -1824,6 +2250,28 @@ class UserRepository {
                 KhatmaPlansCompanion.insert(
                   startDate: khatmaStartDate,
                   targetDays: khatmaTargetDays,
+                  startPage: const Value(1),
+                  // **بند ٥-٣**: الخطة القديمة كانت تقدّمها يُحسَب من
+                  // `last_read_page` العام (بلا عمود تقدّم خاص)، فترحيلها
+                  // بـ`currentPage: 0` كان يُصفّر تقدّمها المرئي فجأة.
+                  // نطابقها مع الصفحة المقروءة المهاجَرة — نفس منطق هجرة
+                  // drift القديمة (راجع `user_database.dart`, `from < 12`).
+                  // `baselinePage`/`lastPositionPage` تُملآن أيضاً كي يبقى
+                  // التقدّم المحسوب (`pagesRead`) صحيحاً بعد انتقال الحساب
+                  // إلى سجل `KhatmaReadingLog`.
+                  currentPage: Value(
+                    khatmaCurrentPage == null
+                        ? 0
+                        : khatmaCurrentPage.clamp(0, 604),
+                  ),
+                  baselinePage: Value(
+                    khatmaCurrentPage == null
+                        ? 0
+                        : khatmaCurrentPage.clamp(0, 604),
+                  ),
+                  lastPositionPage: Value(
+                    khatmaCurrentPage?.clamp(1, 604),
+                  ),
                 ),
                 mode: InsertMode.insertOrIgnore,
               );
@@ -2170,80 +2618,181 @@ class UserRepository {
   // --- استعادة/دمج من مزامنة سحابية اختيارية (راجع cloud_sync_service.dart) ---
   // بلا حلّ تعارض عام على مستوى كل حقل — راجع توثيق `CloudSyncController.
   // syncNow` لسبب هذا التبسيط المتعمَّد. القوائم/المجموعات (بحكم طبيعتها
-  // المستقلة عن بعضها) تُدمَج اتحادياً بأمان (لا فقدان بيانات محلية)،
-  // أما خطط الختمة/الحفظ (كيانات ذات تقدّم حيّ معقّد) فتُستعاد **فقط** لو
-  // الجهاز الحالي بلا أي خطة محلية أصلاً (لا خطر استبدال تقدّم حقيقي).
+  // المستقلة عن بعضها) تُدمَج اتحادياً بأمان (لا فقدان بيانات محلية).
+  //
+  // **بند ٥-٦ (١-١٤)**: خطط الختمة/الحفظ كانت تُرفَع كنسخة كاملة (LWW على
+  // المصفوفة كلها) وتُستعاد **فقط لو الجهاز بلا أي خطة** — فجهاز ثانٍ عنده
+  // خطة محلية كان يرفع ويمسح خطة الجهاز الأول من السحابة، وما يستقبل خطط
+  // غيره أبداً (لا تقارب بين الأجهزة). الآن الدمج **اتحادي بالهوية**:
+  // الخطة نفسها (نفس تاريخ البدء/الإنشاء) تُطابق ولا تُكرَّر، والخطط
+  // الأخرى تُضاف، والتقدّم يأخذ الأعلى (تقدّم الختمة/الحفظ أحاديّ
+  // الاتجاه عملياً — نأخذ الأبعد بلا رجوع).
 
-  Future<void> restoreKhatmaPlansIfEmpty(
+  Future<void> mergeKhatmaPlansFromCloud(
     List<Map<String, dynamic>> plans,
   ) async {
-    if (_khatmaPlans.isNotEmpty || plans.isEmpty) return;
+    if (plans.isEmpty) return;
     try {
-      await _db.batch((batch) {
-        batch.insertAll(_db.khatmaPlans, [
-          for (final p in plans)
+      final toInsert = <KhatmaPlansCompanion>[];
+      for (final p in plans) {
+        final startDateRaw = p['startDate'];
+        final targetDays = (p['targetDays'] as num?)?.toInt();
+        if (startDateRaw is! String || targetDays == null || targetDays <= 0) {
+          continue; // صفّ سحابي فاسد — نتخطّاه بلا كسر باقي الدمج
+        }
+        final startDate = DateTime.tryParse(startDateRaw);
+        if (startDate == null) continue;
+        final startPage = ((p['startPage'] as num?)?.toInt() ?? 1).clamp(
+          1,
+          604,
+        );
+        final cloudPage = ((p['currentPage'] as num?)?.toInt() ?? 0).clamp(
+          0,
+          604,
+        );
+        // أساس التقدّم وموضع «متابعة» — حقول جديدة؛ لو غابت (بيانات سحابية
+        // قديمة) نستخدم `currentPage` كأساس كي لا يظهر التقدّم صفراً.
+        final cloudBaseline =
+            ((p['baselinePage'] as num?)?.toInt() ?? cloudPage).clamp(0, 604);
+        final cloudPosition =
+            ((p['lastPositionPage'] as num?)?.toInt() ?? cloudPage).clamp(
+              0,
+              604,
+            );
+        final cloudCompPerDay = (p['compensationPagesPerDay'] as num?)
+            ?.toInt()
+            .clamp(1, 604);
+        final cloudCompStartRaw = p['compensationStartDate'];
+        final cloudCompStart = cloudCompStartRaw is String
+            ? DateTime.tryParse(cloudCompStartRaw)
+            : null;
+
+        final existingIndex = _khatmaPlans.indexWhere(
+          (x) => x.startDate == startDate,
+        );
+        if (existingIndex == -1) {
+          toInsert.add(
             KhatmaPlansCompanion.insert(
-              startDate: DateTime.parse(p['startDate'] as String),
-              targetDays: p['targetDays'] as int,
-              startPage: Value(p['startPage'] as int? ?? 1),
-              currentPage: Value(p['currentPage'] as int? ?? 1),
+              startDate: startDate,
+              targetDays: targetDays,
+              startPage: Value(startPage),
+              currentPage: Value(cloudPage),
+              lastPositionPage: Value(cloudPosition),
+              baselinePage: Value(cloudBaseline),
+              compensationPagesPerDay: cloudCompPerDay == null
+                  ? const Value.absent()
+                  : Value(cloudCompPerDay),
+              compensationStartDate: cloudCompStart == null
+                  ? const Value.absent()
+                  : Value(cloudCompStart),
             ),
-        ]);
-      });
-      final rows = await (_db.select(
-        _db.khatmaPlans,
-      )..where((t) => t.active.equals(true))).get();
-      _khatmaPlans = [
-        for (final r in rows)
-          KhatmaPlan(
-            id: r.id,
-            startDate: r.startDate,
-            targetDays: r.targetDays,
-            startPage: r.startPage,
-            currentPage: r.currentPage,
-          ),
-      ]..sort((a, b) => b.startDate.compareTo(a.startDate));
+          );
+        } else {
+          final localPlan = _khatmaPlans[existingIndex];
+          if (cloudPage > localPlan.currentPage) {
+            // تقدّم السحابة أبعد — قفزة متعمَّدة مسموحة
+            // (`markKhatmaProgress`) لا التتابعي، ولو كان أقل نبقي تقدّم
+            // الجهاز هذا (لا رجوع).
+            await markKhatmaProgress(localPlan.id, cloudPage);
+          }
+          if (cloudCompPerDay != null &&
+              localPlan.compensationPagesPerDay == null) {
+            await startKhatmaCompensation(localPlan.id, cloudCompPerDay);
+          }
+        }
+      }
+      if (toInsert.isNotEmpty) {
+        await _db.batch((batch) {
+          batch.insertAll(_db.khatmaPlans, toInsert);
+        });
+        final rows = await (_db.select(
+          _db.khatmaPlans,
+        )..where((t) => t.active.equals(true))).get();
+        _khatmaPlans = [
+          for (final r in rows)
+            _withKhatmaCounts(
+              KhatmaPlan(
+                id: r.id,
+                startDate: r.startDate,
+                targetDays: r.targetDays,
+                startPage: r.startPage,
+                currentPage: r.currentPage,
+                lastPositionPage: r.lastPositionPage,
+                baselinePage: r.baselinePage,
+                compensationPagesPerDay: r.compensationPagesPerDay,
+                compensationStartDate: r.compensationStartDate,
+              ),
+            ),
+        ]..sort((a, b) => b.startDate.compareTo(a.startDate));
+      }
     } catch (e) {
-      debugPrint('تعذّر استعادة خطط الختمة من السحابة: $e');
+      debugPrint('تعذّر دمج خطط الختمة من السحابة: $e');
     }
   }
 
-  Future<void> restoreHifzPlansIfEmpty(List<Map<String, dynamic>> plans) async {
-    if (_hifzPlans.isNotEmpty || plans.isEmpty) return;
+  Future<void> mergeHifzPlansFromCloud(List<Map<String, dynamic>> plans) async {
+    if (plans.isEmpty) return;
     try {
-      await _db.batch((batch) {
-        batch.insertAll(_db.hifzPlans, [
-          for (final p in plans)
+      final toInsert = <HifzPlansCompanion>[];
+      for (final p in plans) {
+        final fromAyahId = (p['fromAyahId'] as num?)?.toInt();
+        final toAyahId = (p['toAyahId'] as num?)?.toInt();
+        final createdAtRaw = p['createdAt'];
+        if (fromAyahId == null ||
+            toAyahId == null ||
+            toAyahId < fromAyahId ||
+            createdAtRaw is! String) {
+          continue;
+        }
+        final createdAt = DateTime.tryParse(createdAtRaw);
+        if (createdAt == null) continue;
+        final cloudAyah = ((p['currentAyahId'] as num?)?.toInt() ?? fromAyahId)
+            .clamp(fromAyahId, toAyahId);
+
+        final existing = _hifzPlans
+            .where((x) => x.createdAt == createdAt)
+            .firstOrNull;
+        if (existing == null) {
+          toInsert.add(
             HifzPlansCompanion.insert(
-              fromAyahId: p['fromAyahId'] as int,
-              toAyahId: p['toAyahId'] as int,
-              currentAyahId: p['currentAyahId'] as int,
-              createdAt: DateTime.parse(p['createdAt'] as String),
+              fromAyahId: fromAyahId,
+              toAyahId: toAyahId,
+              currentAyahId: cloudAyah,
+              createdAt: createdAt,
             ),
-        ]);
-      });
-      final rows = await (_db.select(
-        _db.hifzPlans,
-      )..where((t) => t.active.equals(true))).get();
-      _hifzPlans = [
-        for (final r in rows)
-          HifzPlan(
-            id: r.id,
-            fromAyahId: r.fromAyahId,
-            toAyahId: r.toAyahId,
-            currentAyahId: r.currentAyahId,
-            createdAt: r.createdAt,
-          ),
-      ]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
-      for (final plan in _hifzPlans) {
-        await _seedHifzReviewRange(
-          plan.id,
-          plan.fromAyahId,
-          plan.currentAyahId,
-        );
+          );
+        } else if (cloudAyah > existing.currentAyahId) {
+          // نفس الخطة على جهازين — نأخذ الأبعد فقط (لا رجوع بمؤشّر قديم).
+          await updateHifzCurrentAyah(existing.id, cloudAyah);
+        }
+      }
+      if (toInsert.isNotEmpty) {
+        await _db.batch((batch) {
+          batch.insertAll(_db.hifzPlans, toInsert);
+        });
+        final rows = await (_db.select(
+          _db.hifzPlans,
+        )..where((t) => t.active.equals(true))).get();
+        _hifzPlans = [
+          for (final r in rows)
+            HifzPlan(
+              id: r.id,
+              fromAyahId: r.fromAyahId,
+              toAyahId: r.toAyahId,
+              currentAyahId: r.currentAyahId,
+              createdAt: r.createdAt,
+            ),
+        ]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+        for (final plan in _hifzPlans) {
+          await _seedHifzReviewRange(
+            plan.id,
+            plan.fromAyahId,
+            plan.currentAyahId,
+          );
+        }
       }
     } catch (e) {
-      debugPrint('تعذّر استعادة خطط الحفظ من السحابة: $e');
+      debugPrint('تعذّر دمج خطط الحفظ من السحابة: $e');
     }
   }
 
@@ -2324,6 +2873,68 @@ class UserRepository {
     } catch (e) {
       debugPrint('تعذّر جلب آخر إتمام لسبحة "$azkarKey": $e');
       return null;
+    }
+  }
+
+  /// تفريغ شامل لكافة جداول وبيانات المستخدم عند تسجيل الخروج لمنع تلوث الحسابات
+  Future<void> clearAllUserDataOnSignOut() async {
+    try {
+      // 1. تفريغ جداول الخطط والسجلات والفواصل والملاحظات
+      await _db.delete(_db.khatmaPlans).go();
+      await _db.delete(_db.khatmaReadingLog).go();
+      await _db.delete(_db.hifzPlans).go();
+      await _db.delete(_db.hifzAyahReviews).go();
+      await _db.delete(_db.hifzSettings).go();
+      await _db.delete(_db.bookmarks).go();
+      await _db.delete(_db.readingLog).go();
+      await _db.delete(_db.readingProgress).go();
+      await _db.delete(_db.ayahNotes).go();
+      await _db.delete(_db.ayahColorTags).go();
+      await _db.delete(_db.customHabits).go();
+      await _db.delete(_db.customHabitLogs).go();
+      await _db.delete(_db.categoryDailyLog).go();
+      await _db.delete(_db.categoryStreaks).go();
+      await _db.delete(_db.qiyamAyahLog).go();
+      await _db.delete(_db.azkarFavorites).go();
+      await _db.delete(_db.activityBookmarks).go();
+      await _db.delete(_db.tasbihLog).go();
+      await _db.delete(_db.audioLog).go();
+    } catch (e) {
+      debugPrint('clearAllUserDataOnSignOut: database wipe error: $e');
+    }
+
+    // 2. تصفير الكاش الداخلي في الذاكرة
+    _bookmarks.clear();
+    _lastPage = null;
+    _streakDays = 0;
+    _streakLastDay = null;
+    _khatmaPlans = [];
+    _historicalCompletedKhatmas = 0;
+    _khatmaReadPages.clear();
+    _khatmaTodayPages.clear();
+    _categoryStreakDays.clear();
+    _categoryStreakLastDay.clear();
+    _azkarFavoriteCategoryIds.clear();
+    _hifzPlans = [];
+    _historicalCompletedHifzPlans = 0;
+    _activityBookmarks.clear();
+    _ayahColorTags.clear();
+    _customHabits = [];
+    _userName = '';
+    _userAvatar = '';
+    _dailyChallengeCompletedDateKey = null;
+    _tasbihCount = 0;
+    _tasbihLastCompletedCache.clear();
+
+    // 3. مسح المفاتيح الشخصية في SharedPreferences
+    try {
+      final sp = await SharedPreferences.getInstance();
+      await sp.remove('user_display_name');
+      await sp.remove('user_profile_avatar');
+      await sp.remove('cloud_sync_last_epoch_v1');
+      await sp.remove('cloud_sync_known_hash_v1');
+    } catch (e) {
+      debugPrint('clearAllUserDataOnSignOut: prefs clear error: $e');
     }
   }
 }

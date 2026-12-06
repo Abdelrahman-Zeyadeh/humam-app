@@ -39,7 +39,7 @@ abstract final class AppTheme {
         ),
       ),
       bottomNavigationBarTheme: BottomNavigationBarThemeData(
-        backgroundColor: Colors.white,
+        backgroundColor: AppColors.paper,
         selectedItemColor: accent.color,
         unselectedItemColor: AppColors.inkSoft,
         selectedLabelStyle: const TextStyle(
@@ -55,13 +55,13 @@ abstract final class AppTheme {
         type: BottomNavigationBarType.fixed,
         elevation: 4,
       ),
-      dividerTheme: const DividerThemeData(color: Color(0xFFEBE4D6), space: 1),
+      dividerTheme: const DividerThemeData(color: AppColors.line, space: 1),
       cardTheme: base.cardTheme.copyWith(
-        color: Colors.white,
+        color: AppColors.paper,
         elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(18),
-          side: const BorderSide(color: Color(0xFFEBE4D6)),
+          side: const BorderSide(color: AppColors.line),
         ),
       ),
     );

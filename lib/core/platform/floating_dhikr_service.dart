@@ -32,11 +32,12 @@ class FloatingDhikrService {
     }
   }
 
-  /// تشغيل عداد الذكر العائم فوق التطبيقات مع الذكر والأعداد الأولية
+  /// تشغيل عداد الذكر العائم فوق التطبيقات مع الذكر والأعداد الأولية والهدف
   static Future<bool> start({
     String? dhikrText,
     int? count,
     int? totalCount,
+    int? target,
   }) async {
     if (!isSupported) return false;
     try {
@@ -46,6 +47,7 @@ class FloatingDhikrService {
           'dhikrText': dhikrText,
           'count': count ?? 0,
           'totalCount': totalCount ?? 0,
+          'target': target ?? 0,
         },
       );
       return res ?? false;
@@ -95,13 +97,18 @@ class FloatingDhikrService {
     } catch (_) {}
   }
 
-  /// تحديث أعداد التسبيح في العداد العائم فورياً
-  static Future<void> updateCounts({required int count, required int totalCount}) async {
+  /// تحديث أعداد التسبيح في العداد العائم فورياً مع احترام الهدف
+  static Future<void> updateCounts({
+    required int count,
+    required int totalCount,
+    int? target,
+  }) async {
     if (!isSupported) return;
     try {
       await _kChannel.invokeMethod('updateFloatingCounts', {
         'count': count,
         'totalCount': totalCount,
+        'target': target ?? 0,
       });
     } catch (_) {}
   }
@@ -123,6 +130,7 @@ class FloatingDhikrNotifier extends Notifier<bool> {
     String? dhikrText,
     int? count,
     int? totalCount,
+    int? target,
   }) async {
     if (state) {
       final ok = await FloatingDhikrService.stop();
@@ -138,6 +146,7 @@ class FloatingDhikrNotifier extends Notifier<bool> {
         dhikrText: dhikrText,
         count: count,
         totalCount: totalCount,
+        target: target,
       );
       if (ok) state = true;
       return ok;

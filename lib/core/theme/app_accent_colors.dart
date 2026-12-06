@@ -25,17 +25,17 @@ class AppAccentColor {
 
 const kEmeraldAppAccentColor = AppAccentColor(
   id: 'emerald',
-  label: 'الأخضر القرآني الهادئ (نمط منار)',
-  color: Color(0xFF1B8A72),
+  label: 'الأندلسي الملكي (الزمرد والذهب العتيق)',
+  color: Color(0xFF135B4C),
   onColor: Colors.white,
   primaryLight: Color(0xFF135B4C),
-  surfaceLight: Color(0xFFF8F5EE), // أبيض على بيج (نمط منار المريح)
-  primaryDark: Color(0xFF0C1F1B),
+  surfaceLight: Color(0xFFF7F3E8), // كريمي صحيفة اليوم v2
+  primaryDark: Color(0xFF0B1B18), // أسود زمردي دافئ v2
 );
 
 const kGoldAppAccentColor = AppAccentColor(
   id: 'gold',
-  label: 'الذهبي العاجي (فذكر)',
+  label: 'الذهب الأندلسي العاجي',
   color: Color(0xFFC5A059),
   onColor: Colors.white,
   primaryLight: Color(0xFF7A5E2E),

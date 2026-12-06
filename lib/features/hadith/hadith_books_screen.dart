@@ -100,8 +100,7 @@ class HadithBooksScreen extends ConsumerStatefulWidget {
 }
 
 class _HadithBooksScreenState extends ConsumerState<HadithBooksScreen> {
-  HadithBookCategory _selectedCategory = HadithBookCategory.all;
-  bool _isGridView = true;
+  bool _isGridView = false;
 
   @override
   Widget build(BuildContext context) {
@@ -115,13 +114,14 @@ class _HadithBooksScreenState extends ConsumerState<HadithBooksScreen> {
       next,
     ) {
       if (next != null) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(next)));
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(next)));
+        ref.read(hadithDownloadControllerProvider.notifier).clearError();
       }
     });
 
-    final filteredBooks = _selectedCategory == HadithBookCategory.all
-        ? kHadithBookCatalog
-        : kHadithBookCatalog.where((b) => b.category == _selectedCategory).toList();
+    final filteredBooks = kHadithBookCatalog;
 
     return Directionality(
       textDirection: TextDirection.rtl,
@@ -133,7 +133,9 @@ class _HadithBooksScreenState extends ConsumerState<HadithBooksScreen> {
             // مفتاح التبديل بين عرض الرفوف وعرض البطاقات المفصلة
             IconButton(
               icon: Icon(
-                _isGridView ? Icons.view_agenda_outlined : Icons.grid_view_rounded,
+                _isGridView
+                    ? Icons.view_agenda_outlined
+                    : Icons.grid_view_rounded,
                 size: 22,
               ),
               tooltip: _isGridView ? 'عرض القائمة المفصلة' : 'عرض رفوف المكتبة',
@@ -143,7 +145,9 @@ class _HadithBooksScreenState extends ConsumerState<HadithBooksScreen> {
               icon: const Icon(Icons.verified_outlined),
               tooltip: 'التحقق من صحة الحديث',
               onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const HadithVerificationScreen()),
+                MaterialPageRoute(
+                  builder: (_) => const HadithVerificationScreen(),
+                ),
               ),
             ),
             IconButton(
@@ -161,14 +165,9 @@ class _HadithBooksScreenState extends ConsumerState<HadithBooksScreen> {
             // ١. مركز الموسوعة الذكي (Compact Hub Banner)
             _buildCompactHubHeader(context, isDark),
 
-            const SizedBox(height: 12),
-
-            // ٢. التبويبات الفقهية والتصنيف التراثي (Category Filter Chips)
-            _buildCategoryTabs(isDark),
-
             const SizedBox(height: 16),
 
-            // ٣. شريط العنوان وإحصائيات الكتب المعروضة
+            // ٢. شريط العنوان وإحصائيات الكتب المعروضة
             Row(
               children: [
                 Container(
@@ -181,7 +180,7 @@ class _HadithBooksScreenState extends ConsumerState<HadithBooksScreen> {
                 ),
                 const SizedBox(width: 8),
                 Text(
-                  _selectedCategory.label,
+                  'مكتبة كتب الحديث النبوي',
                   style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w800,
@@ -190,9 +189,14 @@ class _HadithBooksScreenState extends ConsumerState<HadithBooksScreen> {
                 ),
                 const SizedBox(width: 8),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 2,
+                  ),
                   decoration: BoxDecoration(
-                    color: (isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.05)),
+                    color: (isDark
+                        ? Colors.white10
+                        : Colors.black.withValues(alpha: 0.05)),
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Text(
@@ -205,12 +209,12 @@ class _HadithBooksScreenState extends ConsumerState<HadithBooksScreen> {
                   ),
                 ),
                 const Spacer(),
-                Text(
-                  _isGridView ? 'نمط رفوف المكتبة' : 'نمط البطاقات الموسعة',
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: onSurface.withValues(alpha: 0.5),
-                  ),
+                Icon(
+                  _isGridView
+                      ? Icons.dashboard_customize_outlined
+                      : Icons.view_agenda_outlined,
+                  size: 16,
+                  color: onSurface.withValues(alpha: 0.32),
                 ),
               ],
             ),
@@ -257,7 +261,9 @@ class _HadithBooksScreenState extends ConsumerState<HadithBooksScreen> {
           Material(
             color: Colors.transparent,
             child: InkWell(
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(20),
+              ),
               onTap: () => Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => const HadithSearchScreen()),
               ),
@@ -287,7 +293,9 @@ class _HadithBooksScreenState extends ConsumerState<HadithBooksScreen> {
                             style: TextStyle(
                               fontSize: 14.5,
                               fontWeight: FontWeight.w800,
-                              color: isDark ? Colors.white : const Color(0xFF0F3A4B),
+                              color: isDark
+                                  ? Colors.white
+                                  : const Color(0xFF0F3A4B),
                             ),
                           ),
                           const SizedBox(height: 2),
@@ -295,7 +303,9 @@ class _HadithBooksScreenState extends ConsumerState<HadithBooksScreen> {
                             'ابحث بالكلمة في ٩ أمهات كتب وأكثر من ٤١,٠٠٠ حديث',
                             style: TextStyle(
                               fontSize: 11,
-                              color: isDark ? Colors.white70 : const Color(0xFF2C6075),
+                              color: isDark
+                                  ? Colors.white70
+                                  : const Color(0xFF2C6075),
                             ),
                           ),
                         ],
@@ -328,7 +338,9 @@ class _HadithBooksScreenState extends ConsumerState<HadithBooksScreen> {
                     label: 'حديث اليوم والفوائد',
                     color: const Color(0xFFC89218),
                     onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => const DailyHadithScreen()),
+                      MaterialPageRoute(
+                        builder: (_) => const DailyHadithScreen(),
+                      ),
                     ),
                   ),
                 ),
@@ -353,45 +365,6 @@ class _HadithBooksScreenState extends ConsumerState<HadithBooksScreen> {
     );
   }
 
-  /// تبويبات التصنيف الإسلامي
-  Widget _buildCategoryTabs(bool isDark) {
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      physics: const BouncingScrollPhysics(),
-      child: Row(
-        children: HadithBookCategory.values.map((cat) {
-          final isSelected = _selectedCategory == cat;
-          return Padding(
-            padding: const EdgeInsets.only(left: 8),
-            child: ChoiceChip(
-              label: Text(cat.label),
-              selected: isSelected,
-              onSelected: (val) {
-                if (val) setState(() => _selectedCategory = cat);
-              },
-              labelStyle: TextStyle(
-                fontSize: 12.5,
-                fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-                color: isSelected
-                    ? Colors.white
-                    : (isDark ? Colors.white70 : AppColors.ink),
-              ),
-              selectedColor: AppColors.tealDeep,
-              backgroundColor: isDark ? const Color(0xFF1B2633) : const Color(0xFFF0EBE1),
-              side: BorderSide(
-                color: isSelected
-                    ? AppColors.tealDeep
-                    : (isDark ? Colors.white12 : const Color(0xFFDDD4C5)),
-              ),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-            ),
-          );
-        }).toList(),
-      ),
-    );
-  }
-
   /// شبكة رفوف المكتبة الملكية (Royal Islamic Bookshelf Grid)
   Widget _buildBooksGrid(
     List<HadithBookCatalogEntry> books,
@@ -405,9 +378,9 @@ class _HadithBooksScreenState extends ConsumerState<HadithBooksScreen> {
       itemCount: books.length,
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 2,
-        crossAxisSpacing: 12,
-        mainAxisSpacing: 14,
-        childAspectRatio: 0.65, // شكل مجلد مستطيل فاخر
+        crossAxisSpacing: 10,
+        mainAxisSpacing: 10,
+        childAspectRatio: 0.74,
       ),
       itemBuilder: (context, i) {
         final book = books[i];
@@ -453,7 +426,7 @@ class _HadithBooksScreenState extends ConsumerState<HadithBooksScreen> {
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
       itemCount: books.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 12),
+      separatorBuilder: (_, __) => const SizedBox(height: 8),
       itemBuilder: (context, i) {
         final book = books[i];
         final theme = _themeForBook(book.key);
@@ -507,7 +480,9 @@ class _QuickActionButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Material(
-      color: isDark ? const Color(0xFF1B2936) : Colors.white.withValues(alpha: 0.8),
+      color: isDark
+          ? const Color(0xFF1B2936)
+          : Colors.white.withValues(alpha: 0.8),
       borderRadius: BorderRadius.circular(12),
       child: InkWell(
         borderRadius: BorderRadius.circular(12),
@@ -527,7 +502,9 @@ class _QuickActionButton extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 11.5,
                     fontWeight: FontWeight.w700,
-                    color: isDark ? Colors.white.withValues(alpha: 0.9) : const Color(0xFF1E3A4B),
+                    color: isDark
+                        ? Colors.white.withValues(alpha: 0.9)
+                        : const Color(0xFF1E3A4B),
                   ),
                 ),
               ),
@@ -580,13 +557,28 @@ class _RoyalBookHardcover extends StatelessWidget {
             onTap: onTap,
             child: Stack(
               children: [
-                // خلفية الغلاف الجلدية المتدرجة
-                Container(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topRight,
-                      end: Alignment.bottomLeft,
-                      colors: theme.coverGradient,
+                // خلفية الغلاف الجلدية الحقيقية لكتاب الحديث
+                Positioned.fill(
+                  child: Image.asset(
+                    'assets/images/hadith_books/${book.key}.png',
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => Image.asset(
+                      'assets/images/hadith_books/default.png',
+                      fit: BoxFit.cover,
+                    ),
+                  ),
+                ),
+                Positioned.fill(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          Colors.black.withValues(alpha: 0.20),
+                          Colors.black.withValues(alpha: 0.55),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -636,7 +628,10 @@ class _RoyalBookHardcover extends StatelessWidget {
                       // إطار الزخرفة الذهبية الداخلي
                       Expanded(
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 10,
+                          ),
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(10),
                             border: Border.all(
@@ -654,10 +649,14 @@ class _RoyalBookHardcover extends StatelessWidget {
                                   Container(
                                     width: 18,
                                     height: 1,
-                                    color: theme.goldColor.withValues(alpha: 0.5),
+                                    color: theme.goldColor.withValues(
+                                      alpha: 0.5,
+                                    ),
                                   ),
                                   Padding(
-                                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 4,
+                                    ),
                                     child: Icon(
                                       Icons.star_rounded,
                                       size: 10,
@@ -667,7 +666,9 @@ class _RoyalBookHardcover extends StatelessWidget {
                                   Container(
                                     width: 18,
                                     height: 1,
-                                    color: theme.goldColor.withValues(alpha: 0.5),
+                                    color: theme.goldColor.withValues(
+                                      alpha: 0.5,
+                                    ),
                                   ),
                                 ],
                               ),
@@ -716,7 +717,9 @@ class _RoyalBookHardcover extends StatelessWidget {
                                   book.authorDeath,
                                   textAlign: TextAlign.center,
                                   style: TextStyle(
-                                    color: theme.goldColor.withValues(alpha: 0.75),
+                                    color: theme.goldColor.withValues(
+                                      alpha: 0.75,
+                                    ),
                                     fontSize: 9.5,
                                   ),
                                 ),
@@ -734,7 +737,9 @@ class _RoyalBookHardcover extends StatelessWidget {
                                   color: Colors.black.withValues(alpha: 0.35),
                                   borderRadius: BorderRadius.circular(12),
                                   border: Border.all(
-                                    color: theme.goldColor.withValues(alpha: 0.3),
+                                    color: theme.goldColor.withValues(
+                                      alpha: 0.3,
+                                    ),
                                     width: 0.8,
                                   ),
                                 ),
@@ -757,7 +762,10 @@ class _RoyalBookHardcover extends StatelessWidget {
                       // شريط الإجراء السفلي (فتح / تنزيل / جارٍ التنزيل)
                       if (isDownloading)
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
                           decoration: BoxDecoration(
                             color: Colors.black.withValues(alpha: 0.6),
                             borderRadius: BorderRadius.circular(8),
@@ -778,7 +786,9 @@ class _RoyalBookHardcover extends StatelessWidget {
                                 height: 16,
                                 child: CircularProgressIndicator(
                                   strokeWidth: 2,
-                                  value: downloadProgress > 0 ? downloadProgress : null,
+                                  value: downloadProgress > 0
+                                      ? downloadProgress
+                                      : null,
                                   color: theme.goldColor,
                                 ),
                               ),
@@ -816,19 +826,23 @@ class _RoyalBookHardcover extends StatelessWidget {
                                     ? Icons.auto_stories_rounded
                                     : Icons.download_rounded,
                                 size: 14,
-                                color: isAvailable ? Colors.white : theme.goldColor,
+                                color: isAvailable
+                                    ? Colors.white
+                                    : theme.goldColor,
                               ),
                               const SizedBox(width: 4),
                               Text(
                                 isAvailable
                                     ? 'تصفّح الكتاب'
                                     : (book.embedded
-                                        ? 'مضمّن'
-                                        : 'تنزيل (${_formatSize(book.approxDownloadBytes)})'),
+                                          ? 'مضمّن'
+                                          : 'تنزيل (${_formatSize(book.approxDownloadBytes)})'),
                                 style: TextStyle(
                                   fontSize: 10.5,
                                   fontWeight: FontWeight.w800,
-                                  color: isAvailable ? Colors.white : theme.goldColor,
+                                  color: isAvailable
+                                      ? Colors.white
+                                      : theme.goldColor,
                                 ),
                               ),
                             ],
@@ -874,44 +888,38 @@ class _EditorialBookCard extends StatelessWidget {
 
     return Container(
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF18222E) : Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: isDark ? AppColors.lineDark : AppColors.line,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.04),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
-          ),
-        ],
+        color: AppCard.surface(context),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppCard.border(context)),
+        boxShadow: AppCard.shadow(context),
       ),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(16),
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.all(10),
             child: Row(
               children: [
-                // مصغر المجلد الفاخر على الجانب
                 Container(
-                  width: 72,
-                  height: 100,
+                  width: 56,
+                  height: 76,
+                  clipBehavior: Clip.antiAlias,
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(10),
-                    gradient: LinearGradient(
-                      colors: theme.coverGradient,
-                      begin: Alignment.topRight,
-                      end: Alignment.bottomLeft,
+                    borderRadius: BorderRadius.circular(9),
+                    image: DecorationImage(
+                      image: AssetImage(
+                        'assets/images/hadith_books/${book.key}.png',
+                      ),
+                      fit: BoxFit.cover,
+                      onError: (_, __) {},
                     ),
                     boxShadow: [
                       BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.25),
-                        blurRadius: 6,
-                        offset: const Offset(1, 3),
+                        color: Colors.black.withValues(alpha: 0.22),
+                        blurRadius: 5,
+                        offset: const Offset(1, 2),
                       ),
                     ],
                   ),
@@ -921,17 +929,15 @@ class _EditorialBookCard extends StatelessWidget {
                         top: 0,
                         bottom: 0,
                         right: 0,
-                        width: 8,
-                        child: Container(
-                          color: theme.spineColor,
-                        ),
+                        width: 6,
+                        child: Container(color: theme.spineColor),
                       ),
                       Center(
                         child: Padding(
-                          padding: const EdgeInsets.fromLTRB(4, 4, 10, 4),
+                          padding: const EdgeInsets.fromLTRB(3, 3, 8, 3),
                           child: Icon(
                             Icons.menu_book_rounded,
-                            size: 26,
+                            size: 20,
                             color: theme.goldColor,
                           ),
                         ),
@@ -940,7 +946,7 @@ class _EditorialBookCard extends StatelessWidget {
                   ),
                 ),
 
-                const SizedBox(width: 14),
+                const SizedBox(width: 10),
 
                 // تفاصيل الكتاب والمؤلف والنبذة
                 Expanded(
@@ -952,8 +958,10 @@ class _EditorialBookCard extends StatelessWidget {
                           Expanded(
                             child: Text(
                               book.nameAr,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: TextStyle(
-                                fontSize: 15,
+                                fontSize: 13.5,
                                 fontWeight: FontWeight.w800,
                                 color: onSurface,
                               ),
@@ -962,17 +970,19 @@ class _EditorialBookCard extends StatelessWidget {
                           if (book.embedded)
                             Container(
                               padding: const EdgeInsets.symmetric(
-                                horizontal: 6,
+                                horizontal: 5,
                                 vertical: 2,
                               ),
                               decoration: BoxDecoration(
-                                color: const Color(0xFF1B8A72).withValues(alpha: 0.15),
-                                borderRadius: BorderRadius.circular(6),
+                                color: const Color(
+                                  0xFF1B8A72,
+                                ).withValues(alpha: 0.14),
+                                borderRadius: BorderRadius.circular(5),
                               ),
                               child: const Text(
                                 'مضمّن',
                                 style: TextStyle(
-                                  fontSize: 10,
+                                  fontSize: 9,
                                   fontWeight: FontWeight.w700,
                                   color: Color(0xFF1B8A72),
                                 ),
@@ -980,33 +990,37 @@ class _EditorialBookCard extends StatelessWidget {
                             ),
                         ],
                       ),
-                      const SizedBox(height: 3),
+                      const SizedBox(height: 2),
                       Text(
                         '${book.authorAr} · ${book.authorDeath}',
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w600,
-                          color: isDark ? const Color(0xFFFFD56B) : const Color(0xFF8A5A1B),
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        book.description,
-                        maxLines: 2,
+                        maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontSize: 11,
-                          height: 1.3,
-                          color: onSurface.withValues(alpha: 0.65),
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w600,
+                          color: isDark
+                              ? const Color(0xFFFFD56B)
+                              : const Color(0xFF8A5A1B),
                         ),
                       ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 3),
+                      Text(
+                        book.description,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          height: 1.35,
+                          color: onSurface.withValues(alpha: 0.6),
+                        ),
+                      ),
+                      const SizedBox(height: 5),
                       Row(
                         children: [
                           Text(
                             '${book.hadithCount} حديث',
                             style: TextStyle(
-                              fontSize: 11,
+                              fontSize: 10.5,
                               fontWeight: FontWeight.w700,
                               color: onSurface.withValues(alpha: 0.7),
                             ),
@@ -1015,7 +1029,7 @@ class _EditorialBookCard extends StatelessWidget {
                             Text(
                               ' · ${_formatSize(book.approxDownloadBytes)}',
                               style: TextStyle(
-                                fontSize: 11,
+                                fontSize: 10.5,
                                 color: onSurface.withValues(alpha: 0.5),
                               ),
                             ),
@@ -1025,13 +1039,13 @@ class _EditorialBookCard extends StatelessWidget {
                             Text(
                               '${(downloadProgress * 100).round()}٪',
                               style: const TextStyle(
-                                fontSize: 11.5,
+                                fontSize: 10.5,
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
-                            const SizedBox(width: 8),
+                            const SizedBox(width: 6),
                             IconButton(
-                              icon: const Icon(Icons.pause, size: 18),
+                              icon: const Icon(Icons.pause, size: 16),
                               tooltip: 'إيقاف مؤقت',
                               padding: EdgeInsets.zero,
                               constraints: const BoxConstraints(),
@@ -1040,23 +1054,29 @@ class _EditorialBookCard extends StatelessWidget {
                           ] else
                             Container(
                               padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 5,
+                                horizontal: 10,
+                                vertical: 4,
                               ),
                               decoration: BoxDecoration(
                                 color: isAvailable
                                     ? const Color(0xFF1B8A72)
-                                    : (isDark ? Colors.white12 : const Color(0xFFE8EEF5)),
-                                borderRadius: BorderRadius.circular(10),
+                                    : (isDark
+                                          ? Colors.white12
+                                          : const Color(0xFFE8EEF5)),
+                                borderRadius: BorderRadius.circular(8),
                               ),
                               child: Text(
-                                isAvailable ? 'فتح الكتاب' : 'تنزيل',
+                                isAvailable ? 'فتح' : 'تنزيل',
                                 style: TextStyle(
-                                  fontSize: 11.5,
+                                  fontSize: 10.5,
                                   fontWeight: FontWeight.w800,
                                   color: isAvailable
                                       ? Colors.white
-                                      : (isDark ? Colors.white.withValues(alpha: 0.9) : const Color(0xFF1A4568)),
+                                      : (isDark
+                                            ? Colors.white.withValues(
+                                                alpha: 0.9,
+                                              )
+                                            : const Color(0xFF1A4568)),
                                 ),
                               ),
                             ),

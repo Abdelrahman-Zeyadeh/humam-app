@@ -5,8 +5,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/data/quran/quran_database.dart' show Surah;
 import '../../core/data/quran/quran_providers.dart';
 import '../../core/data/quran/quran_repository.dart';
+import '../../core/data/user/search_history_prefs.dart';
 import '../../core/text/arabic_normalizer.dart';
+import '../../core/theme/app_card.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/islamic_pattern.dart';
+import '../../core/widgets/search_history_chips.dart';
 import 'mushaf_settings.dart' show mushafJumpRequestProvider;
 
 enum _SearchFilter { all, surahs, ayahs }
@@ -16,7 +20,26 @@ enum _SearchFilter { all, surahs, ayahs }
 /// - فلاتر سريعة مع عدّادات دقيقة (الكل / السور / الآيات)
 /// - عرض الآيات بخط المصحف العثماني (AmiriQuran) وبطاقات عصرية
 class MushafSearchScreen extends ConsumerStatefulWidget {
-  const MushafSearchScreen({super.key});
+  const MushafSearchScreen({super.key, this.asSheet = false});
+
+  final bool asSheet;
+
+  /// فتح البحث في القرآن كنافذة منبثقة مدمجة تحفظ ظهور صفحة المصحف في الخلفية.
+  static Future<int?> showSheet(BuildContext context) {
+    return showModalBottomSheet<int>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      barrierColor: Colors.black.withValues(alpha: 0.32),
+      builder: (_) => FractionallySizedBox(
+        heightFactor: 0.74,
+        child: ClipRRect(
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          child: const MushafSearchScreen(asSheet: true),
+        ),
+      ),
+    );
+  }
 
   @override
   ConsumerState<MushafSearchScreen> createState() => _MushafSearchScreenState();
@@ -33,8 +56,6 @@ class _MushafSearchScreenState extends ConsumerState<MushafSearchScreen> {
   String _currentQuery = '';
   _SearchFilter _filter = _SearchFilter.all;
 
-  static const _kSuggestions = ['الفاتحة', 'الكهف', 'يس', 'الملك', 'الرحمن', 'آية الكرسي'];
-
   @override
   void initState() {
     super.initState();
@@ -43,12 +64,12 @@ class _MushafSearchScreenState extends ConsumerState<MushafSearchScreen> {
 
   void _onQueryChanged(String query) {
     _debounceTimer?.cancel();
-    _debounceTimer = Timer(const Duration(milliseconds: 250), () {
-      _search(query);
+    _debounceTimer = Timer(const Duration(milliseconds: 300), () {
+      _search(query, saveToHistory: false);
     });
   }
 
-  Future<void> _search(String query) async {
+  Future<void> _search(String query, {bool saveToHistory = false}) async {
     final trimmed = query.trim();
     _currentQuery = trimmed;
     if (trimmed.isEmpty) {
@@ -59,13 +80,20 @@ class _MushafSearchScreenState extends ConsumerState<MushafSearchScreen> {
       });
       return;
     }
+    if (saveToHistory && trimmed.length >= 2) {
+      ref
+          .read(searchHistoryProvider(SearchScope.quran).notifier)
+          .addQuery(trimmed);
+    }
     setState(() => _loading = true);
     final repo = ref.read(quranRepositoryProvider);
 
     final normalizedQuery = normalizeArabicSearch(trimmed);
     final allSurahs = await repo.allSurahs();
     final surahMatches = allSurahs
-        .where((s) => normalizeArabicSearch(s.nameArPlain).contains(normalizedQuery))
+        .where(
+          (s) => normalizeArabicSearch(s.nameArPlain).contains(normalizedQuery),
+        )
         .toList();
 
     final ayahMatches = await repo.search(trimmed);
@@ -80,8 +108,10 @@ class _MushafSearchScreenState extends ConsumerState<MushafSearchScreen> {
 
   void _applySuggestion(String suggestion) {
     _controller.text = suggestion;
-    _controller.selection = TextSelection.fromPosition(TextPosition(offset: suggestion.length));
-    _search(suggestion);
+    _controller.selection = TextSelection.fromPosition(
+      TextPosition(offset: suggestion.length),
+    );
+    _search(suggestion, saveToHistory: true);
   }
 
   @override
@@ -107,7 +137,9 @@ class _MushafSearchScreenState extends ConsumerState<MushafSearchScreen> {
           decoration: BoxDecoration(
             color: isDark ? AppColors.surfaceDark : AppColors.paper,
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: isDark ? AppColors.lineDark : AppColors.line),
+            border: Border.all(
+              color: isDark ? AppColors.lineDark : AppColors.line,
+            ),
           ),
           child: TextField(
             controller: _controller,
@@ -117,11 +149,19 @@ class _MushafSearchScreenState extends ConsumerState<MushafSearchScreen> {
             style: TextStyle(color: onSurface, fontSize: 15),
             decoration: InputDecoration(
               hintText: 'ابحث باسم سورة أو كلمة في القرآن…',
-              hintStyle: TextStyle(color: onSurface.withValues(alpha: 0.5), fontSize: 13.5),
-              prefixIcon: Icon(Icons.search, size: 20, color: onSurface.withValues(alpha: 0.6)),
+              hintStyle: TextStyle(
+                color: onSurface.withValues(alpha: 0.5),
+                fontSize: 13.5,
+              ),
+              prefixIcon: Icon(
+                Icons.search,
+                size: 20,
+                color: onSurface.withValues(alpha: 0.6),
+              ),
               suffixIcon: _controller.text.isNotEmpty
                   ? IconButton(
                       icon: const Icon(Icons.clear, size: 18),
+                      tooltip: 'مسح نص البحث',
                       color: onSurface.withValues(alpha: 0.6),
                       onPressed: () {
                         _controller.clear();
@@ -129,18 +169,21 @@ class _MushafSearchScreenState extends ConsumerState<MushafSearchScreen> {
                       },
                     )
                   : null,
-              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 10,
+              ),
               border: InputBorder.none,
             ),
             onChanged: _onQueryChanged,
-            onSubmitted: _search,
+            onSubmitted: (q) => _search(q, saveToHistory: true),
           ),
         ),
       ),
       body: Builder(
         builder: (context) {
           if (_loading) {
-            return const Center(child: CircularProgressIndicator());
+            return const LoadingState(label: 'جارٍ البحث في المصحف…');
           }
 
           final surahs = _surahResults;
@@ -148,7 +191,6 @@ class _MushafSearchScreenState extends ConsumerState<MushafSearchScreen> {
 
           if (surahs == null || ayahs == null) {
             return _SearchEmptyLanding(
-              suggestions: _kSuggestions,
               onSelectSuggestion: _applySuggestion,
             );
           }
@@ -164,17 +206,28 @@ class _MushafSearchScreenState extends ConsumerState<MushafSearchScreen> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.search_off_outlined, size: 48, color: onSurface.withValues(alpha: 0.4)),
+                    Icon(
+                      Icons.search_off_outlined,
+                      size: 48,
+                      color: onSurface.withValues(alpha: 0.4),
+                    ),
                     const SizedBox(height: 12),
                     Text(
                       'لا توجد نتائج مطابقة لـ "$_currentQuery"',
-                      style: TextStyle(color: onSurface, fontSize: 15, fontWeight: FontWeight.w600),
+                      style: TextStyle(
+                        color: onSurface,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                      ),
                       textAlign: TextAlign.center,
                     ),
                     const SizedBox(height: 6),
                     Text(
                       'تأكد من كتابة الكلمة بشكل صحيح، أو ابحث بجذر الكلمة',
-                      style: TextStyle(color: onSurface.withValues(alpha: 0.55), fontSize: 13),
+                      style: TextStyle(
+                        color: onSurface.withValues(alpha: 0.55),
+                        fontSize: 13,
+                      ),
                       textAlign: TextAlign.center,
                     ),
                   ],
@@ -187,9 +240,16 @@ class _MushafSearchScreenState extends ConsumerState<MushafSearchScreen> {
             children: [
               // شريط الفلاتر السريعة
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 8,
+                ),
                 decoration: BoxDecoration(
-                  border: Border(bottom: BorderSide(color: isDark ? AppColors.lineDark : AppColors.line)),
+                  border: Border(
+                    bottom: BorderSide(
+                      color: isDark ? AppColors.lineDark : AppColors.line,
+                    ),
+                  ),
                 ),
                 child: Row(
                   children: [
@@ -203,7 +263,8 @@ class _MushafSearchScreenState extends ConsumerState<MushafSearchScreen> {
                       _FilterChip(
                         label: 'السور ($totalSurahs)',
                         selected: _filter == _SearchFilter.surahs,
-                        onTap: () => setState(() => _filter = _SearchFilter.surahs),
+                        onTap: () =>
+                            setState(() => _filter = _SearchFilter.surahs),
                       ),
                       const SizedBox(width: 8),
                     ],
@@ -211,7 +272,8 @@ class _MushafSearchScreenState extends ConsumerState<MushafSearchScreen> {
                       _FilterChip(
                         label: 'الآيات ($totalAyahs)',
                         selected: _filter == _SearchFilter.ayahs,
-                        onTap: () => setState(() => _filter = _SearchFilter.ayahs),
+                        onTap: () =>
+                            setState(() => _filter = _SearchFilter.ayahs),
                       ),
                   ],
                 ),
@@ -222,31 +284,56 @@ class _MushafSearchScreenState extends ConsumerState<MushafSearchScreen> {
                 child: ListView(
                   padding: const EdgeInsets.all(16),
                   children: [
-                    if ((_filter == _SearchFilter.all || _filter == _SearchFilter.surahs) && surahs.isNotEmpty) ...[
+                    if ((_filter == _SearchFilter.all ||
+                            _filter == _SearchFilter.surahs) &&
+                        surahs.isNotEmpty) ...[
                       _SectionHeader(label: 'السور المطابقة ($totalSurahs)'),
                       for (final s in surahs) ...[
                         _SurahResultCard(
                           surah: s,
                           query: _currentQuery,
                           accent: accent,
-                          onTap: () => Navigator.of(context).pop(s.startPage),
+                          onTap: () {
+                            if (_currentQuery.isNotEmpty) {
+                              ref
+                                  .read(
+                                    searchHistoryProvider(
+                                      SearchScope.quran,
+                                    ).notifier,
+                                  )
+                                  .addQuery(_currentQuery);
+                            }
+                            Navigator.of(context).pop(s.startPage);
+                          },
                         ),
                         const SizedBox(height: 8),
                       ],
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 4),
+                      const AndalusiDivider(label: 'الآيات الكريمة'),
                     ],
-                    if ((_filter == _SearchFilter.all || _filter == _SearchFilter.ayahs) && ayahs.isNotEmpty) ...[
-                      _SectionHeader(label: 'الآيات الكريمة ($totalAyahs)'),
+                    if ((_filter == _SearchFilter.all ||
+                            _filter == _SearchFilter.ayahs) &&
+                        ayahs.isNotEmpty) ...[
+                      if (_filter == _SearchFilter.ayahs || surahs.isEmpty)
+                        _SectionHeader(label: 'الآيات الكريمة ($totalAyahs)'),
                       for (final r in ayahs) ...[
                         _AyahResultCard(
                           result: r,
                           query: _currentQuery,
                           accent: accent,
                           onTap: () {
-                            ref.read(mushafJumpRequestProvider.notifier).request(
-                                  page: r.ayah.page,
-                                  ayahId: r.ayah.id,
-                                );
+                            if (_currentQuery.isNotEmpty) {
+                              ref
+                                  .read(
+                                    searchHistoryProvider(
+                                      SearchScope.quran,
+                                    ).notifier,
+                                  )
+                                  .addQuery(_currentQuery);
+                            }
+                            ref
+                                .read(mushafJumpRequestProvider.notifier)
+                                .request(page: r.ayah.page, ayahId: r.ayah.id);
                             Navigator.of(context).pop();
                           },
                         ),
@@ -292,7 +379,9 @@ class _FilterChip extends StatelessWidget {
               : (isDark ? AppColors.surfaceDark : AppColors.paper),
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
-            color: selected ? accent : (isDark ? AppColors.lineDark : AppColors.line),
+            color: selected
+                ? accent
+                : (isDark ? AppColors.lineDark : AppColors.line),
             width: selected ? 1.5 : 1,
           ),
         ),
@@ -335,16 +424,31 @@ class _SurahResultCard extends StatelessWidget {
           child: Row(
             children: [
               Container(
-                width: 38,
-                height: 38,
+                width: 40,
+                height: 40,
+                padding: const EdgeInsets.all(2.5),
                 decoration: BoxDecoration(
-                  color: accent.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(10),
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: AppColors.gold.withValues(alpha: 0.5),
+                    width: 1.1,
+                  ),
                 ),
-                child: Center(
-                  child: Text(
-                    '${surah.id}',
-                    style: TextStyle(color: accent, fontWeight: FontWeight.w800, fontSize: 13),
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: accent.withValues(alpha: 0.12),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Center(
+                    child: Text(
+                      '${surah.id}',
+                      style: TextStyle(
+                        color: accent,
+                        fontFamily: 'Amiri',
+                        fontWeight: FontWeight.w700,
+                        fontSize: 13.5,
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -355,25 +459,41 @@ class _SurahResultCard extends StatelessWidget {
                   children: [
                     Text(
                       surah.nameAr,
-                      style: TextStyle(color: onSurface, fontSize: 15, fontWeight: FontWeight.w700),
+                      style: TextStyle(
+                        fontFamily: 'Amiri',
+                        color: onSurface,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                        height: 1.25,
+                      ),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       '${surah.revelationPlace == 'makkah' ? 'مكية' : 'مدنية'} · ${surah.ayahCount} آية',
-                      style: TextStyle(color: onSurface.withValues(alpha: 0.55), fontSize: 11.5),
+                      style: TextStyle(
+                        color: onSurface.withValues(alpha: 0.55),
+                        fontSize: 11.5,
+                      ),
                     ),
                   ],
                 ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
                 decoration: BoxDecoration(
                   color: onSurface.withValues(alpha: 0.06),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(
                   'صفحة ${surah.startPage}',
-                  style: TextStyle(color: onSurface.withValues(alpha: 0.7), fontSize: 11.5, fontWeight: FontWeight.w600),
+                  style: TextStyle(
+                    color: onSurface.withValues(alpha: 0.7),
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
             ],
@@ -414,25 +534,39 @@ class _AyahResultCard extends StatelessWidget {
               Row(
                 children: [
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
                     decoration: BoxDecoration(
                       color: accent.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: Text(
                       result.surahNameAr,
-                      style: TextStyle(color: accent, fontSize: 11.5, fontWeight: FontWeight.w700),
+                      style: TextStyle(
+                        fontFamily: 'Amiri',
+                        color: accent,
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
                   const SizedBox(width: 8),
                   Text(
                     'الآية ${result.ayah.ayah}',
-                    style: TextStyle(color: onSurface.withValues(alpha: 0.5), fontSize: 11.5),
+                    style: TextStyle(
+                      color: onSurface.withValues(alpha: 0.5),
+                      fontSize: 11.5,
+                    ),
                   ),
                   const Spacer(),
                   Text(
                     'صفحة ${result.ayah.page}',
-                    style: TextStyle(color: onSurface.withValues(alpha: 0.5), fontSize: 11.5),
+                    style: TextStyle(
+                      color: onSurface.withValues(alpha: 0.5),
+                      fontSize: 11.5,
+                    ),
                   ),
                 ],
               ),
@@ -501,7 +635,9 @@ class _HighlightedQuranText extends StatelessWidget {
               decoration: BoxDecoration(
                 color: highlightColor.withValues(alpha: isDark ? 0.3 : 0.2),
                 borderRadius: BorderRadius.circular(4),
-                border: Border.all(color: highlightColor.withValues(alpha: 0.5)),
+                border: Border.all(
+                  color: highlightColor.withValues(alpha: 0.5),
+                ),
               ),
               child: Text(
                 word,
@@ -543,21 +679,22 @@ class _HighlightedQuranText extends StatelessWidget {
 
 class _SearchEmptyLanding extends StatelessWidget {
   const _SearchEmptyLanding({
-    required this.suggestions,
     required this.onSelectSuggestion,
   });
 
-  final List<String> suggestions;
   final ValueChanged<String> onSelectSuggestion;
 
   @override
   Widget build(BuildContext context) {
     final onSurface = Theme.of(context).colorScheme.onSurface;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [
+        SearchHistoryChips(
+          scope: SearchScope.quran,
+          onSelect: onSelectSuggestion,
+        ),
         const SizedBox(height: 16),
         Center(
           child: Icon(
@@ -569,32 +706,21 @@ class _SearchEmptyLanding extends StatelessWidget {
         const SizedBox(height: 12),
         Text(
           'ابحث في آيات وسور القرآن الكريم',
-          style: TextStyle(color: onSurface, fontSize: 16, fontWeight: FontWeight.w700),
+          style: TextStyle(
+            color: onSurface,
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
+          ),
           textAlign: TextAlign.center,
         ),
         const SizedBox(height: 6),
         Text(
           'يمكنك البحث باسم السورة (مثل: الكهف) أو بأي كلمة أو عبارة من الآيات',
-          style: TextStyle(color: onSurface.withValues(alpha: 0.55), fontSize: 13),
+          style: TextStyle(
+            color: onSurface.withValues(alpha: 0.55),
+            fontSize: 13,
+          ),
           textAlign: TextAlign.center,
-        ),
-        const SizedBox(height: 28),
-        Text(
-          'عمليات بحث شائعة',
-          style: TextStyle(color: onSurface.withValues(alpha: 0.7), fontSize: 13, fontWeight: FontWeight.w700),
-        ),
-        const SizedBox(height: 10),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final s in suggestions)
-              ActionChip(
-                backgroundColor: isDark ? AppColors.surfaceDark : AppColors.paper,
-                label: Text(s, style: TextStyle(color: onSurface, fontSize: 12.5)),
-                onPressed: () => onSelectSuggestion(s),
-              ),
-          ],
         ),
       ],
     );

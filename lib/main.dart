@@ -25,12 +25,14 @@ import 'core/data/user/user_prefs.dart';
 import 'core/data/user/user_providers.dart';
 import 'core/data/user/user_repository.dart';
 import 'core/theme/app_accent_colors.dart';
+import 'core/theme/app_colors.dart';
 import 'core/theme/app_theme.dart';
 import 'features/audio/quran_audio_handler.dart';
 import 'features/mushaf/mushaf_settings.dart';
 import 'features/notifications/adhan_notification_prefs.dart';
 import 'features/notifications/adhan_notification_service.dart';
 import 'features/notifications/evening_summary_text.dart';
+import 'features/notifications/notification_history_service.dart';
 import 'features/notifications/push_notification_service.dart';
 import 'features/notifications/reminder_messages.dart';
 import 'features/notifications/smart_reminder_sync.dart';
@@ -63,12 +65,39 @@ void main() async {
   } catch (e) {
     debugPrint('تحذير: تعذّرت هجرة تفضيلات الأذان: $e');
   }
-  try {
-    await userRepo.preload();
-  } catch (e) {
-    debugPrint('تحذير: تعذّر التحميل المسبق لبيانات المستخدم: $e');
+  if (!await _preloadUserData(userRepo)) {
+    runApp(_StartupFailureApp(prefs: prefs, repo: userRepo));
+    return;
   }
 
+  _startApp(prefs, userRepo);
+}
+
+/// يحاول تحميل بيانات المستخدم مرّتين (فورية + بعد ٢٠٠مث) — `false` لو
+/// فشلتا معاً. بلا هذا الفحص كانت شاشات التطبيق تُفتح فارغة بلا أي تفسير
+/// (بند ٦-٥) لأن `UserPrefs` تقرأ من مستودع لم يكتمل تحميله.
+Future<bool> _preloadUserData(UserRepository userRepo) async {
+  try {
+    await userRepo.preload();
+    return true;
+  } catch (e) {
+    debugPrint(
+      'تحذير: تعذّر التحميل المسبق لبيانات المستخدم (المحاولة الأولى): $e',
+    );
+    try {
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      await userRepo.preload();
+      return true;
+    } catch (e2) {
+      debugPrint('تحذير حرج: فشل التحميل المسبق لبيانات المستخدم: $e2');
+      return false;
+    }
+  }
+}
+
+/// بقية تهيئة الإقلاع بعد نجاح التحميل المسبق — مفصولة عن `main` كي تُكملها
+/// شاشة فشل الإقلاع [_StartupFailureApp] بعد إعادة محاولة ناجحة.
+void _startApp(SharedPreferences prefs, UserRepository userRepo) {
   // شبكة أمان لوضع "لا تُزعجني وقت القراءة": لو أُغلق التطبيق (تحطّم/قتل
   // النظام) أثناء الكتم فعلياً بشاشة المصحف، `MushafScreen.dispose` ما
   // بتنفَّذ أبداً فيبقى هاتف المستخدم مكتوماً للأبد بلا علمه. استدعاء غير
@@ -89,6 +118,12 @@ void main() async {
       userRepositoryProvider.overrideWithValue(userRepo),
     ],
   );
+
+  // سجل الإشعارات (بند ٤-١): خدمة الجدولة ورسائل FCM تكتبان السجل مباشرة
+  // بـSharedPreferences (قد تكونان بلا واجهة/سياق Riverpod)، فهذا الخطّاف
+  // يُبطل مزوّد السجل فتنعكس الكتابات على واجهة السجل ونقطة غير المقروء فوراً.
+  NotificationHistoryStore.onChanged = () =>
+      container.read(notificationHistoryProvider.notifier).refresh();
 
   // audio_service لا يدعم Windows/Linux إطلاقاً — تفعيله هون فقط بأندرويد
   // وiOS ليتحكّم بالتلاوة من إشعار النظام/شاشة القفل. بباقي المنصّات
@@ -136,9 +171,151 @@ void main() async {
     unawaited(DeepLinkService.instance.init(rootNavigatorKey));
   }
 
+  // صمام أمان الأخطاء المرئية (Visual Error Boundary) — يمنع ظهور الشاشة
+  // الرمادية في وضع الإصدار عند حدوث أي استثناء عارض أثناء بناء أي ودجت.
+  ErrorWidget.builder = (FlutterErrorDetails details) {
+    return Material(
+      color: Colors.transparent,
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.info_outline_rounded, color: AppColors.gold, size: 36),
+              const SizedBox(height: 8),
+              const Text(
+                'تعذّر عرض هذا العنصر مؤقتاً',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  fontFamily: 'Cairo',
+                ),
+                textAlign: TextAlign.center,
+              ),
+              if (kDebugMode) ...[
+                const SizedBox(height: 4),
+                Text(
+                  details.exceptionAsString(),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 10, color: Colors.grey),
+                  textAlign: TextAlign.center,
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  };
+
   runApp(
     UncontrolledProviderScope(container: container, child: const HumamApp()),
   );
+}
+
+/// شاشة إقلاع بديلة تظهر فقط لو فشل `UserRepository.preload()` نهائياً بعد
+/// محاولتين (بند ٦-٥). سابقاً كان الفشل يُبتلَع بـ`debugPrint` فيُفتح
+/// التطبيق بشاشات فارغة/بيانات مفقودة بلا أي تفسير للمستخدم. زر إعادة
+/// المحاولة يحاول مجدداً، وعند النجاح يُكمل الإقلاع الطبيعي عبر [_startApp].
+class _StartupFailureApp extends StatefulWidget {
+  const _StartupFailureApp({required this.prefs, required this.repo});
+  final SharedPreferences prefs;
+  final UserRepository repo;
+
+  @override
+  State<_StartupFailureApp> createState() => _StartupFailureAppState();
+}
+
+class _StartupFailureAppState extends State<_StartupFailureApp> {
+  bool _retrying = false;
+
+  Future<void> _retry() async {
+    setState(() => _retrying = true);
+    try {
+      await widget.repo.preload();
+      _startApp(widget.prefs, widget.repo);
+    } catch (e) {
+      debugPrint(
+        'تحذير حرج: فشل التحميل المسبق لبيانات المستخدم (إعادة محاولة): $e',
+      );
+      if (!mounted) return;
+      setState(() => _retrying = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'تعذّر تحميل بيانات التطبيق مجدداً — أعد المحاولة أو أعد تشغيل التطبيق',
+          ),
+        ),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      title: 'هُمام',
+      theme: AppTheme.light(),
+      locale: const Locale('ar'),
+      supportedLocales: const [Locale('ar')],
+      localizationsDelegates: const [
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      builder: (context, child) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: child ?? const SizedBox.shrink(),
+      ),
+      home: Scaffold(
+        body: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(32),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.storage_outlined, size: 52, color: scheme.primary),
+                const SizedBox(height: 20),
+                const Text(
+                  'تعذّر تحميل بيانات التطبيق',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  'قد تكون مساحة التخزين ممتلئة أو ملف بيانات التطبيق تالفاً. '
+                  'بياناتك السابقة لم تُمحَ — أعد المحاولة أولاً.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 13,
+                    height: 1.6,
+                    color: scheme.onSurface.withValues(alpha: 0.7),
+                  ),
+                ),
+                const SizedBox(height: 28),
+                FilledButton.icon(
+                  onPressed: _retrying ? null : _retry,
+                  icon: _retrying
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.refresh),
+                  label: Text(
+                    _retrying ? 'جارٍ إعادة المحاولة…' : 'إعادة المحاولة',
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// يشغّل `AudioService.init` بالخلفية بلا حظر `runApp` — راجع الملاحظة
@@ -156,7 +333,9 @@ Future<void> _initAudioServiceInBackground(ProviderContainer container) async {
         // بإعدادات أندرويد فقط، لا يظهر بمحتوى الإشعار نفسه (العنوان/الفنان
         // يُؤخذان من `MediaItem` الفعلي بكل حالة).
         androidNotificationChannelName: 'تشغيل الصوت',
-        androidNotificationOngoing: true,
+        androidNotificationOngoing: false,
+        androidStopForegroundOnPause: true,
+        androidNotificationIcon: 'mipmap/ic_launcher',
       ),
     );
   } catch (e) {
@@ -173,30 +352,19 @@ Future<void> _initAdhanNotificationsInBackground(
 ) async {
   try {
     await AdhanNotificationService.instance.initialize();
-    final prefs = await SharedPreferences.getInstance();
-    final seenPermissions = prefs.getBool('permissions_seen_v1') ?? false;
-    if (seenPermissions) {
-      await AdhanNotificationService.instance.requestPermissions();
-    }
 
-    // موقع GPS — يُطلب فقط إذا مر المستخدم على شاشة الأذونات مسبقاً
+    // لا نطلب أي إذن نظام تلقائياً عند كل إقلاع (بند ٢-٥) — الطلب حصراً
+    // من إجراء مستخدم صريح (شاشة الأذونات/شاشة الصلاة). هنا نجدول فقط،
+    // ونستخدم موقعاً محفوظاً، أو نقرأ موقعاً سريعاً إن كان إذن الموقع
+    // ممنوحاً مسبقاً بالفعل.
     final loc = container.read(locationPrefsProvider);
-    if (!loc.hasLocation && seenPermissions) {
+    if (!loc.hasLocation) {
       try {
-        final serviceEnabled = await Geolocator.isLocationServiceEnabled();
-        if (serviceEnabled) {
-          var permission = await Geolocator.checkPermission();
-          if (permission == LocationPermission.denied) {
-            permission = await Geolocator.requestPermission();
-          }
-          if (permission == LocationPermission.whileInUse ||
-              permission == LocationPermission.always) {
-            Position? position = await Geolocator.getLastKnownPosition();
-            position ??= await Geolocator.getCurrentPosition(
-              locationSettings: const LocationSettings(
-                timeLimit: Duration(seconds: 3),
-              ),
-            );
+        final permission = await Geolocator.checkPermission();
+        if (permission == LocationPermission.whileInUse ||
+            permission == LocationPermission.always) {
+          final position = await Geolocator.getLastKnownPosition();
+          if (position != null) {
             await loc.setLocation(
               lat: position.latitude,
               lon: position.longitude,
@@ -206,30 +374,15 @@ Future<void> _initAdhanNotificationsInBackground(
           }
         }
       } catch (e) {
-        debugPrint('طلب إذن الموقع تلقائياً عند الإقلاع: $e');
+        debugPrint('قراءة الموقع المحفوظ عند الإقلاع تعذّرت: $e');
       }
     }
 
     if (loc.hasLocation) {
-      final notifPrefs = container.read(adhanNotificationPrefsProvider);
-      final userPrefs = container.read(userPrefsProvider);
-      await AdhanNotificationService.instance.rescheduleUpcoming(
-        lat: loc.lat!,
-        lon: loc.lon!,
-        methodKey: loc.calculationMethod,
-        isEnabled: notifPrefs.effectivelyEnabled,
-        voiceId: userPrefs.adhanVoiceId,
-        getVoiceIdFor: (m) => userPrefs.adhanVoiceFor(m.name),
-        getModeFor: (m) => notifPrefs.notificationModeFor(m),
-        preAdhanMinutes: userPrefs.preAdhanMinutes,
-        checkinEnabled: userPrefs.prayerCheckinEnabled,
-        checkinFirstDelayMinutes: userPrefs.prayerCheckinFirstDelayMinutes,
-        postPrayerAzkarEnabled: userPrefs.postPrayerAzkarEnabled,
-        postPrayerAzkarDelayMinutes: userPrefs.postPrayerAzkarDelayMinutes,
-        rawatibEnabled: userPrefs.rawatibEnabled,
-        getIqamahMinutesFor: (m) => userPrefs.iqamahMinutesFor(m.name),
-        isIqamahEnabledFor: (m) => userPrefs.iqamahNotificationEnabledFor(m.name),
-        getPreAdhanMinutesFor: (m) => userPrefs.preAdhanMinutesFor(m.name),
+      await rescheduleAdhanNotificationsFromPrefs(
+        location: loc,
+        notifPrefs: container.read(adhanNotificationPrefsProvider),
+        userPrefs: container.read(userPrefsProvider),
       );
     }
   } catch (e) {
@@ -309,7 +462,9 @@ Future<void> _initAdhanNotificationsInBackground(
         isEnabled: true,
         startHour: userPrefs.hourlyDhikrStartHour,
         endHour: userPrefs.hourlyDhikrEndHour,
-        intervalHours: userPrefs.hourlyDhikrIntervalHours,
+        // الدقائق هي المصدر — تمرير `intervalHours` وحده كان يمحو مستويي
+        // «متوسط/مكثف» (٣٠/١٥ دقيقة) عند كل إقلاع لأن الساعات تُقرَّب لـ١.
+        intervalMinutes: userPrefs.hourlyDhikrIntervalMinutes,
       );
     }
 
@@ -551,9 +706,9 @@ class HumamApp extends ConsumerWidget {
         GlobalCupertinoLocalizations.delegate,
       ],
       builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(context).copyWith(
-          textScaler: TextScaler.linear(textScale.scale),
-        ),
+        data: MediaQuery.of(
+          context,
+        ).copyWith(textScaler: TextScaler.linear(textScale.scale)),
         child: Directionality(
           textDirection: TextDirection.rtl,
           child: child ?? const SizedBox.shrink(),

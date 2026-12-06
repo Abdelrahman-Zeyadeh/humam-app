@@ -1,8 +1,10 @@
+import 'package:audio_service/audio_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/data/quran/quran_database.dart';
 import '../../../core/data/quran/quran_providers.dart';
+import '../../../core/theme/app_card.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../duroos/duroos_audio_providers.dart';
 import '../../duroos/duroos_screen.dart';
@@ -10,7 +12,9 @@ import '../../radio/quran_radio_screen.dart';
 import '../../radio/radio_audio_providers.dart';
 import '../../shell/root_shell.dart' show rootTabIndexProvider;
 import '../quran_audio_controller.dart';
+import '../quran_audio_handler.dart';
 import '../reciters.dart';
+import '../services/app_audio_coordinator.dart';
 
 final _miniBarSurahProvider = FutureProvider.family<Surah?, int?>((ref, id) {
   if (id == null) return Future.value(null);
@@ -48,20 +52,29 @@ class GlobalMiniAudioPlayerBar extends ConsumerWidget {
         isDark: isDark,
         accent: accent,
         title: activeStation.name,
-        subtitle: 'إذاعة القرآن الكريم المباشرة 📻',
+        subtitle: 'إذاعة القرآن الكريم المباشرة',
         icon: Icons.radio_rounded,
         iconColor: const Color(0xFFE5A93C),
         isPlaying: radioPlayer.playing,
-        onTogglePlay: () {
+        onTogglePlay: () async {
           if (radioPlayer.playing) {
-            radioPlayer.pause();
+            await radioPlayer.pause();
           } else {
-            radioPlayer.play();
+            await ref.read(appAudioCoordinatorProvider).prepareForPlayback(AudioCategory.radio);
+            await radioPlayer.play();
+            ref.read(quranAudioHandlerProvider).attachExternalSession(
+              radioPlayer,
+              MediaItem(
+                id: 'radio-${activeStation.id}',
+                title: activeStation.name,
+                artist: 'إذاعات القرآن والعلماء وبث الحرمين',
+                duration: radioPlayer.duration,
+              ),
+            );
           }
         },
         onClose: () {
-          radioPlayer.stop();
-          ref.read(activeRadioStationProvider.notifier).set(null);
+          ref.read(appAudioCoordinatorProvider).stopRadio();
         },
         onTap: () {
           Navigator.of(context).push(
@@ -81,16 +94,25 @@ class GlobalMiniAudioPlayerBar extends ConsumerWidget {
         icon: Icons.school_rounded,
         iconColor: AppColors.tealDeep,
         isPlaying: duroosPlayer.playing,
-        onTogglePlay: () {
+        onTogglePlay: () async {
           if (duroosPlayer.playing) {
-            duroosPlayer.pause();
+            await duroosPlayer.pause();
           } else {
-            duroosPlayer.play();
+            await ref.read(appAudioCoordinatorProvider).prepareForPlayback(AudioCategory.duroos);
+            await duroosPlayer.play();
+            ref.read(quranAudioHandlerProvider).attachExternalSession(
+              duroosPlayer,
+              MediaItem(
+                id: 'duroos-${activeLecture.playbackKey.hashCode}',
+                title: activeLecture.title,
+                artist: 'دروس ومحاضرات إسلامية',
+                duration: duroosPlayer.duration,
+              ),
+            );
           }
         },
         onClose: () {
-          duroosPlayer.stop();
-          ref.read(activeDuroosLectureProvider.notifier).set(null);
+          ref.read(appAudioCoordinatorProvider).stopDuroos();
         },
         onTap: () {
           Navigator.of(context).push(
@@ -146,7 +168,7 @@ class GlobalMiniAudioPlayerBar extends ConsumerWidget {
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E2836) : Colors.white,
+        color: AppCard.surface(context),
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
           color: accent.withValues(alpha: isDark ? 0.35 : 0.25),

@@ -33,19 +33,29 @@ class UserPrefs {
 
   bool get readToday => _repo.readToday;
 
+  int get activeStreakDays => _repo.activeStreakDays;
+
   Future<void> bumpStreakIfNewDay() => _repo.bumpStreakIfNewDay();
 
   // --- سلاسل استمرار مستقلة لكل نشاط (راجع UserCategories) ---
 
   int streakDaysFor(String category) => _repo.streakDaysFor(category);
 
+  int activeStreakDaysFor(String category) => _repo.activeStreakDaysFor(category);
+
+  int fardPrayersStreakDays({bool activeOnly = true}) =>
+      _repo.fardPrayersStreakDays(activeOnly: activeOnly);
+
   bool completedTodayFor(String category) => _repo.completedTodayFor(category);
+
+  bool completedOnFor(String category, String dateKey) =>
+      _repo.completedOnFor(category, dateKey);
 
   int? daysSinceLastCompletionFor(String category) =>
       _repo.daysSinceLastCompletionFor(category);
 
-  Future<void> bumpCategoryStreakIfNewDay(String category) =>
-      _repo.bumpCategoryStreakIfNewDay(category);
+  Future<void> bumpCategoryStreakIfNewDay(String category, {DateTime? onDay}) =>
+      _repo.bumpCategoryStreakIfNewDay(category, onDay: onDay);
 
   Future<void> reloadCategoryStreaks() => _repo.reloadCategoryStreaks();
 
@@ -56,6 +66,8 @@ class UserPrefs {
   /// إتمام الأيام الثابتة من السبت إلى الجمعة للأسبوع الحالي
   Future<List<bool>> fixedWeekCompletionFor(String category) =>
       _repo.fixedWeekCompletionFor(category);
+
+  Future<List<bool>> activityWeekCompletion() => _repo.activityWeekCompletion();
 
   // --- تذكيرات أنشطة عامة (راجع UserRepository) ---
 
@@ -112,8 +124,7 @@ class UserPrefs {
   Future<void> setIqamahNotificationEnabledFor(
     String prayerKey,
     bool enabled,
-  ) =>
-      _repo.setIqamahNotificationEnabledFor(prayerKey, enabled);
+  ) => _repo.setIqamahNotificationEnabledFor(prayerKey, enabled);
 
   int iqamahMinutesFor(String prayerKey) => _repo.iqamahMinutesFor(prayerKey);
   Future<void> setIqamahMinutesFor(String prayerKey, int minutes) =>
@@ -178,6 +189,8 @@ class UserPrefs {
     enabled: enabled,
     firstDelayMinutes: firstDelayMinutes,
   );
+  Future<void> setPrayerCheckinEnabled(bool enabled) =>
+      setPrayerCheckinSettings(enabled: enabled);
 
   // --- تنبيه "أذكار بعد الصلاة" (مستقل عن متابعة "هل صليت؟" أعلاه) ---
 
@@ -198,12 +211,14 @@ class UserPrefs {
   // --- تذكير "السنن الرواتب" (مستقل عن أذكار بعد الصلاة أعلاه) ---
 
   bool get rawatibEnabled => _repo.rawatibEnabled;
-  Future<void> setRawatibEnabled(bool enabled) => _repo.setRawatibEnabled(enabled);
+  Future<void> setRawatibEnabled(bool enabled) =>
+      _repo.setRawatibEnabled(enabled);
 
   // --- "تحدي شخصي يومي عشوائي" ---
 
   bool get dailyChallengeCompletedToday => _repo.dailyChallengeCompletedToday;
-  Future<void> markDailyChallengeCompletedToday() => _repo.markDailyChallengeCompletedToday();
+  Future<void> markDailyChallengeCompletedToday() =>
+      _repo.markDailyChallengeCompletedToday();
 
   // --- وضع "لا تُزعجني وقت القراءة" (راجع dnd_service.dart) ---
 
@@ -321,11 +336,11 @@ class UserPrefs {
 
   // --- استعادة/دمج من مزامنة سحابية اختيارية (راجع UserRepository) ---
 
-  Future<void> restoreKhatmaPlansIfEmpty(List<Map<String, dynamic>> plans) =>
-      _repo.restoreKhatmaPlansIfEmpty(plans);
+  Future<void> mergeKhatmaPlansFromCloud(List<Map<String, dynamic>> plans) =>
+      _repo.mergeKhatmaPlansFromCloud(plans);
 
-  Future<void> restoreHifzPlansIfEmpty(List<Map<String, dynamic>> plans) =>
-      _repo.restoreHifzPlansIfEmpty(plans);
+  Future<void> mergeHifzPlansFromCloud(List<Map<String, dynamic>> plans) =>
+      _repo.mergeHifzPlansFromCloud(plans);
 
   Future<void> mergeBookmarksFromCloud(List<int> ayahIds) =>
       _repo.mergeBookmarksFromCloud(ayahIds);

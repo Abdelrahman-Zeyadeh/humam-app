@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../models/faith_group.dart';
 import '../../services/groups_service.dart';
 import '../../services/social_safety_service.dart';
+import '../../../../core/theme/widgets/app_confirmation_dialog.dart';
 
 /// عرض نافذة الإبلاغ عن عضو
 Future<void> showReportMemberDialog(
@@ -18,19 +19,14 @@ Future<void> showReportMemberDialog(
   final confirmed = await showDialog<bool>(
     context: context,
     builder: (ctx) => StatefulBuilder(
-      builder: (ctx, setState) => AlertDialog(
-        title: Row(
-          children: [
-            const Icon(Icons.flag_outlined, color: Colors.amber),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                'إبلاغ عن (${member.displayName})',
-                style: const TextStyle(fontSize: 16),
-              ),
-            ),
-          ],
-        ),
+      builder: (ctx, setState) => AppConfirmationDialog(
+        title: 'إبلاغ عن (${member.displayName})',
+        icon: Icons.flag_outlined,
+        iconColor: Colors.amber,
+        confirmLabel: 'إرسال البلاغ',
+        cancelLabel: 'إلغاء',
+        onConfirm: () => Navigator.of(ctx).pop(true),
+        onCancel: () => Navigator.of(ctx).pop(false),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -53,7 +49,10 @@ Future<void> showReportMemberDialog(
                       (reason) => RadioListTile<ReportReason>(
                         contentPadding: EdgeInsets.zero,
                         dense: true,
-                        title: Text(reason.title, style: const TextStyle(fontSize: 13)),
+                        title: Text(
+                          reason.title,
+                          style: const TextStyle(fontSize: 13),
+                        ),
                         value: reason,
                       ),
                     ),
@@ -74,16 +73,6 @@ Future<void> showReportMemberDialog(
             ],
           ),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('إلغاء'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('إرسال البلاغ'),
-          ),
-        ],
       ),
     ),
   );
@@ -101,9 +90,11 @@ Future<void> showReportMemberDialog(
     timestamp: DateTime.now(),
   );
 
-  final cloudSent = await SocialSafetyService.instance.submitReport(report);
-
-  if (context.mounted) {
+  // فشل الإرسال لم يكن يعرض أي إجراء لإعادة المحاولة (بند ٣-١٥).
+  late final Future<void> Function() sendReport;
+  sendReport = () async {
+    final cloudSent = await SocialSafetyService.instance.submitReport(report);
+    if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
@@ -111,9 +102,16 @@ Future<void> showReportMemberDialog(
               ? 'تم استلام بلاغك وسيقوم الفريق بمراجعته. جزاك الله خيراً.'
               : 'تعذّر إرسال البلاغ للخادم الآن (سيُراجع محلياً). تأكد من اتصالك بالإنترنت وحاول مجدداً.',
         ),
+        action: cloudSent
+            ? null
+            : SnackBarAction(
+                label: 'إعادة المحاولة',
+                onPressed: () => sendReport(),
+              ),
       ),
     );
-  }
+  };
+  await sendReport();
 }
 
 /// عرض نافذة تأكيد حظر عضو
@@ -122,32 +120,15 @@ Future<void> showBlockMemberDialog(
   WidgetRef ref, {
   required GroupMember member,
 }) async {
-  final confirmed = await showDialog<bool>(
-    context: context,
-    builder: (ctx) => AlertDialog(
-      title: const Row(
-        children: [
-          Icon(Icons.block, color: Colors.redAccent),
-          SizedBox(width: 8),
-          Text('حظر هذا العضو؟'),
-        ],
-      ),
-      content: Text(
+  final confirmed = await AppConfirmationDialog.show(
+    context,
+    title: 'حظر هذا العضو؟',
+    message:
         'هل أنت متأكد من رغبتك في حظر "${member.displayName}"؟ لن تظهر رسائل التشجيع الواردة منه ولن تتمكن من مراسلته.',
-        style: const TextStyle(fontSize: 13.5, height: 1.4),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(ctx).pop(false),
-          child: const Text('إلغاء'),
-        ),
-        FilledButton(
-          style: FilledButton.styleFrom(backgroundColor: Colors.redAccent),
-          onPressed: () => Navigator.of(ctx).pop(true),
-          child: const Text('تأكيد الحظر'),
-        ),
-      ],
-    ),
+    icon: Icons.block,
+    confirmLabel: 'تأكيد الحظر',
+    cancelLabel: 'إلغاء',
+    isDestructive: true,
   );
 
   if (confirmed != true) return;

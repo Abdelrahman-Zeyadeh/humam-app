@@ -12,8 +12,10 @@ import '../../core/data/user/user_repository.dart' show UserCategories;
 import '../../core/text/arabic_normalizer.dart'
     show stripQuranicMarksForDisplay, surahShortName;
 import '../mushaf/widgets/ayah_share_format.dart' show toArabicDigits;
+import '../../core/theme/app_card.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/mushaf_palettes.dart';
+import '../../core/theme/widgets/app_confirmation_dialog.dart';
 import '../mushaf/mushaf_page_widget.dart';
 import '../mushaf/mushaf_screen.dart' show kMushafPageCount;
 import '../mushaf/mushaf_settings.dart';
@@ -127,6 +129,17 @@ class _HifzMushafScreenState extends ConsumerState<HifzMushafScreen> {
         _startQuiz();
       }
     });
+  }
+
+  @override
+  void deactivate() {
+    Future.microtask(() {
+      try {
+        _memNotifier.set(false);
+        _revealedNotifier.reset();
+      } catch (_) {}
+    });
+    super.deactivate();
   }
 
   @override
@@ -274,7 +287,11 @@ class _HifzMushafScreenState extends ConsumerState<HifzMushafScreen> {
   Future<void> _generateNextQuizQuestion() async {
     if (_quizAyahsPool.isEmpty) return;
 
-    final target = _quizAyahsPool[_rng.nextInt(_quizAyahsPool.length)];
+    // منع تكرار نفس الآية فورياً إذا كان النطاق يحتوي على أكثر من آية
+    final pool = _quizAyahsPool.length > 1
+        ? _quizAyahsPool.where((a) => a.id != _quizCurrentAyah?.id).toList()
+        : _quizAyahsPool;
+    final target = pool[_rng.nextInt(pool.length)];
     final quran = ref.read(quranRepositoryProvider);
     final surah = await quran.surahById(target.surah);
 
@@ -293,7 +310,28 @@ class _HifzMushafScreenState extends ConsumerState<HifzMushafScreen> {
     List<String> distractors = [];
 
     if (isNextAyahTest) {
-      prompt = 'ما هي الآية التالية لقوله تعالى في سورة ${surahShortName(surah.nameAr)}؟';
+      if (target.ayah > 1) {
+        Ayah? prevAyah;
+        for (final a in _quizAyahsPool) {
+          if (a.surah == target.surah && a.ayah == target.ayah - 1) {
+            prevAyah = a;
+            break;
+          }
+        }
+        if (prevAyah == null) {
+          try {
+            prevAyah = await quran.ayahById(target.id - 1);
+          } catch (_) {}
+        }
+        final prevText = prevAyah != null
+            ? stripQuranicMarksForDisplay(prevAyah.textUthmani)
+            : '';
+        prompt =
+            'ما هي الآية التالية لقوله تعالى في سورة ${surahShortName(surah.nameAr)} (آية ${target.ayah - 1}):\n« $prevText »';
+      } else {
+        prompt =
+            'ما هي الآية الكريمة التي تفتتح بها سورة ${surahShortName(surah.nameAr)}؟';
+      }
       correctAnswer = stripQuranicMarksForDisplay(target.textUthmani);
 
       // جمع مشتتات من نفس السورة أو النطاق
@@ -306,8 +344,18 @@ class _HifzMushafScreenState extends ConsumerState<HifzMushafScreen> {
           if (distractors.length >= 3) break;
         }
       }
-      while (distractors.length < 3) {
-        distractors.add('﴿ إِنَّ اللَّهَ عَلَىٰ كُلِّ شَيْءٍ قَدِيرٌ ﴾');
+      const fallbackPhrases = [
+        '﴿ إِنَّ اللَّهَ عَلَىٰ كُلِّ شَيْءٍ قَدِيرٌ ﴾',
+        '﴿ وَاللَّهُ بِمَا تَعْمَلُونَ بَصِيرٌ ﴾',
+        '﴿ وَهُوَ الْعَزِيزُ الْحَكِيمُ ﴾',
+        '﴿ وَكَانَ اللَّهُ عَلِيمًا حَكِيمًا ﴾',
+        '﴿ إِنَّ فِي ذَٰلِكَ لَآيَاتٍ لِّقَوْمٍ يَعْقِلُونَ ﴾',
+      ];
+      for (final p in fallbackPhrases) {
+        if (distractors.length >= 3) break;
+        if (p != correctAnswer && !distractors.contains(p)) {
+          distractors.add(p);
+        }
       }
     } else {
       // إكمال شطر الآية
@@ -333,8 +381,18 @@ class _HifzMushafScreenState extends ConsumerState<HifzMushafScreen> {
             }
           }
         }
-        while (distractors.length < 3) {
-          distractors.add('وَكَانَ اللَّهُ غَفُورًا رَّحِيمًا');
+        const fallbackEndings = [
+          'وَكَانَ اللَّهُ غَفُورًا رَّحِيمًا',
+          'إِنَّ اللَّهَ كَانَ عَلِيمًا حَكِيمًا',
+          'وَاللَّهُ سَمِيعٌ عَلِيمٌ',
+          'وَهُوَ الْعَزِيزُ الْحَكِيمُ',
+          'إِنَّ رَبَّكَ هُوَ الْعَزِيزُ الرَّحِيمُ',
+        ];
+        for (final fe in fallbackEndings) {
+          if (distractors.length >= 3) break;
+          if (fe != correctAnswer && !distractors.contains(fe)) {
+            distractors.add(fe);
+          }
         }
       } else {
         prompt =
@@ -430,22 +488,23 @@ class _HifzMushafScreenState extends ConsumerState<HifzMushafScreen> {
     await showDialog<void>(
       context: context,
       barrierDismissible: false,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: Row(
-          children: [
-            Icon(
-              isExcellent ? Icons.emoji_events_rounded : Icons.psychology_rounded,
-              color: isExcellent ? Colors.amber : AppColors.teal,
-              size: 28,
-            ),
-            const SizedBox(width: 8),
-            const Text(
-              'نتيجة اختبار الحفظ',
-              style: TextStyle(fontWeight: FontWeight.bold),
-            ),
-          ],
-        ),
+      builder: (ctx) => AppConfirmationDialog(
+        title: 'نتيجة اختبار الحفظ',
+        icon: isExcellent ? Icons.emoji_events_rounded : Icons.psychology_rounded,
+        iconColor: isExcellent ? Colors.amber : AppColors.teal,
+        confirmLabel: 'إعادة الاختبار',
+        cancelLabel: 'العودة للتثبيت',
+        onConfirm: () {
+          Navigator.of(ctx).pop();
+          _startQuiz();
+        },
+        onCancel: () {
+          Navigator.of(ctx).pop();
+          setState(() {
+            _quizActive = false;
+            _currentMode = HifzMushafMode.review;
+          });
+        },
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -465,33 +524,13 @@ class _HifzMushafScreenState extends ConsumerState<HifzMushafScreen> {
             const SizedBox(height: 12),
             Text(
               isExcellent
-                ? 'ما شاء الله تبارك الله! حفظ متقن ومثبت، بارك الله في صدرك ونفع بك.'
-                : 'أحسنت المحاولة! التكرار مفتاح التثبيت الراسخ، داوم على المراجعة.',
+                  ? 'ما شاء الله تبارك الله! حفظ متقن ومثبت، بارك الله في صدرك ونفع بك.'
+                  : 'أحسنت المحاولة! التكرار مفتاح التثبيت الراسخ، داوم على المراجعة.',
               textAlign: TextAlign.center,
               style: const TextStyle(fontSize: 13, height: 1.5),
             ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () {
-              Navigator.of(ctx).pop();
-              setState(() {
-                _quizActive = false;
-                _currentMode = HifzMushafMode.review;
-              });
-            },
-            child: const Text('العودة للمصحف والتثبيت'),
-          ),
-          FilledButton.icon(
-            icon: const Icon(Icons.refresh_rounded, size: 18),
-            label: const Text('إعادة الاختبار'),
-            onPressed: () {
-              Navigator.of(ctx).pop();
-              _startQuiz();
-            },
-          ),
-        ],
       ),
     );
   }
@@ -598,11 +637,13 @@ class _HifzMushafScreenState extends ConsumerState<HifzMushafScreen> {
       child: Scaffold(
       backgroundColor: bg,
       appBar: PreferredSize(
-        preferredSize: const Size.fromHeight(60),
+        preferredSize: Size.fromHeight(
+          MediaQuery.textScalerOf(context).scale(60).clamp(60.0, 82.0),
+        ),
         child: Container(
           decoration: BoxDecoration(
             gradient: const LinearGradient(
-              colors: [AppColors.blue, AppColors.navy],
+              colors: [AppColors.tealDeep, AppColors.greenDeep],
               begin: Alignment.topRight,
               end: Alignment.bottomLeft,
             ),
@@ -869,7 +910,7 @@ class _HifzMushafScreenState extends ConsumerState<HifzMushafScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1A1D24) : Colors.white,
+        color: AppCard.surface(context),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.08),
@@ -887,12 +928,14 @@ class _HifzMushafScreenState extends ConsumerState<HifzMushafScreen> {
               flex: 3,
               child: FilledButton.icon(
                 icon: Icon(
-                  isMasteredAll ? Icons.check_circle_rounded : Icons.star_rounded,
+                  isMasteredAll ? Icons.check_circle_rounded : Icons.verified_rounded,
                   size: 18,
                   color: Colors.white,
                 ),
                 label: Text(
-                  isMasteredAll ? 'صفحة متقنة ⭐' : 'تثبيت الصفحة كاملة ⭐',
+                  isMasteredAll ? 'صفحة متقنة' : 'تثبيت الصفحة كاملة',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5),
                 ),
                 style: FilledButton.styleFrom(
@@ -958,9 +1001,9 @@ class _HifzMushafScreenState extends ConsumerState<HifzMushafScreen> {
     final screenH = MediaQuery.of(context).size.height;
     return Container(
       margin: const EdgeInsets.fromLTRB(10, 0, 10, 10),
-      constraints: BoxConstraints(maxHeight: screenH * 0.52),
+      constraints: BoxConstraints(maxHeight: screenH * 0.38),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E222B) : Colors.white,
+        color: AppCard.surface(context),
         borderRadius: BorderRadius.circular(18),
         boxShadow: [
           BoxShadow(
@@ -1059,15 +1102,7 @@ class _HifzMushafScreenState extends ConsumerState<HifzMushafScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 // نص السؤال
-                Text(
-                  _quizPrompt,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.bold,
-                    height: 1.5,
-                  ),
-                ),
+                _buildQuizPromptWidget(isDark: isDark),
                 const SizedBox(height: 10),
 
                 // خيارات الإجابة
@@ -1151,6 +1186,62 @@ class _HifzMushafScreenState extends ConsumerState<HifzMushafScreen> {
           ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildQuizPromptWidget({required bool isDark}) {
+    if (_quizPrompt.contains('\n')) {
+      final parts = _quizPrompt.split('\n');
+      final title = parts[0];
+      final quote = parts.sublist(1).join('\n').trim();
+      return Column(
+        children: [
+          Text(
+            title,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontSize: 13.5,
+              fontWeight: FontWeight.bold,
+              height: 1.4,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: isDark
+                  ? Colors.white.withValues(alpha: 0.08)
+                  : const Color(0xFFF1F5F9),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(
+                color: themeAccent(context).withValues(alpha: 0.25),
+                width: 1,
+              ),
+            ),
+            child: Text(
+              quote,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontFamily: 'AmiriQuran',
+                fontSize: 16.5,
+                height: 1.7,
+                color: isDark ? Colors.amber[200] : const Color(0xFF1B4332),
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+    return Text(
+      _quizPrompt,
+      textAlign: TextAlign.center,
+      style: const TextStyle(
+        fontSize: 13.5,
+        fontWeight: FontWeight.bold,
+        height: 1.5,
       ),
     );
   }

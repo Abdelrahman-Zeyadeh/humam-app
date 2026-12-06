@@ -284,3 +284,34 @@ final dashboardMinimalModeProvider =
     NotifierProvider<DashboardMinimalModeNotifier, bool>(
       DashboardMinimalModeNotifier.new,
     );
+
+const _kHomeCollapsedSectionsKey = 'home_collapsed_sections_v1';
+
+class HomeCollapsedSectionsNotifier extends Notifier<Set<String>> {
+  @override
+  Set<String> build() {
+    final prefs = ref.watch(sharedPreferencesProvider);
+    final saved = prefs.getStringList(_kHomeCollapsedSectionsKey);
+    return saved?.toSet() ?? <String>{};
+  }
+
+  Future<void> toggle(String sectionKey) async {
+    final next = {...state};
+    if (next.contains(sectionKey)) {
+      next.remove(sectionKey);
+    } else {
+      next.add(sectionKey);
+    }
+    state = next;
+    final prefs = ref.read(sharedPreferencesProvider);
+    await prefs.setStringList(_kHomeCollapsedSectionsKey, next.toList());
+  }
+
+  bool isCollapsed(String sectionKey) => state.contains(sectionKey);
+}
+
+final homeCollapsedSectionsProvider =
+    NotifierProvider<HomeCollapsedSectionsNotifier, Set<String>>(
+      HomeCollapsedSectionsNotifier.new,
+    );
+

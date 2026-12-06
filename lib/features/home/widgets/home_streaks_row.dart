@@ -8,19 +8,14 @@ import '../../../core/theme/app_card.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../habits/custom_habits_screen.dart';
 import '../../hifz/hifz_screen.dart';
-import '../../prayer/prayer_screen.dart' show PrayerChecklistScreen;
 import '../../qiyam/qiyam_screen.dart';
 import '../../shell/root_shell.dart';
 import '../home_style_helpers.dart';
 
-/// شبكة "سلاسل الاستمرار" (عدد الأيام المتتالية لكل عادة مفعَّلة بتخصيص
-/// الداشبورد) — استُخرجت من `home_screen.dart` أثناء تفكيك الملف بلا أي
-/// تغيير سلوكي.
+/// شبكة "سلاسل الاستمرار" (عدد الأيام المتتالية لكل عادة مفعَّلة بتخصيص الداشبورد)
 class StreaksRow extends ConsumerWidget {
   const StreaksRow({super.key, this.trailing});
 
-  // ودجت اختياري يُعرض بجانب عنوان "سلاسل الاستمرار" (مثلاً شارة دقائق
-  // الاستماع) بدل ما ياخد كرت كامل لحاله أسفل هالقسم.
   final Widget? trailing;
 
   @override
@@ -33,18 +28,16 @@ class StreaksRow extends ConsumerWidget {
       (
         key: 'prayers_fard',
         icon: Icons.mosque_outlined,
-        label: 'الصلوات\nالمكتوبة',
-        days: userPrefs.streakDaysFor(UserCategories.fajr),
+        label: 'الصلوات\nالخمس',
+        days: userPrefs.fardPrayersStreakDays(),
         color: AppColors.navy,
-        action: () => Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => const PrayerChecklistScreen()),
-        ),
+        action: () => ref.read(rootTabIndexProvider.notifier).select(2),
       ),
       (
         key: UserCategories.morningAzkar,
         icon: Icons.wb_sunny_outlined,
         label: 'أذكار\nالصباح',
-        days: userPrefs.streakDaysFor(UserCategories.morningAzkar),
+        days: userPrefs.activeStreakDaysFor(UserCategories.morningAzkar),
         color: AppColors.gold,
         action: () => ref.read(rootTabIndexProvider.notifier).select(3),
       ),
@@ -52,7 +45,7 @@ class StreaksRow extends ConsumerWidget {
         key: UserCategories.eveningAzkar,
         icon: Icons.wb_twilight,
         label: 'أذكار\nالمساء',
-        days: userPrefs.streakDaysFor(UserCategories.eveningAzkar),
+        days: userPrefs.activeStreakDaysFor(UserCategories.eveningAzkar),
         color: AppColors.teal,
         action: () => ref.read(rootTabIndexProvider.notifier).select(3),
       ),
@@ -60,7 +53,7 @@ class StreaksRow extends ConsumerWidget {
         key: 'daily_quran',
         icon: Icons.menu_book_outlined,
         label: 'الورد\nاليومي',
-        days: userPrefs.streakDays,
+        days: userPrefs.activeStreakDays,
         color: AppColors.blue,
         action: () => ref.read(rootTabIndexProvider.notifier).select(1),
       ),
@@ -68,9 +61,7 @@ class StreaksRow extends ConsumerWidget {
         key: UserCategories.hifz,
         icon: Icons.school_outlined,
         label: 'الحفظ',
-        days: userPrefs.streakDaysFor(UserCategories.hifz),
-        // نفس لون أيقونة "الحفظ والمراجعة" بـhome_goals_group.dart — لا
-        // لون عشوائي جديد.
+        days: userPrefs.activeStreakDaysFor(UserCategories.hifz),
         color: AppColors.purple,
         action: () => Navigator.of(
           context,
@@ -80,7 +71,7 @@ class StreaksRow extends ConsumerWidget {
         key: UserCategories.nightAzkar,
         icon: Icons.bedtime_outlined,
         label: 'أذكار\nالنوم',
-        days: userPrefs.streakDaysFor(UserCategories.nightAzkar),
+        days: userPrefs.activeStreakDaysFor(UserCategories.nightAzkar),
         color: AppColors.navyDeep,
         action: () => ref.read(rootTabIndexProvider.notifier).select(3),
       ),
@@ -88,9 +79,7 @@ class StreaksRow extends ConsumerWidget {
         key: UserCategories.qiyam,
         icon: Icons.dark_mode_outlined,
         label: 'قيام\nالليل',
-        days: userPrefs.streakDaysFor(UserCategories.qiyam),
-        // نفس لون بطاقة قيام الليل بـhome_prayer_leading_cards.dart — لا
-        // لون عشوائي جديد.
+        days: userPrefs.activeStreakDaysFor(UserCategories.qiyam),
         color: AppColors.navy,
         action: () => Navigator.of(
           context,
@@ -100,19 +89,15 @@ class StreaksRow extends ConsumerWidget {
         key: 'prayers_rawatib',
         icon: Icons.auto_awesome_outlined,
         label: 'السنن\nالرواتب',
-        days: userPrefs.streakDaysFor(UserCategories.rawatib),
+        days: userPrefs.activeStreakDaysFor(UserCategories.rawatib),
         color: AppColors.blue,
-        action: () => Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => const PrayerChecklistScreen()),
-        ),
+        action: () => ref.read(rootTabIndexProvider.notifier).select(2),
       ),
       (
         key: 'tasbih',
         icon: Icons.fingerprint,
         label: 'التسبيح\nوالذكر',
-        days: userPrefs.streakDaysFor('tasbih'),
-        // نفس لون بطاقة الظهيرة (المسبحة) بـhome_prayer_leading_cards.dart
-        // — لا لون عشوائي جديد.
+        days: userPrefs.activeStreakDaysFor('tasbih'),
         color: AppColors.gold,
         action: () => ref.read(rootTabIndexProvider.notifier).select(3),
       ),
@@ -120,7 +105,7 @@ class StreaksRow extends ConsumerWidget {
         key: UserCategories.customHabitsAny,
         icon: Icons.checklist_rtl_outlined,
         label: 'عاداتي',
-        days: userPrefs.streakDaysFor(UserCategories.customHabitsAny),
+        days: userPrefs.activeStreakDaysFor(UserCategories.customHabitsAny),
         color: AppColors.purple,
         action: () => Navigator.of(
           context,
@@ -133,10 +118,6 @@ class StreaksRow extends ConsumerWidget {
         .toList();
     if (filtered.isEmpty) return const SizedBox.shrink();
 
-    // مستخدم جديد كلياً (كل سلاسله صفر) — بطلب صريح "الرئيسية للمستخدم
-    // الجديد معجوقة خاصة بسلاسل الاستمرار": شبكة بعشر بطاقات "٠" فارغة
-    // فوراً بأول فتح للتطبيق لا تعني شيئاً وتحسّ مزدحمة بلا فائدة. رسالة
-    // ترحيبية واحدة بدلها بدل الشبكة كاملة.
     final hasAnyProgress = filtered.any((it) => it.days > 0);
     if (!hasAnyProgress) {
       return Column(
@@ -165,9 +146,6 @@ class StreaksRow extends ConsumerWidget {
       );
     }
 
-    // لمستخدم عنده تقدّم فعلي: نعرض فقط السلاسل الفعّالة (أيام > ٠) —
-    // تصفير المزدحم بأصفار سلاسل لم يبدأها بعد، حتى لو مفعَّلة بتخصيص
-    // الداشبورد.
     final withProgress = filtered.where((it) => it.days > 0).toList();
 
     return Column(
@@ -220,9 +198,6 @@ class _StreakChip extends StatelessWidget {
   final String label;
   final int days;
   final Color color;
-  // خلفية الدائرة تبقى بلون [color] بشفافية خفيفة (زخرفة). الأيقونة نفسها
-  // تحتاج ٣:١ على الأقل فوق البطاقة البيضاء — [iconColor] يسمح بدرجة أغمق
-  // (goldDeep) عند الحاجة بدل [color] مباشرة.
   final Color iconColor;
   final VoidCallback onTap;
 

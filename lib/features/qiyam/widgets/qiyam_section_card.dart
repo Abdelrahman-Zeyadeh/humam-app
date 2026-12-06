@@ -1,30 +1,29 @@
 import 'package:flutter/material.dart';
-
 import '../../../core/theme/app_colors.dart';
 
-/// بطاقة قسم موحّدة لجسم شاشة قيام الليل (تسجيل/خطة الآيات/التذكير) —
-/// خلفية سطح مرفوعة قليلاً بحواف مدوّرة وظل خفيف، بنفس روح باقي بطاقات
-/// التطبيق، بدل نص خام مفصول بـ`Divider`.
+/// بطاقة قسم موحّدة لجسم شاشة قيام الليل (تسجيل/خطة الآيات/التذكير):
+/// خلفية سطح فاخرة بإطار إسلامي ناعم وألوان مريحة للعين في الظلام.
 class QiyamSectionCard extends StatelessWidget {
   const QiyamSectionCard({super.key, required this.child, this.accent});
   final Widget child;
-
-  /// شريط علوي ملوّن مميِّز لهوية هذا القسم تحديداً — بلا هذا اللون، كل
-  /// البطاقات الثلاث كانت متطابقة الشكل تماماً (بطلب صاحب المشروع "تصميم
-  /// بصري أعمق").
   final Color? accent;
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final goldColor = isDark ? const Color(0xFFE2C078) : AppColors.goldDeep;
+
     return Container(
       decoration: BoxDecoration(
-        color: isDark ? AppColors.surfaceDark : Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: isDark ? AppColors.lineDark : AppColors.line),
+        color: isDark ? const Color(0xFF131D2A) : Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: (accent ?? goldColor).withValues(alpha: isDark ? 0.22 : 0.25),
+          width: 1,
+        ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.22 : 0.05),
+            color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.04),
             blurRadius: 14,
             offset: const Offset(0, 4),
           ),
@@ -34,8 +33,19 @@ class QiyamSectionCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (accent != null) Container(height: 4, color: accent),
-          Padding(padding: const EdgeInsets.all(16), child: child),
+          if (accent != null)
+            Container(
+              height: 3.5,
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [
+                    accent!,
+                    accent!.withValues(alpha: 0.4),
+                  ],
+                ),
+              ),
+            ),
+          Padding(padding: const EdgeInsets.all(18), child: child),
         ],
       ),
     );

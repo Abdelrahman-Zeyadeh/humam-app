@@ -9,6 +9,9 @@ import '../../../core/data/hadith/hadith_repository.dart' show hadithMatnOnly;
 import '../../../core/data/quran/quran_database.dart' show Surah;
 import '../../../core/data/quran/quran_providers.dart';
 import '../../../core/data/quran/quran_repository.dart' show QuranRepository;
+import '../../../core/data/user/user_prefs.dart';
+import '../../../core/data/user/user_repository.dart' show UserCategories;
+import '../../../core/text/time_format.dart';
 import '../../../core/theme/app_card.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../mushaf/mushaf_screen.dart';
@@ -215,6 +218,14 @@ class _QiyamGoalSheetState extends ConsumerState<_QiyamGoalSheet> {
   List<Surah>? _group;
   bool _loading = false;
 
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _pickGroup();
+    });
+  }
+
   Future<void> _pickGroup() async {
     setState(() => _loading = true);
     final quran = ref.read(quranRepositoryProvider);
@@ -229,8 +240,6 @@ class _QiyamGoalSheetState extends ConsumerState<_QiyamGoalSheet> {
   void _start() {
     final group = _group;
     if (group == null || group.isEmpty) return;
-    // `start()` هون **قبل** الفتح مباشرة — نفس نمط زر "ابدأ قيام" (لا
-    // `initState` بـ`MushafScreen`، راجع توثيقه لسبب هذا القيد).
     ref.read(qiyamSessionProvider.notifier).start();
     Navigator.of(context).pop();
     Navigator.of(context).push(
@@ -246,6 +255,9 @@ class _QiyamGoalSheetState extends ConsumerState<_QiyamGoalSheet> {
   @override
   Widget build(BuildContext context) {
     final onSurface = Theme.of(context).colorScheme.onSurface;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final prefs = ref.watch(userPrefsProvider);
+    final streak = prefs.activeStreakDaysFor(UserCategories.qiyam);
     final hadithAsync = ref.watch(_qiyamGoalHadithProvider);
     final hadith = hadithAsync.value;
     final group = _group;
@@ -254,7 +266,7 @@ class _QiyamGoalSheetState extends ConsumerState<_QiyamGoalSheet> {
         : group.fold<int>(0, (sum, s) => sum + s.ayahCount);
 
     return SafeArea(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: EdgeInsets.fromLTRB(
           20,
           16,
@@ -265,76 +277,158 @@ class _QiyamGoalSheetState extends ConsumerState<_QiyamGoalSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            // العنوان الرئيسي مع شارة الهدف
             Row(
               children: [
-                Icon(
-                  Icons.auto_awesome_outlined,
-                  color: widget.goal.color,
-                  size: 18,
+                Container(
+                  padding: const EdgeInsets.all(7),
+                  decoration: BoxDecoration(
+                    color: widget.goal.color.withValues(alpha: 0.15),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    Icons.auto_awesome_rounded,
+                    color: widget.goal.color,
+                    size: 18,
+                  ),
                 ),
                 const SizedBox(width: 8),
-                Text(
-                  widget.goal.label,
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w800,
-                    color: onSurface,
+                Expanded(
+                  child: Text(
+                    'خطة ${widget.goal.label} · ${widget.goal.rankLabel}',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                      color: onSurface,
+                    ),
                   ),
+                ),
+                IconButton(
+                  tooltip: 'إغلاق',
+                  icon: const Icon(Icons.close_rounded),
+                  color: onSurface.withValues(alpha: 0.6),
+                  onPressed: () => Navigator.pop(context),
                 ),
               ],
             ),
-            const SizedBox(height: 12),
-            if (hadith != null)
-              // سند مختصَر بطلب صاحب المشروع "اختصر السند اجعله فقط الراوي
-              // عن رسول الله ﷺ والحديث" — راوي هذا الحديث (عبد الله بن عمرو
-              // بن العاص رضي الله عنهما) موثَّق حرفياً بنص الحديث الكامل
-              // بـ`hadith.db` (راجع توثيق [hadithMatnOnly]).
-              _HighlightedHadithText(
-                text:
-                    'عَنْ عَبْدِ اللَّهِ بْنِ عَمْرِو بْنِ الْعَاصِ رضي الله عنهما، قَالَ: قَالَ رَسُولُ اللَّهِ صلى الله عليه وسلم:\n${hadithMatnOnly(hadith.content)}',
-                highlight: widget.goal.highlight,
-                onSurface: onSurface,
-                color: widget.goal.color,
-              )
-            else if (hadithAsync.isLoading)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 16),
-                child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+            const SizedBox(height: 8),
+
+            // شارة الأيام المتتابعة في قيام الليل
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: isDark ? const Color(0xFF1B2836) : const Color(0xFFF7F5F0),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: widget.goal.color.withValues(alpha: 0.3),
+                ),
               ),
-            const SizedBox(height: 4),
-            Text(
-              'رواه أبو داود (١٣٩٨)',
-              style: TextStyle(
-                color: onSurface.withValues(alpha: 0.5),
-                fontSize: 11,
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.local_fire_department_rounded,
+                    color: Color(0xFFFF9800),
+                    size: 18,
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      streak > 0
+                          ? 'سلسلة استمرار قيامك: ${toArabicDigits(streak)} ${streak == 1 ? "يوم" : "أيام"} متتالية'
+                          : 'ابدأ الليلة وافتح سلسلة استمرارك المباركة في قيام الليل',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: onSurface.withValues(alpha: 0.85),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
-            const Divider(height: 28),
-            if (group == null) ...[
-              Text(
-                'اختر مجموعة سور قصيرة تصل لعدد آيات هذا الهدف تقريباً — تُختار عشوائياً وتختلف كل مرة.',
-                style: TextStyle(
-                  color: onSurface.withValues(alpha: 0.65),
-                  fontSize: 12.5,
+            const SizedBox(height: 12),
+
+            // بطاقة الحديث الشريف مع تمييز رتبة الهدف
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: isDark ? const Color(0xFF162332) : Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color: widget.goal.color.withValues(alpha: 0.35),
                 ),
               ),
-              const SizedBox(height: 12),
-              AppPrimaryButton(
-                icon: Icons.shuffle,
-                label: 'اقترح مجموعة سور',
-                loading: _loading,
-                onPressed: _loading ? null : _pickGroup,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (hadith != null)
+                    _HighlightedHadithText(
+                      text:
+                          'عَنْ عَبْدِ اللَّهِ بْنِ عَمْرِو بْنِ الْعَاصِ رضي الله عنهما، قَالَ: قَالَ رَسُولُ اللَّهِ صلى الله عليه وسلم:\n${hadithMatnOnly(hadith.content)}',
+                      highlight: widget.goal.highlight,
+                      onSurface: onSurface,
+                      color: widget.goal.color,
+                    )
+                  else if (hadithAsync.isLoading)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 16),
+                      child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+                    ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'رواه أبو داود (١٣٩٨) وصححه الألباني',
+                    style: TextStyle(
+                      color: onSurface.withValues(alpha: 0.5),
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
               ),
-            ] else ...[
-              Text(
-                'المجموعة المقترحة ($total آية):',
-                style: TextStyle(
-                  color: onSurface,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
+            ),
+            const SizedBox(height: 14),
+
+            // قسم السور المقترحة للوصول للهدف
+            Row(
+              children: [
+                Icon(
+                  Icons.menu_book_rounded,
+                  size: 16,
+                  color: widget.goal.color,
                 ),
-              ),
-              const SizedBox(height: 8),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    total > 0
+                        ? 'السور المقترحة (المجموع: ${toArabicDigits(total)} آية):'
+                        : 'جاري اقتراح مجموعة سور...',
+                    style: TextStyle(
+                      color: onSurface,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                if (group != null && !_loading)
+                  TextButton.icon(
+                    onPressed: _pickGroup,
+                    icon: const Icon(Icons.refresh_rounded, size: 16),
+                    label: const Text('تجديد السور', style: TextStyle(fontSize: 12)),
+                    style: TextButton.styleFrom(
+                      foregroundColor: widget.goal.color,
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 6),
+
+            if (_loading)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 18),
+                child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+              )
+            else if (group != null) ...[
               Wrap(
                 spacing: 6,
                 runSpacing: 6,
@@ -342,40 +436,20 @@ class _QiyamGoalSheetState extends ConsumerState<_QiyamGoalSheet> {
                   for (final s in group)
                     Chip(
                       label: Text(
-                        '${s.nameAr} (${s.ayahCount})',
-                        style: const TextStyle(fontSize: 12),
+                        '${s.nameArPlain} (${toArabicDigits(s.ayahCount)} آية)',
+                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
                       ),
-                      backgroundColor: widget.goal.color.withValues(alpha: 0.1),
-                      side: BorderSide.none,
+                      backgroundColor: widget.goal.color.withValues(alpha: 0.12),
+                      side: BorderSide(color: widget.goal.color.withValues(alpha: 0.25)),
                     ),
                 ],
               ),
-              const SizedBox(height: 14),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      icon: _loading
-                          ? const SizedBox(
-                              width: 16,
-                              height: 16,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(Icons.shuffle),
-                      label: const Text('مجموعة تانية'),
-                      onPressed: _loading ? null : _pickGroup,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: AppPrimaryButton(
-                      icon: Icons.play_arrow,
-                      label: 'ابدأ القراءة',
-                      color: widget.goal.color,
-                      onPressed: _start,
-                    ),
-                  ),
-                ],
+              const SizedBox(height: 16),
+              AppPrimaryButton(
+                icon: Icons.play_arrow_rounded,
+                label: 'ابدأ القراءة في المصحف (${group.first.nameArPlain})',
+                color: widget.goal.color,
+                onPressed: _start,
               ),
             ],
           ],

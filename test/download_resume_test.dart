@@ -165,4 +165,10 @@ void main() {
     expect(await partFile.exists(), isTrue);
     expect(await partFile.readAsBytes(), [1, 2, 3, 4, 5]);
   });
+
+  test('عميل التنزيل المُوحَّد يضبط مهل الاتصال والاستقبال (٦-١)', () {
+    final dio = createDownloadDio();
+    expect(dio.options.connectTimeout, const Duration(seconds: 20));
+    expect(dio.options.receiveTimeout, const Duration(seconds: 45));
+  });
 }

@@ -1,12 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- راجع توثيق `drawable/launch_background.xml` (غير الـv21) — نفس الفكرة،
-     ملف منفصل بسبب `?android:colorBackground` تبع Android الأصلي. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:drawable="@color/launch_background_navy" />
-
-    <item>
-        <bitmap
-            android:gravity="center"
-            android:src="@mipmap/ic_launcher" />
-    </item>
 </layer-list>

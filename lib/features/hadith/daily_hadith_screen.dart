@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../core/data/user/user_prefs.dart' show sharedPreferencesProvider;
+import '../../core/text/time_format.dart' show toArabicDigits;
+import '../../core/theme/app_card.dart';
 import '../../core/theme/app_colors.dart';
 import 'data/daily_hadith_data.dart';
 import 'hadith_books_screen.dart';
@@ -17,11 +19,37 @@ import 'widgets/daily_hadith_navigation_bar.dart';
 import 'widgets/daily_hadith_notification_card.dart';
 import '../story_maker/models/story_content.dart';
 import '../story_maker/ui/ayah_story_maker_screen.dart';
+import '../hadith_verification/ui/hadith_verification_screen.dart';
 
-// يُعاد تصدير طبقة البيانات هنا حتى تبقى الاستيرادات القديمة من
-// `daily_hadith_screen.dart` (مثل `show kCuratedDailyHadiths`) تعمل دون
-// تغيير، رغم انتقال البيانات فعلياً إلى `data/daily_hadith_data.dart`.
 export 'data/daily_hadith_data.dart';
+
+
+String _cleanQueryForVerification(String content) {
+  var text = content;
+  final markers = [
+    'قال رسول الله ﷺ:',
+    'قال رسول الله ﷺ',
+    'قال النبي ﷺ:',
+    'قال النبي ﷺ',
+    'سمعت رسول الله ﷺ يقول:',
+    'عن النبي ﷺ قال:',
+    'أنه قال:',
+  ];
+  for (final marker in markers) {
+    final idx = text.indexOf(marker);
+    if (idx != -1) {
+      text = text.substring(idx + marker.length).trim();
+      break;
+    }
+  }
+  text = text.replaceAll(RegExp(r'[«»"“”\(\)\.]'), ' ').trim();
+  final words = text.split(RegExp(r'\s+')).where((w) => w.length > 1).toList();
+  if (words.length > 7) {
+    return words.take(6).join(' ');
+  }
+  return text.isNotEmpty ? text : content;
+}
+
 
 class DailyHadithScreen extends ConsumerStatefulWidget {
   const DailyHadithScreen({
@@ -47,11 +75,13 @@ class _DailyHadithScreenState extends ConsumerState<DailyHadithScreen> {
   String _selectedCategory = 'الكل';
   String _searchQuery = '';
   bool _varietyBannerDismissed = false;
+  double _fontSize = 21.0;
 
   @override
   void initState() {
     super.initState();
     _scrollController = ScrollController();
+    _fontSize = ref.read(sharedPreferencesProvider).getDouble('daily_hadith_font_size') ?? 21.0;
     final initialIdx = widget.initialIndex;
     final initialId = widget.initialHadithId;
     if (initialIdx != null && initialIdx >= 0 && initialIdx < kCuratedDailyHadiths.length) {
@@ -147,12 +177,104 @@ class _DailyHadithScreenState extends ConsumerState<DailyHadithScreen> {
     );
   }
 
+  void _changeFontSize(double delta) {
+    final newSize = (_fontSize + delta).clamp(16.0, 32.0);
+    setState(() => _fontSize = newSize);
+    ref.read(sharedPreferencesProvider).setDouble('daily_hadith_font_size', newSize);
+  }
+
+  void _showFontSizeDialog() {
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (ctx, setSheetState) {
+            final isDark = Theme.of(ctx).brightness == Brightness.dark;
+            return SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: isDark ? Colors.white24 : Colors.black12,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    const Text(
+                      'حجم خط الحديث الشريف',
+                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                    ),
+                    const SizedBox(height: 20),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        IconButton.filledTonal(
+                          icon: const Icon(Icons.remove_rounded),
+                          tooltip: 'تصغير',
+                          onPressed: _fontSize > 16
+                              ? () {
+                                  _changeFontSize(-2);
+                                  setSheetState(() {});
+                                }
+                              : null,
+                        ),
+                        const SizedBox(width: 24),
+                        Text(
+                          '${toArabicDigits(_fontSize.toInt())} نقطة',
+                          style: const TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFF1B8A72),
+                          ),
+                        ),
+                        const SizedBox(width: 24),
+                        IconButton.filledTonal(
+                          icon: const Icon(Icons.add_rounded),
+                          tooltip: 'تكبير',
+                          onPressed: _fontSize < 32
+                              ? () {
+                                  _changeFontSize(2);
+                                  setSheetState(() {});
+                                }
+                              : null,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      '« إنما الأعمال بالنيات وإنما لكل امرئ ما نوى »',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontFamily: 'AmiriQuran',
+                        fontSize: _fontSize,
+                        height: 1.8,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final hadith = kCuratedDailyHadiths[_selectedIndex];
     // لا تنويع فعلي بلا تنزيل كتاب حديث حقيقي (البخاري/مسلم/إلخ) —
     // الكتابان المضمَّنان بالتطبيق (الأربعون النووية/القدسية) بلا تنزيل لا
-    // يُحسبان هون؛ "حديث اليوم" بيدور فقط على ٣٦ حديثاً مختاراً يدوياً
+    // يُحسبان هون؛ "حديث اليوم" بيدور على قائمة مختارة يدوياً تضم أكثر من ١٠٠ حديث
     // (`kCuratedDailyHadiths`) بغضّ النظر عن هالبانر، لكن التنزيل يفتح
     // للمستخدم تصفّح/بحث آلاف الأحاديث الحقيقية بميزة "موسوعة الحديث".
     final hasDownloadedAnyBook = ref.watch(
@@ -176,10 +298,21 @@ class _DailyHadithScreenState extends ConsumerState<DailyHadithScreen> {
     ];
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('حديث اليوم والفوائد النبوية'),
+      appBar: GradientAppBar(
+        title: 'أحاديث نبوية مختارة',
         centerTitle: true,
+        colors: const [AppColors.tealDeep, AppColors.greenDeep],
         actions: [
+          IconButton(
+            icon: const Icon(Icons.shuffle_rounded),
+            tooltip: 'حديث آخر',
+            onPressed: _pickRandomHadith,
+          ),
+          IconButton(
+            icon: const Icon(Icons.format_size_rounded),
+            tooltip: 'حجم الخط',
+            onPressed: _showFontSizeDialog,
+          ),
           IconButton(
             icon: const Icon(Icons.list_alt_rounded),
             tooltip: 'فهرس الأحاديث',
@@ -234,7 +367,9 @@ class _DailyHadithScreenState extends ConsumerState<DailyHadithScreen> {
           // كرت متن الحديث الرئيسي
           DailyHadithCard(
             hadith: hadith,
+            fontSize: _fontSize,
             onCopy: () => _copyHadith(hadith),
+            onShare: () => _shareHadith(hadith),
             onDesignCard: () {
               Navigator.of(context).push(
                 MaterialPageRoute(
@@ -251,11 +386,38 @@ class _DailyHadithScreenState extends ConsumerState<DailyHadithScreen> {
                 ),
               );
             },
+            onVerifyDorar: () {
+              final q = _cleanQueryForVerification(hadith.matn);
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => HadithVerificationScreen(
+                    initialQuery: q,
+                  ),
+                ),
+              );
+            },
           ),
           const SizedBox(height: 20),
 
           // الفوائد والدروس المستنبطة
           DailyHadithFawaidCard(fawaid: hadith.fawaid),
+          const SizedBox(height: 16),
+
+          // زر استكشاف حديث آخر
+          Center(
+            child: OutlinedButton.icon(
+              onPressed: _pickRandomHadith,
+              icon: const Icon(Icons.shuffle_rounded, size: 18),
+              label: const Text(
+                'حديث آخر (استكشاف عشوائي)',
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+              ),
+              style: OutlinedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+              ),
+            ),
+          ),
           const SizedBox(height: 20),
 
           // كرت ضبط إشعار حديث اليوم

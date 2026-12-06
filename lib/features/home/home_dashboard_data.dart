@@ -30,7 +30,9 @@ class HomeDashboardData {
   final int audioMinutesThisWeek;
 }
 
-final homeDashboardDataProvider = FutureProvider.autoDispose<HomeDashboardData>((ref) async {
+final homeDashboardDataProvider = FutureProvider.autoDispose<HomeDashboardData>((
+  ref,
+) async {
   final quran = ref.watch(quranRepositoryProvider);
   final lastPage = ref.watch(userRepositoryProvider).lastReadPage;
 
@@ -56,7 +58,9 @@ final homeDashboardDataProvider = FutureProvider.autoDispose<HomeDashboardData>(
   // كل فترة، غالباً بنفس السورة) كما كان سابقاً؛ نفس `bucket` يُنتج نفس
   // الآية دائماً (حتمي)، لكن الفترات المتتالية تقفز بلا نمط ظاهر.
   const totalAyahs = 6236;
-  final bucket = ref.watch(_dashboardRotationBucketProvider).value ?? _rotationBucketFor(DateTime.now());
+  final bucket =
+      ref.watch(_dashboardRotationBucketProvider).value ??
+      _rotationBucketFor(DateTime.now());
   final ayahId = (_scatter(bucket, salt: 0x9E3779B1) % totalAyahs) + 1;
   final ayah = await quran.ayahById(ayahId);
   final ayahSurah = await quran.surahById(ayah.surah);
@@ -68,12 +72,13 @@ final homeDashboardDataProvider = FutureProvider.autoDispose<HomeDashboardData>(
   // القيم الفعلية بـ`assets/azkar/azkar.json` قبل اختيار الحدَّين.
   //
   // **مصدران معاً** — بطلب صاحب المشروع "شو الاذكار اللي مخليها تنعرض؟
-  // ضيف تسبيح تحميد لا تهليل": أذكار الصباح/المساء (٣٤ ذكراً، `azkar.json`)
+  // ضيف تسبيح تحميد لا تهليل": أذكار الصباح/المساء (٤٦ ذكراً، `azkar.json`
+  // بعد تنقية أسانيدها وحذف الضعيف وإعادة الترتيب على ترتيب حصن المسلم)
   // وحدها لا تضمّ صيغ التسبيح المفردة الكلاسيكية (سبحان الله/الحمد لله/الله
   // أكبر ٣٣-٣٤ مرة — موجودة فقط بقسم "أذكار النوم" بمكتبة حصن المسلم
   // الكاملة، `azkar_categories.json`، تحقّقتُ مباشرة من الملف). فأضفنا كل
   // المكتبة (١٣١ قسماً) بنفس معيار القِصَر/التكرار العالي، فيتّسع التنوّع
-  // كثيراً بدل الاقتصار على ٣٤ عنصراً فقط.
+  // كثيراً بدل الاقتصار على ٤٦ عنصراً فقط.
   final azkarList = await ref.watch(azkarListProvider.future);
   final azkarLibrary = await ref.watch(azkarLibraryProvider.future);
   final tasbihStyle = <String>[
@@ -86,9 +91,13 @@ final homeDashboardDataProvider = FutureProvider.autoDispose<HomeDashboardData>(
   final dhikrPool = tasbihStyle.isNotEmpty
       ? tasbihStyle
       : [for (final d in azkarList) d.content];
-  final dhikrOfDay = dhikrPool.isEmpty ? '' : dhikrPool[_scatter(bucket, salt: 0x85EBCA6B) % dhikrPool.length];
+  final dhikrOfDay = dhikrPool.isEmpty
+      ? ''
+      : dhikrPool[_scatter(bucket, salt: 0x85EBCA6B) % dhikrPool.length];
 
-  final audioMinutesThisWeek = await ref.watch(userRepositoryProvider).getAudioMinutes(7);
+  final audioMinutesThisWeek = await ref
+      .watch(userRepositoryProvider)
+      .getAudioMinutes(7);
 
   return HomeDashboardData(
     continueReadingSurah: continueReadingSurah,
@@ -101,15 +110,21 @@ final homeDashboardDataProvider = FutureProvider.autoDispose<HomeDashboardData>(
 
 const _kRotationMinutes = 10; // ~١٤٤ فترة/يوم
 
-int _rotationBucketFor(DateTime t) => t.difference(DateTime(t.year)).inMinutes ~/ _kRotationMinutes;
+int _rotationBucketFor(DateTime t) =>
+    t.difference(DateTime(t.year)).inMinutes ~/ _kRotationMinutes;
 
 /// نبضة تدفع إعادة حساب آية/ذكر "الفترة" — تتحقّق كل دقيقة (كافية لالتقاط
 /// تغيّر فترة الـ١٠ دقائق بسرعة معقولة)، لكن القيمة المُصدَرة (`bucket`) لا
 /// تتغيّر فعلياً إلا كل ١٠ دقائق (`.distinct()`)، فلا نعيد استعلام قاعدة
 /// البيانات إلا لما تتغيّر الفترة فعلاً.
-final _dashboardRotationBucketProvider = StreamProvider.autoDispose<int>((ref) async* {
+final _dashboardRotationBucketProvider = StreamProvider.autoDispose<int>((
+  ref,
+) async* {
   yield _rotationBucketFor(DateTime.now());
-  yield* Stream<int>.periodic(const Duration(minutes: 1), (_) => _rotationBucketFor(DateTime.now())).distinct();
+  yield* Stream<int>.periodic(
+    const Duration(minutes: 1),
+    (_) => _rotationBucketFor(DateTime.now()),
+  ).distinct();
 });
 
 /// تبعثر حتمي بسيط (Knuth's multiplicative hashing) — نفس `bucket` يُنتج

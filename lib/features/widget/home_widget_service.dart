@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:home_widget/home_widget.dart';
@@ -131,33 +133,53 @@ Future<void> updateHumamHomeWidget({
   }
 }
 
-/// يستمع لنقرات الودجت وينتقل للتبويب المناسب
-void initHomeWidgetLaunchHandler(WidgetRef ref) {
-  HomeWidget.initiallyLaunchedFromHomeWidget().then((uri) {
-    if (uri != null) _handleWidgetUri(uri, ref);
-  });
-  HomeWidget.widgetClicked.listen((uri) {
-    if (uri != null) _handleWidgetUri(uri, ref);
-  });
+/// يستمع لنقرات الودجت وينتقل للتبويب المناسب — يرجع [StreamSubscription]
+/// لتمكين التخلص منه في [dispose] وتفادي تسريب الاشتراكات.
+StreamSubscription<Uri?>? initHomeWidgetLaunchHandler(WidgetRef ref) {
+  try {
+    HomeWidget.initiallyLaunchedFromHomeWidget().then((uri) {
+      if (uri != null) _handleWidgetUri(uri, ref);
+    }).catchError((e) {
+      debugPrint('initiallyLaunchedFromHomeWidget error: $e');
+    });
+    return HomeWidget.widgetClicked.listen(
+      (uri) {
+        if (uri != null) _handleWidgetUri(uri, ref);
+      },
+      onError: (e) {
+        debugPrint('HomeWidget widgetClicked error: $e');
+      },
+      cancelOnError: false,
+    );
+  } catch (e) {
+    debugPrint('initHomeWidgetLaunchHandler error: $e');
+    return null;
+  }
 }
 
 void _handleWidgetUri(Uri uri, WidgetRef ref) {
-  final host = uri.host;
-  final checkin = uri.queryParameters['checkin'];
-  if (checkin != null && checkin.isNotEmpty) {
-    final category = checkin.startsWith('prayer_') ? checkin : 'prayer_$checkin';
-    final userPrefs = ref.read(userPrefsProvider);
-    userPrefs.bumpCategoryStreakIfNewDay(category).then((_) {
-      ref.read(categoryStreakVersionProvider.notifier).bump();
-    });
-  }
-  if (host == 'prayer') {
-    ref.read(rootTabIndexProvider.notifier).select(2); // تبويب الصلاة
-  } else if (host == 'azkar') {
-    ref.read(rootTabIndexProvider.notifier).select(3); // تبويب الأذكار
-  } else if (host == 'quran') {
-    ref.read(rootTabIndexProvider.notifier).select(1); // تبويب المصحف
-  } else {
-    ref.read(rootTabIndexProvider.notifier).select(0); // تبويب الرئيسية
+  try {
+    final host = uri.host;
+    final checkin = uri.queryParameters['checkin'];
+    if (checkin != null && checkin.isNotEmpty) {
+      final category = checkin.startsWith('prayer_') ? checkin : 'prayer_$checkin';
+      final userPrefs = ref.read(userPrefsProvider);
+      userPrefs.bumpCategoryStreakIfNewDay(category).then((_) {
+        ref.read(categoryStreakVersionProvider.notifier).bump();
+      }).catchError((e) {
+        debugPrint('bumpCategoryStreak error: $e');
+      });
+    }
+    if (host == 'prayer') {
+      ref.read(rootTabIndexProvider.notifier).select(2); // تبويب الصلاة
+    } else if (host == 'azkar') {
+      ref.read(rootTabIndexProvider.notifier).select(3); // تبويب الأذكار
+    } else if (host == 'quran') {
+      ref.read(rootTabIndexProvider.notifier).select(1); // تبويب المصحف
+    } else {
+      ref.read(rootTabIndexProvider.notifier).select(0); // تبويب الرئيسية
+    }
+  } catch (e) {
+    debugPrint('_handleWidgetUri error: $e');
   }
 }

@@ -7,17 +7,24 @@ import '../../core/theme/app_colors.dart';
 /// صف حالة موحَّد لأي خانة عبادية مستقلة (أذكار الصباح/المساء/النوم،
 /// قيام الليل): عدد أيام السلسلة المتتالية + هل اكتملت اليوم أم لا.
 /// نفس الودجت حرفياً بكل الخانات ("زي الثانيات") بدل تصميم منفصل لكل واحدة.
+///
+/// [dateKey]: يوم منطقي مخصّص (`yyyy-M-d`) بدل اليوم التقويمي — شاشة قيام
+/// الليل تمرّره (ليلة أمس المنطقية في ساعات ما بعد منتصف الليل) كي لا
+/// يتناقض "تمّ اليوم/لسا اليوم" مع زر التسجيل بنفس الشاشة (بند ٥-٤).
 class StreakStatusRow extends ConsumerWidget {
-  const StreakStatusRow({super.key, required this.category});
+  const StreakStatusRow({super.key, required this.category, this.dateKey});
   final String category;
+  final String? dateKey;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     ref.watch(categoryStreakVersionProvider);
     final userPrefs = ref.watch(userPrefsProvider);
     final onSurface = Theme.of(context).colorScheme.onSurface;
-    final days = userPrefs.streakDaysFor(category);
-    final doneToday = userPrefs.completedTodayFor(category);
+    final days = userPrefs.activeStreakDaysFor(category);
+    final doneToday = dateKey == null
+        ? userPrefs.completedTodayFor(category)
+        : userPrefs.completedOnFor(category, dateKey!);
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),

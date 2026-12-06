@@ -35,6 +35,19 @@ final activeDuroosLectureProvider = NotifierProvider<ActiveDuroosLectureNotifier
   ActiveDuroosLectureNotifier.new,
 );
 
+/// اسم الشيخ أو المصدر للمحاضرة النشطة حالياً
+class ActiveDuroosScholarNotifier extends Notifier<String?> {
+  @override
+  String? build() => null;
+
+  void set(String? scholar) => state = scholar;
+}
+
+final activeDuroosScholarProvider =
+    NotifierProvider<ActiveDuroosScholarNotifier, String?>(
+  ActiveDuroosScholarNotifier.new,
+);
+
 /// **مؤقّت نوم للدروس** — بطلب صريح ("مؤقّت نوم للأقسام والتصانيف
 /// ناقص")، بنفس فكرة `QuranRadioScreen._startSleepTimer` تماماً لكن على
 /// مستوى الـprovider المشترك (لا حالة شاشة محلية) — ضروري هون تحديداً

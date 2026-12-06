@@ -2,15 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/data/user/tasbih_prefs.dart';
-import '../../../core/theme/app_card.dart';
+import '../../../core/theme/widgets/app_confirmation_dialog.dart';
 
-/// حوارا شاشة المسبحة (تصفير الدورة/الكل، وإضافة ذكر خاص) — استُخرجا من
-/// `tasbih_screen.dart` أثناء تفكيكه بلا أي تغيير سلوكي. الحالة (العدّ،
-/// الدورات، الذكر المختار...) تبقى مُدارة بالشاشة الأمّ وتُحدَّث عبر دوال
-/// رد نداء تمرَّر هون.
-
-/// حوار "إعادة ضبط المسبحة" — يخيّر بين تصفير الدورة الحالية فقط أو
-/// تصفير الإجمالي بالكامل.
+/// حوارا شاشة المسبحة (تصفير الدورة/الكل، وإضافة ذكر خاص) بتصميم ملكي موحد.
 void showTasbihResetDialog(
   BuildContext context, {
   required VoidCallback onResetCycle,
@@ -18,46 +12,39 @@ void showTasbihResetDialog(
 }) {
   showDialog(
     context: context,
-    builder: (ctx) => AlertDialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-      title: const Text(
-        'إعادة ضبط المسبحة',
-        textAlign: TextAlign.right,
-        style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
+    builder: (ctx) => AppConfirmationDialog(
+      title: 'إعادة ضبط المسبحة',
+      message: 'هل ترغب في تصفير عداد الدورة الحالية أم تصفير الإجمالي بالكامل؟',
+      icon: Icons.refresh_rounded,
+      confirmLabel: 'تصفير الكل',
+      cancelLabel: 'إلغاء',
+      isDestructive: true,
+      onConfirm: () {
+        Navigator.of(ctx).pop();
+        onResetAll();
+      },
+      content: Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: SizedBox(
+          width: double.infinity,
+          child: OutlinedButton(
+            style: OutlinedButton.styleFrom(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            ),
+            onPressed: () {
+              Navigator.of(ctx).pop();
+              onResetCycle();
+            },
+            child: const Text('تصفير الدورة الحالية فقط'),
+          ),
+        ),
       ),
-      content: const Text(
-        'هل ترغب في تصفير عداد الدورة الحالية أم تصفير الإجمالي بالكامل؟',
-        textAlign: TextAlign.right,
-        style: TextStyle(fontSize: 14),
-      ),
-      actionsAlignment: MainAxisAlignment.spaceBetween,
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(ctx).pop(),
-          child: const Text('إلغاء'),
-        ),
-        TextButton(
-          onPressed: () {
-            Navigator.of(ctx).pop();
-            onResetCycle();
-          },
-          child: const Text('تصفير الدورة'),
-        ),
-        AppPrimaryButton(
-          label: 'تصفير الكل',
-          color: Theme.of(context).colorScheme.error,
-          onPressed: () {
-            Navigator.of(ctx).pop();
-            onResetAll();
-          },
-        ),
-      ],
     ),
   );
 }
 
 /// حوار "إضافة ذكر خاص" — يضيف صيغة/هدفاً مخصَّصين إلى قائمة التفضيلات
-/// (`tasbihPrefsProvider`) ثم يطبّقهما فوراً عبر [onApply].
 Future<void> showAddCustomDhikrDialog(
   BuildContext context,
   WidgetRef ref, {
@@ -68,54 +55,43 @@ Future<void> showAddCustomDhikrDialog(
 
   await showDialog(
     context: context,
-    builder: (ctx) => AlertDialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      title: const Text(
-        'إضافة ذكر خاص ➕',
-        textAlign: TextAlign.center,
-        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-      ),
+    builder: (ctx) => AppConfirmationDialog(
+      title: 'إضافة ذكر خاص ➕',
+      icon: Icons.add_circle_outline_rounded,
+      confirmLabel: 'إضافة والبدء',
+      cancelLabel: 'إلغاء',
+      onConfirm: () async {
+        final phrase = phraseCtrl.text.trim();
+        final goal = int.tryParse(goalCtrl.text.trim()) ?? 100;
+        if (phrase.isNotEmpty) {
+          final prefs = ref.read(tasbihPrefsProvider);
+          await prefs.addCustomPhrase(phrase);
+          onApply(phrase, goal);
+          if (ctx.mounted) Navigator.pop(ctx);
+        }
+      },
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           TextField(
             controller: phraseCtrl,
             autofocus: true,
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               labelText: 'صيغة الذكر (مثلاً: أستغفر الله العظيم)',
-              border: OutlineInputBorder(),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
             ),
           ),
           const SizedBox(height: 12),
           TextField(
             controller: goalCtrl,
             keyboardType: TextInputType.number,
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               labelText: 'العدد المستهدف (مثلاً: 100 أو 33)',
-              border: OutlineInputBorder(),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
             ),
           ),
         ],
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(ctx),
-          child: const Text('إلغاء'),
-        ),
-        AppPrimaryButton(
-          label: 'إضافة والبدء',
-          onPressed: () async {
-            final phrase = phraseCtrl.text.trim();
-            final goal = int.tryParse(goalCtrl.text.trim()) ?? 100;
-            if (phrase.isNotEmpty) {
-              final prefs = ref.read(tasbihPrefsProvider);
-              await prefs.addCustomPhrase(phrase);
-              onApply(phrase, goal);
-              if (ctx.mounted) Navigator.pop(ctx);
-            }
-          },
-        ),
-      ],
     ),
   );
 }

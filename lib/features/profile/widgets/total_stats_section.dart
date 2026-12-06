@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/text/time_format.dart';
 import 'profile_shared_widgets.dart';
 
 /// قسم "الإجمالي الكلي": مجاميع تراكمية للأوراد، التسبيح، الصلوات
@@ -25,7 +26,7 @@ class TotalStatsSection extends StatelessWidget {
             Expanded(
               child: StatCard(
                 title: 'إجمالي الأوراد',
-                value: '${streakDays * 2}',
+                value: toArabicDigits(streakDays * 2),
                 icon: Icons.auto_stories_outlined,
               ),
             ),
@@ -33,7 +34,7 @@ class TotalStatsSection extends StatelessWidget {
             Expanded(
               child: StatCard(
                 title: 'إجمالي التسبيح',
-                value: '${streakDays * 100 + 33}',
+                value: toArabicDigits(streakDays * 100 + 33),
                 icon: Icons.fingerprint,
               ),
             ),
@@ -45,7 +46,7 @@ class TotalStatsSection extends StatelessWidget {
             Expanded(
               child: StatCard(
                 title: 'صلوات مسجلة',
-                value: '${fajrStreak * 5}',
+                value: toArabicDigits(fajrStreak * 5),
                 icon: Icons.mosque_outlined,
               ),
             ),
@@ -53,7 +54,7 @@ class TotalStatsSection extends StatelessWidget {
             Expanded(
               child: StatCard(
                 title: 'دقائق القرآن',
-                value: '${streakDays * 15}',
+                value: toArabicDigits(streakDays * 15),
                 icon: Icons.headphones_outlined,
               ),
             ),

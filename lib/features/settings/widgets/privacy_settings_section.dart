@@ -1,16 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/services/github_update_service.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../auth/auth_dialog.dart';
+import '../../../core/theme/widgets/app_confirmation_dialog.dart';
 import '../../auth/cloud_sync_service.dart';
-import '../../profile/profile_stats_screen.dart';
-import '../permissions_guide_screen.dart';
+import '../../onboarding/permissions_screen.dart';
 import '../privacy_policy_screen.dart';
 import 'settings_section_helpers.dart';
 
-/// قسم الخصوصية والشفافية — يجمع سياسة الخصوصية، حالة المزامنة والحساب،
-/// وتوضيح خيارات حذف البيانات والحساب.
+/// قسم الخصوصية والشفافية — دليل الأذونات، سياسة الخصوصية، وحذف الحساب
+/// والبيانات (متطلب Google Play: الحذف من داخل التطبيق).
+///
+/// **بلا أي تكرار للحساب/المزامنة** بطلب صاحب المشروع: كان يعرض صفّي
+/// "المزامنة السحابية والبيانات" و"إدارة الحساب" (دخول/خروج/إحصاءات)
+/// وهما نفس ما يعرضه قسم "الحساب والبيانات" أعلاه فعلياً — تسجيل الدخول
+/// والخروج والنسخ السحابي صارت حصراً هناك، ويبقى هنا ما هو خصوصية فعلاً.
 class PrivacySettingsSection extends ConsumerWidget {
   const PrivacySettingsSection({super.key});
 
@@ -40,7 +45,9 @@ class PrivacySettingsSection extends ConsumerWidget {
                 ),
                 trailing: const Icon(Icons.chevron_left_rounded),
                 onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const PermissionsGuideScreen()),
+                  MaterialPageRoute(
+                    builder: (_) => const PermissionsScreen(),
+                  ),
                 ),
               ),
               const Divider(height: 1),
@@ -58,69 +65,33 @@ class PrivacySettingsSection extends ConsumerWidget {
                 ),
                 trailing: const Icon(Icons.chevron_left_rounded),
                 onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const PrivacyPolicyScreen()),
-                ),
-              ),
-              const Divider(height: 1),
-
-              // 2. المزامنة والبيانات (Data & Sync)
-              ListTile(
-                leading: const Icon(
-                  Icons.cloud_sync_outlined,
-                  color: AppColors.infoBlue,
-                ),
-                title: const Text('المزامنة السحابية والبيانات'),
-                subtitle: Text(
-                  user == null
-                      ? 'غير متصل — بياناتك محفوظة محلياً على هذا الجهاز فقط'
-                      : 'متصل بحساب (${user.email ?? user.displayName ?? "المستخدم"})',
-                  style: const TextStyle(fontSize: 12),
-                ),
-                trailing: const Icon(Icons.chevron_left_rounded),
-                onTap: () {
-                  if (user == null) {
-                    AuthDialog.show(context);
-                  } else {
-                    Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => const ProfileStatsScreen(),
-                      ),
-                    );
-                  }
-                },
-              ),
-              const Divider(height: 1),
-
-              // 3. الحساب (Account)
-              ListTile(
-                leading: const Icon(
-                  Icons.account_circle_outlined,
-                  color: AppColors.goldDeep,
-                ),
-                title: const Text('إدارة الحساب'),
-                subtitle: Text(
-                  user == null
-                      ? 'تسجيل الدخول لمزامنة تقدمك واستعادته عند تغيير هاتفك'
-                      : 'معرّف الحساب: ${user.uid.substring(0, user.uid.length.clamp(0, 10))}...',
-                  style: const TextStyle(fontSize: 12),
-                ),
-                trailing: TextButton(
-                  onPressed: () {
-                    if (user == null) {
-                      AuthDialog.show(context);
-                    } else {
-                      ref.read(cloudSyncControllerProvider.notifier).signOut();
-                    }
-                  },
-                  child: Text(
-                    user == null ? 'دخول' : 'خروج',
-                    style: TextStyle(
-                      color: user == null ? themeAccent(context) : Colors.red,
-                      fontWeight: FontWeight.bold,
-                    ),
+                  MaterialPageRoute(
+                    builder: (_) => const PrivacyPolicyScreen(),
                   ),
                 ),
               ),
+              const Divider(height: 1),
+
+              // 2. التحقق من تحديثات التطبيق داخل التطبيق
+              ListTile(
+                leading: const Icon(
+                  Icons.system_update_rounded,
+                  color: AppColors.goldDeep,
+                ),
+                title: const Text('التحقق من تحديثات التطبيق'),
+                subtitle: const Text(
+                  'فحص وتثبيت أحدث نسخة متوفرة مباشرة داخل التطبيق',
+                  style: TextStyle(fontSize: 12),
+                ),
+                trailing: const Icon(Icons.chevron_left_rounded),
+                onTap: () => GithubUpdateService.instance.checkForUpdate(
+                  context,
+                  manual: true,
+                ),
+              ),
+
+              // 2. حذف الحساب والبيانات — يظهر فقط لمن سجّل الدخول
+              // (تسجيل الدخول/الخروج نفسهما بقسم "الحساب والبيانات").
               if (user != null) ...[
                 const Divider(height: 1),
                 ListTile(
@@ -146,48 +117,43 @@ class PrivacySettingsSection extends ConsumerWidget {
   /// حوار حذف الحساب — تنفيذ فعلي (كان سابقاً نصاً يشرح أن الميزة "قيد
   /// الاستكمال" ويقترح تسجيل الخروج فقط، وهو **غير كافٍ لمتطلب Google Play**
   /// الذي يُلزم بحذف الحساب والبيانات فعلياً من داخل التطبيق).
-  Future<void> _showDeleteAccountDialog(BuildContext context, WidgetRef ref) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Row(
-          children: [
-            Icon(Icons.warning_amber_rounded, color: Colors.redAccent),
-            SizedBox(width: 8),
-            Text('حذف الحساب والبيانات'),
-          ],
-        ),
-        content: const Text(
+  Future<void> _showDeleteAccountDialog(
+    BuildContext context,
+    WidgetRef ref,
+  ) async {
+    final confirmed = await AppConfirmationDialog.show(
+      context,
+      title: 'حذف الحساب والبيانات',
+      message:
           'سيتم حذف حسابك نهائياً مع بياناتك السحابية (التقدم، الختمات، الحفظ، العلامات، الأذكار) '
           'ومغادرة كل مجموعات الصحبة. لا يمكن التراجع عن هذا الإجراء.',
-          style: TextStyle(fontSize: 13, height: 1.4),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('إلغاء'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('حذف نهائياً', style: TextStyle(color: Colors.red)),
-          ),
-        ],
-      ),
+      confirmLabel: 'حذف نهائياً',
+      isDestructive: true,
+      icon: Icons.warning_amber_rounded,
     );
     if (confirmed != true) return;
     if (!context.mounted) return;
 
     final messenger = ScaffoldMessenger.of(context);
     messenger.showSnackBar(
-      const SnackBar(content: Text('جارٍ حذف الحساب...'), duration: Duration(seconds: 1)),
+      const SnackBar(
+        content: Text('جارٍ حذف الحساب...'),
+        duration: Duration(seconds: 1),
+      ),
     );
-    final succeeded = await ref.read(cloudSyncControllerProvider.notifier).deleteAccount();
+    final succeeded = await ref
+        .read(cloudSyncControllerProvider.notifier)
+        .deleteAccount();
     if (succeeded) {
       messenger.showSnackBar(
-        const SnackBar(content: Text('تم حذف الحساب والبيانات السحابية بنجاح.')),
+        const SnackBar(
+          content: Text('تم حذف الحساب والبيانات السحابية بنجاح.'),
+        ),
       );
     } else {
-      final msg = ref.read(cloudSyncControllerProvider).errorMessage ?? 'تعذّر حذف الحساب.';
+      final msg =
+          ref.read(cloudSyncControllerProvider).errorMessage ??
+          'تعذّر حذف الحساب.';
       messenger.showSnackBar(
         SnackBar(content: Text(msg), backgroundColor: Colors.redAccent),
       );

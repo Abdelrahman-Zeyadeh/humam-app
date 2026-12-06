@@ -97,10 +97,15 @@ class HomeHeader extends ConsumerWidget {
         dhikrTitle = 'أذكار الصباح';
         dhikrIcon = Icons.wb_sunny_rounded;
         break;
-      case DaySlot.midday:
+      case DaySlot.duha:
         dhikrSubtitle = 'صلاة الأوابين';
         dhikrTitle = 'صلاة الضحى';
         dhikrIcon = Icons.light_mode_rounded;
+        break;
+      case DaySlot.midday:
+        dhikrSubtitle = 'طابت أوقاتك بالذكر';
+        dhikrTitle = 'أذكار الصلوات والتسبيح';
+        dhikrIcon = Icons.access_time_rounded;
         break;
       case DaySlot.evening:
         dhikrSubtitle = 'حصّن نفسك';
@@ -133,11 +138,17 @@ class HomeHeader extends ConsumerWidget {
         timeIcon = Icons.wb_sunny_rounded;
         timeAccentColor = const Color(0xFFF59E0B);
         break;
-      case DaySlot.midday:
-        timeGreeting = 'طابت أوقاتك بالطاعة';
+      case DaySlot.duha:
+        timeGreeting = 'طاب ضحاك بالطاعة';
         timeSubGreeting = 'لا تنسَ صلاة الضحى والاستغفار';
         timeIcon = Icons.light_mode_rounded;
         timeAccentColor = const Color(0xFF0D9488);
+        break;
+      case DaySlot.midday:
+        timeGreeting = 'طابت ظهيرتك بذكر الله';
+        timeSubGreeting = 'عَمِّر وقتك بذكر الله والتسبيح';
+        timeIcon = Icons.access_time_rounded;
+        timeAccentColor = const Color(0xFF135B4C);
         break;
       case DaySlot.evening:
         timeGreeting = 'أمسينا وأمسى الملك لله';

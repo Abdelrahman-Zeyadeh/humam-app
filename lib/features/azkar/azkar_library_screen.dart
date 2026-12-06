@@ -1,16 +1,21 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/data/user/user_prefs.dart';
 import '../../core/data/user/user_repository.dart' show UserCategories;
+import '../../core/navigation/bottom_dock_padding_provider.dart';
 import '../../core/text/arabic_normalizer.dart' show normalizeArabicSearch;
 import '../../core/theme/app_card.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/widgets/search_highlight_text.dart';
 import '../onboarding/onboarding_target_keys.dart';
 import 'azkar_full_repository.dart';
 import 'azkar_library_category_screen.dart';
 import 'azkar_repository.dart' show AzkarPeriod;
 import 'azkar_screen.dart';
+import '../habits/custom_habits_screen.dart';
 import 'tasbih_screen.dart';
 
 Color _strong(BuildContext c) => Theme.of(c).brightness == Brightness.dark
@@ -20,11 +25,65 @@ Color _soft(BuildContext c) => Theme.of(c).brightness == Brightness.dark
     ? AppColors.inkSoftOnDark
     : const Color(0xFF8C6D3F);
 
-/// الصفحة الأساسية لتبويب "الأذكار": بحث + شريط وصول سريع (الصباح
-/// والمساء بالعدّاد المخصَّص `AzkarScreen`، أذكار النوم، المفضّلة) + مكتبة
-/// حصن المسلم الكاملة (١٣١ قسماً). المفضّلة حقيقية ومحفوظة فعلياً
-/// (`AzkarFavorites` بـ`user.db`)، لا زخرفة. راجع `azkar_full_repository.dart`
-/// لمصدر البيانات ورخصتها.
+const _kAzkarUsageCountsKey = 'azkar_usage_counts_v1';
+
+/// معرّف وهمي لأذكار الصباح والمساء لتتبع استخدامهما مع باقي أقسام حصن المسلم
+const int kMorningCategoryId = -101;
+const int kEveningCategoryId = -102;
+const int kSleepCategoryId = 28;
+
+/// مزوّد لتتبع وتحديث عداد استخدام الأذكار
+class AzkarUsageNotifier extends Notifier<Map<int, int>> {
+  @override
+  Map<int, int> build() {
+    final prefs = ref.watch(sharedPreferencesProvider);
+    final raw = prefs.getString(_kAzkarUsageCountsKey);
+    if (raw == null || raw.isEmpty) return const {};
+    try {
+      final decoded = jsonDecode(raw) as Map<String, dynamic>;
+      return decoded.map((k, v) => MapEntry(int.parse(k), v as int));
+    } catch (_) {
+      return const {};
+    }
+  }
+
+  Future<void> recordUsage(int categoryId) async {
+    final currentCount = state[categoryId] ?? 0;
+    final updated = Map<int, int>.from(state)..[categoryId] = currentCount + 1;
+    state = updated;
+    final prefs = ref.read(sharedPreferencesProvider);
+    final encoded = jsonEncode(
+      updated.map((k, v) => MapEntry(k.toString(), v)),
+    );
+    await prefs.setString(_kAzkarUsageCountsKey, encoded);
+  }
+}
+
+final azkarUsageProvider = NotifierProvider<AzkarUsageNotifier, Map<int, int>>(
+  AzkarUsageNotifier.new,
+);
+
+/// عنصر يمثل قسماً أو خيار ذكر ضمن القائمة الموحدة
+class _AzkarListItem {
+  const _AzkarListItem({
+    required this.id,
+    required this.title,
+    required this.icon,
+    this.category,
+    this.period,
+    this.isSpecial = false,
+  });
+
+  final int id;
+  final String title;
+  final IconData icon;
+  final AzkarLibraryCategory? category;
+  final AzkarPeriod? period;
+  final bool isSpecial;
+}
+
+/// الصفحة الأساسية لتبويب "الأذكار": بحث + شريط الأكثر استخداماً ديناميكي + مكتبة
+/// الأذكار مع وضع (الصباح، المساء، النوم) كأول ٣ عناصر بالقائمة.
 class AzkarLibraryScreen extends ConsumerStatefulWidget {
   const AzkarLibraryScreen({super.key});
 
@@ -33,30 +92,207 @@ class AzkarLibraryScreen extends ConsumerStatefulWidget {
 }
 
 class _AzkarLibraryScreenState extends ConsumerState<AzkarLibraryScreen> {
+  static const String _kCustomAzkarKey = 'user_custom_azkar_v1';
   String _query = '';
   bool _favoritesOnly = false;
+  List<({String title, String text, int count})> _customAzkar = [];
 
-  /// يطابق التطبيع نفسه المستخدَم ببحث القرآن (`normalizeArabicSearch`) —
-  /// **يحذف التشكيل**. عناوين أقسام حصن المسلم مكتوبة بتشكيل كامل
-  /// (مثلاً "دُعَاءُ السَّفَرِ")، فمطابقة نصية خام كانت تفشل لأي استعلام
-  /// بلا تشكيل يطول عن أول حرفين قبل أول علامة تشكيل — بلاغ صاحب المشروع
-  /// "لما ابحث عن السفر ما بظهر... لازم بس اكتب الس" **كان بالضبط بهذا
-  /// السبب**، مش عطل عشوائي.
+  @override
+  void initState() {
+    super.initState();
+    _loadCustomAzkar();
+  }
+
+  Future<void> _loadCustomAzkar() async {
+    final sp = await SharedPreferences.getInstance();
+    final raw = sp.getString(_kCustomAzkarKey);
+    if (raw == null || raw.isEmpty) return;
+    try {
+      final list = (jsonDecode(raw) as List)
+          .cast<Map<String, dynamic>>()
+          .map(
+            (m) => (
+              title: m['title'] as String? ?? 'ذكر خاص',
+              text: m['text'] as String? ?? '',
+              count: (m['count'] as num?)?.toInt() ?? 1,
+            ),
+          )
+          .where((e) => e.text.isNotEmpty)
+          .toList();
+      if (mounted) setState(() => _customAzkar = list);
+    } catch (_) {}
+  }
+
+  Future<void> _saveCustomAzkar() async {
+    final sp = await SharedPreferences.getInstance();
+    await sp.setString(
+      _kCustomAzkarKey,
+      jsonEncode([
+        for (final z in _customAzkar)
+          {'title': z.title, 'text': z.text, 'count': z.count},
+      ]),
+    );
+  }
+
+  Future<void> _showCustomAzkarSheet() async {
+    final titleCtrl = TextEditingController();
+    final textCtrl = TextEditingController();
+    final countCtrl = TextEditingController(text: '1');
+
+    await showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) {
+          final onSurface = Theme.of(ctx).colorScheme.onSurface;
+          return SafeArea(
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(
+                16,
+                14,
+                16,
+                MediaQuery.of(ctx).viewInsets.bottom + 16,
+              ),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 40,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: onSurface.withValues(alpha: 0.2),
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    const Text(
+                      'أذكاري الخاصة',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: titleCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'عنوان الذكر (اختياري)',
+                        border: OutlineInputBorder(),
+                        isDense: true,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    TextField(
+                      controller: textCtrl,
+                      maxLines: 3,
+                      decoration: const InputDecoration(
+                        labelText: 'نص الذكر أو الدعاء',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    TextField(
+                      controller: countCtrl,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(
+                        labelText: 'عدد التكرار',
+                        border: OutlineInputBorder(),
+                        isDense: true,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    FilledButton.icon(
+                      icon: const Icon(Icons.add_rounded),
+                      label: const Text('حفظ وإضافة الذكر'),
+                      onPressed: () async {
+                        final txt = textCtrl.text.trim();
+                        if (txt.isEmpty) return;
+                        final ttl = titleCtrl.text.trim().isEmpty
+                            ? 'ذكر خاص'
+                            : titleCtrl.text.trim();
+                        final cnt = (int.tryParse(countCtrl.text.trim()) ?? 1)
+                            .clamp(1, 1000);
+                        setState(() {
+                          _customAzkar.insert(
+                            0,
+                            (title: ttl, text: txt, count: cnt),
+                          );
+                        });
+                        setSheetState(() {});
+                        await _saveCustomAzkar();
+                        titleCtrl.clear();
+                        textCtrl.clear();
+                        countCtrl.text = '1';
+                      },
+                    ),
+                    if (_customAzkar.isNotEmpty) ...[
+                      const SizedBox(height: 14),
+                      const Divider(),
+                      for (var i = 0; i < _customAzkar.length; i++)
+                        ListTile(
+                          dense: true,
+                          title: Text(
+                            _customAzkar[i].title,
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                          subtitle: Text(
+                            '${_customAzkar[i].text} (${_customAzkar[i].count}×)',
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          trailing: IconButton(
+                            icon: const Icon(Icons.delete_outline_rounded, size: 19),
+                            onPressed: () async {
+                              setState(() => _customAzkar.removeAt(i));
+                              setSheetState(() {});
+                              await _saveCustomAzkar();
+                            },
+                          ),
+                        ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+    titleCtrl.dispose();
+    textCtrl.dispose();
+    countCtrl.dispose();
+  }
+
   bool _matches(String haystack, String needle) =>
       normalizeArabicSearch(haystack).contains(normalizeArabicSearch(needle));
+
+  /// أول ذكر داخل القسم يطابق البحث — يُعرض كمقتطف تحت العنوان مع تمييز
+  /// الكلمة، بدل الاكتفاء بإظهار القسم كأنه نتيجة بلا سياق.
+  String? _matchingSnippet(AzkarLibraryCategory? category) {
+    if (_query.isEmpty || category == null) return null;
+    for (final item in category.items) {
+      if (_matches(item.text, _query)) return item.text;
+    }
+    return null;
+  }
 
   @override
   Widget build(BuildContext context) {
     final categoriesAsync = ref.watch(azkarLibraryProvider);
     ref.watch(azkarFavoriteVersionProvider);
     final userPrefs = ref.watch(userPrefsProvider);
+    final usageMap = ref.watch(azkarUsageProvider);
 
     return Scaffold(
       body: Column(
         children: [
-          // هيدر بتدرّج كحلي مع حقل البحث مدمَجاً بداخله — مطابق لهيدر
-          // شاشة الأذكار بلوحة التصميم المعتمدة (`Azkar.dc.html`)، بدل
-          // `AppBar` الأبيض + حقل بحث منفصل تحته.
+          // هيدر بتدرّج كحلي مع حقل البحث مدمَجاً بداخله
           ClipRRect(
             borderRadius: const BorderRadius.vertical(
               bottom: Radius.circular(24),
@@ -90,6 +326,54 @@ class _AzkarLibraryScreenState extends ConsumerState<AzkarLibraryScreen> {
                         ),
                       ),
                       const Spacer(),
+                      Tooltip(
+                        message: 'إضافة وعرض أذكاري الخاصة',
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(17),
+                          onTap: _showCustomAzkarSheet,
+                          child: Container(
+                            width: 34,
+                            height: 34,
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.14),
+                              shape: BoxShape.circle,
+                            ),
+                            alignment: Alignment.center,
+                            child: const Icon(
+                              Icons.add_rounded,
+                              color: Colors.white,
+                              size: 20,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Tooltip(
+                        message: 'عاداتي الإيمانية',
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(17),
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => const CustomHabitsScreen(),
+                            ),
+                          ),
+                          child: Container(
+                            width: 34,
+                            height: 34,
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.14),
+                              shape: BoxShape.circle,
+                            ),
+                            alignment: Alignment.center,
+                            child: const Icon(
+                              Icons.checklist_rtl_rounded,
+                              color: Colors.white,
+                              size: 18,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
                       InkWell(
                         key: azkarTasbihButtonKey,
                         borderRadius: BorderRadius.circular(17),
@@ -156,14 +440,16 @@ class _AzkarLibraryScreenState extends ConsumerState<AzkarLibraryScreen> {
               ),
             ),
           ),
+
+          // قسم "الأكثر استخداماً" ديناميكي مع تصغير الحجم
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
             child: Align(
               alignment: Alignment.centerRight,
               child: Text(
                 'الأكثر استخداماً',
                 style: TextStyle(
-                  fontSize: 12.5,
+                  fontSize: 12,
                   fontWeight: FontWeight.w700,
                   color: _soft(context),
                 ),
@@ -172,83 +458,146 @@ class _AzkarLibraryScreenState extends ConsumerState<AzkarLibraryScreen> {
           ),
           SizedBox(
             key: azkarQuickCardsKey,
-            height: 56,
+            height: 40,
             child: categoriesAsync.maybeWhen(
               data: (categories) {
-                AzkarLibraryCategory? sleep;
+                AzkarLibraryCategory? sleepCategory;
                 for (final c in categories) {
-                  if (c.id == 28) {
-                    sleep = c;
+                  if (c.id == kSleepCategoryId) {
+                    sleepCategory = c;
                     break;
                   }
                 }
-                return ListView(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  children: [
-                    _QuickChip(
-                      label: 'أذكار الصباح',
-                      icon: Icons.wb_sunny_outlined,
-                      // بطلب صاحب المشروع: "هل اتممتها اليوم ام لا" — علامة
-                      // صح صغيرة لو أُنجزت أذكار الفترة كاملة اليوم فعلاً
-                      // (`bumpCategoryStreakIfNewDay` تُستدعى عند الاكتمال
-                      // بـ`azkar_screen.dart`).
-                      doneToday: userPrefs.completedTodayFor(
-                        UserCategories.morningAzkar,
-                      ),
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) =>
-                              const AzkarScreen(period: AzkarPeriod.morning),
+
+                // بناء قائمة الأكثر استخداماً من العناصر التي استخدمها المستخدم فعلاً
+                final usedItems = <Widget>[];
+
+                // ترتيب العناصر المستخدمة حسب عدد مرات الاستخدام تنازلياً
+                final sortedUsage =
+                    usageMap.entries.where((e) => e.value > 0).toList()
+                      ..sort((a, b) => b.value.compareTo(a.value));
+
+                for (final entry in sortedUsage) {
+                  final catId = entry.key;
+                  if (catId == kMorningCategoryId) {
+                    usedItems.add(
+                      _QuickChip(
+                        label: 'أذكار الصباح',
+                        icon: Icons.wb_sunny_outlined,
+                        doneToday: userPrefs.completedTodayFor(
+                          UserCategories.morningAzkar,
                         ),
+                        onTap: () {
+                          ref
+                              .read(azkarUsageProvider.notifier)
+                              .recordUsage(kMorningCategoryId);
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => const AzkarScreen(
+                                period: AzkarPeriod.morning,
+                              ),
+                            ),
+                          );
+                        },
                       ),
-                    ),
-                    const SizedBox(width: 10),
-                    _QuickChip(
-                      label: 'أذكار المساء',
-                      icon: Icons.nights_stay_outlined,
-                      doneToday: userPrefs.completedTodayFor(
-                        UserCategories.eveningAzkar,
-                      ),
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) =>
-                              const AzkarScreen(period: AzkarPeriod.evening),
+                    );
+                  } else if (catId == kEveningCategoryId) {
+                    usedItems.add(
+                      _QuickChip(
+                        label: 'أذكار المساء',
+                        icon: Icons.nights_stay_outlined,
+                        doneToday: userPrefs.completedTodayFor(
+                          UserCategories.eveningAzkar,
                         ),
+                        onTap: () {
+                          ref
+                              .read(azkarUsageProvider.notifier)
+                              .recordUsage(kEveningCategoryId);
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => const AzkarScreen(
+                                period: AzkarPeriod.evening,
+                              ),
+                            ),
+                          );
+                        },
                       ),
-                    ),
-                    const SizedBox(width: 10),
-                    if (sleep case final sleepCategory?)
+                    );
+                  } else if (catId == kSleepCategoryId &&
+                      sleepCategory != null) {
+                    usedItems.add(
                       _QuickChip(
                         label: 'أذكار النوم',
                         icon: Icons.bedtime_outlined,
-                        onTap: () => Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => AzkarLibraryCategoryScreen(
-                              category: sleepCategory,
+                        onTap: () {
+                          ref
+                              .read(azkarUsageProvider.notifier)
+                              .recordUsage(kSleepCategoryId);
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => AzkarLibraryCategoryScreen(
+                                category: sleepCategory!,
+                              ),
                             ),
-                          ),
+                          );
+                        },
+                      ),
+                    );
+                  } else {
+                    final matchedCat = categories
+                        .where((c) => c.id == catId)
+                        .firstOrNull;
+                    if (matchedCat != null) {
+                      usedItems.add(
+                        _QuickChip(
+                          label: matchedCat.title,
+                          icon: Icons.auto_stories_outlined,
+                          onTap: () {
+                            ref
+                                .read(azkarUsageProvider.notifier)
+                                .recordUsage(matchedCat.id);
+                            Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => AzkarLibraryCategoryScreen(
+                                  category: matchedCat,
+                                ),
+                              ),
+                            );
+                          },
                         ),
-                      ),
-                    const SizedBox(width: 10),
-                    _QuickChip(
-                      label: 'المسبحة',
-                      icon: Icons.fingerprint,
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute(builder: (_) => const TasbihScreen()),
-                      ),
+                      );
+                    }
+                  }
+                }
+
+                // عناصر سريعة مكملة: المسبحة وزر تصفية المفضلة
+                final utilityItems = [
+                  _QuickChip(
+                    label: 'المسبحة',
+                    icon: Icons.fingerprint,
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const TasbihScreen()),
                     ),
-                    const SizedBox(width: 10),
-                    _QuickChip(
-                      label: 'المفضّلة',
-                      icon: _favoritesOnly
-                          ? Icons.favorite
-                          : Icons.favorite_border,
-                      selected: _favoritesOnly,
-                      onTap: () =>
-                          setState(() => _favoritesOnly = !_favoritesOnly),
-                    ),
-                  ],
+                  ),
+                  _QuickChip(
+                    label: 'المفضّلة',
+                    icon: _favoritesOnly
+                        ? Icons.favorite
+                        : Icons.favorite_border,
+                    selected: _favoritesOnly,
+                    onTap: () =>
+                        setState(() => _favoritesOnly = !_favoritesOnly),
+                  ),
+                ];
+
+                final allChips = [...usedItems, ...utilityItems];
+
+                return ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  itemCount: allChips.length,
+                  separatorBuilder: (_, _) => const SizedBox(width: 8),
+                  itemBuilder: (_, i) => allChips[i],
                 );
               },
               orElse: () => const SizedBox.shrink(),
@@ -256,13 +605,13 @@ class _AzkarLibraryScreenState extends ConsumerState<AzkarLibraryScreen> {
           ),
           const SizedBox(height: 6),
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
             child: Align(
               alignment: Alignment.centerRight,
               child: Text(
                 _favoritesOnly ? 'المفضّلة' : 'كل التصنيفات (حصن المسلم)',
                 style: TextStyle(
-                  fontSize: 12.5,
+                  fontSize: 12,
                   fontWeight: FontWeight.w700,
                   color: _soft(context),
                 ),
@@ -271,23 +620,83 @@ class _AzkarLibraryScreenState extends ConsumerState<AzkarLibraryScreen> {
           ),
           Expanded(
             child: categoriesAsync.when(
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (e, _) =>
-                  const Center(child: Text('تعذّر تحميل مكتبة الأذكار')),
+              loading: () => const LoadingState(label: 'جارٍ تحميل الأذكار…'),
+              error: (e, _) => ErrorState(
+                title: 'تعذّر تحميل مكتبة الأذكار',
+                subtitle: 'تأكد من توفر بيانات الأذكار ثم أعد المحاولة.',
+                onRetry: () => ref.invalidate(azkarLibraryProvider),
+              ),
               data: (categories) {
-                // بحث موحَّد بلا فلتر — يطابق عنوان القسم أو نص أي ذكر
-                // بداخله معاً (بطلب صريح: "وحد البحث... بدون فلتر").
-                var filtered = _query.isEmpty
-                    ? categories
-                    : categories.where((c) {
-                        return _matches(c.title, _query) ||
-                            c.items.any((item) => _matches(item.text, _query));
-                      }).toList();
-                if (_favoritesOnly) {
-                  filtered = filtered
-                      .where((c) => userPrefs.isAzkarFavorite(c.id))
-                      .toList();
+                // العثور على أذكار النوم من الفئات
+                AzkarLibraryCategory? sleepCat;
+                for (final c in categories) {
+                  if (c.id == kSleepCategoryId) {
+                    sleepCat = c;
+                    break;
+                  }
                 }
+
+                // تجهيز قائمة موحدة تبدأ بالصباح والمساء والنوم
+                final combinedList = <_AzkarListItem>[
+                  // 1. أذكار الصباح
+                  const _AzkarListItem(
+                    id: kMorningCategoryId,
+                    title: 'أذكار الصباح',
+                    icon: Icons.wb_sunny_outlined,
+                    period: AzkarPeriod.morning,
+                    isSpecial: true,
+                  ),
+                  // 2. أذكار المساء
+                  const _AzkarListItem(
+                    id: kEveningCategoryId,
+                    title: 'أذكار المساء',
+                    icon: Icons.nights_stay_outlined,
+                    period: AzkarPeriod.evening,
+                    isSpecial: true,
+                  ),
+                  // 3. أذكار النوم
+                  _AzkarListItem(
+                    id: kSleepCategoryId,
+                    title: 'أذكار النوم',
+                    icon: Icons.bedtime_outlined,
+                    category: sleepCat,
+                    isSpecial: true,
+                  ),
+                  // باقي تصنيفات حصن المسلم (مع استبعاد النوم من التكرار)
+                  for (final cat in categories)
+                    if (cat.id != kSleepCategoryId)
+                      _AzkarListItem(
+                        id: cat.id,
+                        title: cat.title,
+                        icon: Icons.auto_stories_outlined,
+                        category: cat,
+                      ),
+                ];
+
+                // تطبيق فلتر البحث
+                var filtered = _query.isEmpty
+                    ? combinedList
+                    : combinedList.where((item) {
+                        if (_matches(item.title, _query)) return true;
+                        if (item.category != null) {
+                          return item.category!.items.any(
+                            (sub) => _matches(sub.text, _query),
+                          );
+                        }
+                        return false;
+                      }).toList();
+
+                // تطبيق فلتر المفضلة
+                if (_favoritesOnly) {
+                  filtered = filtered.where((item) {
+                    if (item.id == kMorningCategoryId ||
+                        item.id == kEveningCategoryId) {
+                      return userPrefs.isAzkarFavorite(item.id);
+                    }
+                    return userPrefs.isAzkarFavorite(item.id);
+                  }).toList();
+                }
+
                 if (filtered.isEmpty) {
                   return Center(
                     child: Text(
@@ -299,76 +708,142 @@ class _AzkarLibraryScreenState extends ConsumerState<AzkarLibraryScreen> {
                     ),
                   );
                 }
+
                 return ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 95),
+                  padding: EdgeInsets.fromLTRB(
+                    16,
+                    4,
+                    16,
+                    ref.watch(bottomDockPaddingProvider),
+                  ),
                   itemCount: filtered.length,
                   separatorBuilder: (_, _) => const SizedBox(height: 8),
                   itemBuilder: (context, i) {
-                    final cat = filtered[i];
-                    final isFav = userPrefs.isAzkarFavorite(cat.id);
+                    final item = filtered[i];
+                    final isFav = userPrefs.isAzkarFavorite(item.id);
+                    final snippet = _matchingSnippet(item.category);
+
                     return AppCard(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 8,
                         vertical: 4,
                       ),
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) =>
-                              AzkarLibraryCategoryScreen(category: cat),
-                        ),
-                      ),
-                      child: Row(
-                            children: [
-                              IconButton(
-                                icon: Icon(
-                                  isFav
-                                      ? Icons.favorite
-                                      : Icons.favorite_border,
-                                  color: isFav
-                                      ? themeAccent(context)
-                                      : _soft(context),
-                                ),
-                                tooltip: isFav
-                                    ? 'إزالة من المفضّلة'
-                                    : 'إضافة للمفضّلة',
-                                onPressed: () async {
-                                  await userPrefs.toggleAzkarFavorite(cat.id);
-                                  ref
-                                      .read(
-                                        azkarFavoriteVersionProvider.notifier,
-                                      )
-                                      .bump();
-                                },
+                      onTap: () {
+                        ref
+                            .read(azkarUsageProvider.notifier)
+                            .recordUsage(item.id);
+
+                        if (item.period != null) {
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => AzkarScreen(period: item.period!),
+                            ),
+                          );
+                        } else if (item.category != null) {
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => AzkarLibraryCategoryScreen(
+                                category: item.category!,
                               ),
-                              const Icon(Icons.chevron_left),
-                              Expanded(
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: 12,
-                                  ),
-                                  child: Text(
-                                    cat.title,
-                                    textAlign: TextAlign.right,
-                                    textDirection: TextDirection.rtl,
-                                    style: TextStyle(
-                                      color: _strong(context),
-                                      fontWeight: FontWeight.w600,
-                                      fontSize: 14.5,
+                            ),
+                          );
+                        }
+                      },
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 12),
+                              child: Row(
+                                children: [
+                                  if (item.isSpecial) ...[
+                                    Icon(
+                                      item.icon,
+                                      size: 16,
+                                      color: const Color(0xFFC5A059),
+                                    ),
+                                    const SizedBox(width: 6),
+                                  ],
+                                  Flexible(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        if (_query.isEmpty)
+                                          Text(
+                                            item.title,
+                                            textAlign: TextAlign.right,
+                                            textDirection: TextDirection.rtl,
+                                            style: TextStyle(
+                                              color: _strong(context),
+                                              fontWeight: item.isSpecial
+                                                  ? FontWeight.w700
+                                                  : FontWeight.w600,
+                                              fontSize: 14.5,
+                                            ),
+                                          )
+                                        else
+                                          SearchHighlightText(
+                                            text: item.title,
+                                            query: _query,
+                                            maxLines: 1,
+                                            textAlign: TextAlign.right,
+                                            highlightColor: const Color(
+                                              0xFFC5A059,
+                                            ),
+                                            style: TextStyle(
+                                              color: _strong(context),
+                                              fontWeight: item.isSpecial
+                                                  ? FontWeight.w700
+                                                  : FontWeight.w600,
+                                              fontSize: 14.5,
+                                              height: 1.4,
+                                            ),
+                                          ),
+                                        if (snippet != null) ...[
+                                          const SizedBox(height: 5),
+                                          SearchHighlightText(
+                                            text: snippet,
+                                            query: _query,
+                                            maxLines: 2,
+                                            textAlign: TextAlign.right,
+                                            highlightColor: const Color(
+                                              0xFFC5A059,
+                                            ),
+                                            style: TextStyle(
+                                              color: _soft(context),
+                                              fontSize: 11.5,
+                                              height: 1.6,
+                                            ),
+                                          ),
+                                        ],
+                                      ],
                                     ),
                                   ),
-                                ),
+                                ],
                               ),
-                              Text(
-                                '${cat.items.length}',
-                                style: TextStyle(
-                                  fontSize: 11.5,
-                                  color: _soft(context),
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              const SizedBox(width: 4),
-                            ],
+                            ),
                           ),
+                          const Icon(Icons.chevron_left),
+                          IconButton(
+                            icon: Icon(
+                              isFav ? Icons.favorite : Icons.favorite_border,
+                              color: isFav
+                                  ? themeAccent(context)
+                                  : _soft(context),
+                            ),
+                            tooltip: isFav
+                                ? 'إزالة من المفضّلة'
+                                : 'إضافة للمفضّلة',
+                            onPressed: () async {
+                              await userPrefs.toggleAzkarFavorite(item.id);
+                              ref
+                                  .read(azkarFavoriteVersionProvider.notifier)
+                                  .bump();
+                            },
+                          ),
+                        ],
+                      ),
                     );
                   },
                 );
@@ -389,13 +864,11 @@ class _QuickChip extends StatelessWidget {
     this.selected = false,
     this.doneToday,
   });
+
   final String label;
   final IconData icon;
   final VoidCallback onTap;
   final bool selected;
-
-  /// `null` = لا مؤشّر (شريحة "المفضّلة" مثلاً لا تخص "اليوم"). راجع طلب
-  /// صاحب المشروع: "هل اتممتها اليوم ام لا" لأذكار الصباح/المساء.
   final bool? doneToday;
 
   @override
@@ -405,34 +878,32 @@ class _QuickChip extends StatelessWidget {
       color: selected
           ? const Color(0xFFC5A059)
           : (isDark ? const Color(0xFF1E2632) : const Color(0xFF135B4C)),
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(12),
       child: InkWell(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(12),
         onTap: onTap,
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(
                 icon,
-                color: selected
-                    ? Colors.white
-                    : const Color(0xFFD4AF67),
-                size: 17,
+                color: selected ? Colors.white : const Color(0xFFD4AF67),
+                size: 14,
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 6),
               Text(
                 label,
                 style: const TextStyle(
                   color: Colors.white,
                   fontWeight: FontWeight.w700,
-                  fontSize: 13,
+                  fontSize: 11.5,
                 ),
               ),
               if (doneToday == true) ...[
-                const SizedBox(width: 6),
-                const Icon(Icons.check_circle, size: 15, color: AppColors.teal),
+                const SizedBox(width: 5),
+                const Icon(Icons.check_circle, size: 13, color: AppColors.teal),
               ],
             ],
           ),

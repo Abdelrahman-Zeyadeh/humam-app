@@ -244,122 +244,158 @@ class MemberCard extends StatelessWidget {
             Divider(height: 1, color: isDark ? AppColors.lineDark : AppColors.line),
             const SizedBox(height: 10),
 
-            // تفاصيل أركان اليوم
+            // تفاصيل أركان اليوم في صف متوازن يدعم تكبير الخط دون تداخل
             Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
               children: [
-                _MiniPillar(
-                  icon: Icons.mosque_outlined,
-                  label: '${member.progress.prayersCompleted}/5 صلوات',
-                  done: member.progress.prayersCompleted > 0,
+                Expanded(
+                  child: _MiniPillar(
+                    icon: Icons.mosque_outlined,
+                    label: '${member.progress.prayersCompleted}/5 صلوات',
+                    done: member.progress.prayersCompleted > 0,
+                  ),
                 ),
-                _MiniPillar(
-                  icon: Icons.wb_sunny_outlined,
-                  label: '${member.progress.sunnahCount} سنن',
-                  done: member.progress.sunnahCount > 0,
+                Expanded(
+                  child: _MiniPillar(
+                    icon: Icons.wb_sunny_outlined,
+                    label: '${member.progress.sunnahCount} سنن',
+                    done: member.progress.sunnahCount > 0,
+                  ),
                 ),
-                _MiniPillar(
-                  icon: Icons.touch_app_outlined,
-                  label:
-                      member.progress.morningAzkar && member.progress.eveningAzkar
-                      ? 'الأذكار كاملة'
-                      : (member.progress.morningAzkar || member.progress.eveningAzkar
-                            ? 'أذكار جزئية'
-                            : 'الأذكار'),
-                  done: member.progress.morningAzkar || member.progress.eveningAzkar,
+                Expanded(
+                  child: _MiniPillar(
+                    icon: Icons.touch_app_outlined,
+                    label:
+                        member.progress.morningAzkar &&
+                            member.progress.eveningAzkar
+                        ? 'الأذكار كاملة'
+                        : (member.progress.morningAzkar ||
+                                  member.progress.eveningAzkar
+                              ? 'أذكار جزئية'
+                              : 'الأذكار'),
+                    done:
+                        member.progress.morningAzkar ||
+                        member.progress.eveningAzkar,
+                  ),
                 ),
-                if (!isMe)
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (isBlocked)
-                        InkWell(
-                          onTap: onBlock,
+              ],
+            ),
+            if (!isMe) ...[
+              const SizedBox(height: 8),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  if (isBlocked)
+                    InkWell(
+                      onTap: onBlock,
+                      borderRadius: BorderRadius.circular(8),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.grey.withValues(alpha: 0.12),
                           borderRadius: BorderRadius.circular(8),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                            decoration: BoxDecoration(
-                              color: Colors.grey.withValues(alpha: 0.12),
-                              borderRadius: BorderRadius.circular(8),
-                              border: Border.all(color: Colors.grey.withValues(alpha: 0.3)),
-                            ),
-                            child: const Text(
-                              'إلغاء الحظر',
-                              style: TextStyle(fontSize: 11, color: Colors.grey),
-                            ),
-                          ),
-                        )
-                      else ...[
-                        InkWell(
-                          onTap: onNudge,
-                          borderRadius: BorderRadius.circular(8),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                            decoration: BoxDecoration(
-                              color: accent.withValues(alpha: 0.12),
-                              borderRadius: BorderRadius.circular(8),
-                              border: Border.all(color: accent.withValues(alpha: 0.3)),
-                            ),
-                            child: Row(
-                              children: [
-                                Icon(Icons.favorite_rounded, size: 14, color: accent),
-                                const SizedBox(width: 4),
-                                Text(
-                                  'تشجيع',
-                                  style: TextStyle(
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.bold,
-                                    color: accent,
-                                  ),
-                                ),
-                              ],
-                            ),
+                          border: Border.all(
+                            color: Colors.grey.withValues(alpha: 0.3),
                           ),
                         ),
-                        const SizedBox(width: 4),
-                        PopupMenuButton<String>(
-                          icon: Icon(
-                            Icons.more_vert,
-                            size: 18,
-                            color: isDark ? Colors.white54 : Colors.black45,
+                        child: const Text(
+                          'إلغاء الحظر',
+                          style: TextStyle(fontSize: 11.5, color: Colors.grey),
+                        ),
+                      ),
+                    )
+                  else ...[
+                    InkWell(
+                      onTap: onNudge,
+                      borderRadius: BorderRadius.circular(8),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: accent.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color: accent.withValues(alpha: 0.3),
                           ),
-                          padding: EdgeInsets.zero,
-                          tooltip: 'خيارات العضو',
-                          onSelected: (val) {
-                            if (val == 'report') onReport?.call();
-                            if (val == 'block') onBlock?.call();
-                          },
-                          itemBuilder: (ctx) => [
-                            const PopupMenuItem(
-                              value: 'report',
-                              child: Row(
-                                children: [
-                                  Icon(Icons.flag_outlined, size: 18, color: Colors.amber),
-                                  SizedBox(width: 8),
-                                  Text('إبلاغ عن محتوى أو سلوك', style: TextStyle(fontSize: 12.5)),
-                                ],
-                              ),
-                            ),
-                            const PopupMenuItem(
-                              value: 'block',
-                              child: Row(
-                                children: [
-                                  Icon(Icons.block, size: 18, color: Colors.redAccent),
-                                  SizedBox(width: 8),
-                                  Text(
-                                    'حظر هذا العضو',
-                                    style: TextStyle(fontSize: 12.5, color: Colors.redAccent),
-                                  ),
-                                ],
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.favorite_rounded, size: 14, color: accent),
+                            const SizedBox(width: 5),
+                            Text(
+                              'تشجيع وتذكير',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.bold,
+                                color: accent,
                               ),
                             ),
                           ],
                         ),
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    PopupMenuButton<String>(
+                      icon: Icon(
+                        Icons.more_vert,
+                        size: 18,
+                        color: isDark ? Colors.white54 : Colors.black45,
+                      ),
+                      padding: EdgeInsets.zero,
+                      tooltip: 'خيارات العضو',
+                      onSelected: (val) {
+                        if (val == 'report') onReport?.call();
+                        if (val == 'block') onBlock?.call();
+                      },
+                      itemBuilder: (ctx) => [
+                        const PopupMenuItem(
+                          value: 'report',
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.flag_outlined,
+                                size: 18,
+                                color: Colors.amber,
+                              ),
+                              SizedBox(width: 8),
+                              Text(
+                                'إبلاغ عن محتوى أو سلوك',
+                                style: TextStyle(fontSize: 12.5),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const PopupMenuItem(
+                          value: 'block',
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.block,
+                                size: 18,
+                                color: Colors.redAccent,
+                              ),
+                              SizedBox(width: 8),
+                              Text(
+                                'حظر هذا العضو',
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  color: Colors.redAccent,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                       ],
-                    ],
-                  ),
-              ],
-            ),
+                    ),
+                  ],
+                ],
+              ),
+            ],
           ],
         ),
       ),

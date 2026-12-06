@@ -28,10 +28,28 @@ class PrayerRemindersOverview extends ConsumerWidget {
     final preMins = userPrefs.preAdhanMinutes;
     final postAzkarEnabled = userPrefs.postPrayerAzkarEnabled;
     final rawatibEnabled = userPrefs.rawatibEnabled;
+    final checkinEnabled = userPrefs.prayerCheckinEnabled;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    return Card(
-      margin: EdgeInsets.zero,
-      child: Column(
+    return Container(
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF141D28) : Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: (isDark ? AppColors.lineDark : AppColors.line).withValues(alpha: 0.7),
+          width: 1.0,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.03),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(20),
+        child: Column(
         children: [
           // 1. المفتاح العام للأذان
           SwitchListTile(
@@ -226,9 +244,38 @@ class PrayerRemindersOverview extends ConsumerWidget {
               }
             },
           ),
+          const Divider(height: 1),
+
+          // 6. متابعة أداء الصلاة ("هل صليت؟")
+          SwitchListTile(
+            secondary: Icon(
+              Icons.checklist_rounded,
+              color: checkinEnabled ? accent : onSurface.withValues(alpha: 0.5),
+            ),
+            title: const Text(
+              'متابعة أداء الصلاة ("هل صليت؟")',
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+            ),
+            subtitle: Text(
+              checkinEnabled
+                  ? 'تنبيه هادئ واحد بعد وقت الصلاة لتسجيل أدائها (غير مكرر)'
+                  : 'معطّل (بدون تنبيهات متابعة)',
+              style: TextStyle(fontSize: 11, color: onSurface.withValues(alpha: 0.6)),
+            ),
+            value: checkinEnabled,
+            activeThumbColor: accent,
+            onChanged: (val) async {
+              await userPrefs.setPrayerCheckinEnabled(val);
+              ref.read(adhanNotificationVersionProvider.notifier).bump();
+              if (locationPrefs.hasLocation) {
+                unawaited(rescheduleAdhanNotifications(ref, locationPrefs));
+              }
+            },
+          ),
         ],
       ),
-    );
+    ),
+  );
   }
 }
 

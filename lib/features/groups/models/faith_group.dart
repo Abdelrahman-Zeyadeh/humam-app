@@ -286,9 +286,11 @@ class GroupNudge {
   final String fromUserName;
   final String toUserId;
   final String toUserName;
-  final String type; // prayer, azkar, quran, dua
+  final String type; // prayer, azkar, quran, dua, reminder
   final String message;
   final DateTime sentAt;
+  final int? scheduledHour;
+  final int? scheduledMinute;
 
   const GroupNudge({
     required this.id,
@@ -299,6 +301,8 @@ class GroupNudge {
     required this.type,
     required this.message,
     required this.sentAt,
+    this.scheduledHour,
+    this.scheduledMinute,
   });
 
   factory GroupNudge.fromFirestore(DocumentSnapshot doc) {
@@ -312,6 +316,8 @@ class GroupNudge {
       type: data['type'] as String? ?? 'dua',
       message: data['message'] as String? ?? '',
       sentAt: (data['sentAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
+      scheduledHour: (data['scheduledHour'] as num?)?.toInt(),
+      scheduledMinute: (data['scheduledMinute'] as num?)?.toInt(),
     );
   }
 
@@ -324,6 +330,8 @@ class GroupNudge {
       'type': type,
       'message': message,
       'sentAt': Timestamp.fromDate(sentAt),
+      if (scheduledHour != null) 'scheduledHour': scheduledHour,
+      if (scheduledMinute != null) 'scheduledMinute': scheduledMinute,
     };
   }
 }

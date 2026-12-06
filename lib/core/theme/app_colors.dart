@@ -3,53 +3,47 @@ import 'package:flutter/material.dart';
 /// هوية هُمَام البصرية المعتمدة. لا تُغيَّر هذه القيم بلا قرار واعٍ —
 /// راجع "تصميم-النظام.md" و"تصميم هُمَام الأولي" (الكانفاس المعتمد) قبل أي تعديل.
 abstract final class AppColors {
-  // الألوان الأساسية
-  static const navy = Color(0xFF0B2545);
+  // الألوان الأساسية — نظام v2 (صحيفة اليوم)
+  static const cream = Color(0xFFF7F3E8); // خلفية شاشات التطبيق العامة
+  static const paper = Color(0xFFFFFCF4); // خلفية البطاقات والأوراق الفاتحة
+  static const paper2 = Color(0xFFFBF6EA); // تدرّج ثانوي للبطاقات
+  static const green = Color(0xFF135B4C); // الأخضر الأساسي للعبادة والقراءة
+  static const greenDeep = Color(0xFF0B3D32); // ظل المِحراب وحالات الضغط
+  static const greenMid = Color(0xFF1B6B58); // التدرج المتوسط للأخضر
+  static const tealSoft = Color(0xFFE3EFE9); // خلفيات الأيقونات الخضراء الفاتحة
+
+  static const gold = Color(0xFFC9A24B); // ذهبي الحدود والزخارف
+  static const goldSoft = Color(0xFFE7D2A0);
+  static const goldDeep = Color(0xFFA9822F); // نص أو أيقونة ذهبية على فاتح (تباين ≥ ٤٫٥)
+  static const goldPale = Color(0xFFF6ECD8); // خلفية الشرائح والشارات الصغيرة
+
+  static const navy = Color(0xFF0B2545); // شريط التطبيق في شاشات الأدوات والكتب
   static const navyDeep = Color(0xFF071A33);
   static const blue = Color(0xFF164B7A);
-  static const gold = Color(0xFFC9A24B);
-  static const goldSoft = Color(0xFFE7D2A0);
 
-  /// نسخة أغمق وأقل تشبّعاً من [gold]، لاستخدامها حصراً كلون **نص أو
-  /// أيقونة** فوق خلفيات فاتحة (بطاقات بيضاء/كريمية) — [gold]/[goldSoft]
-  /// المباشرين تباينهما هناك ~2.2:1 فقط (دون حد WCAG الأدنى 4.5:1 للنص
-  /// العادي). `goldDeep` بتباين ~4.6:1 يحافظ على نفس عائلة اللون بإحساس
-  /// أهدأ. [gold]/[goldSoft] يبقيان كما هما لكل استخدامات الخلفية/الزخرفة.
-  static const goldDeep = Color(0xFF8C6D3F);
+  // النصوص — نهاري
+  static const ink = Color(0xFF1C2B3A); // النص الأساسي
+  static const inkSoft = Color(0xFF5C6B76); // النص الثانوي
+  static const inkFaint = Color(0xFF8A97A1); // التسميات الصغيرة
 
-  // الخلفيات
-  static const paper = Color(0xFFF6EEDA); // خلفية صفحة المصحف الورقية
-  static const cream = Color(0xFFF8F5EE); // خلفية شاشات التطبيق العامة بنمط منار (أبيض على بيج)
-
-  // النصوص
-  static const ink = Color(0xFF1C2B3A);
-  static const inkSoft = Color(0xFF5B6B7C);
-
-  // لمسات محدودة
+  // لمسات محدودة وتوافقية
   static const teal = Color(0xFF2F8F82);
+  static const emeraldPrimary = Color(0xFF135B4C);
   static const purple = Color(0xFF6E5B95);
-
-  /// نسخة أغمق من [teal] لاستخدامها كنص/أيقونة فوق خلفيات فاتحة — نفس
-  /// سبب وجود [goldDeep]: [teal] المباشر على أبيض/كريمي تباينه ~3.9:1
-  /// فقط (دون حد WCAG 4.5:1 للنص العادي). نفس قيمة `primaryLight` لباقة
-  /// الفيروزي بـ`app_accent_colors.dart` — تباين ~7.5:1، بلا لون جديد كلياً.
   static const tealDeep = Color(0xFF005B52);
-
-  /// أزرق معلوماتي محايد — لعناصر "معلومة/مشاركة/إحصائية" لا علاقة إلها
-  /// بلون التمييز (accent) ولا بعائلة الذهبي. كان مكرَّراً كـ`Color(0xFF386892)`
-  /// حرفياً بـ٥ ملفات منفصلة (`about_screen`, `account_data_section`,
-  /// `more_placeholder_screen` مرتين، `achievements_screen`) بلا أي ثابت
-  /// مشترك بينها — خطر واضح لانحراف اللون لو تغيّر بمكان ونُسي غيره.
   static const infoBlue = Color(0xFF386892);
+  static const line = Color(0xFFE7DECB); // حدود ١px دافئة
 
-  static const line = Color(0xFFEBE4D6); // خط إطار ناعم بيج/رملي هادئ
-
-  // الوضع الليلي — دافئة لا سوداء صريحة، بنفس الهوية
-  static const paperDark = Color(0xFF221D16); // خلفية صفحة المصحف الليلية
-  static const surfaceDark = Color(0xFF0F1E33); // أفتح قليلاً من navyDeep لبطاقات/أشرطة
-  static const inkOnDark = Color(0xFFEDE6D8);
-  static const inkSoftOnDark = Color(0xFFAFA391);
-  static const lineDark = Color(0x22EDE6D8); // inkOnDark بشفافية 13%
+  // الوضع الليلي — v2 الأسود الزمردي الداكن الدافئ
+  static const bgDark = Color(0xFF0B1B18); // خلفية الشاشة الليلية
+  static const paperDark = Color(0xFF0B1B18); // للتوافقية مع استخدامات المصحف
+  static const surfaceDark = Color(0xFF12251F); // بطاقات وأسطح الوضع الليلي
+  static const surface2Dark = Color(0xFF16302A); // أسطح ثانوية بالوضع الليلي
+  static const inkOnDark = Color(0xFFF2EDE0); // نص أساسي ليلي عاجي دافئ
+  static const inkSoftOnDark = Color(0xFFA9B8AF); // نص ثانوي ليلي
+  static const goldOnDark = Color(0xFFD8B96A); // ذهبي ليلي
+  static const greenOnDark = Color(0xFF5CC0A4); // أخضر ليلي مريح
+  static const lineDark = Color(0xFF1F3831); // حدود الوضع الليلي
 }
 
 /// لون تمييز التطبيق **الحالي** — بديل `AppColors.gold` المباشر بكل

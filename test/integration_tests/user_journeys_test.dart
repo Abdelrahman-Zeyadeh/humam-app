@@ -18,7 +18,7 @@ import 'package:humam_app/core/data/user/user_database.dart';
 import 'package:humam_app/core/data/user/user_prefs.dart';
 import 'package:humam_app/core/data/user/user_providers.dart';
 import 'package:humam_app/core/data/user/user_repository.dart';
-import 'package:humam_app/features/hifz/hifz_screen.dart';
+import 'package:humam_app/features/hifz/hifz_center_screen.dart';
 import 'package:humam_app/features/more/more_placeholder_screen.dart';
 import 'package:humam_app/features/mushaf/widgets/mushaf_chrome_bars.dart';
 import 'package:humam_app/features/prayer/prayer_times_service.dart';
@@ -35,13 +35,21 @@ void main() {
 
   setUpAll(() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(const MethodChannel('home_widget'), (call) async => true);
+        .setMockMethodCallHandler(
+          const MethodChannel('home_widget'),
+          (call) async => true,
+        );
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(const MethodChannel('home_widget/glance'), (call) async => true);
+        .setMockMethodCallHandler(
+          const MethodChannel('home_widget/glance'),
+          (call) async => true,
+        );
 
     final dbFile = File(p.join(p.current, 'assets', 'quran', 'quran.db'));
     quranDb = QuranDatabase.forTesting(NativeDatabase(dbFile));
-    final tafsirRegistry = TafsirEditionRegistry.forTesting(<String, TafsirEditionDatabase>{});
+    final tafsirRegistry = TafsirEditionRegistry.forTesting(
+      <String, TafsirEditionDatabase>{},
+    );
     quranRepo = QuranRepository(quranDb, tafsirRegistry);
   });
 
@@ -71,15 +79,17 @@ void main() {
         locationPrefsProvider.overrideWithValue(LocationPrefs(userRepo)),
         quranRepositoryProvider.overrideWithValue(quranRepo),
       ],
-      child: MaterialApp(
-        home: home,
-      ),
+      child: MaterialApp(home: home),
     );
   }
 
   // --- رحلة المستخدم 1: البحث في أدواتي -> فتح إحدى الأدوات ---
-  testWidgets('رحلة 1: البحث في أدواتي ثم فتح إحدى الأدوات والانتقال لشاشتها', (tester) async {
-    await tester.pumpWidget(createTestApp(const Scaffold(body: MorePlaceholderScreen())));
+  testWidgets('رحلة 1: البحث في أدواتي ثم فتح إحدى الأدوات والانتقال لشاشتها', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      createTestApp(const Scaffold(body: MorePlaceholderScreen())),
+    );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
@@ -92,8 +102,8 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
-    // التأكد من ظهور بطاقة خطة الحفظ
-    final toolItem = find.text('خطة الحفظ والجدول');
+    // التأكد من ظهور بطاقة الحفظ والمراجعة
+    final toolItem = find.text('الحفظ والمراجعة');
     expect(toolItem, findsOneWidget);
 
     // الضغط على الأداة
@@ -101,32 +111,33 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
 
-    // التحقق من فتح شاشة الحفظ بنجاح
-    expect(find.byType(HifzScreen), findsOneWidget);
+    // التحقق من فتح مركز الحفظ (لا شاشة خطة قديمة)
+    expect(find.byType(HifzCenterScreen), findsOneWidget);
   });
 
   // --- رحلة المستخدم 2: شريط المصحف -> فتح الإعدادات -> العودة للمصحف ---
   testWidgets('رحلة 2: من المصحف إلى الإعدادات ثم العودة', (tester) async {
-    await tester.pumpWidget(createTestApp(
-      Scaffold(
-        body: Builder(
-          builder: (context) => TopChromeBar(
-            bg: Colors.black87,
-            fg: Colors.white,
-            currentPage: 1,
-            onSurahIndex: () {},
-            onSearch: () {},
-            onSave: () {},
-            onReadWithTafsir: () {},
-            onSettings: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const SettingsScreen()),
-              );
-            },
+    await tester.pumpWidget(
+      createTestApp(
+        Scaffold(
+          body: Builder(
+            builder: (context) => TopChromeBar(
+              bg: Colors.black87,
+              fg: Colors.white,
+              onSurahIndex: () {},
+              onSearch: () {},
+              onSave: () {},
+              onReadWithTafsir: () {},
+              onSettings: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const SettingsScreen()),
+                );
+              },
+            ),
           ),
         ),
       ),
-    ));
+    );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
@@ -155,7 +166,9 @@ void main() {
   });
 
   // --- رحلة المستخدم 3: وضع عدم الاتصال (Offline Mode) بالكامل ---
-  testWidgets('رحلة 3: التحقق من عمل كافة الخصائص المحلية دون اتصال بالشبكة', (tester) async {
+  testWidgets('رحلة 3: التحقق من عمل كافة الخصائص المحلية دون اتصال بالشبكة', (
+    tester,
+  ) async {
     // 1. حساب مواقيت الصلاة محلياً دون شبكة
     final prayerTimes = computeDayTimes(
       lat: 21.4225,
@@ -178,7 +191,9 @@ void main() {
     expect(userRepo.hifzPlans.length, 1);
 
     // 4. فحص واجهة أدواتي بدون شبكة
-    await tester.pumpWidget(createTestApp(const Scaffold(body: MorePlaceholderScreen())));
+    await tester.pumpWidget(
+      createTestApp(const Scaffold(body: MorePlaceholderScreen())),
+    );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 

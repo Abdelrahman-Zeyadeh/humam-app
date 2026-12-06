@@ -9,7 +9,7 @@ class HifzHeatmapScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return const HifzCenterScreen(
-      initialTab: 2,
+      initialTab: 3,
     );
   }
 }

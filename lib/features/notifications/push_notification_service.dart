@@ -5,6 +5,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 
 import 'adhan_notification_service.dart';
+import 'notification_history_service.dart';
 
 /// معالج رسائل Firebase Cloud Messaging بالخلفية/التطبيق المغلق — **لازم
 /// أن يكون دالة top-level** (بلا `@pragma` تُقصف بالـrelease فينكسر وصول
@@ -13,6 +14,16 @@ import 'adhan_notification_service.dart';
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   await Firebase.initializeApp();
   debugPrint('FCM background message: ${message.messageId}');
+  // رسالة Push حقيقية وصلت والتطبيق مغلق — تُسجَّل بالسجل الفعلي (بند ٤-١)
+  // بمعرّف الرسالة نفسه كي لا تتكرر عند إعادة التسليم.
+  final notification = message.notification;
+  if (notification == null) return;
+  await NotificationHistoryStore.record(
+    id: 'push_${message.messageId ?? DateTime.now().millisecondsSinceEpoch}',
+    title: notification.title ?? 'هُمَام',
+    body: notification.body ?? '',
+    category: 'occasions',
+  );
 }
 
 /// خدمة الإشعارات الفورية (Push) — **بنية تحتية (scaffolding)**: تطلب الإذن،

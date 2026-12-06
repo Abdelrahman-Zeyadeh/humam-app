@@ -91,7 +91,7 @@ class StartPlanPrompt extends StatelessWidget {
                       ),
                     ),
                     onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => const HifzScreen()),
+                      MaterialPageRoute(builder: (_) => const HifzCenterScreen(initialTab: 0)),
                     ),
                     child: const Text(
                       'ابدأ خطة حفظ',

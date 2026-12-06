@@ -42,6 +42,42 @@ class KhatmaPlans extends Table {
   // راجع `user_database.dart` (`onUpgrade`, `from < 12`).
   IntColumn get startPage => integer().withDefault(const Constant(1))();
   IntColumn get currentPage => integer().withDefault(const Constant(1))();
+
+  // `lastPositionPage` (schemaVersion 22) — آخر صفحة **فُتحت** فعلاً بهذه
+  // الخطة، تُستخدم لـ«متابعة» بدل `expectedPageByNow` المشتق من الجدول.
+  // مستقلة عن `currentPage` (أبعد صفحة وصلها التقدّم) كي لا يرجع الرجوع
+  // للخلف التقدّمَ المحسوب.
+  IntColumn get lastPositionPage => integer().nullable()();
+
+  // `baselinePage` (schemaVersion 22) — آخر صفحة محسوبة ضمن التقدّم قبل
+  // بدء سجل `KhatmaReadingLog`. تُملأ عند الترقية/الاستعادة السحابية/التعديل
+  // اليدوي كي لا يظهر تقدّم الخطط القديمة صفراً. الخطط الجديدة تبدأ من
+  // `startPage - 1` (لا صفحات محسوبة مسبقاً).
+  IntColumn get baselinePage => integer().withDefault(const Constant(0))();
+
+  // `compensationPagesPerDay`/`compensationStartDate` (schemaVersion 23) —
+  // خطة تعويض اختيارية بعد التأخّر: وتيرة يومية صريحة (٢/٤/٦) وتاريخ بدء
+  // تُحسب منه نهاية جديدة، بدل الاعتماد على توزيع `targetDays` الأصلي.
+  IntColumn get compensationPagesPerDay => integer().nullable()();
+  DateTimeColumn get compensationStartDate => dateTime().nullable()();
+}
+
+/// سجل قراءة فعلي لصفحات خطة الختمة — **مفتاح مركّب** `(planId, dateDay,
+/// page)` يمنع احتساب الصفحة نفسها مرّتين بنفس اليوم لنفس الخطة، ويفصل
+/// «قرأت اليوم» عن `KhatmaPlan.expectedPageByNow` المشتق من الجدول.
+/// صف واحد لكل صفحة (لا نطاق) ليبقى العدّ الفريد ممكناً حتى مع القراءة
+/// غير المتتابعة أو إعادة فتح الصفحة.
+class KhatmaReadingLog extends Table {
+  IntColumn get planId => integer()();
+  TextColumn get dateDay => text()(); // yyyy-mm-dd محلي (نفس _isoDateKey)
+  IntColumn get page => integer()();
+
+  /// `mushaf` (قلب صفحة بالمصحف) أو `manual` (زر «تمت القراءة»/ورد خارجي).
+  TextColumn get source => text().withDefault(const Constant('mushaf'))();
+  DateTimeColumn get readAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {planId, dateDay, page};
 }
 
 /// صف وحيد ثابت: القارئ وسرعة التشغيل المفضّلان.

@@ -13,6 +13,10 @@
 
          This Theme is only used starting with V2 of Flutter's Android embedding. -->
     <style name="NormalTheme" parent="@android:style/Theme.Black.NoTitleBar">
-        <item name="android:windowBackground">?android:colorBackground</item>
+        <!-- نفس شاشة الإقلاع (أخضر + شعار) بدل `?android:colorBackground`
+             (= أسود بالوضع الداكن!) — كان يُظهر شاشة سوداء كاملة من لحظة
+             إزالة شاشة الإقلاع الأصلية حتى أول فريم لفلاتر (بلاغ صاحب
+             المشروع). الشعار نفسه يُبقي الانتقال متواصلاً بصرياً. -->
+        <item name="android:windowBackground">@drawable/launch_background</item>
     </style>
 </resources>

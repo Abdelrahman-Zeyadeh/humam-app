@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/data/quran/quran_database.dart';
 import '../../core/data/quran/quran_providers.dart';
+import '../../core/theme/app_card.dart';
 import '../../core/theme/app_colors.dart';
 
 /// نتيجة اختيار نطاق حفظ: طرفا النطاق كـ`ayah_id` عام (١-٦٢٣٦)، جاهزَين
@@ -26,7 +27,8 @@ class HifzRangePickerSheet extends ConsumerStatefulWidget {
   }
 
   @override
-  ConsumerState<HifzRangePickerSheet> createState() => _HifzRangePickerSheetState();
+  ConsumerState<HifzRangePickerSheet> createState() =>
+      _HifzRangePickerSheetState();
 }
 
 class _HifzRangePickerSheetState extends ConsumerState<HifzRangePickerSheet> {
@@ -44,24 +46,41 @@ class _HifzRangePickerSheetState extends ConsumerState<HifzRangePickerSheet> {
         child: Column(
           children: [
             const SizedBox(height: 12),
-            Container(width: 40, height: 4, decoration: BoxDecoration(color: AppColors.line, borderRadius: BorderRadius.circular(2))),
+            Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: AppColors.line,
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
             const SizedBox(height: 12),
             Text(
-              _surah == null ? 'اختر السورة' : 'من آية إلى آية — ${_surah!.nameAr}',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: onSurface),
+              _surah == null
+                  ? 'اختر السورة'
+                  : 'من آية إلى آية — ${_surah!.nameAr}',
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                color: onSurface,
+              ),
             ),
             const Divider(height: 24),
-            Expanded(child: _surah == null ? _SurahList(onPicked: _onSurahPicked) : _RangePicker(
-              surah: _surah!,
-              from: _from,
-              to: _to,
-              onChanged: (from, to) => setState(() {
-                _from = from;
-                _to = to;
-              }),
-              onBack: () => setState(() => _surah = null),
-              onConfirm: _confirm,
-            )),
+            Expanded(
+              child: _surah == null
+                  ? _SurahList(onPicked: _onSurahPicked)
+                  : _RangePicker(
+                      surah: _surah!,
+                      from: _from,
+                      to: _to,
+                      onChanged: (from, to) => setState(() {
+                        _from = from;
+                        _to = to;
+                      }),
+                      onBack: () => setState(() => _surah = null),
+                      onConfirm: _confirm,
+                    ),
+            ),
           ],
         ),
       ),
@@ -79,7 +98,9 @@ class _HifzRangePickerSheetState extends ConsumerState<HifzRangePickerSheet> {
   Future<void> _confirm() async {
     final surah = _surah;
     if (surah == null) return;
-    final ayahs = await ref.read(quranRepositoryProvider).ayahsForSurah(surah.id);
+    final ayahs = await ref
+        .read(quranRepositoryProvider)
+        .ayahsForSurah(surah.id);
     if (ayahs.isEmpty || !mounted) return;
     final fromId = ayahs[(_from - 1).clamp(0, ayahs.length - 1)].id;
     final toId = ayahs[(_to - 1).clamp(0, ayahs.length - 1)].id;
@@ -97,21 +118,38 @@ class _SurahList extends ConsumerWidget {
     final onSurface = Theme.of(context).colorScheme.onSurface;
 
     return surahsAsync.when(
-      loading: () => const Center(child: CircularProgressIndicator()),
-      error: (e, _) => const Center(child: Text('تعذّر تحميل فهرس السور')),
+      loading: () => const LoadingState(label: 'جارٍ تحميل فهرس السور…'),
+      error: (e, _) => ErrorState(
+        title: 'تعذّر تحميل فهرس السور',
+        subtitle: 'أعد المحاولة بعد لحظات.',
+        onRetry: () => ref.invalidate(_allSurahsProvider),
+      ),
       data: (surahs) => ListView.separated(
         itemCount: surahs.length,
-        separatorBuilder: (_, _) => const Divider(height: 1, indent: 16, endIndent: 16),
+        separatorBuilder: (_, _) =>
+            const Divider(height: 1, indent: 16, endIndent: 16),
         itemBuilder: (context, i) {
           final s = surahs[i];
           return ListTile(
             leading: CircleAvatar(
               backgroundColor: themeAccent(context).withValues(alpha: 0.15),
               foregroundColor: themeAccent(context),
-              child: Text('${s.id}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+              child: Text(
+                '${s.id}',
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
             ),
-            title: Text(s.nameAr, style: TextStyle(color: onSurface, fontWeight: FontWeight.w600)),
-            subtitle: Text('${s.ayahCount} آية', style: const TextStyle(fontSize: 12, color: AppColors.inkSoft)),
+            title: Text(
+              s.nameAr,
+              style: TextStyle(color: onSurface, fontWeight: FontWeight.w600),
+            ),
+            subtitle: Text(
+              '${s.ayahCount} آية',
+              style: const TextStyle(fontSize: 12, color: AppColors.inkSoft),
+            ),
             onTap: () => onPicked(s),
           );
         },
@@ -168,13 +206,22 @@ class _RangePicker extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 8),
-          Text('${to - from + 1} آية مختارة', style: TextStyle(color: onSurface.withValues(alpha: 0.6), fontSize: 12)),
+          Text(
+            '${to - from + 1} آية مختارة',
+            style: TextStyle(
+              color: onSurface.withValues(alpha: 0.6),
+              fontSize: 12,
+            ),
+          ),
           const SizedBox(height: 20),
           Row(
             children: [
               TextButton(onPressed: onBack, child: const Text('سورة أخرى')),
               const Spacer(),
-              FilledButton(onPressed: onConfirm, child: const Text('بدء خطة الحفظ')),
+              FilledButton(
+                onPressed: onConfirm,
+                child: const Text('بدء خطة الحفظ'),
+              ),
             ],
           ),
         ],
@@ -188,7 +235,13 @@ class _RangePicker extends StatelessWidget {
 /// ثابت. الكتابة تُطبَّق عند فقد التركيز أو ضغط "تم"، وتُحصر ضمن [min]/[max]
 /// كما العدّاد تماماً.
 class _NumberField extends StatefulWidget {
-  const _NumberField({required this.label, required this.value, required this.min, required this.max, required this.onChanged});
+  const _NumberField({
+    required this.label,
+    required this.value,
+    required this.min,
+    required this.max,
+    required this.onChanged,
+  });
   final String label;
   final int value;
   final int min;
@@ -200,7 +253,9 @@ class _NumberField extends StatefulWidget {
 }
 
 class _NumberFieldState extends State<_NumberField> {
-  late final TextEditingController _controller = TextEditingController(text: '${widget.value}');
+  late final TextEditingController _controller = TextEditingController(
+    text: '${widget.value}',
+  );
   late final FocusNode _focusNode = FocusNode()..addListener(_onFocusChange);
 
   void _onFocusChange() {
@@ -245,12 +300,24 @@ class _NumberFieldState extends State<_NumberField> {
     final onSurface = Theme.of(context).colorScheme.onSurface;
     return Column(
       children: [
-        Text(widget.label, style: TextStyle(fontSize: 12, color: onSurface.withValues(alpha: 0.6))),
+        Text(
+          widget.label,
+          style: TextStyle(
+            fontSize: 12,
+            color: onSurface.withValues(alpha: 0.6),
+          ),
+        ),
         const SizedBox(height: 4),
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            IconButton(icon: const Icon(Icons.remove_circle_outline), onPressed: widget.value > widget.min ? () => widget.onChanged(widget.value - 1) : null),
+            IconButton(
+              tooltip: 'إنقاص',
+              icon: const Icon(Icons.remove_circle_outline),
+              onPressed: widget.value > widget.min
+                  ? () => widget.onChanged(widget.value - 1)
+                  : null,
+            ),
             SizedBox(
               width: 56,
               child: TextField(
@@ -259,12 +326,24 @@ class _NumberFieldState extends State<_NumberField> {
                 textAlign: TextAlign.center,
                 keyboardType: TextInputType.number,
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-                decoration: const InputDecoration(isDense: true, contentPadding: EdgeInsets.symmetric(vertical: 6)),
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                ),
+                decoration: const InputDecoration(
+                  isDense: true,
+                  contentPadding: EdgeInsets.symmetric(vertical: 6),
+                ),
                 onSubmitted: _submit,
               ),
             ),
-            IconButton(icon: const Icon(Icons.add_circle_outline), onPressed: widget.value < widget.max ? () => widget.onChanged(widget.value + 1) : null),
+            IconButton(
+              tooltip: 'زيادة',
+              icon: const Icon(Icons.add_circle_outline),
+              onPressed: widget.value < widget.max
+                  ? () => widget.onChanged(widget.value + 1)
+                  : null,
+            ),
           ],
         ),
       ],

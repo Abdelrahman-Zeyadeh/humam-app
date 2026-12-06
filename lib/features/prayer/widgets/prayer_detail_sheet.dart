@@ -351,7 +351,7 @@ class _PrayerDetailSheetContentState
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      'لمطابقة مسجدك — اضغط مطولاً للتغيير السريع',
+                      'لمطابقة توقيت المسجد القريب منك بالدقائق',
                       style: TextStyle(
                         fontSize: 11,
                         color: softTextColor,
@@ -678,6 +678,33 @@ class _PrayerDetailSheetContentState
                   ),
                 ),
               ),
+              const SizedBox(height: 10),
+
+              // بطاقة تحسين البطارية للأذان في الخلفية
+              Container(
+                width: double.infinity,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFD4AF37).withValues(alpha: isDark ? 0.12 : 0.08),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(
+                    color: const Color(0xFFD4AF37).withValues(alpha: 0.35),
+                  ),
+                ),
+                child: ListTile(
+                  dense: true,
+                  leading: const Icon(Icons.battery_alert_rounded, color: Color(0xFFD4AF37), size: 22),
+                  title: Text(
+                    'ضمان دقة الأذان في الخلفية',
+                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: titleColor),
+                  ),
+                  subtitle: Text(
+                    'إرشادات استثناء التطبيق من قيود توفير الطاقة',
+                    style: TextStyle(fontSize: 11, color: softTextColor),
+                  ),
+                  trailing: const Icon(Icons.chevron_left_rounded, size: 20),
+                  onTap: () => showBatteryOptimizationDialog(context),
+                ),
+              ),
               const SizedBox(height: 16),
 
               // 8. زر الحفظ الرئيسي
@@ -850,4 +877,134 @@ class _AlertModePill extends StatelessWidget {
       ),
     );
   }
+}
+
+/// نافذة إرشادية للمستخدم لضبط تحسين البطارية ومنع النظام من إيقاف الأذان في الخلفية
+void showBatteryOptimizationDialog(BuildContext context) {
+  showDialog(
+    context: context,
+    builder: (ctx) {
+      final isDark = Theme.of(ctx).brightness == Brightness.dark;
+      return AlertDialog(
+        backgroundColor: isDark ? const Color(0xFF1E2836) : Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+        title: Row(
+          children: const [
+            Icon(Icons.battery_alert_rounded, color: Color(0xFFD4AF37), size: 26),
+            SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'ضمان وصول الأذان في وقته',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              ),
+            ),
+          ],
+        ),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'تقوم أنظمة أندرويد (خاصة في أجهزة سامسونج، شاومي، هواوي، وأوبو) بإيقاف عمل التطبيقات في الخلفية لتوفير البطارية، مما قد يؤخر صوت الأذان أو يمنعه.',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  height: 1.55,
+                  color: isDark ? Colors.white70 : const Color(0xFF555555),
+                ),
+              ),
+              const SizedBox(height: 14),
+              const Text(
+                'الخطوات الموصى بها لضمان دقة الأذان:',
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 8),
+              _batteryStepItem(
+                number: '١',
+                title: 'إلغاء قيود البطارية',
+                desc: 'من إعدادات الهاتف > التطبيقات > هُمَام > البطارية: اختر "غير مقيّد" (Unrestricted).',
+                isDark: isDark,
+              ),
+              const SizedBox(height: 8),
+              _batteryStepItem(
+                number: '٢',
+                title: 'السماح بالتشغيل التلقائي',
+                desc: 'لهواتف شاومي وهواوي: فعّل "التشغيل التلقائي" (Autostart) لتطبيق هُمَام.',
+                isDark: isDark,
+              ),
+              const SizedBox(height: 8),
+              _batteryStepItem(
+                number: '٣',
+                title: 'قفل التطبيق في الخلفية',
+                desc: 'افتح شاشة التطبيقات الأخيرة واسحب بطاقة تطبيق هُمَام لأسفل أو اضغط على أيقونة القفل.',
+                isDark: isDark,
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          ElevatedButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF1B8A72),
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            ),
+            child: const Text('حسناً، فهمت', style: TextStyle(fontWeight: FontWeight.bold)),
+          ),
+        ],
+      );
+    },
+  );
+}
+
+Widget _batteryStepItem({
+  required String number,
+  required String title,
+  required String desc,
+  required bool isDark,
+}) {
+  return Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Container(
+        width: 22,
+        height: 22,
+        decoration: BoxDecoration(
+          color: const Color(0xFF1B8A72).withValues(alpha: 0.15),
+          shape: BoxShape.circle,
+        ),
+        alignment: Alignment.center,
+        child: Text(
+          number,
+          style: const TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.bold,
+            color: Color(0xFF1B8A72),
+          ),
+        ),
+      ),
+      const SizedBox(width: 8),
+      Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              title,
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              desc,
+              style: TextStyle(
+                fontSize: 11,
+                height: 1.4,
+                color: isDark ? Colors.white60 : Colors.black54,
+              ),
+            ),
+          ],
+        ),
+      ),
+    ],
+  );
 }

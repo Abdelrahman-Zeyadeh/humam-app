@@ -16,7 +16,6 @@ import '../../../core/theme/app_card.dart';
 import '../../../core/theme/app_colors.dart';
 import '../audio/reciters.dart';
 import '../audio/ui/reciter_avatar.dart';
-import '../story_maker/ui/ayah_story_maker_screen.dart';
 import 'widgets/ayah_share_format.dart';
 import 'widgets/ayah_share_pickers.dart';
 import 'widgets/ayah_share_previews.dart';
@@ -423,6 +422,17 @@ class _AyahShareSheetState extends ConsumerState<AyahShareSheet> {
         decoration: BoxDecoration(
           color: isDark ? const Color(0xFF161E28) : AyahShareColors.parchmentBg,
           borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+          border: Border.all(
+            color: const Color(0xFFC5A059).withValues(alpha: isDark ? 0.35 : 0.45),
+            width: 1.2,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFFC5A059).withValues(alpha: isDark ? 0.12 : 0.08),
+              blurRadius: 16,
+              offset: const Offset(0, -4),
+            ),
+          ],
         ),
         child: SafeArea(
           child: Column(
@@ -430,9 +440,17 @@ class _AyahShareSheetState extends ConsumerState<AyahShareSheet> {
               // 1. الترويسة العلوية الفاخرة
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                decoration: const BoxDecoration(
-                  color: AyahShareColors.primaryGreen,
-                  borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFF135B4C), Color(0xFF1B7A66)],
+                  ),
+                  borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
+                  border: Border(
+                    bottom: BorderSide(
+                      color: const Color(0xFFC5A059).withValues(alpha: 0.5),
+                      width: 1.2,
+                    ),
+                  ),
                 ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -448,6 +466,7 @@ class _AyahShareSheetState extends ConsumerState<AyahShareSheet> {
                       ),
                     ),
                     IconButton(
+                      tooltip: 'إغلاق',
                       icon: const Icon(Icons.close, color: Colors.white),
                       onPressed: () => Navigator.pop(context),
                       visualDensity: VisualDensity.compact,
@@ -466,7 +485,11 @@ class _AyahShareSheetState extends ConsumerState<AyahShareSheet> {
                       decoration: BoxDecoration(
                         color: isDark ? AppColors.surfaceDark : Colors.white,
                         borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: AyahShareColors.borderTan),
+                        border: Border.all(
+                          color: isDark
+                              ? const Color(0xFF334254)
+                              : AyahShareColors.borderTan,
+                        ),
                       ),
                       child: Row(
                         children: [
@@ -498,7 +521,11 @@ class _AyahShareSheetState extends ConsumerState<AyahShareSheet> {
                       decoration: BoxDecoration(
                         color: isDark ? AppColors.surfaceDark : Colors.white,
                         borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: AyahShareColors.borderTan),
+                        border: Border.all(
+                          color: isDark
+                              ? const Color(0xFF334254)
+                              : AyahShareColors.borderTan,
+                        ),
                       ),
                       child: Row(
                         children: [
@@ -784,53 +811,36 @@ class _AyahShareSheetState extends ConsumerState<AyahShareSheet> {
                       const SizedBox(height: 10),
                     ],
 
-                    // 6. شريط التفسير والأدوات
-                    Row(
-                      children: [
-                        Expanded(
-                          child: InkWell(
-                            onTap: _showTafsirDialog,
-                            borderRadius: BorderRadius.circular(12),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                              decoration: BoxDecoration(
-                                color: isDark ? AppColors.surfaceDark : Colors.white,
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(color: AyahShareColors.borderTan),
-                              ),
-                              child: Row(
-                                children: [
-                                  const Icon(Icons.menu_book_rounded, color: AyahShareColors.primaryGreen, size: 20),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: Text(
-                                      _selectedTafsirKey == 'none' ? 'إضافة تفسير' : tafsirDisplayName(_selectedTafsirKey),
-                                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ),
-                                  const Icon(Icons.arrow_drop_down, color: Colors.grey),
-                                ],
-                              ),
-                            ),
+                    // 6. شريط التفسير (أُزيل صانع البطاقات من قسم الآيات للحفاظ على تناسق المصحف)
+                    InkWell(
+                      onTap: _showTafsirDialog,
+                      borderRadius: BorderRadius.circular(12),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                        decoration: BoxDecoration(
+                          color: AppCard.surface(context),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: isDark
+                                ? AppCard.border(context)
+                                : AyahShareColors.borderTan,
                           ),
                         ),
-                        const SizedBox(width: 8),
-                        IconButton.filledTonal(
-                          icon: const Icon(Icons.palette_outlined, size: 20),
-                          tooltip: 'صانع بطاقات فذكّر المتقدم',
-                          onPressed: () {
-                            Navigator.pop(context);
-                            Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) => AyahStoryMakerScreen(
-                                  initialAyahId: activeAyahs.isNotEmpty ? activeAyahs.first.id : 255,
-                                ),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.menu_book_rounded, color: AyahShareColors.primaryGreen, size: 20),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                _selectedTafsirKey == 'none' ? 'إضافة تفسير مع الآية' : tafsirDisplayName(_selectedTafsirKey),
+                                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+                                overflow: TextOverflow.ellipsis,
                               ),
-                            );
-                          },
+                            ),
+                            const Icon(Icons.arrow_drop_down, color: Colors.grey),
+                          ],
                         ),
-                      ],
+                      ),
                     ),
                     const SizedBox(height: 12),
 
@@ -841,7 +851,11 @@ class _AyahShareSheetState extends ConsumerState<AyahShareSheet> {
                         decoration: BoxDecoration(
                           color: isDark ? AppColors.surfaceDark : Colors.white,
                           borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: AyahShareColors.borderTan),
+                          border: Border.all(
+                            color: isDark
+                                ? const Color(0xFF334254)
+                                : AyahShareColors.borderTan,
+                          ),
                         ),
                         child: DropdownButtonHideUnderline(
                           child: DropdownButton<String>(

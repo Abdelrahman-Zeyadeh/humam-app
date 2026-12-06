@@ -1,9 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/theme/app_card.dart';
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/islamic_pattern.dart';
+import '../../core/theme/widgets/app_confirmation_dialog.dart';
 import '../azkar/azkar_repository.dart';
 import '../azkar/azkar_screen.dart';
 import '../khatma/khatma_screen.dart';
+import '../more/reminders_screen.dart';
 import '../mushaf/mushaf_screen.dart';
 import '../prayer/prayer_screen.dart';
 import 'notification_history_service.dart';
@@ -24,7 +30,13 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final onSurface = Theme.of(context).colorScheme.onSurface;
-    final allNotifications = ref.watch(notificationHistoryProvider);
+    final now = DateTime.now();
+    // السجل يتضمن إشعارات مجدولة مستقبلاً (أذان اليوم/الغد بمعرّف حتمي) —
+    // لا تُعرض إلا بعد حلول وقتها كأنها وصلت فعلاً (بند ٤-١).
+    final allNotifications = ref
+        .watch(notificationHistoryProvider)
+        .where((item) => !item.timestamp.isAfter(now))
+        .toList();
 
     // فلترة الإشعارات بحسب الفئة المختارة
     final filteredNotifications = allNotifications.where((item) {
@@ -33,30 +45,27 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
       return cat == _selectedCategory;
     }).toList();
 
-    final bgColor = isDark ? const Color(0xFF12171F) : const Color(0xFFFBF8F2);
-
     return Scaffold(
-      backgroundColor: bgColor,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        centerTitle: true,
-        title: Text(
-          'الإشعارات',
-          style: TextStyle(
-            fontSize: 20,
-            fontWeight: FontWeight.w800,
-            color: onSurface,
+      appBar: GradientAppBar(
+        title: 'الإشعارات',
+        colors: const [Color(0xFF0F3B32), Color(0xFF08221D)],
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.tune_rounded, color: Colors.white, size: 22),
+            tooltip: 'تخصيص وضبط الإشعارات',
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const RemindersScreen()),
+              );
+            },
           ),
-        ),
-        leading: IconButton(
-          icon: Icon(Icons.arrow_forward_ios_rounded, color: onSurface, size: 20),
-          onPressed: () => Navigator.of(context).maybePop(),
-        ),
+          const SizedBox(width: 4),
+        ],
       ),
-      body: Column(
-        children: [
-          const SizedBox(height: 4),
+      body: IslamicPatternBackground(
+        child: Column(
+          children: [
+            const SizedBox(height: 8),
 
           // شريط أزرار الإجراءات العلوية: تمييز الكل / تحديث / حذف الكل
           Padding(
@@ -72,6 +81,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                       ? const Color(0xFF381E1E)
                       : const Color(0xFFFFEEEE),
                   borderColor: const Color(0xFFE55353).withValues(alpha: 0.25),
+                  enabled: allNotifications.isNotEmpty,
                   onTap: () => _confirmClearAll(context),
                 ),
                 const Spacer(),
@@ -80,7 +90,9 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                 _TopActionButton(
                   icon: Icons.refresh_rounded,
                   label: 'تحديث',
-                  textColor: isDark ? const Color(0xFF8CD8B8) : const Color(0xFF2E8B57),
+                  textColor: isDark
+                      ? const Color(0xFF8CD8B8)
+                      : const Color(0xFF2E8B57),
                   bgColor: isDark
                       ? const Color(0xFF183328)
                       : const Color(0xFFEAF7EE),
@@ -101,13 +113,18 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                 _TopActionButton(
                   icon: Icons.done_all_rounded,
                   label: 'تمييز الكل',
-                  textColor: isDark ? const Color(0xFFDCC89E) : const Color(0xFF7A5C38),
+                  textColor: isDark
+                      ? const Color(0xFFDCC89E)
+                      : const Color(0xFF7A5C38),
                   bgColor: isDark
                       ? const Color(0xFF2E261B)
                       : const Color(0xFFF3ECE0),
                   borderColor: const Color(0xFF7A5C38).withValues(alpha: 0.25),
+                  enabled: allNotifications.any((n) => !n.isRead),
                   onTap: () {
-                    ref.read(notificationHistoryProvider.notifier).markAllAsRead();
+                    ref
+                        .read(notificationHistoryProvider.notifier)
+                        .markAllAsRead();
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(
                         content: Text('تم تمييز كل الإشعارات كمقروءة'),
@@ -127,36 +144,46 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
             child: ListView(
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 16),
-              reverse: true, // RTL
               children: [
                 _CategoryChip(
                   label: 'الكل',
                   isSelected: _selectedCategory == NotificationCategory.all,
-                  onTap: () => setState(() => _selectedCategory = NotificationCategory.all),
+                  onTap: () => setState(
+                    () => _selectedCategory = NotificationCategory.all,
+                  ),
                 ),
                 const SizedBox(width: 8),
                 _CategoryChip(
                   label: 'الصلاة',
                   isSelected: _selectedCategory == NotificationCategory.prayer,
-                  onTap: () => setState(() => _selectedCategory = NotificationCategory.prayer),
+                  onTap: () => setState(
+                    () => _selectedCategory = NotificationCategory.prayer,
+                  ),
                 ),
                 const SizedBox(width: 8),
                 _CategoryChip(
                   label: 'الأذكار',
                   isSelected: _selectedCategory == NotificationCategory.azkar,
-                  onTap: () => setState(() => _selectedCategory = NotificationCategory.azkar),
+                  onTap: () => setState(
+                    () => _selectedCategory = NotificationCategory.azkar,
+                  ),
                 ),
                 const SizedBox(width: 8),
                 _CategoryChip(
                   label: 'القرآن',
                   isSelected: _selectedCategory == NotificationCategory.quran,
-                  onTap: () => setState(() => _selectedCategory = NotificationCategory.quran),
+                  onTap: () => setState(
+                    () => _selectedCategory = NotificationCategory.quran,
+                  ),
                 ),
                 const SizedBox(width: 8),
                 _CategoryChip(
                   label: 'المناسبات',
-                  isSelected: _selectedCategory == NotificationCategory.occasions,
-                  onTap: () => setState(() => _selectedCategory = NotificationCategory.occasions),
+                  isSelected:
+                      _selectedCategory == NotificationCategory.occasions,
+                  onTap: () => setState(
+                    () => _selectedCategory = NotificationCategory.occasions,
+                  ),
                 ),
               ],
             ),
@@ -188,13 +215,19 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                     ),
                   )
                 : ListView.builder(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 4,
+                    ),
                     itemCount: filteredNotifications.length,
                     itemBuilder: (context, index) {
                       final item = filteredNotifications[index];
-                      return _NotificationCard(
-                        item: item,
-                        onTap: () => _handleNotificationTap(context, ref, item),
+                      return StaggeredEntrance(
+                        index: index,
+                        child: _NotificationCard(
+                          item: item,
+                          onTap: () => _handleNotificationTap(context, ref, item),
+                        ),
                       );
                     },
                   ),
@@ -225,6 +258,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
           ),
         ],
       ),
+      ),
     );
   }
 
@@ -251,55 +285,223 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
         ),
       );
     } else if (item.category == 'prayer' || title.contains('صلاة')) {
-      Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (_) => const PrayerScreen(),
-        ),
-      );
+      Navigator.of(
+        context,
+      ).push(MaterialPageRoute(builder: (_) => const PrayerScreen()));
     } else if (title.contains('ختمتك') || title.contains('الختمة')) {
-      Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (_) => const KhatmaScreen(),
-        ),
-      );
+      Navigator.of(
+        context,
+      ).push(MaterialPageRoute(builder: (_) => const KhatmaScreen()));
     } else if (item.category == 'quran') {
-      Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (_) => const MushafScreen(),
-        ),
-      );
+      Navigator.of(
+        context,
+      ).push(MaterialPageRoute(builder: (_) => const MushafScreen()));
+    } else {
+      // إشعار ذكر أو حديث أو أثر أو تنبيه عام — عرض تفاصيل أنيقة وموثوقة
+      _showDhikrAtharSheet(context, item);
     }
   }
 
-  void _confirmClearAll(BuildContext context) {
-    showDialog(
+  void _showDhikrAtharSheet(BuildContext context, AppNotificationItem item) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final onSurface = Theme.of(context).colorScheme.onSurface;
+    final bg = isDark ? const Color(0xFF161E28) : const Color(0xFFFAF7F2);
+    final cardBg = isDark ? const Color(0xFF1E2836) : const Color(0xFFF1EAE0);
+    final goldAccent = isDark
+        ? const Color(0xFFE4C389)
+        : const Color(0xFF8C6D3F);
+
+    showModalBottomSheet<void>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-        title: const Text('حذف جميع الإشعارات', textDirection: TextDirection.rtl),
-        content: const Text(
-          'هل تريد بالتأكيد مسح كافة سجل الإشعارات؟',
-          textDirection: TextDirection.rtl,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('إلغاء'),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFFE55353),
-              foregroundColor: Colors.white,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) {
+        return Container(
+          decoration: BoxDecoration(
+            color: bg,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
+            border: Border.all(
+              color: goldAccent.withValues(alpha: 0.3),
+              width: 1.2,
             ),
-            onPressed: () {
-              Navigator.of(ctx).pop();
-              ref.read(notificationHistoryProvider.notifier).clearAll();
-            },
-            child: const Text('حذف'),
           ),
-        ],
-      ),
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 42,
+                height: 4.5,
+                decoration: BoxDecoration(
+                  color: onSurface.withValues(alpha: 0.2),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: goldAccent.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(
+                    color: goldAccent.withValues(alpha: 0.35),
+                    width: 1,
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.verified_outlined, size: 16, color: goldAccent),
+                    const SizedBox(width: 6),
+                    Text(
+                      'مِنَ الْمَأْثُورَاتِ وَصَحِيحِ السُّنَّةِ النَّبَوِيَّةِ',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: goldAccent,
+                        letterSpacing: 0.3,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+              Text(
+                item.title,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w800,
+                  color: onSurface,
+                ),
+              ),
+              const SizedBox(height: 16),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 18,
+                  vertical: 16,
+                ),
+                decoration: BoxDecoration(
+                  color: cardBg,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(
+                    color: goldAccent.withValues(alpha: 0.25),
+                    width: 1.1,
+                  ),
+                ),
+                child: Text(
+                  item.body,
+                  textAlign: TextAlign.center,
+                  textDirection: TextDirection.rtl,
+                  style: TextStyle(
+                    fontFamily: 'Amiri',
+                    fontSize: 19,
+                    height: 1.85,
+                    fontWeight: FontWeight.w600,
+                    color: onSurface,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 20),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        side: BorderSide(
+                          color: goldAccent.withValues(alpha: 0.5),
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                      icon: Icon(
+                        Icons.copy_rounded,
+                        size: 18,
+                        color: goldAccent,
+                      ),
+                      label: Text(
+                        'نسخ الذكر',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: goldAccent,
+                        ),
+                      ),
+                      onPressed: () {
+                        Clipboard.setData(
+                          ClipboardData(text: '${item.title}\n${item.body}'),
+                        );
+                        Navigator.of(ctx).pop();
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('تم نسخ الذكر إلى الحافظة'),
+                            duration: Duration(seconds: 1),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: goldAccent,
+                        foregroundColor: isDark ? Colors.black87 : Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        elevation: 0,
+                      ),
+                      icon: const Icon(Icons.menu_book_rounded, size: 18),
+                      label: const Text(
+                        'فتح الأذكار',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      onPressed: () {
+                        Navigator.of(ctx).pop();
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => AzkarScreen(
+                              period: DateTime.now().hour < 15
+                                  ? AzkarPeriod.morning
+                                  : AzkarPeriod.evening,
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
     );
+  }
+
+  Future<void> _confirmClearAll(BuildContext context) async {
+    final confirmed = await AppConfirmationDialog.show(
+      context,
+      title: 'حذف جميع الإشعارات',
+      message: 'هل تريد بالتأكيد مسح كافة سجل الإشعارات؟',
+      confirmLabel: 'حذف',
+      isDestructive: true,
+      icon: Icons.delete_sweep_rounded,
+    );
+    if (confirmed == true) {
+      ref.read(notificationHistoryProvider.notifier).clearAll();
+    }
   }
 }
 
@@ -312,6 +514,7 @@ class _TopActionButton extends StatelessWidget {
     required this.bgColor,
     required this.borderColor,
     required this.onTap,
+    this.enabled = true,
   });
 
   final IconData icon;
@@ -320,33 +523,37 @@ class _TopActionButton extends StatelessWidget {
   final Color bgColor;
   final Color borderColor;
   final VoidCallback onTap;
+  final bool enabled;
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(14),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        decoration: BoxDecoration(
-          color: bgColor,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: borderColor, width: 1.1),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 15, color: textColor),
-            const SizedBox(width: 4),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                color: textColor,
+    return Opacity(
+      opacity: enabled ? 1 : 0.4,
+      child: InkWell(
+        onTap: enabled ? onTap : null,
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(
+            color: bgColor,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: borderColor, width: 1.1),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 15, color: textColor),
+              const SizedBox(width: 4),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: textColor,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -368,9 +575,13 @@ class _CategoryChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final activeBg = isDark ? const Color(0xFFB58E58) : const Color(0xFF7A5C38);
-    final inactiveBg = isDark ? const Color(0xFF1E2733) : const Color(0xFFF2ECE1);
-    final inactiveText = isDark ? Colors.white70 : const Color(0xFF4A443C);
+    final accent = themeAccent(context);
+    final activeBg = isDark ? accent : AppColors.green;
+    final inactiveBg = AppCard.surface(context);
+    final inactiveText = Theme.of(context)
+        .colorScheme
+        .onSurface
+        .withValues(alpha: 0.72);
 
     return InkWell(
       onTap: onTap,
@@ -381,6 +592,9 @@ class _CategoryChip extends StatelessWidget {
         decoration: BoxDecoration(
           color: isSelected ? activeBg : inactiveBg,
           borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: isSelected ? activeBg : AppCard.border(context),
+          ),
         ),
         alignment: Alignment.center,
         child: Text(
@@ -398,10 +612,7 @@ class _CategoryChip extends StatelessWidget {
 
 /// بطاقة الإشعار المفردة كما بالصورة المرفقة
 class _NotificationCard extends StatelessWidget {
-  const _NotificationCard({
-    required this.item,
-    required this.onTap,
-  });
+  const _NotificationCard({required this.item, required this.onTap});
 
   final AppNotificationItem item;
   final VoidCallback onTap;
@@ -410,101 +621,114 @@ class _NotificationCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final onSurface = Theme.of(context).colorScheme.onSurface;
-
-    final cardBg = isDark ? const Color(0xFF1B232D) : const Color(0xFFFBF8F2);
-    final borderColor = isDark ? const Color(0xFF2C394A) : const Color(0xFFE9DFD0);
-
-    // تنسيق التاريخ والساعة
+    final catColor = _categoryAccent(item.category, isDark);
+    final hasIslamicQuotes = item.body.contains('«') || item.body.contains('»');
     final formattedDate = _formatTimestamp(item.timestamp);
 
-    return Container(
-      margin: const EdgeInsets.symmetric(vertical: 5.5),
-      decoration: BoxDecoration(
-        color: cardBg,
+    return AppCard(
+      margin: const EdgeInsets.symmetric(vertical: 5),
+      padding: EdgeInsets.zero,
+      borderColor: item.isRead
+          ? AppCard.border(context)
+          : catColor.withValues(alpha: 0.45),
+      onTap: onTap,
+      child: ClipRRect(
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: borderColor, width: 1.1),
-      ),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(18),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        child: IntrinsicHeight(
           child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // نقطة التنبيه غير المقروءة على اليسار
-              Padding(
-                padding: const EdgeInsets.only(top: 8, right: 4),
-                child: Container(
-                  width: 8,
-                  height: 8,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: item.isRead
-                        ? Colors.transparent
-                        : (isDark ? const Color(0xFFD6A868) : const Color(0xFF8C6239)),
-                  ),
-                ),
-              ),
-
-              const SizedBox(width: 8),
-
-              // محتوى الإشعار: العنوان + النص + التاريخ
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      item.title,
-                      textDirection: TextDirection.rtl,
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w800,
-                        color: onSurface,
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      item.body,
-                      textDirection: TextDirection.rtl,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        height: 1.45,
-                        fontWeight: FontWeight.w500,
-                        color: onSurface.withValues(alpha: 0.65),
-                      ),
-                    ),
-                    const SizedBox(height: 5),
-                    Text(
-                      formattedDate,
-                      textDirection: TextDirection.ltr,
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: onSurface.withValues(alpha: 0.4),
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-
-              const SizedBox(width: 12),
-
-              // أيقونة الفئة على اليمين داخل مربع بيج ناعم
+              // شريط جانبي رشيق يميز الفئة وحالة القراءة
               Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF273240) : const Color(0xFFF1E8DA),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                alignment: Alignment.center,
-                child: Icon(
-                  _categoryIcon(item.category),
-                  size: 22,
-                  color: isDark ? const Color(0xFFD4AF67) : const Color(0xFF8C6D3F),
+                width: 4,
+                color: item.isRead
+                    ? catColor.withValues(alpha: 0.25)
+                    : catColor,
+              ),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 12,
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: catColor.withValues(alpha: isDark ? 0.16 : 0.10),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        alignment: Alignment.center,
+                        child: Icon(
+                          _categoryIcon(item.category),
+                          size: 20,
+                          color: catColor,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    item.title,
+                                    textDirection: TextDirection.rtl,
+                                    style: TextStyle(
+                                      fontSize: 14.5,
+                                      fontWeight: item.isRead
+                                          ? FontWeight.w700
+                                          : FontWeight.w800,
+                                      color: onSurface,
+                                    ),
+                                  ),
+                                ),
+                                if (!item.isRead)
+                                  Container(
+                                    width: 7,
+                                    height: 7,
+                                    margin: const EdgeInsets.only(right: 6),
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: catColor,
+                                    ),
+                                  ),
+                              ],
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              item.body,
+                              textDirection: TextDirection.rtl,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontFamily: hasIslamicQuotes ? 'Amiri' : null,
+                                fontSize: hasIslamicQuotes ? 14 : 12.5,
+                                height: hasIslamicQuotes ? 1.55 : 1.45,
+                                fontWeight: FontWeight.w500,
+                                color: onSurface.withValues(alpha: 0.76),
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              formattedDate,
+                              textDirection: TextDirection.ltr,
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: onSurface.withValues(alpha: 0.45),
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ],
@@ -512,6 +736,23 @@ class _NotificationCard extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  Color _categoryAccent(String category, bool isDark) {
+    switch (category.toLowerCase()) {
+      case 'prayer':
+      case 'salah':
+        return isDark ? AppColors.greenOnDark : AppColors.green;
+      case 'quran':
+      case 'khatma':
+        return isDark ? AppColors.goldOnDark : AppColors.goldDeep;
+      case 'occasions':
+      case 'hadith':
+        return const Color(0xFF4B84A8);
+      case 'azkar':
+      default:
+        return isDark ? AppColors.teal : AppColors.tealDeep;
+    }
   }
 
   IconData _categoryIcon(String category) {

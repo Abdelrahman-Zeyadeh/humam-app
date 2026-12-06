@@ -3,56 +3,64 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/app_colors.dart';
 import '../data/daily_hadith_data.dart';
 
-/// كرت متن الحديث الرئيسي: راوي الحديث، متنه الكامل، ومصدره ودرجته مع زر
-/// نسخ سريع إلى الحافظة.
-///
-/// النسخ إلى الحافظة (وما يترتب عليه من رسالة تأكيد) يبقى منطقاً في الشاشة
-/// الأم عبر [onCopy] لأنه يحتاج `BuildContext` الشاشة لعرض الـ SnackBar.
+/// كرت متن الحديث الرئيسي بنمط v2 الفاخر:
+/// - شريط المصدر والدرجة بالأعلى
+/// - ورقة المتن التراثية بخط الأميري القرآني مع الزخرفة
+/// - شريط الدرجة الملكي
+/// - أزرار الإجراءات الأربعة (نسخ، مشاركة، بطاقة ستوري، وتحقق بالدرر)
 class DailyHadithCard extends StatelessWidget {
   const DailyHadithCard({
     super.key,
     required this.hadith,
     required this.onCopy,
+    this.onShare,
     this.onDesignCard,
+    this.onVerifyDorar,
+    this.fontSize = 21.0,
   });
 
   final DailyHadithItem hadith;
   final VoidCallback onCopy;
+  final VoidCallback? onShare;
   final VoidCallback? onDesignCard;
+  final VoidCallback? onVerifyDorar;
+  final double fontSize;
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final onSurface = Theme.of(context).colorScheme.onSurface;
 
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E2836) : Colors.white,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(
-          color: isDark ? AppColors.lineDark : AppColors.line,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.05),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // ١. شريط المصدر والدرجة
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: BoxDecoration(
+            color: isDark ? AppColors.surfaceDark : AppColors.paper,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: isDark ? AppColors.lineDark : AppColors.line,
+            ),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x060B2545),
+                blurRadius: 6,
+                offset: Offset(0, 2),
+              ),
+            ],
           ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
+          child: Row(
             children: [
               Container(
-                padding: const EdgeInsets.all(8),
+                width: 32,
+                height: 32,
                 decoration: BoxDecoration(
-                  color: themeAccent(context).withValues(alpha: 0.14),
-                  shape: BoxShape.circle,
+                  color: AppColors.tealSoft,
+                  borderRadius: BorderRadius.circular(9),
                 ),
-                child: Icon(Icons.menu_book_rounded, color: themeAccent(context), size: 20),
+                child: const Icon(Icons.menu_book_rounded, color: AppColors.green, size: 17),
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -60,73 +68,239 @@ class DailyHadithCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'عن ${hadith.narrator}',
+                      hadith.source,
                       style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        color: onSurface.withValues(alpha: 0.8),
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w800,
+                        color: onSurface,
                       ),
                     ),
                     Text(
-                      'قال رسول الله ﷺ:',
+                      'عن ${hadith.narrator} رضي الله عنه',
                       style: TextStyle(
-                        fontSize: 12,
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w600,
                         color: onSurface.withValues(alpha: 0.6),
                       ),
                     ),
                   ],
                 ),
               ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          Text(
-            '« ${hadith.matn} »',
-            textAlign: TextAlign.justify,
-            style: TextStyle(
-              fontSize: 16.5,
-              height: 1.8,
-              fontWeight: FontWeight.w700,
-              fontFamily: 'Cairo',
-              color: onSurface,
-            ),
-          ),
-          const SizedBox(height: 16),
-          const Divider(height: 1),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: AppColors.tealSoft,
+                  borderRadius: BorderRadius.circular(8),
+                ),
                 child: Text(
-                  '📚 ${hadith.source} · [${hadith.grade}]',
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w600,
-                    color: onSurface.withValues(alpha: 0.65),
+                  hadith.grade,
+                  style: const TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w900,
+                    color: AppColors.green,
                   ),
                 ),
               ),
-              const SizedBox(width: 4),
-              if (onDesignCard != null)
-                IconButton(
-                  icon: const Icon(Icons.palette_outlined, size: 19),
-                  tooltip: 'تصميم بطاقة ستوري',
-                  constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
-                  padding: const EdgeInsets.all(8),
-                  onPressed: onDesignCard,
-                ),
-              IconButton(
-                icon: const Icon(Icons.copy_outlined, size: 18),
-                tooltip: 'نسخ الحديث',
-                constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
-                padding: const EdgeInsets.all(8),
-                onPressed: onCopy,
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
+
+        // ٢. ورقة المتن الشريف المزخرفة
+        Container(
+          padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
+          decoration: BoxDecoration(
+            color: isDark ? const Color(0xFF142420) : const Color(0xFFFFFDF7),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(
+              color: isDark
+                  ? AppColors.goldSoft.withValues(alpha: 0.25)
+                  : const Color(0xFFE7D9BA),
+              width: 1.2,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.05),
+                blurRadius: 14,
+                offset: const Offset(0, 4),
               ),
             ],
           ),
-        ],
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // ترويسة المتن
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Container(
+                    width: 22,
+                    height: 1,
+                    color: AppColors.gold.withValues(alpha: 0.6),
+                  ),
+                  const SizedBox(width: 8),
+                  const Text(
+                    '— قَالَ رَسُولُ اللَّهِ ﷺ —',
+                    style: TextStyle(
+                      fontFamily: 'Cairo',
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.goldDeep,
+                      letterSpacing: 1.0,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Container(
+                    width: 22,
+                    height: 1,
+                    color: AppColors.gold.withValues(alpha: 0.6),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+
+              // متن الحديث الشريف بخط الأميري القرآني
+              Text(
+                '« ${hadith.matn} »',
+                textAlign: TextAlign.center,
+                textDirection: TextDirection.rtl,
+                style: TextStyle(
+                  fontFamily: 'AmiriQuran',
+                  fontSize: fontSize,
+                  height: 2.15,
+                  fontWeight: FontWeight.w600,
+                  color: isDark ? const Color(0xFFF1ECE4) : const Color(0xFF1F3632),
+                ),
+              ),
+              const SizedBox(height: 14),
+
+              // الراوي
+              Container(
+                padding: const EdgeInsets.only(top: 8),
+                decoration: BoxDecoration(
+                  border: Border(
+                    top: BorderSide(
+                      color: isDark
+                          ? Colors.white.withValues(alpha: 0.1)
+                          : const Color(0xFFE9DCC0),
+                      width: 1,
+                    ),
+                  ),
+                ),
+                child: Text(
+                  'رواه ${hadith.narrator} رضي الله عنه',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontFamily: 'Cairo',
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.goldDeep,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
+
+        // ٣. أزرار الإجراءات الأربعة
+        Row(
+          children: [
+            Expanded(
+              child: _ActionBtn(
+                icon: Icons.copy_rounded,
+                label: 'نسخ',
+                color: AppColors.tealDeep,
+                onTap: onCopy,
+              ),
+            ),
+            if (onShare != null) ...[
+              const SizedBox(width: 6),
+              Expanded(
+                child: _ActionBtn(
+                  icon: Icons.share_outlined,
+                  label: 'مشاركة',
+                  color: AppColors.blue,
+                  onTap: onShare!,
+                ),
+              ),
+            ],
+            if (onDesignCard != null) ...[
+              const SizedBox(width: 6),
+              Expanded(
+                child: _ActionBtn(
+                  icon: Icons.palette_outlined,
+                  label: 'بطاقة',
+                  color: AppColors.goldDeep,
+                  onTap: onDesignCard!,
+                ),
+              ),
+            ],
+            if (onVerifyDorar != null) ...[
+              const SizedBox(width: 6),
+              Expanded(
+                child: _ActionBtn(
+                  icon: Icons.verified_outlined,
+                  label: 'تحقق بالدرر',
+                  color: AppColors.green,
+                  onTap: onVerifyDorar!,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _ActionBtn extends StatelessWidget {
+  const _ActionBtn({
+    required this.icon,
+    required this.label,
+    required this.color,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final Color color;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    return Material(
+      color: isDark ? AppColors.surfaceDark : AppColors.paper,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 9),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: isDark ? AppColors.lineDark : AppColors.line,
+            ),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 18, color: color),
+              const SizedBox(height: 3),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w800,
+                  color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.75),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

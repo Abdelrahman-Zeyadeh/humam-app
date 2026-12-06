@@ -97,6 +97,16 @@ class _PrayerRecordSectionState extends ConsumerState<PrayerRecordSection> {
     _loadHistory();
   }
 
+  /// اليوم المنطقي لتسجيل الصلوات — قبل أذان الفجر يتبع التسجيل اليوم السابق
+  DateTime _effectiveRecordDay() {
+    final loc = ref.read(locationPrefsProvider);
+    return qiyamLogicalDay(
+      lat: loc.lat,
+      lon: loc.lon,
+      methodKey: loc.calculationMethod,
+    );
+  }
+
   static String _sunnahLabelFor(String prayerKey) {
     return switch (prayerKey) {
       'fajr' => 'سنة الفجر (ركعتان قبل الفريضة)',
@@ -120,6 +130,7 @@ class _PrayerRecordSectionState extends ConsumerState<PrayerRecordSection> {
   }
 
   Future<void> _toggleSunnah(String prayerKey) async {
+    final logicalDay = _effectiveRecordDay();
     final now = DateTime.now();
     final loc = ref.read(locationPrefsProvider);
     final effectiveLat = loc.lat ?? kDefaultFallbackLat;
@@ -127,7 +138,7 @@ class _PrayerRecordSectionState extends ConsumerState<PrayerRecordSection> {
     final dayTimes = computeDayTimes(
       lat: effectiveLat,
       lon: effectiveLon,
-      date: now,
+      date: logicalDay,
       methodKey: loc.calculationMethod,
     );
     final pTime = dayTimes.firstWhere((t) => t.moment.name == prayerKey).time;
@@ -158,13 +169,13 @@ class _PrayerRecordSectionState extends ConsumerState<PrayerRecordSection> {
       return;
     }
 
-    final todayKey = _formatDateKey(now);
+    final todayKey = _formatDateKey(logicalDay);
     final sp = await SharedPreferences.getInstance();
     final next = !current;
     if (next) {
       await sp.setBool('prayer_sunnah_${prayerKey}_$todayKey', true);
       final cat = _sunnahCategoryFor(prayerKey);
-      await ref.read(userPrefsProvider).bumpCategoryStreakIfNewDay(cat);
+      await ref.read(userPrefsProvider).bumpCategoryStreakIfNewDay(cat, onDay: logicalDay);
     } else {
       await sp.remove('prayer_sunnah_${prayerKey}_$todayKey');
     }
@@ -186,10 +197,10 @@ class _PrayerRecordSectionState extends ConsumerState<PrayerRecordSection> {
   Future<void> _loadHistory() async {
     try {
       final sp = await SharedPreferences.getInstance();
-      final now = DateTime.now();
-      final todayKey = _formatDateKey(now);
+      final logicalDay = _effectiveRecordDay();
+      final todayKey = _formatDateKey(logicalDay);
 
-      // 1. قراءة صلوات وسنن اليوم
+      // 1. قراءة صلوات وسنن اليوم المنطقي
       final Map<String, String> todayMap = {};
       final Map<String, bool> sunnahMap = {};
       for (final p in _kPrayers) {
@@ -200,10 +211,10 @@ class _PrayerRecordSectionState extends ConsumerState<PrayerRecordSection> {
         sunnahMap[p.key] = sp.getBool('prayer_sunnah_${p.key}_$todayKey') ?? false;
       }
 
-      // 2. قراءة آخر 7 أيام (منذ 6 أيام حتى اليوم)
+      // 2. قراءة آخر 7 أيام نسبةً لليوم المنطقي
       final List<int> counts = [];
       for (int i = 0; i < 7; i++) {
-        final dt = now.subtract(Duration(days: 6 - i));
+        final dt = logicalDay.subtract(Duration(days: 6 - i));
         final dateKey = _formatDateKey(dt);
         int dayCount = 0;
         for (final p in _kPrayers) {
@@ -232,8 +243,8 @@ class _PrayerRecordSectionState extends ConsumerState<PrayerRecordSection> {
   }
 
   Future<void> _showPrayerOptionsSheet(_PrayerRecordItem item) async {
-    final now = DateTime.now();
-    final todayKey = _formatDateKey(now);
+    final logicalDay = _effectiveRecordDay();
+    final todayKey = _formatDateKey(logicalDay);
     final currentStatus = _todayPrayerStatus[item.key];
     String? tempSelected = currentStatus;
 
@@ -256,7 +267,7 @@ class _PrayerRecordSectionState extends ConsumerState<PrayerRecordSection> {
             final dayTimes = computeDayTimes(
               lat: effectiveLat,
               lon: effectiveLon,
-              date: DateTime.now(),
+              date: logicalDay,
               methodKey: loc.calculationMethod,
             );
             final pTime = dayTimes.firstWhere((t) => t.moment.name == item.key).time;
@@ -602,7 +613,10 @@ class _PrayerRecordSectionState extends ConsumerState<PrayerRecordSection> {
         await sp.setString('prayer_perf_${item.key}_$todayKey', selected);
         if (currentStatus == null && selected != 'missed') {
           final userPrefs = ref.read(userPrefsProvider);
-          await userPrefs.bumpCategoryStreakIfNewDay(item.category);
+          await userPrefs.bumpCategoryStreakIfNewDay(
+            item.category,
+            onDay: logicalDay,
+          );
         }
       }
       ref.read(categoryStreakVersionProvider.notifier).bump();

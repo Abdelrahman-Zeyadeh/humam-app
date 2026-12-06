@@ -4,12 +4,14 @@ import 'package:share_plus/share_plus.dart';
 
 import '../../../core/theme/app_card.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/widgets/app_confirmation_dialog.dart';
 import '../../notifications/adhan_notification_service.dart';
 import '../models/faith_group.dart';
 import '../providers/groups_providers.dart';
 import '../services/groups_service.dart';
 import 'widgets/challenge_tab.dart';
 import 'widgets/leaderboard_tab.dart';
+import 'widgets/nudge_dialog.dart';
 import 'widgets/nudges_tab.dart';
 
 /// شاشة تفاصيل مجموعة واحدة: لوحة التنافس اليومي وحائط التواصي.
@@ -86,11 +88,21 @@ class _GroupDetailsScreenState extends ConsumerState<GroupDetailsScreen>
                 ? prev!.value!.first.id
                 : null;
             if (latest.id != prevLatestId) {
-              AdhanNotificationService.instance.showInstantAlert(
-                id: 888000 + latest.id.hashCode.abs() % 1000,
-                title: 'تشجيع من ${latest.fromUserName} ✨',
-                body: latest.message,
-              );
+              if (latest.scheduledHour != null && latest.scheduledMinute != null) {
+                AdhanNotificationService.instance.scheduleGroupMemberReminder(
+                  key: 'nudge_${latest.id}',
+                  title: 'تذكير من ${latest.fromUserName}',
+                  body: latest.message,
+                  hour: latest.scheduledHour!,
+                  minute: latest.scheduledMinute!,
+                );
+              } else {
+                AdhanNotificationService.instance.showInstantAlert(
+                  id: 888000 + latest.id.hashCode.abs() % 1000,
+                  title: 'تشجيع من ${latest.fromUserName}',
+                  body: latest.message,
+                );
+              }
             }
           }
         }
@@ -105,6 +117,16 @@ class _GroupDetailsScreenState extends ConsumerState<GroupDetailsScreen>
         title: widget.groupName,
         colors: const [AppColors.blue, AppColors.navy],
         actions: [
+          IconButton(
+            tooltip: 'إرسال تذكير للصحبة',
+            icon: const Icon(Icons.notifications_active_outlined),
+            onPressed: () => showGroupReminderDialog(
+              context,
+              ref,
+              widget.groupId,
+              membersAsync.value ?? const [],
+            ),
+          ),
           groupAsync.when(
             data: (group) => group != null
                 ? IconButton(
@@ -119,25 +141,13 @@ class _GroupDetailsScreenState extends ConsumerState<GroupDetailsScreen>
           PopupMenuButton<String>(
             onSelected: (val) async {
               if (val == 'leave') {
-                final confirm = await showDialog<bool>(
-                  context: context,
-                  builder: (ctx) => AlertDialog(
-                    title: const Text('مغادرة المجموعة'),
-                    content: const Text(
-                      'هل أنت متأكد من رغبتك في مغادرة هذه المجموعة؟',
-                    ),
-                    actions: [
-                      TextButton(
-                        onPressed: () => Navigator.pop(ctx, false),
-                        child: const Text('إلغاء'),
-                      ),
-                      TextButton(
-                        onPressed: () => Navigator.pop(ctx, true),
-                        style: TextButton.styleFrom(foregroundColor: Colors.red),
-                        child: const Text('مغادرة'),
-                      ),
-                    ],
-                  ),
+                final confirm = await AppConfirmationDialog.show(
+                  context,
+                  title: 'مغادرة المجموعة',
+                  message: 'هل أنت متأكد من رغبتك في مغادرة هذه المجموعة؟',
+                  confirmLabel: 'مغادرة',
+                  isDestructive: true,
+                  icon: Icons.exit_to_app_rounded,
                 );
                 if (confirm == true) {
                   await GroupsService.instance.leaveGroup(widget.groupId);
@@ -155,7 +165,10 @@ class _GroupDetailsScreenState extends ConsumerState<GroupDetailsScreen>
                   children: [
                     Icon(Icons.exit_to_app, color: Colors.red, size: 20),
                     SizedBox(width: 8),
-                    Text('مغادرة المجموعة', style: TextStyle(color: Colors.red)),
+                    Text(
+                      'مغادرة المجموعة',
+                      style: TextStyle(color: Colors.red),
+                    ),
                   ],
                 ),
               ),
@@ -195,12 +208,64 @@ class _GroupDetailsScreenState extends ConsumerState<GroupDetailsScreen>
               ChallengeTab(groupId: widget.groupId, isDark: isDark),
 
               // 3. حائط التواصي والدعاء
-              NudgesTab(nudgesAsync: nudgesAsync, isDark: isDark),
+              NudgesTab(
+                groupId: widget.groupId,
+                nudgesAsync: nudgesAsync,
+                membersAsync: membersAsync,
+                isDark: isDark,
+              ),
             ],
           );
         },
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('خطأ في جلب بيانات المجموعة: $e')),
+        loading: () => const Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              CircularProgressIndicator(),
+              SizedBox(height: 14),
+              Text(
+                'جارٍ تحميل بيانات المجموعة…',
+                style: TextStyle(fontSize: 13, color: AppColors.inkSoft),
+              ),
+            ],
+          ),
+        ),
+        error: (e, _) => Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  Icons.cloud_off_rounded,
+                  size: 40,
+                  color: AppColors.inkSoft,
+                ),
+                const SizedBox(height: 12),
+                const Text(
+                  'تعذّر تحميل بيانات المجموعة',
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'تأكد من اتصالك بالإنترنت وحاول مرة أخرى.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: AppColors.inkSoft.withValues(alpha: 0.8),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                OutlinedButton.icon(
+                  onPressed: () =>
+                      ref.invalidate(groupStreamProvider(widget.groupId)),
+                  icon: const Icon(Icons.refresh_rounded, size: 18),
+                  label: const Text('إعادة المحاولة'),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

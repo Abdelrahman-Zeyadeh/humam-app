@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,10 +8,10 @@ import 'package:share_plus/share_plus.dart';
 import '../../core/data/hadith/hadith_book_catalog.dart';
 import '../../core/data/hadith/hadith_providers.dart';
 import '../../core/data/hadith/hadith_repository.dart';
+import '../../core/data/user/search_history_prefs.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/widgets/search_history_chips.dart';
 import '../hadith_verification/ui/hadith_verification_screen.dart';
-import '../story_maker/models/story_content.dart';
-import '../story_maker/ui/ayah_story_maker_screen.dart';
 import 'hadith_detail_screen.dart';
 
 /// بحث نصي متقدم في أمهات كتب الحديث النبوي الشريف
@@ -27,24 +29,59 @@ class _HadithSearchScreenState extends ConsumerState<HadithSearchScreen> {
   List<HadithSearchResult>? _results;
   bool _loading = false;
   int? _selectedBookId; // null = كل الكتب
+  Timer? _debounce;
+  int _searchToken = 0;
+  String? _error;
 
-  Future<void> _search(String query) async {
-    if (query.trim().isEmpty) {
-      setState(() => _results = null);
+  /// كان `onChanged` يستدعي البحث مع كل حرف بلا debounce ولا token، فطلبات
+  /// كثيرة تتراكم ونتيجة قديمة قد تسبق الأحدث، وأي استثناء يترك السبينر
+  /// يدور للأبد (بند ٣-٦).
+  void _onQueryChanged(String text) {
+    setState(() {});
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 350), () => _search(text, saveToHistory: false));
+  }
+
+  Future<void> _search(String query, {bool saveToHistory = false}) async {
+    _debounce?.cancel();
+    final token = ++_searchToken;
+    final trimmed = query.trim();
+    if (trimmed.isEmpty) {
+      setState(() {
+        _results = null;
+        _loading = false;
+        _error = null;
+      });
       return;
     }
-    setState(() => _loading = true);
-    final repo = ref.read(hadithRepositoryProvider);
-    final results = await repo.search(query);
-    if (!mounted) return;
+    if (saveToHistory && trimmed.length >= 2) {
+      ref.read(searchHistoryProvider(SearchScope.hadith).notifier).addQuery(trimmed);
+    }
     setState(() {
-      _results = results;
-      _loading = false;
+      _loading = true;
+      _error = null;
     });
+    try {
+      final repo = ref.read(hadithRepositoryProvider);
+      final results = await repo.search(trimmed);
+      if (!mounted || token != _searchToken) return;
+      setState(() {
+        _results = results;
+        _loading = false;
+      });
+    } catch (e) {
+      debugPrint('Hadith search failed: $e');
+      if (!mounted || token != _searchToken) return;
+      setState(() {
+        _loading = false;
+        _error = 'تعذّر البحث في الأحاديث — تحقّق من الاتصال وحاول مجدداً';
+      });
+    }
   }
 
   @override
   void dispose() {
+    _debounce?.cancel();
     _controller.dispose();
     super.dispose();
   }
@@ -58,8 +95,10 @@ class _HadithSearchScreenState extends ConsumerState<HadithSearchScreen> {
     final filteredResults = _results == null
         ? null
         : (_selectedBookId == null
-            ? _results!
-            : _results!.where((r) => r.hadith.bookId == _selectedBookId).toList());
+              ? _results!
+              : _results!
+                    .where((r) => r.hadith.bookId == _selectedBookId)
+                    .toList());
 
     return Directionality(
       textDirection: TextDirection.rtl,
@@ -95,6 +134,7 @@ class _HadithSearchScreenState extends ConsumerState<HadithSearchScreen> {
                 suffixIcon: _controller.text.isNotEmpty
                     ? IconButton(
                         icon: const Icon(Icons.clear_rounded, size: 18),
+                        tooltip: 'مسح نص البحث',
                         color: onSurface.withValues(alpha: 0.5),
                         onPressed: () {
                           _controller.clear();
@@ -105,11 +145,8 @@ class _HadithSearchScreenState extends ConsumerState<HadithSearchScreen> {
                 border: InputBorder.none,
                 contentPadding: const EdgeInsets.symmetric(vertical: 10),
               ),
-              onSubmitted: _search,
-              onChanged: (text) {
-                setState(() {});
-                _search(text);
-              },
+              onSubmitted: (q) => _search(q, saveToHistory: true),
+              onChanged: _onQueryChanged,
             ),
           ),
         ),
@@ -119,7 +156,10 @@ class _HadithSearchScreenState extends ConsumerState<HadithSearchScreen> {
             if (_results != null && _results!.isNotEmpty) ...[
               Container(
                 height: 44,
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 4,
+                ),
                 child: ListView(
                   scrollDirection: Axis.horizontal,
                   physics: const BouncingScrollPhysics(),
@@ -130,21 +170,28 @@ class _HadithSearchScreenState extends ConsumerState<HadithSearchScreen> {
                       onTap: () => setState(() => _selectedBookId = null),
                       isDark: isDark,
                     ),
-                    ...kHadithBookCatalog.where((book) {
-                      final count = _results!.where((r) => r.hadith.bookId == book.id).length;
-                      return count > 0;
-                    }).map((book) {
-                      final count = _results!.where((r) => r.hadith.bookId == book.id).length;
-                      return Padding(
-                        padding: const EdgeInsets.only(right: 6),
-                        child: _buildBookFilterChip(
-                          label: '${book.nameAr} ($count)',
-                          isSelected: _selectedBookId == book.id,
-                          onTap: () => setState(() => _selectedBookId = book.id),
-                          isDark: isDark,
-                        ),
-                      );
-                    }),
+                    ...kHadithBookCatalog
+                        .where((book) {
+                          final count = _results!
+                              .where((r) => r.hadith.bookId == book.id)
+                              .length;
+                          return count > 0;
+                        })
+                        .map((book) {
+                          final count = _results!
+                              .where((r) => r.hadith.bookId == book.id)
+                              .length;
+                          return Padding(
+                            padding: const EdgeInsets.only(right: 6),
+                            child: _buildBookFilterChip(
+                              label: '${book.nameAr} ($count)',
+                              isSelected: _selectedBookId == book.id,
+                              onTap: () =>
+                                  setState(() => _selectedBookId = book.id),
+                              isDark: isDark,
+                            ),
+                          );
+                        }),
                   ],
                 ),
               ),
@@ -156,51 +203,90 @@ class _HadithSearchScreenState extends ConsumerState<HadithSearchScreen> {
                 builder: (context) {
                   if (_loading) {
                     return const Center(
-                      child: CircularProgressIndicator(color: AppColors.tealDeep),
+                      child: CircularProgressIndicator(
+                        color: AppColors.tealDeep,
+                      ),
                     );
                   }
-                  if (filteredResults == null) {
+                  if (_error != null) {
                     return Center(
                       child: Padding(
                         padding: const EdgeInsets.all(32),
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Container(
-                              width: 72,
-                              height: 72,
-                              decoration: BoxDecoration(
-                                color: const Color(0xFF1B8A72).withValues(alpha: 0.1),
-                                shape: BoxShape.circle,
-                              ),
-                              child: const Icon(
-                                Icons.auto_stories_rounded,
-                                size: 34,
-                                color: Color(0xFF1B8A72),
-                              ),
+                            Icon(
+                              Icons.cloud_off_rounded,
+                              size: 48,
+                              color: onSurface.withValues(alpha: 0.35),
                             ),
-                            const SizedBox(height: 16),
+                            const SizedBox(height: 12),
                             Text(
-                              'البحث الشامل في الأحاديث النبوية',
-                              style: TextStyle(
-                                fontSize: 16.5,
-                                fontWeight: FontWeight.w800,
-                                color: onSurface,
-                              ),
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              'ابحث بكلمة أو عبارة في الصحيحين والسنن الأربعة والموطأ والأربعينيات',
+                              _error!,
                               textAlign: TextAlign.center,
                               style: TextStyle(
-                                fontSize: 12.5,
-                                color: onSurface.withValues(alpha: 0.55),
-                                height: 1.4,
+                                fontSize: 13.5,
+                                color: onSurface.withValues(alpha: 0.7),
                               ),
+                            ),
+                            const SizedBox(height: 14),
+                            FilledButton.icon(
+                              onPressed: () => _search(_controller.text),
+                              icon: const Icon(Icons.refresh_rounded, size: 18),
+                              label: const Text('إعادة المحاولة'),
                             ),
                           ],
                         ),
                       ),
+                    );
+                  }
+                  if (filteredResults == null) {
+                    return ListView(
+                      padding: const EdgeInsets.all(20),
+                      children: [
+                        SearchHistoryChips(
+                          scope: SearchScope.hadith,
+                          onSelect: (q) {
+                            _controller.text = q;
+                            _search(q, saveToHistory: true);
+                          },
+                        ),
+                        const SizedBox(height: 20),
+                        Center(
+                          child: Container(
+                            width: 64,
+                            height: 64,
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF1B8A72).withValues(alpha: 0.1),
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(
+                              Icons.auto_stories_rounded,
+                              size: 30,
+                              color: Color(0xFF1B8A72),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        Text(
+                          'البحث الشامل في الأحاديث النبوية',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
+                            color: onSurface,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          'ابحث بكلمة أو عبارة في أمهات كتب الحديث الشريف',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: onSurface.withValues(alpha: 0.55),
+                          ),
+                        ),
+                      ],
                     );
                   }
                   if (filteredResults.isEmpty) {
@@ -250,6 +336,20 @@ class _HadithSearchScreenState extends ConsumerState<HadithSearchScreen> {
                         accent: accent,
                         isDark: isDark,
                         onSurface: onSurface,
+                        onTap: () {
+                          final q = _controller.text.trim();
+                          if (q.isNotEmpty) {
+                            ref.read(searchHistoryProvider(SearchScope.hadith).notifier).addQuery(q);
+                          }
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => HadithDetailScreen(
+                                bookId: r.hadith.bookId,
+                                hadithId: r.hadith.id,
+                              ),
+                            ),
+                          );
+                        },
                       );
                     },
                   );
@@ -307,6 +407,7 @@ class _HadithSearchCard extends StatelessWidget {
     required this.accent,
     required this.isDark,
     required this.onSurface,
+    this.onTap,
   });
 
   final HadithSearchResult result;
@@ -314,6 +415,22 @@ class _HadithSearchCard extends StatelessWidget {
   final Color accent;
   final bool isDark;
   final Color onSurface;
+  final VoidCallback? onTap;
+
+  void _openDetail(BuildContext context) {
+    if (onTap != null) {
+      onTap!();
+      return;
+    }
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => HadithDetailScreen(
+          bookId: result.hadith.bookId,
+          hadithId: result.hadith.id,
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -323,33 +440,25 @@ class _HadithSearchCard extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF18222E) : Colors.white,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(18),
         border: Border.all(
           color: isDark ? AppColors.lineDark : const Color(0xFFEBE4D6),
-          width: 1.2,
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.04),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
+            color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.035),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
           ),
         ],
       ),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          borderRadius: BorderRadius.circular(20),
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (_) => HadithDetailScreen(
-                bookId: result.hadith.bookId,
-                hadithId: result.hadith.id,
-              ),
-            ),
-          ),
+          borderRadius: BorderRadius.circular(18),
+          onTap: () => _openDetail(context),
           child: Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(14),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -358,9 +467,14 @@ class _HadithSearchCard extends StatelessWidget {
                   children: [
                     // وسم الكتاب بلونه التراثي المعتمد
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
                       decoration: BoxDecoration(
-                        color: bookBadgeColor.withValues(alpha: isDark ? 0.25 : 0.12),
+                        color: bookBadgeColor.withValues(
+                          alpha: isDark ? 0.25 : 0.12,
+                        ),
                         borderRadius: BorderRadius.circular(8),
                         border: Border.all(
                           color: bookBadgeColor.withValues(alpha: 0.35),
@@ -370,7 +484,11 @@ class _HadithSearchCard extends StatelessWidget {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.auto_stories_rounded, size: 13, color: bookBadgeColor),
+                          Icon(
+                            Icons.auto_stories_rounded,
+                            size: 13,
+                            color: bookBadgeColor,
+                          ),
                           const SizedBox(width: 5),
                           Text(
                             result.bookNameAr,
@@ -387,9 +505,14 @@ class _HadithSearchCard extends StatelessWidget {
 
                     // شارة رقم الحديث
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
                       decoration: BoxDecoration(
-                        color: isDark ? Colors.white10 : const Color(0xFFF3ECE0),
+                        color: isDark
+                            ? Colors.white10
+                            : const Color(0xFFF3ECE0),
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Text(
@@ -404,29 +527,12 @@ class _HadithSearchCard extends StatelessWidget {
 
                     const Spacer(),
 
-                    // أزرار سريعة: تصميم بطاقة + نسخ + مشاركة
                     IconButton(
                       visualDensity: VisualDensity.compact,
-                      constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-                      padding: EdgeInsets.zero,
-                      iconSize: 17,
-                      tooltip: 'تصميم بطاقة دعوية',
-                      icon: const Icon(Icons.palette_outlined, color: Color(0xFFC89218)),
-                      onPressed: () => Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => AyahStoryMakerScreen(
-                            initialContent: HadithContent(
-                              hadithText: result.hadith.content,
-                              narrator: 'حديث رقم ${result.hadith.hadithNumber}',
-                              sourceBook: result.bookNameAr,
-                            ),
-                          ),
-                        ),
+                      constraints: const BoxConstraints(
+                        minWidth: 32,
+                        minHeight: 32,
                       ),
-                    ),
-                    IconButton(
-                      visualDensity: VisualDensity.compact,
-                      constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
                       padding: EdgeInsets.zero,
                       iconSize: 17,
                       tooltip: 'مشاركة الحديث',
@@ -437,14 +543,18 @@ class _HadithSearchCard extends StatelessWidget {
                       onPressed: () {
                         SharePlus.instance.share(
                           ShareParams(
-                            text: '${result.hadith.content}\n\n[${result.bookNameAr} - حديث #${result.hadith.hadithNumber}]',
+                            text:
+                                '${result.hadith.content}\n\n[${result.bookNameAr} - حديث #${result.hadith.hadithNumber}]',
                           ),
                         );
                       },
                     ),
                     IconButton(
                       visualDensity: VisualDensity.compact,
-                      constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                      constraints: const BoxConstraints(
+                        minWidth: 32,
+                        minHeight: 32,
+                      ),
                       padding: EdgeInsets.zero,
                       iconSize: 17,
                       tooltip: 'نسخ الحديث',
@@ -455,7 +565,8 @@ class _HadithSearchCard extends StatelessWidget {
                       onPressed: () async {
                         await Clipboard.setData(
                           ClipboardData(
-                            text: '${result.hadith.content}\n\n[${result.bookNameAr} - حديث #${result.hadith.hadithNumber}]',
+                            text:
+                                '${result.hadith.content}\n\n[${result.bookNameAr} - حديث #${result.hadith.hadithNumber}]',
                           ),
                         );
                         if (context.mounted) {
@@ -472,62 +583,55 @@ class _HadithSearchCard extends StatelessWidget {
                   ],
                 ),
 
-                const SizedBox(height: 12),
+                const SizedBox(height: 10),
 
-                // ٢. متن الحديث الشريف مع شريط قرآني وتظليل كلمات البحث
                 Container(
-                  padding: const EdgeInsets.fromLTRB(10, 8, 12, 8),
+                  padding: const EdgeInsets.fromLTRB(11, 10, 12, 10),
                   decoration: BoxDecoration(
                     color: isDark
                         ? const Color(0xFF131C26)
                         : const Color(0xFFF9F6F0),
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(13),
                     border: Border(
                       right: BorderSide(
                         color: const Color(0xFF1B8A72),
-                        width: 3.5,
+                        width: 3,
                       ),
                     ),
                   ),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: _buildHighlightedText(
-                          content: result.hadith.content,
-                          query: query,
-                          onSurface: onSurface,
-                          isDark: isDark,
-                        ),
-                      ),
-                    ],
+                  child: _buildHighlightedText(
+                    content: result.hadith.content,
+                    query: query,
+                    onSurface: onSurface,
+                    isDark: isDark,
                   ),
                 ),
 
-                const SizedBox(height: 12),
+                const SizedBox(height: 10),
 
-                // ٣. تذييل البطاقة: التحقق بالدرر + فتح التفاصيل
                 Row(
                   children: [
-                    // زر فحص الحديث بالدرر السنية
                     InkWell(
                       borderRadius: BorderRadius.circular(8),
                       onTap: () {
-                        // استخراج عينة من المتن للبحث بالدرر السنية
-                        final snippet = _extractSearchSnippet(result.hadith.content);
+                        final snippet = _extractSearchSnippet(
+                          result.hadith.content,
+                        );
                         Navigator.of(context).push(
                           MaterialPageRoute(
-                            builder: (_) => HadithVerificationScreen(
-                              initialQuery: snippet,
-                            ),
+                            builder: (_) =>
+                                HadithVerificationScreen(initialQuery: snippet),
                           ),
                         );
                       },
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                      child: const Padding(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: 4,
+                          vertical: 4,
+                        ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
-                          children: const [
+                          children: [
                             Icon(
                               Icons.verified_outlined,
                               size: 14,
@@ -535,9 +639,9 @@ class _HadithSearchCard extends StatelessWidget {
                             ),
                             SizedBox(width: 4),
                             Text(
-                              'تحقق بالدرر السنية',
+                              'تحقق بالدرر',
                               style: TextStyle(
-                                fontSize: 11,
+                                fontSize: 10.5,
                                 fontWeight: FontWeight.w700,
                                 color: Color(0xFF2E7D32),
                               ),
@@ -546,27 +650,41 @@ class _HadithSearchCard extends StatelessWidget {
                         ),
                       ),
                     ),
-
                     const Spacer(),
-
-                    // رابط قراءة الحديث في بابه
-                    Row(
-                      children: const [
-                        Text(
-                          'عرض الحديث كاملاً في بابه',
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w700,
-                            color: Color(0xFF1B8A72),
+                    Material(
+                      color: const Color(
+                        0xFF1B8A72,
+                      ).withValues(alpha: isDark ? 0.2 : 0.09),
+                      borderRadius: BorderRadius.circular(9),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(9),
+                        onTap: () => _openDetail(context),
+                        child: const Padding(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 5,
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                'عرض الحديث',
+                                style: TextStyle(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: Color(0xFF1B8A72),
+                                ),
+                              ),
+                              SizedBox(width: 4),
+                              Icon(
+                                Icons.arrow_forward_ios_rounded,
+                                size: 9,
+                                color: Color(0xFF1B8A72),
+                              ),
+                            ],
                           ),
                         ),
-                        SizedBox(width: 4),
-                        Icon(
-                          Icons.arrow_forward_ios_rounded,
-                          size: 11,
-                          color: Color(0xFF1B8A72),
-                        ),
-                      ],
+                      ),
                     ),
                   ],
                 ),
@@ -595,12 +713,12 @@ class _HadithSearchCard extends StatelessWidget {
       return Text(
         '« ${content.trim()} »',
         textDirection: TextDirection.rtl,
-        maxLines: 4,
+        maxLines: 6,
         overflow: TextOverflow.ellipsis,
         style: TextStyle(
           color: onSurface,
-          fontSize: 14.5,
-          height: 1.85,
+          fontSize: 15.2,
+          height: 1.95,
           fontWeight: FontWeight.w500,
         ),
       );
@@ -615,12 +733,12 @@ class _HadithSearchCard extends StatelessWidget {
       return Text(
         '« $trimmedContent »',
         textDirection: TextDirection.rtl,
-        maxLines: 4,
+        maxLines: 6,
         overflow: TextOverflow.ellipsis,
         style: TextStyle(
           color: onSurface,
-          fontSize: 14.5,
-          height: 1.85,
+          fontSize: 15.2,
+          height: 1.95,
           fontWeight: FontWeight.w500,
         ),
       );
@@ -629,10 +747,7 @@ class _HadithSearchCard extends StatelessWidget {
     final spans = <TextSpan>[
       const TextSpan(
         text: '« ',
-        style: TextStyle(
-          color: Color(0xFF1B8A72),
-          fontWeight: FontWeight.w700,
-        ),
+        style: TextStyle(color: Color(0xFF1B8A72), fontWeight: FontWeight.w700),
       ),
     ];
 
@@ -663,10 +778,7 @@ class _HadithSearchCard extends StatelessWidget {
     spans.add(
       const TextSpan(
         text: ' »',
-        style: TextStyle(
-          color: Color(0xFF1B8A72),
-          fontWeight: FontWeight.w700,
-        ),
+        style: TextStyle(color: Color(0xFF1B8A72), fontWeight: FontWeight.w700),
       ),
     );
 
@@ -677,8 +789,8 @@ class _HadithSearchCard extends StatelessWidget {
       overflow: TextOverflow.ellipsis,
       style: TextStyle(
         color: onSurface,
-        fontSize: 14.5,
-        height: 1.85,
+        fontSize: 15.2,
+        height: 1.95,
         fontWeight: FontWeight.w500,
       ),
     );

@@ -36,6 +36,8 @@ class AudioDownloadState {
     this.bulkCompleted = 0,
     this.bulkTotal = 114,
     this.currentSurah,
+    this.currentSurahProgress,
+    this.failedSurahs = const {},
     this.errorMessage,
   });
 
@@ -45,9 +47,22 @@ class AudioDownloadState {
   /// ملفات فعلي، لا علم SharedPreferences قد يكذب.
   final Set<int> downloadedSurahs;
   final bool isBulkRunning;
+
+  /// تقدّم الجولة الجماعية الحالية: [bulkCompleted] من [bulkTotal] سورة
+  /// **مفقودة عند بدء الجولة** (لا من ١١٤ دائماً) — حتى لا يبدأ الشريط من
+  /// منتصف الطريق إذا كانت بعض السور منزَّلة أصلاً.
   final int bulkCompleted;
   final int bulkTotal;
+
+  /// السورة الجاري تنزيلها الآن (فردياً أو ضمن الجولة) ونسبة تقدّمها
+  /// (`null` إن لم يكن التنزيل جارياً). النسبة تُحدَّث لكل آية في وضع
+  /// perAyah، أو ٠/١ في وضع ملف السورة الواحد.
   final int? currentSurah;
+  final double? currentSurahProgress;
+
+  /// سور فشل تنزيلها في آخر جولة — تبقى ظاهرة للمستخدم مع زر إعادة محاولة
+  /// بدل رسالة عابرة قد تفوت.
+  final Set<int> failedSurahs;
   final String? errorMessage;
 
   AudioDownloadState copyWith({
@@ -57,6 +72,8 @@ class AudioDownloadState {
     int? bulkCompleted,
     int? bulkTotal,
     Object? currentSurah = _sentinel,
+    Object? currentSurahProgress = _sentinel,
+    Set<int>? failedSurahs,
     Object? errorMessage = _sentinel,
   }) {
     return AudioDownloadState(
@@ -68,6 +85,10 @@ class AudioDownloadState {
       currentSurah: identical(currentSurah, _sentinel)
           ? this.currentSurah
           : currentSurah as int?,
+      currentSurahProgress: identical(currentSurahProgress, _sentinel)
+          ? this.currentSurahProgress
+          : currentSurahProgress as double?,
+      failedSurahs: failedSurahs ?? this.failedSurahs,
       errorMessage: identical(errorMessage, _sentinel)
           ? this.errorMessage
           : errorMessage as String?,
@@ -78,18 +99,36 @@ class AudioDownloadState {
 const _sentinel = Object();
 
 /// مسار الملف المحلي لآية لو نُزِّلت، أو `null` لو لا — يُستدعى من
-/// `quran_audio_controller.dart` قبل البثّ لتفضيل الملف المحلي.
+/// `quran_audio_controller.dart` قبل البثّ لتفضيل الملف المحلي. يتجاهل
+/// الملفات الفارغة (بقايا تنزيل متوقّف) فيعود المشغّل للشبكة بدل الفشل.
 Future<File?> localAyahAudioFile(String reciterId, int surah, int ayah) async {
-  final dir = await _reciterDir(reciterId);
-  final f = File(p.join(dir.path, '${surah}_$ayah.mp3'));
-  return await f.exists() ? f : null;
+  try {
+    final dir = await _reciterDir(reciterId);
+    final f = File(p.join(dir.path, '${surah}_$ayah.mp3'));
+    return await _validAudioFile(f);
+  } catch (_) {
+    return null;
+  }
 }
 
 /// مساوٍ لكن للقارئ ذي ملف السورة الواحد (`perSurahOnly`).
 Future<File?> localSurahAudioFile(String reciterId, int surah) async {
-  final dir = await _reciterDir(reciterId);
-  final f = File(p.join(dir.path, '$surah.mp3'));
-  return await f.exists() ? f : null;
+  try {
+    final dir = await _reciterDir(reciterId);
+    final f = File(p.join(dir.path, '$surah.mp3'));
+    return await _validAudioFile(f);
+  } catch (_) {
+    return null;
+  }
+}
+
+Future<File?> _validAudioFile(File f) async {
+  if (!await f.exists()) return null;
+  if (await f.length() > 0) return f;
+  try {
+    await f.delete();
+  } catch (_) {}
+  return null;
 }
 
 Future<Directory> _reciterDir(String reciterId) async {
@@ -101,11 +140,25 @@ Future<Directory> _reciterDir(String reciterId) async {
 
 class AudioDownloadController extends Notifier<AudioDownloadState> {
   CancelToken? _cancelToken;
+  CancelToken? _singleCancelToken;
+  Dio? _dio;
+  bool _singleInFlight = false;
+  int _singleRequest = 0;
+
+  Dio get _client => _dio ??= createDownloadDio();
 
   @override
   AudioDownloadState build() {
     final reciterId = ref.watch(audioPrefsProvider).reciterId;
-    ref.onDispose(() => _cancelToken?.cancel());
+    ref.onDispose(() {
+      _cancelToken?.cancel();
+      _cancelToken = null;
+      _singleCancelToken?.cancel();
+      _singleCancelToken = null;
+      final dio = _dio;
+      _dio = null;
+      dio?.close(force: true);
+    });
     unawaited(_scanExisting(reciterId));
     return AudioDownloadState(reciterId: reciterId);
   }
@@ -114,8 +167,32 @@ class AudioDownloadController extends Notifier<AudioDownloadState> {
   /// بقارئ التشغيل الفعلي (`audioPrefsProvider`)، شاشة التنزيلات تسمح
   /// بإدارة أي قارئ بلا تبديل تشغيل.
   Future<void> switchReciter(String reciterId) async {
+    if (reciterId == state.reciterId) return;
+    // جولة قديمة لقارئ آخر يجب ألا تستمر بالكتابة فوق حالة القارئ الجديد.
+    _cancelToken?.cancel();
+    _cancelToken = null;
+    _singleRequest++;
+    _singleInFlight = false;
     state = AudioDownloadState(reciterId: reciterId);
     await _scanExisting(reciterId);
+  }
+
+  /// فحص فعلي للملفات (وجود + حجم أكبر من صفر) — لا نثق بعلم محفوظ قد
+  /// يترك سورة ناقصة معلَّمة "منزَّلة" بعد إلغاء أو انقطاع.
+  Future<bool> _isSurahComplete(String reciterId, int surahId) async {
+    final reciter = reciterById(reciterId);
+    final dir = await _reciterDir(reciterId);
+    if (reciter.mode == ReciterAudioMode.perSurahOnly) {
+      final f = File(p.join(dir.path, '$surahId.mp3'));
+      return await f.exists() && await f.length() > 0;
+    }
+    final count = kSurahAyahCounts[surahId] ?? 0;
+    if (count == 0) return false;
+    for (var ayah = 1; ayah <= count; ayah++) {
+      final f = File(p.join(dir.path, '${surahId}_$ayah.mp3'));
+      if (!await f.exists() || await f.length() == 0) return false;
+    }
+    return true;
   }
 
   Future<void> _scanExisting(String reciterId) async {
@@ -171,55 +248,155 @@ class AudioDownloadController extends Notifier<AudioDownloadState> {
     }
   }
 
-  Future<void> downloadSurah(int surahId, {CancelToken? cancelToken}) async {
+  void _setProgress(int surahId, double value) {
+    if (state.currentSurah != surahId) return;
+    state = state.copyWith(currentSurahProgress: value.clamp(0.0, 1.0));
+  }
+
+  void _markDownloaded(String reciterId, int surahId) {
+    if (state.reciterId != reciterId) return;
+    state = state.copyWith(
+      downloadedSurahs: {...state.downloadedSurahs, surahId},
+      failedSurahs: {...state.failedSurahs}..remove(surahId),
+      errorMessage: null,
+    );
+  }
+
+  /// ينزّل سورة كاملة ويعيد `true` فقط إذا صارت كل ملفاتها موجودة فعلاً.
+  /// [isBulk] يمنع تعارض التنزيل الفردي مع الجولة الجماعية (الجولة تنادي
+  /// هذه الدالة تتابعياً بنفسها).
+  Future<bool> downloadSurah(
+    int surahId, {
+    CancelToken? cancelToken,
+    bool isBulk = false,
+  }) async {
+    if (!isBulk && _singleInFlight) return false;
     final reciterId = state.reciterId;
     final reciter = reciterById(reciterId);
-    final dir = await _reciterDir(reciterId);
-    final dio = Dio();
+    final request = isBulk ? -1 : ++_singleRequest;
+
+    if (!isBulk) {
+      _singleInFlight = true;
+      _singleCancelToken = CancelToken();
+      state = state.copyWith(
+        currentSurah: surahId,
+        currentSurahProgress: 0,
+        errorMessage: null,
+      );
+    }
+
     try {
+      final dir = await _reciterDir(reciterId);
+      if (await _isSurahComplete(reciterId, surahId)) {
+        _markDownloaded(reciterId, surahId);
+        return true;
+      }
+
+      final effectiveCancel = cancelToken ?? (isBulk ? null : _singleCancelToken);
       if (reciter.mode == ReciterAudioMode.perSurahOnly) {
         final f = File(p.join(dir.path, '$surahId.mp3'));
-        if (!await f.exists() || (await f.length()) == 0) {
-          final result = await downloadResumable(
-            dio: dio,
+        var result = await downloadResumable(
+          dio: _client,
+          url: surahAudioUrl(reciterId, surahId),
+          destination: f,
+          cancelToken: effectiveCancel,
+          onProgress: (received, total) {
+            if (total > 0) {
+              _setProgress(surahId, (received / total).clamp(0.0, 1.0));
+            }
+          },
+        );
+        if (!result.success && !result.cancelled && !(effectiveCancel?.isCancelled ?? false)) {
+          await Future.delayed(const Duration(milliseconds: 600));
+          result = await downloadResumable(
+            dio: _client,
             url: surahAudioUrl(reciterId, surahId),
             destination: f,
-            cancelToken: cancelToken,
+            cancelToken: effectiveCancel,
+            onProgress: (received, total) {
+              if (total > 0) {
+                _setProgress(surahId, (received / total).clamp(0.0, 1.0));
+              }
+            },
           );
-          if (!result.success && !result.cancelled) {
-            throw StateError(result.errorMessage ?? 'ملف الصوت فارغ');
-          }
         }
+        if (result.cancelled) return false;
+        if (!result.success) {
+          throw StateError(result.errorMessage ?? 'ملف الصوت فارغ');
+        }
+        _setProgress(surahId, 1);
       } else {
         final count = kSurahAyahCounts[surahId]!;
+        var done = 0;
         for (var ayah = 1; ayah <= count; ayah++) {
-          if (cancelToken?.isCancelled ?? false) break;
+          if (effectiveCancel?.isCancelled ?? false) return false;
           final f = File(p.join(dir.path, '${surahId}_$ayah.mp3'));
-          if (await f.exists() && (await f.length()) > 0) continue;
-          final result = await downloadResumable(
-            dio: dio,
-            url: ayahAudioUrl(reciterId, surahId, ayah),
-            destination: f,
-            cancelToken: cancelToken,
-          );
-          if (!result.success) {
-            if (result.cancelled) break;
-            throw StateError(result.errorMessage ?? 'ملف الآية فارغ');
+          if (!await f.exists() || await f.length() == 0) {
+            var result = await downloadResumable(
+              dio: _client,
+              url: ayahAudioUrl(reciterId, surahId, ayah),
+              destination: f,
+              cancelToken: effectiveCancel,
+              onProgress: (received, total) {
+                if (total > 0) {
+                  final ayahPart = (received / total).clamp(0.0, 1.0);
+                  _setProgress(surahId, ((done + ayahPart) / count).clamp(0.0, 1.0));
+                }
+              },
+            );
+            var attempts = 0;
+            while (!result.success && !result.cancelled && !(effectiveCancel?.isCancelled ?? false) && attempts < 3) {
+              attempts++;
+              await Future.delayed(Duration(milliseconds: 350 * attempts));
+              final partFile = File('${f.path}.part');
+              if (await partFile.exists()) {
+                try {
+                  await partFile.delete();
+                } catch (_) {}
+              }
+              result = await downloadResumable(
+                dio: _client,
+                url: ayahAudioUrl(reciterId, surahId, ayah),
+                destination: f,
+                cancelToken: effectiveCancel,
+              );
+            }
+            if (result.cancelled) return false;
+            if (!result.success) {
+              throw StateError(result.errorMessage ?? 'ملف الآية فارغ');
+            }
           }
+          done++;
+          _setProgress(surahId, done / count);
         }
       }
-      if (state.reciterId == reciterId) {
-        state = state.copyWith(
-          downloadedSurahs: {...state.downloadedSurahs, surahId},
-          errorMessage: null,
-        );
+
+      // حزام أمان أخير: الإلغاء قد يقع بين آخر ملف والتحقق، أو يترك ملفاً
+      // صفرياً — لا نعلّم السورة منزَّلة إلا بعد فحص فعلي.
+      if (!await _isSurahComplete(reciterId, surahId)) {
+        throw StateError('لم تكتمل ملفات السورة');
       }
+      _markDownloaded(reciterId, surahId);
+      return true;
     } catch (e) {
       debugPrint('تعذّر تنزيل سورة $surahId: $e');
       if (state.reciterId == reciterId) {
         state = state.copyWith(
           errorMessage: 'تعذّر تنزيل السورة — تحقّق من الاتصال بالإنترنت',
+          failedSurahs: {...state.failedSurahs, surahId},
         );
+      }
+      return false;
+    } finally {
+      if (!isBulk && _singleRequest == request) {
+        _singleInFlight = false;
+        _singleCancelToken = null;
+        if (state.reciterId == reciterId) {
+          state = state.copyWith(
+            currentSurah: null,
+            currentSurahProgress: null,
+          );
+        }
       }
     }
   }
@@ -233,31 +410,41 @@ class AudioDownloadController extends Notifier<AudioDownloadState> {
         await entity.delete();
       }
     }
+    if (state.reciterId != reciterId) return;
     state = state.copyWith(
       downloadedSurahs: {...state.downloadedSurahs}..remove(surahId),
+      failedSurahs: {...state.failedSurahs}..remove(surahId),
     );
   }
 
   Future<void> downloadAll() async {
-    if (state.isBulkRunning) return;
+    if (state.isBulkRunning || _singleInFlight) return;
     final reciterId = state.reciterId;
     final missing = [
-      for (var s = 1; s <= 114; s++) s,
-    ].where((s) => !state.downloadedSurahs.contains(s)).toList();
-    _cancelToken = CancelToken();
+      for (var s = 1; s <= 114; s++)
+        if (!state.downloadedSurahs.contains(s)) s,
+    ];
+    if (missing.isEmpty) return;
+    final token = CancelToken();
+    _cancelToken = token;
     state = state.copyWith(
       isBulkRunning: true,
-      bulkCompleted: state.downloadedSurahs.length,
+      bulkCompleted: 0,
+      bulkTotal: missing.length,
+      currentSurah: null,
+      currentSurahProgress: null,
+      failedSurahs: const {},
       errorMessage: null,
     );
     try {
       for (final s in missing) {
-        if (_cancelToken?.isCancelled ?? false) break;
+        if (token.isCancelled) break;
         if (state.reciterId != reciterId) {
           break; // بدّل المستخدم القارئ أثناء التنزيل الجماعي
         }
-        state = state.copyWith(currentSurah: s);
-        await downloadSurah(s, cancelToken: _cancelToken);
+        state = state.copyWith(currentSurah: s, currentSurahProgress: 0);
+        await downloadSurah(s, cancelToken: token, isBulk: true);
+        if (state.reciterId != reciterId) break;
         if (state.downloadedSurahs.contains(s)) {
           state = state.copyWith(bulkCompleted: state.bulkCompleted + 1);
         }
@@ -265,17 +452,33 @@ class AudioDownloadController extends Notifier<AudioDownloadState> {
     } catch (e) {
       debugPrint('خطأ في التنزيل الصوتي الجماعي: $e');
     } finally {
-      state = state.copyWith(isBulkRunning: false, currentSurah: null);
+      if (state.reciterId == reciterId) {
+        state = state.copyWith(
+          isBulkRunning: false,
+          currentSurah: null,
+          currentSurahProgress: null,
+        );
+      }
     }
+  }
+
+  void cancelSingle() {
+    _singleCancelToken?.cancel();
+    _singleCancelToken = null;
+    _singleInFlight = false;
+    state = state.copyWith(currentSurah: null, currentSurahProgress: null);
   }
 
   void cancelBulk() => _cancelToken?.cancel();
 
   Future<void> deleteAll() async {
     final reciterId = state.reciterId;
+    _cancelToken?.cancel();
+    _cancelToken = null;
     final dir = await _reciterDir(reciterId);
     if (await dir.exists()) await dir.delete(recursive: true);
-    state = state.copyWith(downloadedSurahs: {});
+    if (state.reciterId != reciterId) return;
+    state = AudioDownloadState(reciterId: reciterId);
   }
 }
 

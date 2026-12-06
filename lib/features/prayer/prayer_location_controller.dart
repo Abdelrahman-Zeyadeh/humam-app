@@ -4,8 +4,10 @@ import 'package:geolocator/geolocator.dart';
 import '../../core/data/user/location_prefs.dart';
 import '../../core/data/user/user_prefs.dart';
 import '../../core/services/reverse_geocode_service.dart';
+import '../fasting/data/fasting_prefs.dart';
 import '../notifications/adhan_notification_prefs.dart';
 import '../notifications/adhan_notification_service.dart';
+import 'manual_cities.dart';
 
 /// نصوص GPS الثابتة القديمة — أي موقع محفوظ بأحد هذه الأسماء حرفياً معناه
 /// لم يُحلَّل باسم منطقة حقيقي بعد (إما اتحدَّد **قبل** إضافة الـReverse
@@ -92,6 +94,16 @@ class LocationController extends Notifier<AsyncValue<void>> {
     }
   }
 
+  /// يضبط مدينة يدوية بلا أي إذن/شبكة — بديل كامل عن GPS لمن رفضه
+  /// (بند ٢-٣). يحدّث الاسم والإحداثيات ثم يعيد جدولة الأذان فوراً.
+  Future<void> useManualCity(ManualCity city) async {
+    await ref
+        .read(locationPrefsProvider)
+        .setLocation(lat: city.lat, lon: city.lon, cityName: city.nameAr);
+    ref.read(locationVersionProvider.notifier).bump();
+    await _rescheduleAdhanNotifications();
+  }
+
   Future<void> setCalculationMethod(String key) async {
     await ref.read(locationPrefsProvider).setCalculationMethod(key);
     ref.read(locationVersionProvider.notifier).bump();
@@ -100,27 +112,13 @@ class LocationController extends Notifier<AsyncValue<void>> {
 
   /// يعيد جدولة إشعارات الأذان لتطابق الموقع/الطريقة الجديدة — فشل صامت
   /// (استثناء لا يوقف تحديث الموقع نفسه، فقط الإشعارات قد تتأخر لإعادة
-  /// جدولة لاحقة). راجع تحذيرات `AdhanNotificationService`.
+  /// جدولة لاحقة). تمرّ بالدالة الموحّدة كي لا تفقد مؤذن/نمط كل صلاة.
   Future<void> _rescheduleAdhanNotifications() async {
     try {
-      final loc = ref.read(locationPrefsProvider);
-      if (!loc.hasLocation) return;
-      final notifPrefs = ref.read(adhanNotificationPrefsProvider);
-      final userPrefs = ref.read(userPrefsProvider);
-      await AdhanNotificationService.instance.rescheduleUpcoming(
-        lat: loc.lat!,
-        lon: loc.lon!,
-        methodKey: loc.calculationMethod,
-        isEnabled: notifPrefs.effectivelyEnabled,
-        voiceId: userPrefs.adhanVoiceId,
-        checkinEnabled: userPrefs.prayerCheckinEnabled,
-        checkinFirstDelayMinutes: userPrefs.prayerCheckinFirstDelayMinutes,
-        postPrayerAzkarEnabled: userPrefs.postPrayerAzkarEnabled,
-        postPrayerAzkarDelayMinutes: userPrefs.postPrayerAzkarDelayMinutes,
-        rawatibEnabled: userPrefs.rawatibEnabled,
-        getIqamahMinutesFor: (m) => userPrefs.iqamahMinutesFor(m.name),
-        isIqamahEnabledFor: (m) => userPrefs.iqamahNotificationEnabledFor(m.name),
-        getPreAdhanMinutesFor: (m) => userPrefs.preAdhanMinutesFor(m.name),
+      await rescheduleAdhanNotificationsFromPrefs(
+        location: ref.read(locationPrefsProvider),
+        notifPrefs: ref.read(adhanNotificationPrefsProvider),
+        userPrefs: ref.read(userPrefsProvider),
       );
     } catch (_) {
       // راجع تعليق الدالة — لا نُفشل تحديث الموقع بسبب الإشعارات.
@@ -140,17 +138,31 @@ final locationControllerProvider =
 /// (كانت `_rescheduleAdhans` خاصة بالملف) لتُشارَك مع أوراق سفلية بملفات
 /// منفصلة (`widgets/prayer_detail_sheet.dart`,
 /// `widgets/prayer_voice_picker_sheet.dart`) بلا تكرار.
-Future<void> rescheduleAdhanNotifications(
-  WidgetRef ref,
-  LocationPrefs prefs,
-) async {
-  if (!prefs.hasLocation) return;
-  final notifPrefs = ref.read(adhanNotificationPrefsProvider);
-  final userPrefs = ref.read(userPrefsProvider);
+Future<void> rescheduleAdhanNotifications(WidgetRef ref, LocationPrefs prefs) {
+  return rescheduleAdhanNotificationsFromPrefs(
+    location: prefs,
+    notifPrefs: ref.read(adhanNotificationPrefsProvider),
+    userPrefs: ref.read(userPrefsProvider),
+  );
+}
+
+/// الجدولة الكاملة الموحّدة — تقبل التفضيلات مباشرة كي تخدم `WidgetRef`
+/// وشاشات RIverpod و`ProviderContainer` عند الإقلاع بلا تكرار.
+/// كل مسارات التطبيق يجب أن تمرّ من هنا حتى لا يمحو استدعاء جزئي إعدادات
+/// المؤذن/النمط/الإقامة/الرواتب/الإزاحة (بند ٢-١).
+Future<void> rescheduleAdhanNotificationsFromPrefs({
+  required LocationPrefs location,
+  required AdhanNotificationPrefs notifPrefs,
+  required UserPrefs userPrefs,
+}) async {
+  if (!location.hasLocation) return;
+  // مفتاح "تنبيه السحور والإمساك" من مساعد الصيام (بند ٤-٢) — يُقرأ هنا كي
+  // تمرّ كل مسارات الجدولة (الإقلاع/تغيير الموقع/تبديل المفتاح) به فعلياً.
+  final suhoorReminderEnabled = await FastingPrefs().isSuhoorReminderEnabled();
   await AdhanNotificationService.instance.rescheduleUpcoming(
-    lat: prefs.lat!,
-    lon: prefs.lon!,
-    methodKey: prefs.calculationMethod,
+    lat: location.lat!,
+    lon: location.lon!,
+    methodKey: location.calculationMethod,
     isEnabled: notifPrefs.effectivelyEnabled,
     voiceId: userPrefs.adhanVoiceId,
     getVoiceIdFor: (m) => userPrefs.adhanVoiceFor(m.name),
@@ -161,8 +173,10 @@ Future<void> rescheduleAdhanNotifications(
     postPrayerAzkarEnabled: userPrefs.postPrayerAzkarEnabled,
     postPrayerAzkarDelayMinutes: userPrefs.postPrayerAzkarDelayMinutes,
     rawatibEnabled: userPrefs.rawatibEnabled,
+    suhoorReminderEnabled: suhoorReminderEnabled,
     getIqamahMinutesFor: (m) => userPrefs.iqamahMinutesFor(m.name),
     isIqamahEnabledFor: (m) => userPrefs.iqamahNotificationEnabledFor(m.name),
     getPreAdhanMinutesFor: (m) => userPrefs.preAdhanMinutesFor(m.name),
+    getOffsetMinutesFor: (m) => userPrefs.prayerOffsetFor(m.name),
   );
 }

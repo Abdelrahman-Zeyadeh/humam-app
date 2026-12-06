@@ -140,6 +140,7 @@ class MushafFontEditionNotifier extends Notifier<MushafFontEdition> {
         .getString(_kMushafFontEditionKey);
     return switch (raw) {
       'v1' => MushafFontEdition.v1,
+      'v4Tajweed' => MushafFontEdition.v4Tajweed,
       _ => MushafFontEdition.v2,
     };
   }
@@ -201,13 +202,25 @@ class MemorizationModeNotifier extends Notifier<bool> {
   bool build() => false;
 
   void set(bool enabled) {
-    state = enabled;
-    if (!state) ref.read(revealedAyahsProvider.notifier).hideAll();
+    try {
+      state = enabled;
+      if (!state) {
+        try {
+          ref.read(revealedAyahsProvider.notifier).hideAll();
+        } catch (_) {}
+      }
+    } catch (_) {}
   }
 
   void toggle() {
-    state = !state;
-    if (!state) ref.read(revealedAyahsProvider.notifier).hideAll();
+    try {
+      state = !state;
+      if (!state) {
+        try {
+          ref.read(revealedAyahsProvider.notifier).hideAll();
+        } catch (_) {}
+      }
+    } catch (_) {}
   }
 }
 
@@ -242,6 +255,7 @@ class RevealedAyahsNotifier extends Notifier<Set<int>> {
   }
 
   void hideAll() => state = const {};
+  void reset() => hideAll();
 }
 
 final revealedAyahsProvider = NotifierProvider<RevealedAyahsNotifier, Set<int>>(
@@ -312,6 +326,8 @@ class MushafChromeVisibleNotifier extends Notifier<bool> {
   bool build() => true;
 
   void toggle() => state = !state;
+  void hide() => state = false;
+  void show() => state = true;
 }
 
 final mushafChromeVisibleProvider =
@@ -344,6 +360,19 @@ final mushafJumpRequestProvider =
     NotifierProvider<MushafJumpRequestNotifier, MushafJumpRequest?>(
       MushafJumpRequestNotifier.new,
     );
+
+/// يحسب الصفحة الابتدائية لشاشة المصحف بأسبقية صارمة:
+/// ١) صفحة صريحة ممررة للودجت (متابعة ختمة، فتح سورة محددة...)
+/// ٢) طلب قفز خارجي معلّق (من بحث أو متشابهات)
+/// ٣) آخر صفحة قُرئت
+/// ٤) الصفحة الأولى كافتراضي
+int mushafInitialPageFor({
+  int? initialPage,
+  int? pendingJumpPage,
+  int? lastReadPage,
+}) {
+  return initialPage ?? pendingJumpPage ?? lastReadPage ?? 1;
+}
 
 /// تظليل مؤقّت لآية وصلناها بقفز يدوي (متشابهات مثلاً) — مستقل تماماً عن
 /// تظليل التلاوة الصوتية (`quranAudioControllerProvider.currentAyahId`).

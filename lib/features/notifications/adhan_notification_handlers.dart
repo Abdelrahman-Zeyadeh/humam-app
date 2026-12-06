@@ -20,6 +20,33 @@ void onPrayerCheckinNotificationResponse(NotificationResponse response) {
   // صليت؟" وتنبيه أذكار بعد الصلاة معاً) — التمييز ببادئة الحمولة (payload)
   // بدل دالتين منفصلتين، لأن `flutter_local_notifications` يسمح بمعالج
   // واحد فقط مسجَّل بـ`initialize()`.
+  if (payload.startsWith(_kAdhanPayloadPrefix)) {
+    if (actionId == _kAdhanAzkarAction) {
+      unawaited(
+        _handlePostPrayerAzkarResponse(
+          openReading: true,
+          notificationId: response.id,
+        ),
+      );
+      return;
+    } else if (actionId == _kAdhanSnoozeAction) {
+      unawaited(
+        _handleAdhanSnoozeResponse(
+          payload,
+          notificationId: response.id,
+        ),
+      );
+      return;
+    }
+    unawaited(
+      _handlePostPrayerAzkarResponse(
+        openReading: true,
+        notificationId: response.id,
+      ),
+    );
+    return;
+  }
+
   if (payload.startsWith(_kPostPrayerAzkarPayloadPrefix)) {
     final openReading =
         actionId == _kPostPrayerAzkarReadAction ||
@@ -205,4 +232,50 @@ String _yesterdayOf(String dateKey) {
   );
   final y = d.subtract(const Duration(days: 1));
   return '${y.year}-${y.month}-${y.day}';
+}
+
+/// معالج رد فعل زر "تأجيل ١٠ دقائق" على إشعار الأذان — يلغي الإشعار
+/// الحالي ويجدوِل تذكيراً منفرداً بعد ١٠ دقائق تماماً.
+Future<void> _handleAdhanSnoozeResponse(
+  String payload, {
+  int? notificationId,
+}) async {
+  final plugin = FlutterLocalNotificationsPlugin();
+  if (notificationId != null) {
+    try {
+      await plugin.cancel(id: notificationId);
+    } catch (_) {}
+  }
+  final parts = payload.split('|');
+  final prayerNameAr = parts.length > 1 ? parts[1] : 'الصلاة';
+  final fireTime = tz.TZDateTime.now(tz.local).add(const Duration(minutes: 10));
+  const snoozeDetails = NotificationDetails(
+    android: AndroidNotificationDetails(
+      'adhan_tone_ch',
+      'تنبيهات قصيرة للصلاة',
+      channelDescription: 'تنبيه بعد تأجيل الصلاة',
+      importance: Importance.high,
+      priority: Priority.high,
+    ),
+    iOS: DarwinNotificationDetails(),
+  );
+  try {
+    await plugin.zonedSchedule(
+      id: 9991,
+      title: 'تذكير صلاة $prayerNameAr 🕌',
+      body: 'مضت ١٠ دقائق على دخول وقت صلاة $prayerNameAr — حيّ على الصلاة',
+      scheduledDate: fireTime,
+      notificationDetails: snoozeDetails,
+      androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+    );
+  } catch (_) {
+    await plugin.zonedSchedule(
+      id: 9991,
+      title: 'تذكير صلاة $prayerNameAr 🕌',
+      body: 'مضت ١٠ دقائق على دخول وقت صلاة $prayerNameAr — حيّ على الصلاة',
+      scheduledDate: fireTime,
+      notificationDetails: snoozeDetails,
+      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+    );
+  }
 }

@@ -6,7 +6,7 @@ import 'package:flutter/material.dart';
 class AyahShareColors {
   AyahShareColors._();
 
-  static const primaryGreen = Color(0xFF437A4D);
+  static const primaryGreen = Color(0xFF135B4C);
   static const parchmentBg = Color(0xFFF9F6EE);
   static const parchmentCard = Color(0xFFFAF7F0);
   static const borderTan = Color(0xFFE2D8C3);

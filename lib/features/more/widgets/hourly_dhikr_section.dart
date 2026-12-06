@@ -3,17 +3,121 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/data/user/user_prefs.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/widgets/app_confirmation_dialog.dart';
+import '../../mushaf/widgets/ayah_share_format.dart' show toArabicDigits;
 import '../../notifications/adhan_notification_service.dart';
+import '../../notifications/hourly_dhikr_levels.dart';
 
-class HourlyDhikrSection extends ConsumerWidget {
+class HourlyDhikrSection extends ConsumerStatefulWidget {
   const HourlyDhikrSection({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<HourlyDhikrSection> createState() => _HourlyDhikrSectionState();
+}
+
+class _HourlyDhikrSectionState extends ConsumerState<HourlyDhikrSection> {
+  @override
+  void initState() {
+    super.initState();
+    // تطبيع أي فاصل محفوظ من الواجهة القديمة (٤٥/١٢٠/١٨٠/٢٤٠ دقيقة) بعد أول
+    // إطار — لا نكتب تفضيلات أثناء البناء. القيم الحالية ١٥/٣٠/٦٠ لا تتغير.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _normalizeLegacyInterval();
+    });
+  }
+
+  Future<void> _normalizeLegacyInterval() async {
+    final userPrefs = ref.read(userPrefsProvider);
+    if (!userPrefs.hourlyDhikrEnabled) return;
+    final current = userPrefs.hourlyDhikrIntervalMinutes;
+    if (HourlyDhikrLevel.exactForMinutes(current) != null) return;
+    await _applyLevel(HourlyDhikrLevel.nearestForMinutes(current));
+  }
+
+  Future<void> _setEnabled(bool enabled) async {
+    final userPrefs = ref.read(userPrefsProvider);
+    final level =
+        HourlyDhikrLevel.exactForMinutes(
+          userPrefs.hourlyDhikrIntervalMinutes,
+        ) ??
+        HourlyDhikrLevel.nearestForMinutes(
+          userPrefs.hourlyDhikrIntervalMinutes,
+        );
+    await userPrefs.setHourlyDhikr(
+      enabled: enabled,
+      intervalMinutes: level.minutes,
+    );
+    if (!mounted) return;
+    ref.read(hourlyDhikrVersionProvider.notifier).bump();
+    await AdhanNotificationService.instance.rescheduleHourlyDhikr(
+      isEnabled: enabled,
+      startHour: userPrefs.hourlyDhikrStartHour,
+      endHour: userPrefs.hourlyDhikrEndHour,
+      intervalMinutes: level.minutes,
+    );
+  }
+
+  Future<void> _applyLevel(HourlyDhikrLevel level) async {
+    final userPrefs = ref.read(userPrefsProvider);
+    if (userPrefs.hourlyDhikrIntervalMinutes == level.minutes) return;
+    await userPrefs.setHourlyDhikr(
+      enabled: true,
+      intervalMinutes: level.minutes,
+    );
+    if (!mounted) return;
+    ref.read(hourlyDhikrVersionProvider.notifier).bump();
+    await AdhanNotificationService.instance.rescheduleHourlyDhikr(
+      isEnabled: true,
+      startHour: userPrefs.hourlyDhikrStartHour,
+      endHour: userPrefs.hourlyDhikrEndHour,
+      intervalMinutes: level.minutes,
+    );
+  }
+
+  Future<void> _pickHourRange() async {
+    final userPrefs = ref.read(userPrefsProvider);
+    final result = await showDialog<(int, int)>(
+      context: context,
+      builder: (dialogContext) => _HourRangePickerDialog(
+        initialStart: userPrefs.hourlyDhikrStartHour,
+        initialEnd: userPrefs.hourlyDhikrEndHour,
+      ),
+    );
+    if (result == null || !mounted) return;
+    final (start, end) = result;
+    await userPrefs.setHourlyDhikr(
+      enabled: true,
+      startHour: start,
+      endHour: end,
+    );
+    if (!mounted) return;
+    ref.read(hourlyDhikrVersionProvider.notifier).bump();
+    await AdhanNotificationService.instance.rescheduleHourlyDhikr(
+      isEnabled: true,
+      startHour: start,
+      endHour: end,
+      intervalMinutes: userPrefs.hourlyDhikrIntervalMinutes,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
     ref.watch(hourlyDhikrVersionProvider);
     final userPrefs = ref.watch(userPrefsProvider);
     final enabled = userPrefs.hourlyDhikrEnabled;
     final onSurface = Theme.of(context).colorScheme.onSurface;
+    final level =
+        HourlyDhikrLevel.exactForMinutes(
+          userPrefs.hourlyDhikrIntervalMinutes,
+        ) ??
+        HourlyDhikrLevel.nearestForMinutes(
+          userPrefs.hourlyDhikrIntervalMinutes,
+        );
+    final dailyCount = level.dailyNotificationCount(
+      startHour: userPrefs.hourlyDhikrStartHour,
+      endHour: userPrefs.hourlyDhikrEndHour,
+    );
 
     return Card(
       margin: EdgeInsets.zero,
@@ -26,11 +130,11 @@ class HourlyDhikrSection extends ConsumerWidget {
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: const Text(
-                'أذكار وأدعية كل ساعة',
+                'أذكار وأدعية دورية',
                 style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
               ),
               subtitle: Text(
-                'إشعار دوري بذكر مأثور أو دعاء جامع من حصن المسلم وصحيح السنة — أنت تحدّد الفترة وكل كم يتكرر',
+                'إشعار بذكر مأثور أو دعاء صحيح من الكتاب والسنة — اختر الفترة ومستوى التذكير',
                 style: TextStyle(
                   fontSize: 12,
                   color: onSurface.withValues(alpha: 0.6),
@@ -38,16 +142,7 @@ class HourlyDhikrSection extends ConsumerWidget {
               ),
               value: enabled,
               activeThumbColor: themeAccent(context),
-              onChanged: (val) async {
-                await userPrefs.setHourlyDhikr(enabled: val);
-                ref.read(hourlyDhikrVersionProvider.notifier).bump();
-                await AdhanNotificationService.instance.rescheduleHourlyDhikr(
-                  isEnabled: val,
-                  startHour: userPrefs.hourlyDhikrStartHour,
-                  endHour: userPrefs.hourlyDhikrEndHour,
-                  intervalMinutes: userPrefs.hourlyDhikrIntervalMinutes,
-                );
-              },
+              onChanged: _setEnabled,
             ),
             if (enabled) ...[
               const Divider(height: 1),
@@ -66,14 +161,47 @@ class HourlyDhikrSection extends ConsumerWidget {
                   ),
                 ),
                 subtitle: Text(
-                  'يتكرر ${_intervalLabel(userPrefs.hourlyDhikrIntervalMinutes)}',
+                  'الفترة اليومية للتذكير',
                   style: TextStyle(
                     fontSize: 11,
                     color: onSurface.withValues(alpha: 0.55),
                   ),
                 ),
                 trailing: const Icon(Icons.chevron_left, size: 20),
-                onTap: () => _pickHourRange(context, ref),
+                onTap: _pickHourRange,
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'مستوى التذكير',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: onSurface.withValues(alpha: 0.7),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  for (final option in HourlyDhikrLevel.values) ...[
+                    if (option != HourlyDhikrLevel.values.first)
+                      const SizedBox(width: 8),
+                    Expanded(
+                      child: _LevelChip(
+                        level: option,
+                        selected: option == level,
+                        onTap: () => _applyLevel(option),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+              const SizedBox(height: 8),
+              Text(
+                '≈ ${toArabicDigits(dailyCount)} إشعاراً يومياً',
+                style: TextStyle(
+                  fontSize: 11,
+                  color: onSurface.withValues(alpha: 0.55),
+                ),
               ),
             ],
           ],
@@ -81,67 +209,93 @@ class HourlyDhikrSection extends ConsumerWidget {
       ),
     );
   }
+}
 
-  static String _intervalLabel(int minutes) {
-    if (minutes == 15) return 'كل ربع ساعة (15 دقيقة)';
-    if (minutes == 30) return 'كل نصف ساعة (30 دقيقة)';
-    if (minutes == 45) return 'كل 45 دقيقة';
-    if (minutes == 60) return 'كل ساعة';
-    if (minutes == 120) return 'كل ساعتين';
-    final hours = minutes ~/ 60;
-    return 'كل $hours ساعات';
-  }
+class _LevelChip extends StatelessWidget {
+  const _LevelChip({
+    required this.level,
+    required this.selected,
+    required this.onTap,
+  });
 
-  static String _hour12Label(int hour24) {
-    final period = hour24 < 12 ? 'ص' : 'م';
-    var h = hour24 % 12;
-    if (h == 0) h = 12;
-    return '$h:00 $period';
-  }
+  final HourlyDhikrLevel level;
+  final bool selected;
+  final VoidCallback onTap;
 
-  Future<void> _pickHourRange(BuildContext context, WidgetRef ref) async {
-    final userPrefs = ref.read(userPrefsProvider);
-    final result = await showDialog<(int, int, int)>(
-      context: context,
-      builder: (dialogContext) => _HourRangePickerDialog(
-        initialStart: userPrefs.hourlyDhikrStartHour,
-        initialEnd: userPrefs.hourlyDhikrEndHour,
-        initialIntervalMinutes: userPrefs.hourlyDhikrIntervalMinutes,
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final accent = themeAccent(context);
+    final borderColor = selected
+        ? accent
+        : scheme.onSurface.withValues(alpha: 0.14);
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: '${level.label}، ${level.perHourLabel}',
+      child: Material(
+        color: selected ? accent.withValues(alpha: 0.12) : Colors.transparent,
+        borderRadius: BorderRadius.circular(12),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(12),
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 6),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: borderColor, width: selected ? 1.4 : 1),
+            ),
+            child: Column(
+              children: [
+                Text(
+                  level.label,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: selected
+                        ? accent
+                        : scheme.onSurface.withValues(alpha: 0.8),
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  level.perHourLabel,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 9.5,
+                    color: scheme.onSurface.withValues(
+                      alpha: selected ? 0.75 : 0.5,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
-    );
-    if (result == null) return;
-    final (start, end, intervalMin) = result;
-    await userPrefs.setHourlyDhikr(
-      enabled: true,
-      startHour: start,
-      endHour: end,
-      intervalMinutes: intervalMin,
-    );
-    ref.read(hourlyDhikrVersionProvider.notifier).bump();
-    await AdhanNotificationService.instance.rescheduleHourlyDhikr(
-      isEnabled: true,
-      startHour: start,
-      endHour: end,
-      intervalMinutes: intervalMin,
     );
   }
 }
 
-/// حوار اختيار "من ساعة إلى ساعة" + "كل كم ساعة" لتذكير الأذكار — قائمتان
-/// منسدلتان للفترة (٠-٢٣) بدل `showTimePicker` (لا معنى للدقائق هون، كل
-/// إشعار بساعة كاملة)، وقائمة ثالثة لاختيار التكرار (كل ١/٢/٣/٤/٦ ساعات)
-/// — بطلب صاحب المشروع "خلي المستخدم يقرر... كل كم يبعث ذكر او اشعار".
+String _hour12Label(int hour24) {
+  final period = hour24 < 12 ? 'ص' : 'م';
+  var h = hour24 % 12;
+  if (h == 0) h = 12;
+  return '$h:00 $period';
+}
+
+/// حوار اختيار فترة التذكير اليومية (من ساعة إلى ساعة) — قائمتان منسدلتان
+/// (٠-٢٣) بدل `showTimePicker` (لا معنى للدقائق هون، كل إشعار بساعة كاملة).
+/// مستوى التكرار صار ثلاث بطاقات خارج الحوار (`_LevelChip`)، فلا ازدواج.
 /// يمنع حفظ نهاية قبل أو تساوي البداية.
 class _HourRangePickerDialog extends StatefulWidget {
   const _HourRangePickerDialog({
     required this.initialStart,
     required this.initialEnd,
-    required this.initialIntervalMinutes,
   });
 
   final int initialStart;
   final int initialEnd;
-  final int initialIntervalMinutes;
 
   @override
   State<_HourRangePickerDialog> createState() => _HourRangePickerDialogState();
@@ -150,25 +304,18 @@ class _HourRangePickerDialog extends StatefulWidget {
 class _HourRangePickerDialogState extends State<_HourRangePickerDialog> {
   late int _start = widget.initialStart;
   late int _end = widget.initialEnd;
-  late int _intervalMin = widget.initialIntervalMinutes;
-
-  static const _intervalOptions = [15, 30, 45, 60, 120, 180, 240];
-
-  static String _formatOption(int m) {
-    if (m == 15) return 'كل ١٥ دقيقة (ربع ساعة)';
-    if (m == 30) return 'كل ٣٠ دقيقة (نصف ساعة)';
-    if (m == 45) return 'كل ٤٥ دقيقة';
-    if (m == 60) return 'كل ساعة';
-    if (m == 120) return 'كل ساعتين';
-    final h = m ~/ 60;
-    return 'كل $h ساعات';
-  }
 
   @override
   Widget build(BuildContext context) {
     final invalid = _end <= _start;
-    return AlertDialog(
-      title: const Text('أذكار وأدعية دورية'),
+    return AppConfirmationDialog(
+      title: 'أذكار وأدعية دورية',
+      icon: Icons.access_time_rounded,
+      confirmLabel: 'حفظ',
+      cancelLabel: 'إلغاء',
+      confirmEnabled: !invalid,
+      onConfirm: invalid ? null : () => Navigator.of(context).pop((_start, _end)),
+      onCancel: () => Navigator.of(context).pop(),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -200,49 +347,21 @@ class _HourRangePickerDialogState extends State<_HourRangePickerDialog> {
               ),
             ],
             const SizedBox(height: 14),
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: Text(
-                'يتكرر كل',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: Theme.of(
-                    context,
-                  ).colorScheme.onSurface.withValues(alpha: 0.7),
-                ),
-              ),
-            ),
-            const SizedBox(height: 4),
-            DropdownButtonFormField<int>(
-              initialValue: _intervalOptions.contains(_intervalMin) ? _intervalMin : 60,
-              isExpanded: true,
-              decoration: const InputDecoration(
-                isDense: true,
-                contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                border: OutlineInputBorder(),
-              ),
-              items: [
-                for (final n in _intervalOptions)
-                  DropdownMenuItem(
-                    value: n,
-                    child: Text(_formatOption(n)),
-                  ),
-              ],
-              onChanged: (v) {
-                if (v != null) setState(() => _intervalMin = v);
-              },
-            ),
-            const SizedBox(height: 14),
             Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+                color: Theme.of(
+                  context,
+                ).colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
                 borderRadius: BorderRadius.circular(10),
               ),
               child: const Row(
                 children: [
-                  Icon(Icons.verified_outlined, size: 16, color: Color(0xFFD4AF37)),
+                  Icon(
+                    Icons.verified_outlined,
+                    size: 16,
+                    color: Color(0xFFD4AF37),
+                  ),
                   SizedBox(width: 8),
                   Expanded(
                     child: Text(
@@ -256,18 +375,6 @@ class _HourRangePickerDialogState extends State<_HourRangePickerDialog> {
           ],
         ),
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('إلغاء'),
-        ),
-        FilledButton(
-          onPressed: invalid
-              ? null
-              : () => Navigator.of(context).pop((_start, _end, _intervalMin)),
-          child: const Text('حفظ'),
-        ),
-      ],
     );
   }
 }
@@ -303,10 +410,7 @@ class _HourDropdown extends StatelessWidget {
           ),
           items: [
             for (var h = 0; h < 24; h++)
-              DropdownMenuItem(
-                value: h,
-                child: Text(HourlyDhikrSection._hour12Label(h)),
-              ),
+              DropdownMenuItem(value: h, child: Text(_hour12Label(h))),
           ],
           onChanged: (v) {
             if (v != null) onChanged(v);

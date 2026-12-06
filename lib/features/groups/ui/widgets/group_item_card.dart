@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../providers/groups_providers.dart';
+import '../../services/groups_service.dart';
 import '../group_details_screen.dart';
 
 /// بطاقة مجموعة واحدة بقائمة "مجموعاتي الإيمانية" — تصميم عصري فخم
@@ -34,7 +35,36 @@ class GroupItemCard extends ConsumerWidget {
 
     return groupAsync.when(
       data: (group) {
-        if (group == null) return const SizedBox.shrink();
+        if (group == null) {
+          // اختفاء البطاقة بلا أي أثر كان يجعل عضوية محذوفة/منتهية تبدو
+          // كخلل واجهة (بند ٣-١٠) — نعرض بطاقة صريحة مع إمكانية الإخفاء.
+          return Card(
+            margin: const EdgeInsets.only(bottom: 14),
+            child: ListTile(
+              leading: const Icon(
+                Icons.group_off_outlined,
+                color: Colors.orangeAccent,
+              ),
+              title: const Text(
+                'هذه المجموعة لم تعد متاحة',
+                style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold),
+              ),
+              subtitle: const Text(
+                'ربما حُذفت من الخادم أو أُزيلت عضويتك منها.',
+                style: TextStyle(fontSize: 11.5),
+              ),
+              trailing: TextButton(
+                onPressed: () async {
+                  await GroupsService.instance.leaveGroup(groupId);
+                  await ref
+                      .read(myGroupIdsProvider.notifier)
+                      .removeGroup(groupId);
+                },
+                child: const Text('إخفاء'),
+              ),
+            ),
+          );
+        }
 
         final accent = themeAccent(context);
 
@@ -127,7 +157,9 @@ class GroupItemCard extends ConsumerWidget {
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
                                     fontSize: 12,
-                                    color: isDark ? Colors.white60 : Colors.black54,
+                                    color: isDark
+                                        ? Colors.white60
+                                        : Colors.black54,
                                   ),
                                 ),
                               ],
@@ -148,7 +180,10 @@ class GroupItemCard extends ConsumerWidget {
                       children: [
                         // شارة عدد الأعضاء
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4.5),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4.5,
+                          ),
                           decoration: BoxDecoration(
                             color: accent.withValues(alpha: 0.12),
                             borderRadius: BorderRadius.circular(8),
@@ -180,7 +215,10 @@ class GroupItemCard extends ConsumerWidget {
                           borderRadius: BorderRadius.circular(8),
                           onTap: () => _copyGroupCode(context, group.code),
                           child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4.5),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 9,
+                              vertical: 4.5,
+                            ),
                             decoration: BoxDecoration(
                               color: isDark
                                   ? Colors.white.withValues(alpha: 0.08)
@@ -215,7 +253,10 @@ class GroupItemCard extends ConsumerWidget {
 
                         // زر التنافس
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
                           decoration: BoxDecoration(
                             color: AppColors.gold.withValues(alpha: 0.12),
                             borderRadius: BorderRadius.circular(8),
@@ -255,7 +296,20 @@ class GroupItemCard extends ConsumerWidget {
           child: Center(child: CircularProgressIndicator()),
         ),
       ),
-      error: (_, __) => const SizedBox.shrink(),
+      error: (_, __) => Card(
+        margin: const EdgeInsets.only(bottom: 14),
+        child: ListTile(
+          leading: const Icon(Icons.cloud_off_rounded, color: Colors.redAccent),
+          title: const Text(
+            'تعذّر تحميل بيانات المجموعة',
+            style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold),
+          ),
+          trailing: TextButton(
+            onPressed: () => ref.invalidate(groupStreamProvider(groupId)),
+            child: const Text('إعادة المحاولة'),
+          ),
+        ),
+      ),
     );
   }
 }

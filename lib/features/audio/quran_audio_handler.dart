@@ -5,9 +5,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:just_audio/just_audio.dart';
 
 import '../../core/data/quran/quran_providers.dart';
+import '../radio/radio_audio_providers.dart';
 import 'ayah_audio_service.dart';
 import 'quran_audio_controller.dart';
 import 'reciters.dart';
+import 'services/app_audio_coordinator.dart';
 
 /// يعكس حالة المشغّل المشترك (`ayahAudioPlayerProvider`) بإشعار نظام حقيقي
 /// (أندرويد/iOS فقط — راجع `main.dart`) فيقدر المستخدم يتحكّم بالتلاوة من
@@ -140,7 +142,18 @@ class QuranAudioHandler extends BaseAudioHandler with SeekHandler {
   }
 
   @override
-  Future<void> play() => _player.play();
+  Future<void> play() async {
+    if (_hasExternal) {
+      final isRadio = _externalPlayer == _ref.read(radioAudioPlayerProvider);
+      await _ref.read(appAudioCoordinatorProvider).prepareForPlayback(
+        isRadio ? AudioCategory.radio : AudioCategory.duroos,
+      );
+      await _player.play();
+    } else {
+      await _ref.read(appAudioCoordinatorProvider).prepareForPlayback(AudioCategory.quran);
+      await _player.play();
+    }
+  }
 
   @override
   Future<void> pause() => _player.pause();
@@ -151,7 +164,12 @@ class QuranAudioHandler extends BaseAudioHandler with SeekHandler {
   @override
   Future<void> stop() async {
     if (_hasExternal) {
-      await _player.stop();
+      if (_externalPlayer == _ref.read(radioAudioPlayerProvider)) {
+        await _ref.read(appAudioCoordinatorProvider).stopRadio();
+      } else {
+        await _ref.read(appAudioCoordinatorProvider).stopDuroos();
+      }
+      await super.stop();
       return;
     }
     await _ref.read(quranAudioControllerProvider.notifier).stop();
@@ -160,14 +178,41 @@ class QuranAudioHandler extends BaseAudioHandler with SeekHandler {
 
   @override
   Future<void> skipToNext() async {
-    if (_hasExternal) return; // لا معنى لـ"تالي" بمحاضرة/بث — يُستبدل بالتقديم بالثواني (SeekHandler)
-    await _player.seekToNext();
+    if (_hasExternal) {
+      await fastForward();
+      return;
+    }
+    if (_player.hasNext) await _player.seekToNext();
   }
 
   @override
   Future<void> skipToPrevious() async {
-    if (_hasExternal) return;
-    await _player.seekToPrevious();
+    if (_hasExternal) {
+      await rewind();
+      return;
+    }
+    if (_player.hasPrevious) await _player.seekToPrevious();
+  }
+
+  @override
+  Future<void> fastForward() async {
+    final target = _player.position + const Duration(seconds: 10);
+    final duration = _player.duration;
+    if (duration != null && target > duration) {
+      await _player.seek(duration);
+    } else {
+      await _player.seek(target);
+    }
+  }
+
+  @override
+  Future<void> rewind() async {
+    final target = _player.position - const Duration(seconds: 10);
+    if (target < Duration.zero) {
+      await _player.seek(Duration.zero);
+    } else {
+      await _player.seek(target);
+    }
   }
 
   PlaybackState _transformEvent(PlaybackEvent event, {required bool skippable}) {
@@ -178,7 +223,17 @@ class QuranAudioHandler extends BaseAudioHandler with SeekHandler {
         MediaControl.stop,
         if (skippable) MediaControl.skipToNext else MediaControl.fastForward,
       ],
-      systemActions: const {MediaAction.seek, MediaAction.seekForward, MediaAction.seekBackward},
+      systemActions: {
+        MediaAction.seek,
+        MediaAction.seekForward,
+        MediaAction.seekBackward,
+        MediaAction.play,
+        MediaAction.pause,
+        MediaAction.stop,
+        MediaAction.playPause,
+        if (skippable) MediaAction.skipToNext else MediaAction.fastForward,
+        if (skippable) MediaAction.skipToPrevious else MediaAction.rewind,
+      },
       androidCompactActionIndices: const [0, 1, 3],
       processingState: switch (_player.processingState) {
         ProcessingState.idle => AudioProcessingState.idle,

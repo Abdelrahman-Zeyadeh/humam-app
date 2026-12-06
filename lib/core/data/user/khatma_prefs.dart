@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'user_prefs.dart' show sharedPreferencesProvider;
 import 'user_providers.dart';
 import 'user_repository.dart' show KhatmaPlan, UserRepository;
 
@@ -19,8 +20,47 @@ class KhatmaPrefs {
 
   Future<void> cancel(int planId) => _repo.cancelKhatmaPlan(planId);
 
-  Future<void> updateCurrentPage(int planId, int page) =>
-      _repo.updateKhatmaCurrentPage(planId, page);
+  Future<int?> updateCurrentPage(int planId, int page) =>
+      _repo.recordKhatmaPosition(planId, page);
+
+  /// يحدّث موضع الخطة فقط (فتح مصحف/رجوع/انتقال بلا احتساب).
+  Future<int?> recordPosition(int planId, int page) =>
+      _repo.recordKhatmaPosition(planId, page);
+
+  /// يسجّل صفحات مقروءة فعلاً في نطاق، ويعيد عدد الصفحات الجديدة.
+  Future<int> recordPagesRead(
+    int planId,
+    int fromPage,
+    int toPage, {
+    int? positionPage,
+  }) => _repo.recordKhatmaPagesRead(
+    planId,
+    fromPage,
+    toPage,
+    positionPage: positionPage,
+  );
+
+  /// يسجّل ورداً يدوياً بعدد صفحات محدَّد من موضع معيّن.
+  Future<int> markPortionRead(
+    int planId, {
+    required int fromPage,
+    required int pagesToRead,
+  }) => _repo.markKhatmaPortionRead(
+    planId,
+    fromPage: fromPage,
+    pagesToRead: pagesToRead,
+  );
+
+  Future<int?> markProgress(int planId, int page) =>
+      _repo.markKhatmaProgress(planId, page);
+
+  /// يفعّل خطة تعويض بوتيرة يومية صريحة (٢/٤/٦ عادةً).
+  Future<KhatmaPlan?> startCompensation(int planId, int pagesPerDay) =>
+      _repo.startKhatmaCompensation(planId, pagesPerDay);
+
+  /// يلغي التعويض ويعود للجدول الأصلي.
+  Future<KhatmaPlan?> cancelCompensation(int planId) =>
+      _repo.cancelKhatmaCompensation(planId);
 }
 
 final khatmaPrefsProvider = Provider<KhatmaPrefs>((ref) {
@@ -39,18 +79,35 @@ final khatmaVersionProvider = NotifierProvider<KhatmaVersionNotifier, int>(
   KhatmaVersionNotifier.new,
 );
 
-/// ورد اليوم لخطة ختمة — إعادة حساب حيّة حسب التقدّم الفعلي الحالي:
-/// الصفحات المتبقّية ÷ الأيام المتبقّية من مدّة الخطة.
-int wirdPagesForToday(KhatmaPlan plan) {
-  final pagesRemaining = 604 - plan.currentPage;
-  if (pagesRemaining <= 0) return 0;
+/// الصفحات المتبقّية من ورد اليوم لخطة ختمة — `remainingToday` الفعلي
+/// (المشتق من سجل القراءة)، وصفر لو اكتملت الختمة أو أُتمّ ورد اليوم.
+int wirdPagesForToday(KhatmaPlan plan) =>
+    plan.isCompleted ? 0 : plan.remainingToday;
 
-  final rawDaysElapsed = plan.rawDaysElapsed;
-  final expired = rawDaysElapsed > plan.targetDays;
-  if (expired) {
-    return plan.dailyPages.clamp(1, pagesRemaining);
+/// تفعيل أو إخفاء بطاقة وِرد الختمة في الواجهة الرئيسية بطلب المستخدم
+class ShowHomeKhatmaCardNotifier extends Notifier<bool> {
+  static const _key = 'show_home_khatma_card';
+
+  @override
+  bool build() {
+    final sp = ref.watch(sharedPreferencesProvider);
+    return sp.getBool(_key) ?? true;
   }
 
-  final daysRemaining = plan.targetDays - rawDaysElapsed + 1;
-  return (pagesRemaining / daysRemaining).ceil().clamp(1, pagesRemaining);
+  Future<void> toggle() async {
+    final sp = ref.read(sharedPreferencesProvider);
+    state = !state;
+    await sp.setBool(_key, state);
+  }
+
+  Future<void> set(bool show) async {
+    final sp = ref.read(sharedPreferencesProvider);
+    state = show;
+    await sp.setBool(_key, show);
+  }
 }
+
+final showHomeKhatmaCardProvider =
+    NotifierProvider<ShowHomeKhatmaCardNotifier, bool>(
+  ShowHomeKhatmaCardNotifier.new,
+);

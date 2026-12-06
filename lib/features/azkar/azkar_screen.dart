@@ -1,17 +1,22 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/data/user/location_prefs.dart';
 import '../../core/data/user/user_prefs.dart';
 import '../../core/data/user/user_repository.dart' show UserCategories;
+import '../../core/text/time_format.dart';
 import '../../core/theme/app_card.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/widgets/app_confirmation_dialog.dart';
 import '../prayer/prayer_times_service.dart'
     show PrayerMoment, hasMomentArrivedToday;
 import 'azkar_dhikr_frame.dart';
+import 'azkar_focus_mode_screen.dart';
 import 'azkar_progress.dart';
 import 'azkar_repository.dart';
-import 'streak_status_row.dart';
+import 'azkar_style_prefs.dart';
 
 Color _cardBorder(BuildContext c) => Theme.of(c).brightness == Brightness.dark
     ? AppColors.lineDark
@@ -53,20 +58,23 @@ class AzkarScreen extends ConsumerWidget {
 
     return Scaffold(
       body: azkarAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('تعذّر تحميل الأذكار: $e')),
+        loading: () => const LoadingState(label: 'جارٍ تحميل الأذكار…'),
+        error: (e, _) => ErrorState(
+          title: 'تعذّر تحميل الأذكار',
+          subtitle: 'تأكد من توفر بيانات الأذكار ثم أعد المحاولة.',
+          onRetry: () => ref.invalidate(azkarListProvider),
+        ),
         data: (all) {
           final list = all.where((d) => d.appliesTo(period)).toList();
 
           return Column(
             children: [
-              _AzkarHeader(
-                title: _title,
+              _AzkarHeader(title: _title, period: period, azkarList: list),
+              _AzkarProgressStrip(
                 period: period,
+                category: category,
                 azkarList: list,
               ),
-              StreakStatusRow(category: category),
-              _ProgressSummaryCard(period: period),
               Expanded(child: _PeriodAzkarList(period: period)),
             ],
           );
@@ -76,7 +84,7 @@ class AzkarScreen extends ConsumerWidget {
   }
 }
 
-/// هيدر موحَّد بتدرّج زمردي فاخر مع وصول مباشر لوضع التركيز وإعادة الضبط
+/// رأس خفيف: عنوان + تاريخ هجري صغير + وضع التركيز + قائمة إجراءات.
 class _AzkarHeader extends ConsumerWidget {
   const _AzkarHeader({
     required this.title,
@@ -88,77 +96,202 @@ class _AzkarHeader extends ConsumerWidget {
   final AzkarPeriod period;
   final List<Dhikr> azkarList;
 
+  Future<void> _completeAll(BuildContext context, WidgetRef ref) async {
+    final hour = DateTime.now().hour;
+    final isNormalTime = period == AzkarPeriod.morning
+        ? (hour >= 4 && hour < 15)
+        : (hour >= 13);
+    if (!isNormalTime) {
+      final confirm = await AppConfirmationDialog.show(
+        context,
+        title: 'تأكيد إتمام الأذكار',
+        message: period == AzkarPeriod.morning
+            ? 'أنت خارج وقت أذكار الصباح المعتاد (من الفجر حتى الزوال). هل تود تأكيد إتمامها الآن؟'
+            : 'أنت خارج وقت أذكار المساء المعتاد (يبدأ بعد الظهر/العصر). هل تود تأكيد إتمامها الآن؟',
+        confirmLabel: 'تأكيد الإتمام',
+        icon: Icons.check_circle_outline_rounded,
+      );
+      if (confirm != true) return;
+    }
+
+    final orders = azkarList.map((d) => d.order).toList();
+    ref.read(azkarProgressProvider.notifier).completePeriod(period, orders);
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('تم تسجيل إتمام جميع أذكار هذه الفترة ✓'),
+          duration: Duration(seconds: 2),
+        ),
+      );
+    }
+  }
+
+  void _openFocus(BuildContext context, WidgetRef ref) {
+    final progress = ref.read(azkarProgressProvider);
+    var index = azkarList.indexWhere(
+      (d) => (progress[(period, d.order)] ?? d.count) > 0,
+    );
+    if (index < 0) index = 0;
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => AzkarFocusModeScreen(
+          azkar: azkarList,
+          period: period,
+          initialIndex: index,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final hideDone = ref.watch(hideCompletedAzkarProvider);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return ClipRRect(
-      borderRadius: const BorderRadius.vertical(bottom: Radius.circular(24)),
+      borderRadius: const BorderRadius.vertical(bottom: Radius.circular(22)),
       child: Container(
         width: double.infinity,
         padding: EdgeInsets.fromLTRB(
-          16,
-          MediaQuery.of(context).padding.top + 14,
-          16,
-          18,
+          4,
+          MediaQuery.of(context).padding.top + 4,
+          6,
+          10,
         ),
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topRight,
             end: Alignment.bottomLeft,
-            colors: [Color(0xFF135B4C), Color(0xFF0D3B31)],
+            colors: isDark
+                ? const [Color(0xFF0B1B18), Color(0xFF071412)]
+                : const [Color(0xFF17614F), Color(0xFF0D4A3D)],
           ),
         ),
         child: Row(
           children: [
             IconButton(
+              tooltip: 'رجوع',
+              visualDensity: VisualDensity.compact,
               onPressed: () => Navigator.of(context).maybePop(),
               icon: const Icon(Icons.arrow_forward, color: Colors.white),
             ),
             Expanded(
-              child: Text(
-                title,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 17,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 1),
+                  Text(
+                    'حصن المسلم · ${toArabicDigits(azkarList.length)} ذكرًا',
+                    style: const TextStyle(
+                      color: AppColors.goldSoft,
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
               ),
             ),
-
-            // زر إتمام جميع أذكار الفترة دفعة واحدة
             IconButton(
-              tooltip: 'إتمام الكل',
-              icon: const Icon(Icons.done_all_rounded, color: Colors.white),
+              visualDensity: VisualDensity.compact,
+              tooltip: 'تيسير ورخصة من السنّة النبوية',
+              icon: const Icon(
+                Icons.spa_outlined,
+                color: AppColors.goldSoft,
+                size: 20,
+              ),
               onPressed: () {
-                final orders = azkarList.map((d) => d.order).toList();
-                ref.read(azkarProgressProvider.notifier).completePeriod(period, orders);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('تم تسجيل إتمام جميع أذكار هذه الفترة ✓'),
-                    duration: Duration(seconds: 2),
+                showModalBottomSheet<void>(
+                  context: context,
+                  shape: const RoundedRectangleBorder(
+                    borderRadius: BorderRadius.vertical(
+                      top: Radius.circular(22),
+                    ),
+                  ),
+                  builder: (_) => const Padding(
+                    padding: EdgeInsets.fromLTRB(16, 16, 16, 24),
+                    child: _SunnahGuidanceBanner(initiallyExpanded: true),
                   ),
                 );
               },
             ),
-
-            // زر إعادة الضبط
-            InkWell(
-              borderRadius: BorderRadius.circular(17),
-              onTap: () {
-                ref.read(azkarProgressProvider.notifier).resetPeriod(period);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('تمت إعادة ضبط عداد الأذكار')),
-                );
-              },
-              child: Container(
-                width: 34,
-                height: 34,
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.14),
-                  shape: BoxShape.circle,
-                ),
-                alignment: Alignment.center,
-                child: const Icon(Icons.refresh, color: Colors.white, size: 18),
+            IconButton(
+              visualDensity: VisualDensity.compact,
+              tooltip: 'وضع التركيز',
+              icon: const Icon(
+                Icons.center_focus_strong,
+                color: Colors.white,
+                size: 21,
               ),
+              onPressed: () => _openFocus(context, ref),
+            ),
+            PopupMenuButton<_AzkarMenuAction>(
+              tooltip: 'خيارات',
+              icon: const Icon(Icons.more_vert, color: Colors.white, size: 21),
+              onSelected: (action) async {
+                switch (action) {
+                  case _AzkarMenuAction.focus:
+                    _openFocus(context, ref);
+                  case _AzkarMenuAction.completeAll:
+                    await _completeAll(context, ref);
+                  case _AzkarMenuAction.toggleHide:
+                    await ref
+                        .read(hideCompletedAzkarProvider.notifier)
+                        .toggle();
+                  case _AzkarMenuAction.reset:
+                    ref
+                        .read(azkarProgressProvider.notifier)
+                        .resetPeriod(period);
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('تمت إعادة ضبط عداد الأذكار'),
+                        ),
+                      );
+                    }
+                }
+              },
+              itemBuilder: (_) => [
+                const PopupMenuItem(
+                  value: _AzkarMenuAction.focus,
+                  child: _MenuRow(
+                    icon: Icons.center_focus_strong,
+                    label: 'وضع التركيز',
+                  ),
+                ),
+                const PopupMenuItem(
+                  value: _AzkarMenuAction.completeAll,
+                  child: _MenuRow(
+                    icon: Icons.done_all_rounded,
+                    label: 'إتمام الكل',
+                  ),
+                ),
+                PopupMenuItem(
+                  value: _AzkarMenuAction.toggleHide,
+                  child: _MenuRow(
+                    icon: hideDone
+                        ? Icons.visibility_outlined
+                        : Icons.visibility_off_outlined,
+                    label: hideDone
+                        ? 'إظهار الأذكار المكتملة'
+                        : 'إخفاء الأذكار المكتملة',
+                  ),
+                ),
+                const PopupMenuItem(
+                  value: _AzkarMenuAction.reset,
+                  child: _MenuRow(
+                    icon: Icons.refresh,
+                    label: 'إعادة ضبط العدّ',
+                  ),
+                ),
+              ],
             ),
           ],
         ),
@@ -167,119 +300,276 @@ class _AzkarHeader extends ConsumerWidget {
   }
 }
 
-/// بطاقة ملخّص التقدّم أعلى القائمة — حلقة دائرية + "أتممت X من Y أذكار"،
-/// مطابقة لبطاقة "progress summary" بلوحة التصميم المعتمدة.
-class _ProgressSummaryCard extends ConsumerWidget {
-  const _ProgressSummaryCard({required this.period});
+enum _AzkarMenuAction { focus, completeAll, toggleHide, reset }
+
+class _MenuRow extends StatelessWidget {
+  const _MenuRow({required this.icon, required this.label});
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Icon(icon, size: 19),
+        const SizedBox(width: 10),
+        Text(label, style: const TextStyle(fontSize: 13)),
+      ],
+    );
+  }
+}
+
+/// شريط تقدّم رفيع (سطران) بدل البطاقة الكبيرة — يوفّر مساحة لأول ذكر.
+class _AzkarProgressStrip extends ConsumerWidget {
+  const _AzkarProgressStrip({
+    required this.period,
+    required this.category,
+    required this.azkarList,
+  });
   final AzkarPeriod period;
+  final String category;
+  final List<Dhikr> azkarList;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final azkarAsync = ref.watch(azkarListProvider);
+    if (azkarList.isEmpty) return const SizedBox.shrink();
+    ref.watch(categoryStreakVersionProvider);
     final progress = ref.watch(azkarProgressProvider);
+    final userPrefs = ref.watch(userPrefsProvider);
+    final total = azkarList.length;
+    final done = azkarList
+        .where((d) => (progress[(period, d.order)] ?? d.count) <= 0)
+        .length;
+    final ratio = total > 0 ? done / total : 0.0;
+    final streak = userPrefs.activeStreakDaysFor(category);
+    final allDone = done >= total;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final timeSubtitle = period == AzkarPeriod.morning
+        ? 'من الفجر إلى شروق الشمس'
+        : 'من بعد العصر إلى منتصف الليل';
 
-    return azkarAsync.maybeWhen(
-      data: (all) {
-        final list = all.where((d) => d.appliesTo(period)).toList();
-        if (list.isEmpty) return const SizedBox.shrink();
-        final total = list.length;
-        final done = list
-            .where((d) => (progress[(period, d.order)] ?? d.count) <= 0)
-            .length;
-        final ratio = total > 0 ? done / total : 0.0;
-
-        return AppCard(
-          margin: const EdgeInsets.fromLTRB(12, 10, 12, 4),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          child: Row(
-            children: [
-              SizedBox(
-                width: 44,
-                height: 44,
-                child: Stack(
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 6, 12, 4),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(16),
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: isDark
+                ? const [Color(0xFF13362E), Color(0xFF0C241E)]
+                : const [Color(0xFF17614F), Color(0xFF0B3D32)],
+          ),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x22093529),
+              blurRadius: 10,
+              offset: Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 26,
+                  height: 26,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: AppColors.goldSoft.withValues(alpha: 0.3),
+                      width: 0.8,
+                    ),
+                  ),
                   alignment: Alignment.center,
-                  children: [
-                    SizedBox.expand(
-                      child: CircularProgressIndicator(
-                        value: ratio,
-                        strokeWidth: 4.5,
-                        strokeCap: StrokeCap.round,
-                        backgroundColor: AppColors.gold.withValues(alpha: 0.16),
-                        valueColor: const AlwaysStoppedAnimation(
-                          AppColors.goldDeep,
+                  child: const Icon(
+                    Icons.spa_rounded,
+                    size: 14,
+                    color: AppColors.goldSoft,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        period == AzkarPeriod.morning
+                            ? 'وِرد الصباح'
+                            : 'وِرد المساء',
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w900,
+                          color: Colors.white,
                         ),
                       ),
-                    ),
-                  ],
+                      Text(
+                        timeSubtitle,
+                        style: TextStyle(
+                          fontSize: 9,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.white.withValues(alpha: 0.6),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     Text(
-                      list.first.content,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w800,
-                        color: _textStrong(context),
+                      '${toArabicDigits((ratio * 100).round())}٪',
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w900,
+                        color: AppColors.goldSoft,
+                        height: 1,
                       ),
                     ),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: 1),
                     Text(
-                      'أتممت $done من $total أذكار هذه الفترة',
+                      '${toArabicDigits(done)} من ${toArabicDigits(total)}',
                       style: TextStyle(
-                        fontSize: 10.5,
-                        color: _textSoft(context),
+                        fontSize: 8.5,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white.withValues(alpha: 0.65),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: TweenAnimationBuilder<double>(
+                tween: Tween(begin: 0, end: ratio),
+                duration: const Duration(milliseconds: 350),
+                curve: Curves.easeOutCubic,
+                builder: (context, value, _) => LinearProgressIndicator(
+                  value: value,
+                  minHeight: 4,
+                  backgroundColor: Colors.white.withValues(alpha: 0.14),
+                  valueColor: const AlwaysStoppedAnimation(AppColors.goldSoft),
+                ),
+              ),
+            ),
+            const SizedBox(height: 5),
+            Row(
+              children: [
+                Icon(
+                  Icons.refresh_rounded,
+                  size: 11,
+                  color: AppColors.goldSoft.withValues(alpha: 0.8),
+                ),
+                const SizedBox(width: 4),
+                Text(
+                  allDone
+                      ? 'أتممت جميع أذكار هذه الفترة بحمد الله 🎉'
+                      : 'يُصفَّر تلقائيًا كل يوم · متبقّي ${toArabicDigits(total - done)} أذكار',
+                  style: TextStyle(
+                    fontSize: 8.5,
+                    fontWeight: FontWeight.w700,
+                    color: Colors.white.withValues(alpha: 0.65),
+                  ),
+                ),
+                const Spacer(),
+                if (streak > 0) ...[
+                  const Icon(
+                    Icons.local_fire_department_rounded,
+                    size: 11,
+                    color: AppColors.goldSoft,
+                  ),
+                  const SizedBox(width: 2),
+                  Text(
+                    '${toArabicDigits(streak)} يوم',
+                    style: const TextStyle(
+                      fontSize: 8.5,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.goldSoft,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+            if (allDone)
+              Container(
+                margin: const EdgeInsets.only(top: 8),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: AppColors.goldSoft.withValues(alpha: 0.45),
+                    width: 0.8,
+                  ),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Icon(
+                      Icons.check_circle_rounded,
+                      color: AppColors.goldSoft,
+                      size: 15,
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      period == AzkarPeriod.morning
+                          ? 'تمت قراءة أذكار الصباح كاملة اليوم ✓'
+                          : 'تمت قراءة أذكار المساء كاملة اليوم ✓',
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white,
                       ),
                     ),
                   ],
                 ),
               ),
-            ],
-          ),
-        );
-      },
-      orElse: () => const SizedBox.shrink(),
+          ],
+        ),
+      ),
     );
   }
 }
 
 Color _textStrong(BuildContext c) => Theme.of(c).brightness == Brightness.dark
     ? AppColors.inkOnDark
-    : const Color(0xFF135B4C);
+    : Theme.of(c).colorScheme.primary;
 Color _textSoft(BuildContext c) => Theme.of(c).brightness == Brightness.dark
     ? AppColors.inkSoftOnDark
     : AppColors.inkSoft;
 
 class _SunnahGuidanceBanner extends StatefulWidget {
-  const _SunnahGuidanceBanner();
+  const _SunnahGuidanceBanner({this.initiallyExpanded = false});
+
+  final bool initiallyExpanded;
 
   @override
   State<_SunnahGuidanceBanner> createState() => _SunnahGuidanceBannerState();
 }
 
 class _SunnahGuidanceBannerState extends State<_SunnahGuidanceBanner> {
-  bool _expanded = false;
+  late bool _expanded = widget.initiallyExpanded;
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final primary = Theme.of(context).colorScheme.primary;
     final bg = isDark
-        ? const Color(0xFF132F27).withValues(alpha: 0.85)
-        : const Color(0xFFF0F9F5);
+        ? primary.withValues(alpha: 0.15)
+        : primary.withValues(alpha: 0.06);
     final border = isDark
-        ? const Color(0xFF1E5B4B)
-        : const Color(0xFFBCE3D7);
-    final titleColor = isDark
-        ? const Color(0xFF6EE7B7)
-        : const Color(0xFF0F5132);
+        ? primary.withValues(alpha: 0.4)
+        : primary.withValues(alpha: 0.22);
+    final titleColor = isDark ? const Color(0xFF6EE7B7) : primary;
     final textColor = isDark
         ? Colors.white.withValues(alpha: 0.9)
-        : const Color(0xFF1B4332);
+        : AppColors.ink;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
@@ -313,7 +603,9 @@ class _SunnahGuidanceBannerState extends State<_SunnahGuidanceBanner> {
                       ),
                     ),
                     Icon(
-                      _expanded ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down,
+                      _expanded
+                          ? Icons.keyboard_arrow_up
+                          : Icons.keyboard_arrow_down,
                       size: 20,
                       color: titleColor,
                     ),
@@ -324,11 +616,7 @@ class _SunnahGuidanceBannerState extends State<_SunnahGuidanceBanner> {
                   _expanded
                       ? 'هذه الأذكار المباركة صحّت عن رسول الله ﷺ في أحوال وأوقات متفرقة، ولم يكن يجمعها كلها في كل يوم تيسيراً ورحمةً بأمته؛ فبإمكانك أن تقرأ ما تيسّر لك منها بيقين وحضور قلب دون مشقة أو حرج، وإن قرأتها كاملة فذلك خير عظيم وأجر مضاعف بإذن الله.'
                       : 'اقرأ ما تيسّر لك بيقين؛ فقد نوّع النبي ﷺ أذكاره رحمةً وتيسيراً بأمته...',
-                  style: TextStyle(
-                    fontSize: 12,
-                    height: 1.5,
-                    color: textColor,
-                  ),
+                  style: TextStyle(fontSize: 12, height: 1.5, color: textColor),
                 ),
                 if (!_expanded)
                   Padding(
@@ -351,18 +639,116 @@ class _SunnahGuidanceBannerState extends State<_SunnahGuidanceBanner> {
   }
 }
 
-class _PeriodAzkarList extends ConsumerWidget {
+class _PeriodAzkarList extends ConsumerStatefulWidget {
   const _PeriodAzkarList({required this.period});
   final AzkarPeriod period;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_PeriodAzkarList> createState() => _PeriodAzkarListState();
+}
+
+class _PeriodAzkarListState extends ConsumerState<_PeriodAzkarList> {
+  /// أوامر ظهرت مكتملة للتوّ — تبقى باهتة مع زر «تراجع» ٥ ثوانٍ.
+  final Map<int, Timer> _undoTimers = {};
+  final Set<int> _recentlyDone = {};
+
+  /// أوامر انسحبت بسلاسة بعد انتهاء مهلة التراجع.
+  final Set<int> _collapsed = {};
+
+  @override
+  void initState() {
+    super.initState();
+    // استئناف جلسة سابقة: المكتمل يبدأ مطويًا بلا مهلة تراجع.
+    if (!ref.read(hideCompletedAzkarProvider)) return;
+    final progress = ref.read(azkarProgressProvider);
+    final all = ref.read(azkarListProvider).value;
+    if (all == null) return;
+    for (final d in all.where((d) => d.appliesTo(widget.period))) {
+      if ((progress[(widget.period, d.order)] ?? d.count) <= 0) {
+        _collapsed.add(d.order);
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    for (final t in _undoTimers.values) {
+      t.cancel();
+    }
+    super.dispose();
+  }
+
+  void _markCompleted(int order) {
+    _undoTimers.remove(order)?.cancel();
+    if (!ref.read(hideCompletedAzkarProvider)) {
+      if (mounted) setState(() => _recentlyDone.remove(order));
+      return;
+    }
+    setState(() {
+      _recentlyDone.add(order);
+      _collapsed.remove(order);
+    });
+    _undoTimers[order] = Timer(const Duration(seconds: 5), () {
+      _undoTimers.remove(order);
+      if (!mounted) return;
+      setState(() {
+        _recentlyDone.remove(order);
+        _collapsed.add(order);
+      });
+    });
+  }
+
+  void _undoCompleted(int order, {bool reset = true}) {
+    _undoTimers.remove(order)?.cancel();
+    if (reset) {
+      ref
+          .read(azkarProgressProvider.notifier)
+          .resetSingle(widget.period, order);
+    }
+    if (!mounted) return;
+    setState(() {
+      _recentlyDone.remove(order);
+      _collapsed.remove(order);
+    });
+  }
+
+  /// عند تبديل «إخفاء المكتمل»: نطوي المكتمل فوراً أو نعيد إظهاره.
+  void _syncVisibility() {
+    final hide = ref.read(hideCompletedAzkarProvider);
+    if (!hide) {
+      for (final t in _undoTimers.values) {
+        t.cancel();
+      }
+      _undoTimers.clear();
+      if (_recentlyDone.isNotEmpty || _collapsed.isNotEmpty) {
+        setState(() {
+          _recentlyDone.clear();
+          _collapsed.clear();
+        });
+      }
+      return;
+    }
+    final all = ref.read(azkarListProvider).value;
+    if (all == null) return;
+    final progress = ref.read(azkarProgressProvider);
+    setState(() {
+      for (final d in all.where((d) => d.appliesTo(widget.period))) {
+        final done = (progress[(widget.period, d.order)] ?? d.count) <= 0;
+        if (done && !_recentlyDone.contains(d.order)) {
+          _collapsed.add(d.order);
+        } else if (!done) {
+          _collapsed.remove(d.order);
+        }
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final period = widget.period;
     final azkarAsync = ref.watch(azkarListProvider);
     final onSurface = Theme.of(context).colorScheme.onSurface;
     final loc = ref.watch(locationPrefsProvider);
-    // بطلب صاحب المشروع: "اذكار المسا عليها قفل... مش الصبح" — الصباح
-    // يُفتح بدخول وقت الفجر، المساء بدخول وقت العصر (بداية "المساء"
-    // تقليدياً بجدول أوقات المسلمين، لا الغروب). راجع `hasMomentArrivedToday`.
     final locked = !hasMomentArrivedToday(
       lat: loc.lat,
       lon: loc.lon,
@@ -372,23 +758,78 @@ class _PeriodAzkarList extends ConsumerWidget {
           : PrayerMoment.asr,
     );
 
+    final hideCompleted = ref.watch(hideCompletedAzkarProvider);
+    final progress = ref.watch(azkarProgressProvider);
+
+    ref.listen(hideCompletedAzkarProvider, (_, _) => _syncVisibility());
+    ref.listen(azkarProgressProvider, (prev, next) {
+      if (prev == null) return;
+      final all = ref.read(azkarListProvider).value;
+      if (all == null) return;
+      for (final d in all.where((d) => d.appliesTo(period))) {
+        final key = (period, d.order);
+        final before = prev[key] ?? d.count;
+        final after = next[key] ?? d.count;
+        if (before > 0 && after <= 0) {
+          _markCompleted(d.order);
+        } else if (before <= 0 && after > 0) {
+          _undoCompleted(d.order, reset: false);
+        }
+      }
+    });
+
     return azkarAsync.when(
-      loading: () => const Center(child: CircularProgressIndicator()),
-      error: (e, _) => const Center(child: Text('تعذّر تحميل الأذكار')),
+      loading: () => const LoadingState(label: 'جارٍ تحميل الأذكار…'),
+      error: (e, _) => ErrorState(
+        title: 'تعذّر تحميل الأذكار',
+        subtitle: 'أعد المحاولة بعد لحظات.',
+        onRetry: () => ref.invalidate(azkarListProvider),
+      ),
       data: (all) {
-        final list = all.where((d) => d.appliesTo(period)).toList();
+        final rawList = all.where((d) => d.appliesTo(period)).toList();
+        // ترتيب الأذكار: القصيرة والمتوسطة أولاً، والأذكار ذات التكرارات الطويلة (>= 33) في آخر القائمة
+        final shortMedium = rawList.where((d) => d.count < 33).toList();
+        final longRepetition = rawList.where((d) => d.count >= 33).toList();
+        final list = [...shortMedium, ...longRepetition];
+
+        final doneCount = list
+            .where((d) => (progress[(period, d.order)] ?? d.count) <= 0)
+            .length;
+        final allDone = list.isNotEmpty && doneCount == list.length;
+
         return ListView.builder(
-          padding: const EdgeInsets.fromLTRB(12, 8, 12, 20),
+          padding: const EdgeInsets.fromLTRB(12, 6, 12, 24),
           itemCount: list.length + 1,
           itemBuilder: (context, i) {
-            if (i == 0) {
-              return const _SunnahGuidanceBanner();
+            if (i == list.length) {
+              return Column(
+                children: [
+                  if (allDone && hideCompleted)
+                    _CompletedSessionCard(total: list.length),
+                  const Padding(
+                    padding: EdgeInsets.only(top: 8),
+                    child: _SunnahGuidanceBanner(),
+                  ),
+                ],
+              );
             }
-            return _DhikrCard(
-              dhikr: list[i - 1],
-              period: period,
-              onSurface: onSurface,
-              locked: locked,
+            final dhikr = list[i];
+            final collapsed = hideCompleted && _collapsed.contains(dhikr.order);
+            return AnimatedSize(
+              duration: const Duration(milliseconds: 280),
+              curve: Curves.easeOutCubic,
+              alignment: Alignment.topCenter,
+              child: collapsed
+                  ? const SizedBox(width: double.infinity)
+                  : _DhikrCard(
+                      key: ValueKey('${period.name}_${dhikr.order}'),
+                      dhikr: dhikr,
+                      period: period,
+                      onSurface: onSurface,
+                      locked: locked,
+                      recentlyDone: _recentlyDone.contains(dhikr.order),
+                      onUndo: () => _undoCompleted(dhikr.order),
+                    ),
             );
           },
         );
@@ -397,21 +838,76 @@ class _PeriodAzkarList extends ConsumerWidget {
   }
 }
 
+/// ملخص صغير بعد إتمام كل أذكار الفترة.
+class _CompletedSessionCard extends StatelessWidget {
+  const _CompletedSessionCard({required this.total});
+  final int total;
+
+  @override
+  Widget build(BuildContext context) {
+    return AppCard(
+      margin: const EdgeInsets.symmetric(vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      child: Row(
+        children: [
+          Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              color: AppColors.teal.withValues(alpha: 0.14),
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(
+              Icons.check_circle_rounded,
+              color: AppColors.tealDeep,
+              size: 24,
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'هنيئاً لك! أتممت $total ذكراً',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                    color: _textStrong(context),
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  'تقبّل الله طاعتك. يمكنك إظهار المكتمل من قائمة الخيارات.',
+                  style: TextStyle(fontSize: 10.5, color: _textSoft(context)),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _DhikrCard extends ConsumerWidget {
   const _DhikrCard({
+    super.key,
     required this.dhikr,
     required this.period,
     required this.onSurface,
     this.locked = false,
+    this.recentlyDone = false,
+    this.onUndo,
   });
   final Dhikr dhikr;
   final AzkarPeriod period;
   final Color onSurface;
-
-  /// `true` = لسا ما جا وقت هذه الفترة (صباح/مساء) — بطلب صاحب المشروع
-  /// "اذكار المسا عليها قفل ما بقدر احط تم غير ليجي وقتها". يمنع الضغط،
-  /// لا يخفي المحتوى (يبقى المستخدم يقرأ الذكر، فقط لا يُعدّ "منجَز").
   final bool locked;
+
+  /// أُنجز للتوّ — تبقى البطاقة باهتة مع زر «تراجع» ٥ ثوانٍ قبل الانسحاب.
+  final bool recentlyDone;
+  final VoidCallback? onUndo;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -429,110 +925,309 @@ class _DhikrCard extends ConsumerWidget {
         ? '${dhikr.count} مرات'
         : '$remaining من ${dhikr.count} مرة';
 
-    return AppCard(
-      margin: const EdgeInsets.symmetric(vertical: 6),
-      padding: const EdgeInsets.all(16),
-      onTap: locked && !done
-          ? null
-          : () => ref
-                .read(azkarProgressProvider.notifier)
-                .tap(period, dhikr.order, dhikr.count),
-      child: Opacity(
-        opacity: locked && !done ? 0.55 : (notStarted ? 0.9 : 1),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // نص الذكر بإطار داخلي أنيق ومحاذاة وسط — بطلب صاحب
-            // المشروع "النص مكانه بالنص وبطاقات الأذكار تكون باطار
-            // جميل وأنيق".
-            DhikrTextFrame(text: dhikr.content, done: done),
-            if (dhikr.fadl != null) ...[
-              const SizedBox(height: 8),
-              Text(
-                dhikr.fadl!,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: onSurface.withValues(alpha: 0.55),
-                  fontSize: 12,
-                  height: 1.6,
-                ),
-              ),
-            ],
-            const SizedBox(height: 10),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Flexible(
-                  child: Text(
-                    locked && !done ? 'لسا ما جا وقت هذه الفترة' : countLabel,
-                    style: TextStyle(
-                      color: onSurface.withValues(alpha: 0.5),
-                      fontSize: 10.5,
-                    ),
-                  ),
-                ),
-                if (locked && !done)
-                  Icon(
-                    Icons.lock_outline,
-                    size: 16,
-                    color: onSurface.withValues(alpha: 0.4),
-                  )
-                else
+    void handleTap() {
+      if (locked && !done) return;
+      if (remaining <= 1) {
+        HapticFeedback.lightImpact();
+      }
+      ref
+          .read(azkarProgressProvider.notifier)
+          .tap(period, dhikr.order, dhikr.count);
+    }
+
+    void handleComplete() {
+      if (locked) return;
+      HapticFeedback.lightImpact();
+      ref.read(azkarProgressProvider.notifier).complete(period, dhikr.order);
+    }
+
+    void openFocus() {
+      final all = ref.read(azkarListProvider).value;
+      if (all == null) return;
+      final list = all.where((d) => d.appliesTo(period)).toList();
+      final index = list.indexWhere((d) => d.order == dhikr.order);
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => AzkarFocusModeScreen(
+            azkar: list,
+            period: period,
+            initialIndex: index >= 0 ? index : 0,
+          ),
+        ),
+      );
+    }
+
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    return AnimatedOpacity(
+      duration: const Duration(milliseconds: 240),
+      curve: Curves.easeOut,
+      opacity: recentlyDone || (locked && !done) ? 0.55 : 1.0,
+      child: Container(
+        margin: const EdgeInsets.symmetric(vertical: 6),
+        decoration: BoxDecoration(
+          color: isDark
+              ? AppColors.surfaceDark
+              : (!notStarted && !done
+                    ? const Color(0xFFFDF8EC)
+                    : AppColors.paper),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: isDark
+                ? AppColors.lineDark
+                : (!notStarted && !done
+                      ? const Color(0xFFE2CFA2)
+                      : AppColors.line),
+            width: 1.1,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.04),
+              blurRadius: 8,
+              offset: const Offset(0, 2),
+            ),
+          ],
+        ),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(16),
+            onTap: handleTap,
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // رأس البطاقة: الترقيم والعنوان وشارة التكرار وزر التركيز
                   Row(
-                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      if (!done) ...[
-                        InkWell(
-                          onTap: () => ref
-                              .read(azkarProgressProvider.notifier)
-                              .complete(period, dhikr.order),
-                          borderRadius: BorderRadius.circular(10),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 4,
-                            ),
-                            decoration: BoxDecoration(
-                              color: AppColors.teal.withValues(alpha: 0.12),
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(
-                                color: AppColors.teal.withValues(alpha: 0.35),
-                                width: 0.9,
-                              ),
-                            ),
-                            child: const Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  Icons.done_all_rounded,
-                                  size: 14,
-                                  color: AppColors.teal,
-                                ),
-                                SizedBox(width: 4),
-                                Text(
-                                  'تمّ',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w800,
-                                    color: AppColors.teal,
-                                  ),
-                                ),
-                              ],
-                            ),
+                      Container(
+                        width: 22,
+                        height: 22,
+                        decoration: BoxDecoration(
+                          color: AppColors.tealSoft,
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        alignment: Alignment.center,
+                        child: Text(
+                          toArabicDigits(dhikr.order),
+                          style: const TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w900,
+                            color: AppColors.green,
                           ),
                         ),
-                        const SizedBox(width: 8),
-                      ],
-                      _CountBadge(
-                        done: done,
-                        remaining: remaining,
-                        total: dhikr.count,
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        'الذكر ${toArabicDigits(dhikr.order)}',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                          color: _textSoft(context),
+                        ),
+                      ),
+                      const Spacer(),
+                      IconButton(
+                        visualDensity: VisualDensity.compact,
+                        constraints: const BoxConstraints(
+                          minWidth: 28,
+                          minHeight: 28,
+                        ),
+                        padding: EdgeInsets.zero,
+                        icon: Icon(
+                          Icons.center_focus_strong_rounded,
+                          size: 17,
+                          color: isDark
+                              ? AppColors.goldSoft
+                              : AppColors.goldDeep,
+                        ),
+                        tooltip: 'وضع التركيز الكامل',
+                        onPressed: openFocus,
+                      ),
+                      const SizedBox(width: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 2.5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: !notStarted && !done
+                              ? AppColors.green
+                              : AppColors.goldPale,
+                          borderRadius: BorderRadius.circular(99),
+                        ),
+                        child: Text(
+                          dhikr.count <= 1
+                              ? 'مرة واحدة'
+                              : notStarted
+                              ? '${toArabicDigits(dhikr.count)} مرات'
+                              : '${toArabicDigits(remaining)} من ${toArabicDigits(dhikr.count)}',
+                          style: TextStyle(
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.w900,
+                            color: !notStarted && !done
+                                ? Colors.white
+                                : AppColors.goldDeep,
+                          ),
+                        ),
                       ),
                     ],
                   ),
-              ],
+                  const SizedBox(height: 10),
+
+                  // نص الذكر الشريف
+                  DhikrTextFrame(text: dhikr.content, done: done),
+                  if (dhikr.fadl != null) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      dhikr.fadl!,
+                      textAlign: TextAlign.center,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: onSurface.withValues(alpha: 0.6),
+                        fontSize: 11,
+                        height: 1.5,
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 8),
+
+                  // ذيل البطاقة: المصدر وزر إتمام الذكر
+                  Container(
+                    padding: const EdgeInsets.only(top: 8),
+                    decoration: BoxDecoration(
+                      border: Border(
+                        top: BorderSide(
+                          color: isDark
+                              ? Colors.white.withValues(alpha: 0.08)
+                              : const Color(0xFFECE3D1),
+                          width: 1,
+                        ),
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Flexible(
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.format_quote_rounded,
+                                size: 13,
+                                color: onSurface.withValues(alpha: 0.4),
+                              ),
+                              const SizedBox(width: 4),
+                              Flexible(
+                                child: Text(
+                                  locked && !done
+                                      ? 'لم يحن وقت هذه الفترة بعد'
+                                      : (dhikr.source != null
+                                            ? dhikr.source!
+                                            : countLabel),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: onSurface.withValues(alpha: 0.55),
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (locked && !done)
+                          Icon(
+                            Icons.lock_outline,
+                            size: 16,
+                            color: onSurface.withValues(alpha: 0.4),
+                          )
+                        else if (done && recentlyDone)
+                          TextButton.icon(
+                            onPressed: onUndo,
+                            style: TextButton.styleFrom(
+                              foregroundColor: AppColors.tealDeep,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 2,
+                              ),
+                              minimumSize: Size.zero,
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            ),
+                            icon: const Icon(Icons.undo_rounded, size: 15),
+                            label: const Text(
+                              'تراجع',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          )
+                        else
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (!done) ...[
+                                InkWell(
+                                  onTap: handleComplete,
+                                  borderRadius: BorderRadius.circular(8),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 9,
+                                      vertical: 3.5,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.teal.withValues(
+                                        alpha: 0.12,
+                                      ),
+                                      borderRadius: BorderRadius.circular(8),
+                                      border: Border.all(
+                                        color: AppColors.teal.withValues(
+                                          alpha: 0.35,
+                                        ),
+                                        width: 0.9,
+                                      ),
+                                    ),
+                                    child: const Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          Icons.done_all_rounded,
+                                          size: 13,
+                                          color: AppColors.teal,
+                                        ),
+                                        SizedBox(width: 4),
+                                        Text(
+                                          'تمّ',
+                                          style: TextStyle(
+                                            fontSize: 10.5,
+                                            fontWeight: FontWeight.w800,
+                                            color: AppColors.teal,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                              ],
+                              _CountBadge(
+                                done: done,
+                                remaining: remaining,
+                                total: dhikr.count,
+                              ),
+                            ],
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ],
+          ),
         ),
       ),
     );

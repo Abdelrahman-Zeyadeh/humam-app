@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:just_audio/just_audio.dart';
 
+import '../../../core/clock.dart';
+import '../../../core/text/arabic_normalizer.dart' show cleanAyahTextForDisplay;
 import '../../../core/data/names_of_allah/names_of_allah_data.dart';
 import '../../../core/data/user/audio_prefs.dart';
 import '../../audio/reciters.dart'
@@ -86,12 +88,24 @@ class _HomeDailyWisdomCardState extends ConsumerState<HomeDailyWisdomCard> {
       }
     } catch (e) {
       debugPrint('Ayah audio play error: $e');
-      if (mounted) {
-        setState(() {
-          _isAyahLoading = false;
-          _isAyahPlaying = false;
-        });
-      }
+      if (!mounted) return;
+      setState(() {
+        _isAyahLoading = false;
+        _isAyahPlaying = false;
+      });
+      // الفشل كان صامتاً تماماً (بند ٣-٢) — المستخدم يضغط "استمع" فلا
+      // يحدث شيء بلا أي تفسير، خصوصاً عند انقطاع الشبكة.
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text(
+            'تعذّر تشغيل التلاوة — تحقّق من اتصال الإنترنت وحاول مجدداً',
+          ),
+          action: SnackBarAction(
+            label: 'إعادة المحاولة',
+            onPressed: () => _togglePlayAyah(surah, ayahNumber),
+          ),
+        ),
+      );
     }
   }
 
@@ -102,8 +116,9 @@ class _HomeDailyWisdomCardState extends ConsumerState<HomeDailyWisdomCard> {
   ) async {
     final audioPrefs = ref.read(audioPrefsProvider);
     final currentId = audioPrefs.reciterId;
-    final perAyahReciters =
-        kReciters.where((r) => r.mode == ReciterAudioMode.perAyah).toList();
+    final perAyahReciters = kReciters
+        .where((r) => r.mode == ReciterAudioMode.perAyah)
+        .toList();
 
     await showModalBottomSheet<void>(
       context: context,
@@ -162,9 +177,7 @@ class _HomeDailyWisdomCardState extends ConsumerState<HomeDailyWisdomCard> {
                             isSelected
                                 ? Icons.check_circle_rounded
                                 : Icons.person_outline_rounded,
-                            color: isSelected
-                                ? const Color(0xFF10B981)
-                                : null,
+                            color: isSelected ? const Color(0xFF10B981) : null,
                           ),
                           title: Text(
                             reciter.nameAr,
@@ -215,17 +228,20 @@ class _HomeDailyWisdomCardState extends ConsumerState<HomeDailyWisdomCard> {
 
   @override
   Widget build(BuildContext context) {
-    final now = DateTime.now();
+    final now = ref.watch(clockProvider)();
     final dayOfYear = now.difference(DateTime(now.year, 1, 1)).inDays;
-    final hadith = kCuratedDailyHadiths[dayOfYear % kCuratedDailyHadiths.length];
+    final hadith =
+        kCuratedDailyHadiths[dayOfYear % kCuratedDailyHadiths.length];
     final nameItem =
         NamesOfAllahData.items[dayOfYear % NamesOfAllahData.items.length];
     final ayah = widget.data.ayahOfDay;
 
+    final scaledHeight = MediaQuery.textScalerOf(context).scale(208).clamp(208.0, 286.0);
+
     return Directionality(
       textDirection: TextDirection.rtl,
       child: SizedBox(
-        height: 198,
+        height: scaledHeight,
         child: PageView(
           controller: _pageController,
           physics: const BouncingScrollPhysics(),
@@ -266,16 +282,15 @@ class _HomeDailyWisdomCardState extends ConsumerState<HomeDailyWisdomCard> {
       borderColor: const Color(0xFFD4AF67).withValues(alpha: 0.5),
       shadowColor: const Color(0xFF0E4D40).withValues(alpha: 0.28),
       onCardTap: () {
-        ref.read(mushafJumpRequestProvider.notifier).request(
-              page: ayah.page,
-              ayahId: ayah.id,
-            );
+        ref
+            .read(mushafJumpRequestProvider.notifier)
+            .request(page: ayah.page, ayahId: ayah.id);
         ref.read(rootTabIndexProvider.notifier).select(1);
       },
       header: Row(
         children: [
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
             decoration: BoxDecoration(
               color: const Color(0xFFD4AF67).withValues(alpha: 0.2),
               borderRadius: BorderRadius.circular(20),
@@ -292,7 +307,7 @@ class _HomeDailyWisdomCardState extends ConsumerState<HomeDailyWisdomCard> {
                   size: 13,
                   color: Color(0xFFF5D78E),
                 ),
-                SizedBox(width: 5),
+                SizedBox(width: 4),
                 Text(
                   'آية اليوم',
                   style: TextStyle(
@@ -304,8 +319,8 @@ class _HomeDailyWisdomCardState extends ConsumerState<HomeDailyWisdomCard> {
               ],
             ),
           ),
-          const SizedBox(width: 8),
-          Flexible(
+          const SizedBox(width: 6),
+          Expanded(
             child: Text(
               '$surahLabel • آية ${ayah.ayah}',
               maxLines: 1,
@@ -317,44 +332,69 @@ class _HomeDailyWisdomCardState extends ConsumerState<HomeDailyWisdomCard> {
               ),
             ),
           ),
-          const Spacer(),
-          Builder(
-            builder: (context) {
-              final currentReciterId = ref.watch(audioPrefsProvider).reciterId;
-              final reciter = reciterById(currentReciterId);
-              final effectiveReciter = reciter.mode == ReciterAudioMode.perAyah
-                  ? reciter
-                  : reciterById('ghamadi');
-              return _ReciterPickerChip(
-                reciterName: effectiveReciter.nameAr.split('(').first.trim(),
-                onTap: () => _showReciterPicker(context, ayah.surah, ayah.ayah),
-              );
-            },
-          ),
-          const SizedBox(width: 5),
-          _AyahAudioListenChip(
-            isPlaying: _isAyahPlaying,
-            isLoading: _isAyahLoading,
-            onTap: () => _togglePlayAyah(ayah.surah, ayah.ayah),
-          ),
-          const SizedBox(width: 5),
-          _StoryShareChip(
-            onTap: () => _openStoryMaker(context, 0, ayah, hadith, nameItem),
+          const SizedBox(width: 6),
+          ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: MediaQuery.sizeOf(context).width * 0.52,
+            ),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: AlignmentDirectional.centerEnd,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Builder(
+                    builder: (context) {
+                      final currentReciterId = ref
+                          .watch(audioPrefsProvider)
+                          .reciterId;
+                      final reciter = reciterById(currentReciterId);
+                      final effectiveReciter =
+                          reciter.mode == ReciterAudioMode.perAyah
+                          ? reciter
+                          : reciterById('ghamadi');
+                      return _AyahAudioPill(
+                        isPlaying: _isAyahPlaying,
+                        isLoading: _isAyahLoading,
+                        reciterName: effectiveReciter.nameAr
+                            .split('(')
+                            .first
+                            .trim(),
+                        onPlayTap: () => _togglePlayAyah(ayah.surah, ayah.ayah),
+                        onReciterTap: () =>
+                            _showReciterPicker(context, ayah.surah, ayah.ayah),
+                      );
+                    },
+                  ),
+                  const SizedBox(width: 5),
+                  _StoryShareChip(
+                    onTap: () =>
+                        _openStoryMaker(context, 0, ayah, hadith, nameItem),
+                  ),
+                ],
+              ),
+            ),
           ),
         ],
       ),
       body: Center(
-        child: Text(
-          '﴿ ${ayah.textUthmani} ﴾',
-          textAlign: TextAlign.center,
-          maxLines: 3,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-            fontFamily: 'AmiriQuran',
-            fontSize: 17,
-            height: 1.75,
-            fontWeight: FontWeight.w600,
-            color: Color(0xFFFFFBF2),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 600),
+            child: Text(
+              '﴿ ${cleanAyahTextForDisplay(ayah.textUthmani, surah: ayah.surah, ayah: ayah.ayah)} ﴾',
+              textAlign: TextAlign.center,
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontFamily: 'AmiriQuran',
+                fontSize: 21.0,
+                height: 1.8,
+                fontWeight: FontWeight.w600,
+                color: Color(0xFFFFFBF2),
+              ),
+            ),
           ),
         ),
       ),
@@ -363,10 +403,9 @@ class _HomeDailyWisdomCardState extends ConsumerState<HomeDailyWisdomCard> {
         onDotTap: _goToPage,
         actionLabel: 'افتح في المصحف',
         onActionTap: () {
-          ref.read(mushafJumpRequestProvider.notifier).request(
-                page: ayah.page,
-                ayahId: ayah.id,
-              );
+          ref
+              .read(mushafJumpRequestProvider.notifier)
+              .request(page: ayah.page, ayahId: ayah.id);
           ref.read(rootTabIndexProvider.notifier).select(1);
         },
         nextSwipeLabel: 'اسحب لحديث اليوم',
@@ -434,7 +473,7 @@ class _HomeDailyWisdomCardState extends ConsumerState<HomeDailyWisdomCard> {
             ),
           ),
           const SizedBox(width: 8),
-          Flexible(
+          Expanded(
             child: Text(
               '${hadith.source} • ${hadith.narrator}',
               maxLines: 1,
@@ -446,23 +485,29 @@ class _HomeDailyWisdomCardState extends ConsumerState<HomeDailyWisdomCard> {
               ),
             ),
           ),
-          const Spacer(),
+          const SizedBox(width: 6),
           _StoryShareChip(
             onTap: () => _openStoryMaker(context, 1, ayah, hadith, nameItem),
           ),
         ],
       ),
       body: Center(
-        child: Text(
-          '«${hadith.matn}»',
-          textAlign: TextAlign.center,
-          maxLines: 3,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-            fontSize: 14,
-            height: 1.6,
-            fontWeight: FontWeight.w600,
-            color: Color(0xFFFFFBF2),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 600),
+            child: Text(
+              '«${hadith.matn}»',
+              textAlign: TextAlign.center,
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 17.5,
+                height: 1.7,
+                fontWeight: FontWeight.w600,
+                color: Color(0xFFFFFBF2),
+              ),
+            ),
           ),
         ),
       ),
@@ -502,9 +547,9 @@ class _HomeDailyWisdomCardState extends ConsumerState<HomeDailyWisdomCard> {
       ],
       borderColor: const Color(0xFFD4AF67).withValues(alpha: 0.55),
       shadowColor: const Color(0xFF4A3319).withValues(alpha: 0.28),
-      onCardTap: () => Navigator.of(context).push(
-        MaterialPageRoute(builder: (_) => const NamesOfAllahScreen()),
-      ),
+      onCardTap: () => Navigator.of(
+        context,
+      ).push(MaterialPageRoute(builder: (_) => const NamesOfAllahScreen())),
       header: Row(
         children: [
           Container(
@@ -520,11 +565,7 @@ class _HomeDailyWisdomCardState extends ConsumerState<HomeDailyWisdomCard> {
             child: const Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(
-                  Icons.stars_rounded,
-                  size: 13.5,
-                  color: Color(0xFFF5D78E),
-                ),
+                Icon(Icons.stars_rounded, size: 13.5, color: Color(0xFFF5D78E)),
                 SizedBox(width: 5),
                 Text(
                   'من أسماء الله الحسنى',
@@ -578,9 +619,9 @@ class _HomeDailyWisdomCardState extends ConsumerState<HomeDailyWisdomCard> {
         currentPage: _currentPage,
         onDotTap: _goToPage,
         actionLabel: 'كافة الأسماء الحسنى',
-        onActionTap: () => Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => const NamesOfAllahScreen()),
-        ),
+        onActionTap: () => Navigator.of(
+          context,
+        ).push(MaterialPageRoute(builder: (_) => const NamesOfAllahScreen())),
         nextSwipeLabel: 'آية اليوم',
         onNextTap: () => _goToPage(0),
       ),
@@ -761,69 +802,20 @@ class _StoryShareChip extends StatelessWidget {
   }
 }
 
-class _ReciterPickerChip extends StatelessWidget {
-  const _ReciterPickerChip({
-    required this.reciterName,
-    required this.onTap,
-  });
-
-  final String reciterName;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      borderRadius: BorderRadius.circular(10),
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
-        decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.14),
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(
-            color: const Color(0xFFF5D78E).withValues(alpha: 0.45),
-            width: 0.9,
-          ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(
-              Icons.record_voice_over_outlined,
-              size: 12.5,
-              color: Color(0xFFF5D78E),
-            ),
-            const SizedBox(width: 4),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 68),
-              child: Text(
-                reciterName,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w700,
-                  color: Color(0xFFF5D78E),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _AyahAudioListenChip extends StatelessWidget {
-  const _AyahAudioListenChip({
+class _AyahAudioPill extends StatelessWidget {
+  const _AyahAudioPill({
     required this.isPlaying,
     required this.isLoading,
-    required this.onTap,
+    required this.reciterName,
+    required this.onPlayTap,
+    required this.onReciterTap,
   });
 
   final bool isPlaying;
   final bool isLoading;
-  final VoidCallback onTap;
+  final String reciterName;
+  final VoidCallback onPlayTap;
+  final VoidCallback onReciterTap;
 
   @override
   Widget build(BuildContext context) {
@@ -831,51 +823,100 @@ class _AyahAudioListenChip extends StatelessWidget {
         ? const Color(0xFF55E6C1)
         : const Color(0xFFF5D78E);
 
-    return InkWell(
-      borderRadius: BorderRadius.circular(10),
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-        decoration: BoxDecoration(
-          color: isPlaying
-              ? const Color(0xFF55E6C1).withValues(alpha: 0.22)
-              : Colors.white.withValues(alpha: 0.14),
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(
-            color: activeColor.withValues(alpha: isPlaying ? 0.8 : 0.45),
-            width: 0.9,
-          ),
+    return Container(
+      decoration: BoxDecoration(
+        color: isPlaying
+            ? const Color(0xFF55E6C1).withValues(alpha: 0.22)
+            : Colors.white.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: activeColor.withValues(alpha: isPlaying ? 0.8 : 0.45),
+          width: 0.9,
         ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (isLoading)
-              SizedBox(
-                width: 12,
-                height: 12,
-                child: CircularProgressIndicator(
-                  strokeWidth: 1.8,
-                  valueColor: AlwaysStoppedAnimation<Color>(activeColor),
-                ),
-              )
-            else
-              Icon(
-                isPlaying ? Icons.pause_rounded : Icons.volume_up_rounded,
-                size: 13,
-                color: activeColor,
-              ),
-            const SizedBox(width: 4),
-            Text(
-              isPlaying ? 'إيقاف' : 'استمع',
-              style: TextStyle(
-                fontSize: 10.5,
-                fontWeight: FontWeight.w800,
-                color: activeColor,
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // زر التشغيل / الإيقاف
+          InkWell(
+            borderRadius: const BorderRadius.horizontal(
+              right: Radius.circular(10),
+            ),
+            onTap: onPlayTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (isLoading)
+                    SizedBox(
+                      width: 12,
+                      height: 12,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 1.8,
+                        valueColor: AlwaysStoppedAnimation<Color>(activeColor),
+                      ),
+                    )
+                  else
+                    Icon(
+                      isPlaying ? Icons.pause_rounded : Icons.volume_up_rounded,
+                      size: 13,
+                      color: activeColor,
+                    ),
+                  const SizedBox(width: 4),
+                  Text(
+                    isPlaying ? 'إيقاف' : 'استمع',
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w800,
+                      color: activeColor,
+                    ),
+                  ),
+                ],
               ),
             ),
-          ],
-        ),
+          ),
+          // فاصل رأسي ناعم
+          Container(
+            width: 0.8,
+            height: 13,
+            color: activeColor.withValues(alpha: 0.35),
+          ),
+          // زر اختيار القارئ
+          InkWell(
+            borderRadius: const BorderRadius.horizontal(
+              left: Radius.circular(10),
+            ),
+            onTap: onReciterTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 58),
+                    child: Text(
+                      reciterName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                        color: activeColor,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 1),
+                  Icon(
+                    Icons.arrow_drop_down_rounded,
+                    size: 14,
+                    color: activeColor,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -970,7 +1011,10 @@ class _SlideFooterBar extends StatelessWidget {
               onTap: onNextTap,
               borderRadius: BorderRadius.circular(12),
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2.5),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 8,
+                  vertical: 2.5,
+                ),
                 decoration: BoxDecoration(
                   color: Colors.black.withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(12),

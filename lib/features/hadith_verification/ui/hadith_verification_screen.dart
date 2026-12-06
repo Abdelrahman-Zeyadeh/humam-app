@@ -6,13 +6,51 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/theme/app_card.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/data/user/search_history_prefs.dart';
+import '../../../core/widgets/search_history_chips.dart';
 import '../models/dorar_hadith_result.dart';
-import '../services/dorar_search_cache.dart';
 import '../services/hadith_verification_service.dart';
 import '../services/dorar_webview_fetcher.dart';
 import 'widgets/dorar_result_card.dart';
 
 enum _SearchStatus { idle, loading, loaded, error }
+
+String _cleanDorarQuery(String raw) {
+  var text = raw;
+  final markers = [
+    'قال رسول الله ﷺ:',
+    'قال رسول الله ﷺ',
+    'قال النبي ﷺ:',
+    'قال النبي ﷺ',
+    'سمعت رسول الله ﷺ يقول:',
+    'سمعت رسول الله يقول:',
+    'عن النبي ﷺ قال:',
+    'عن النبي قال:',
+    'أنه قال:',
+  ];
+  for (final marker in markers) {
+    final idx = text.indexOf(marker);
+    if (idx != -1) {
+      text = text.substring(idx + marker.length).trim();
+      break;
+    }
+  }
+  if (text.startsWith('عن ') && text.contains('قال')) {
+    final qalIdx = text.indexOf('قال');
+    final after = text.substring(qalIdx + 3).trim();
+    if (after.startsWith(':')) {
+      text = after.substring(1).trim();
+    } else if (after.isNotEmpty) {
+      text = after;
+    }
+  }
+  text = text.replaceAll(RegExp(r'[«»"“”\(\)\.،]'), ' ').trim();
+  final words = text.split(RegExp(r'\s+')).where((w) => w.length > 1).toList();
+  if (words.length > 7) {
+    return words.take(6).join(' ');
+  }
+  return text.isNotEmpty ? text : raw;
+}
 
 /// شاشة التحقق من صحة الحديث — بحث أصلي بشكل التطبيق نفسه، بينما البيانات
 /// تُجلَب مباشرة من موسوعة الدرر السنية (dorar.net) وتُعرَض كبطاقات، بدل
@@ -36,6 +74,7 @@ class _HadithVerificationScreenState
   List<DorarHadithResult> _results = [];
   String? _errorMessage;
   String _lastQuery = '';
+  String _effectiveQuery = '';
 
   // حالة صفحة النتائج الإضافية ("تحميل المزيد") — راجع `_loadMore`.
   int _currentPage = 1;
@@ -69,6 +108,9 @@ class _HadithVerificationScreenState
     HapticFeedback.mediumImpact();
     FocusScope.of(context).unfocus();
     _lastQuery = q;
+    final cleanQ = _cleanDorarQuery(q);
+    _effectiveQuery = cleanQ;
+    ref.read(searchHistoryProvider(SearchScope.hadith).notifier).addQuery(q);
     setState(() {
       _status = _SearchStatus.loading;
       _errorMessage = null;
@@ -80,7 +122,7 @@ class _HadithVerificationScreenState
     try {
       final repo = ref.read(hadithVerificationRepositoryProvider);
       final result = await repo.verify(
-        q,
+        cleanQ,
         page: 1,
         fetchHtml: _fetcherController.fetchHtml,
       );
@@ -96,7 +138,8 @@ class _HadithVerificationScreenState
       } else {
         setState(() {
           _status = _SearchStatus.error;
-          _errorMessage = result.userMessage ??
+          _errorMessage =
+              result.userMessage ??
               'تعذر التحقق من الحديث حاليًا، حاول مرة أخرى لاحقًا.';
         });
       }
@@ -104,29 +147,47 @@ class _HadithVerificationScreenState
       if (!mounted || _lastQuery != q) return;
       setState(() {
         _status = _SearchStatus.error;
-        _errorMessage =
-            'تعذر التحقق من الحديث حاليًا، حاول مرة أخرى لاحقًا.';
+        _errorMessage = 'تعذر التحقق من الحديث حاليًا، حاول مرة أخرى لاحقًا.';
       });
     }
   }
 
   /// يجلب صفحة نتائج إضافية (`_currentPage + 1`) ويلحقها بالنتائج المعروضة
   Future<void> _loadMore() async {
-    if (_loadingMore || !_hasMorePages || _status != _SearchStatus.loaded) return;
+    if (_loadingMore || !_hasMorePages || _status != _SearchStatus.loaded) {
+      return;
+    }
     setState(() => _loadingMore = true);
     try {
       final nextPage = _currentPage + 1;
       final repo = ref.read(hadithVerificationRepositoryProvider);
       final result = await repo.verify(
-        _lastQuery,
+        _effectiveQuery.isNotEmpty ? _effectiveQuery : _lastQuery,
         page: nextPage,
         fetchHtml: _fetcherController.fetchHtml,
       );
 
       if (!mounted) return;
+      if (!result.isSuccess) {
+        // الفشل كان يوقف الترقيم نهائياً بلا رسالة (بند ٣-٨) — نُبقي
+        // `_hasMorePages` مفعّلاً حتى يمكن إعادة المحاولة.
+        setState(() => _loadingMore = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              result.userMessage ?? 'تعذّر تحميل المزيد من النتائج',
+            ),
+            action: SnackBarAction(
+              label: 'إعادة المحاولة',
+              onPressed: _loadMore,
+            ),
+          ),
+        );
+        return;
+      }
       setState(() {
         _loadingMore = false;
-        if (!result.isSuccess || result.results.isEmpty) {
+        if (result.results.isEmpty) {
           _hasMorePages = false;
           return;
         }
@@ -141,7 +202,10 @@ class _HadithVerificationScreenState
       if (!mounted) return;
       setState(() => _loadingMore = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('تعذّر تحميل المزيد من النتائج')),
+        SnackBar(
+          content: const Text('تعذّر تحميل المزيد من النتائج'),
+          action: SnackBarAction(label: 'إعادة المحاولة', onPressed: _loadMore),
+        ),
       );
     }
   }
@@ -279,6 +343,7 @@ class _HadithVerificationScreenState
                       ),
                       suffixIcon: _searchCtrl.text.isNotEmpty
                           ? IconButton(
+                              tooltip: 'مسح البحث',
                               icon: const Icon(Icons.clear_rounded, size: 18),
                               onPressed: () {
                                 _searchCtrl.clear();
@@ -289,11 +354,17 @@ class _HadithVerificationScreenState
                               },
                             )
                           : IconButton(
-                              icon: const Icon(Icons.content_paste_rounded, size: 18),
+                              icon: const Icon(
+                                Icons.content_paste_rounded,
+                                size: 18,
+                              ),
                               tooltip: 'لصق الحديث من الحافظة',
                               onPressed: () async {
-                                final data = await Clipboard.getData('text/plain');
-                                if (data?.text != null && data!.text!.trim().isNotEmpty) {
+                                final data = await Clipboard.getData(
+                                  'text/plain',
+                                );
+                                if (data?.text != null &&
+                                    data!.text!.trim().isNotEmpty) {
                                   _searchCtrl.text = data.text!.trim();
                                   _runSearch(data.text!.trim());
                                 }
@@ -372,151 +443,57 @@ class _HadithVerificationScreenState
   }
 
   Widget _buildIdleState(Color accent, bool isDark) {
-    final cache = ref.watch(dorarSearchCacheProvider);
-    final history = cache.getRecentQueries();
-
-    return SingleChildScrollView(
-      physics: const BouncingScrollPhysics(),
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // لو فيه سجل بحث سابق
-          if (history.isNotEmpty) ...[
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Row(
-                  children: [
-                    Icon(Icons.history_rounded, size: 18, color: accent),
-                    const SizedBox(width: 6),
-                    Text(
-                      'عمليات البحث الأخيرة',
-                      style: TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w800,
-                        color: isDark ? Colors.white : AppColors.ink,
-                      ),
-                    ),
-                  ],
-                ),
-                TextButton(
-                  onPressed: () async {
-                    await cache.clearHistory();
-                    setState(() {});
-                  },
-                  style: TextButton.styleFrom(
-                    visualDensity: VisualDensity.compact,
-                    foregroundColor: Colors.redAccent.shade100,
-                  ),
-                  child: const Text('مسح السجل', style: TextStyle(fontSize: 11.5)),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: history.map((q) {
-                return InputChip(
-                  label: Text(
-                    q,
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: isDark ? Colors.white70 : AppColors.ink,
-                    ),
-                  ),
-                  avatar: Icon(Icons.search_rounded, size: 14, color: accent),
-                  backgroundColor: isDark
-                      ? const Color(0xFF1E2836)
-                      : accent.withValues(alpha: 0.08),
-                  side: BorderSide(
-                    color: isDark ? AppColors.lineDark : AppColors.line,
-                  ),
-                  onDeleted: () async {
-                    await cache.removeFromHistory(q);
-                    setState(() {});
-                  },
-                  onPressed: () {
-                    _searchCtrl.text = q;
-                    _runSearch(q);
-                  },
-                );
-              }).toList(),
-            ),
-            const SizedBox(height: 32),
-            Divider(color: isDark ? AppColors.lineDark : AppColors.line, height: 1),
-            const SizedBox(height: 32),
-          ],
-
-          Center(
+    return Column(
+      children: [
+        SearchHistoryChips(
+          scope: SearchScope.hadith,
+          onSelect: (q) {
+            _searchCtrl.text = q;
+            _runSearch(q);
+          },
+        ),
+        Expanded(
+          child: SingleChildScrollView(
+            physics: const BouncingScrollPhysics(),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
             child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Icon(
-                  Icons.fact_check_outlined,
-                  size: 56,
-                  color: accent.withValues(alpha: 0.5),
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  'اكتب نص الحديث بالأعلى للتحقق من صحته',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 14.5,
-                    fontWeight: FontWeight.bold,
-                    color: isDark ? Colors.white70 : AppColors.ink,
+                Center(
+                  child: Column(
+                    children: [
+                      Icon(
+                        Icons.fact_check_outlined,
+                        size: 56,
+                        color: accent.withValues(alpha: 0.5),
+                      ),
+                      const SizedBox(height: 16),
+                      Text(
+                        'اكتب نص الحديث بالأعلى للتحقق من صحته',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.bold,
+                          color: isDark ? Colors.white70 : AppColors.ink,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        'النتائج (الدرجة، الراوي، المصدر) تُجلب مباشرة من موسوعة الدرر السنية وتُحفظ بالكاش لسرعة الوصول',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Colors.grey.shade500,
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'النتائج (الدرجة، الراوي، المصدر) تُجلب مباشرة من موسوعة الدرر السنية وتُحفظ بالكاش لسرعة الوصول',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 12, color: Colors.grey.shade500),
-                ),
-                const SizedBox(height: 28),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: Text(
-                    'أحاديث شائعة يُكثر السؤال عنها:',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.bold,
-                      color: isDark ? Colors.white70 : AppColors.ink,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    'صوموا تصحوا',
-                    'خير الأسماء ما حُمِّد وعُبِّد',
-                    'من لم تنهه صلاته',
-                    'اطلبوا العلم ولو في الصين',
-                    'حب الوطن من الإيمان',
-                    'اختلاف أمتي رحمة',
-                  ].map((text) => ActionChip(
-                    avatar: Icon(Icons.touch_app_outlined, size: 14, color: accent),
-                    label: Text(text, style: const TextStyle(fontSize: 11.5)),
-                    backgroundColor: isDark
-                        ? const Color(0xFF1E2836)
-                        : accent.withValues(alpha: 0.06),
-                    side: BorderSide(
-                      color: isDark ? AppColors.lineDark : AppColors.line,
-                    ),
-                    onPressed: () {
-                      _searchCtrl.text = text;
-                      _runSearch(text);
-                    },
-                  )).toList(),
                 ),
               ],
             ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
@@ -649,11 +626,21 @@ class _HadithVerificationScreenState
     final filtered = _results.where((r) {
       final g = r.grade ?? '';
       if (_filterGrade == 'sahih') {
-        return g.contains('صحيح') || g.contains('حسن') || g.contains('إسناده جيد') || g.contains('ثابت');
+        return g.contains('صحيح') ||
+            g.contains('حسن') ||
+            g.contains('إسناده جيد') ||
+            g.contains('ثابت');
       } else if (_filterGrade == 'daeef') {
-        return g.contains('ضعيف') || g.contains('منكر') || g.contains('متروك') || g.contains('لا يصح') || g.contains('إسناده ضعيف');
+        return g.contains('ضعيف') ||
+            g.contains('منكر') ||
+            g.contains('متروك') ||
+            g.contains('لا يصح') ||
+            g.contains('إسناده ضعيف');
       } else if (_filterGrade == 'mawdoo') {
-        return g.contains('موضوع') || g.contains('باطل') || g.contains('كذب') || g.contains('لا أصل له');
+        return g.contains('موضوع') ||
+            g.contains('باطل') ||
+            g.contains('كذب') ||
+            g.contains('لا أصل له');
       }
       return true;
     }).toList();
@@ -688,7 +675,8 @@ class _HadithVerificationScreenState
                           ),
                           const SizedBox(height: 6),
                           TextButton(
-                            onPressed: () => setState(() => _filterGrade = 'all'),
+                            onPressed: () =>
+                                setState(() => _filterGrade = 'all'),
                             child: const Text('عرض كافة النتائج'),
                           ),
                         ],
@@ -700,7 +688,9 @@ class _HadithVerificationScreenState
                       parent: BouncingScrollPhysics(),
                     ),
                     padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
-                    itemCount: filtered.length + (_hasMorePages && _filterGrade == 'all' ? 1 : 0),
+                    itemCount:
+                        filtered.length +
+                        (_hasMorePages && _filterGrade == 'all' ? 1 : 0),
                     separatorBuilder: (_, __) => const SizedBox(height: 12),
                     itemBuilder: (context, index) {
                       if (index >= filtered.length) {
@@ -710,6 +700,9 @@ class _HadithVerificationScreenState
                         result: filtered[index],
                         accent: accent,
                         isDark: isDark,
+                        query: _effectiveQuery.isNotEmpty
+                            ? _effectiveQuery
+                            : _lastQuery,
                         onOpenFullPage: () => _openFullPage(filtered[index]),
                         onShare: () => _shareResult(filtered[index]),
                       );
@@ -724,17 +717,27 @@ class _HadithVerificationScreenState
   Widget _buildFilterBar(Color accent, bool isDark) {
     int sahihCount = _results.where((r) {
       final g = r.grade ?? '';
-      return g.contains('صحيح') || g.contains('حسن') || g.contains('إسناده جيد') || g.contains('ثابت');
+      return g.contains('صحيح') ||
+          g.contains('حسن') ||
+          g.contains('إسناده جيد') ||
+          g.contains('ثابت');
     }).length;
 
     int daeefCount = _results.where((r) {
       final g = r.grade ?? '';
-      return g.contains('ضعيف') || g.contains('منكر') || g.contains('متروك') || g.contains('لا يصح') || g.contains('إسناده ضعيف');
+      return g.contains('ضعيف') ||
+          g.contains('منكر') ||
+          g.contains('متروك') ||
+          g.contains('لا يصح') ||
+          g.contains('إسناده ضعيف');
     }).length;
 
     int mawdooCount = _results.where((r) {
       final g = r.grade ?? '';
-      return g.contains('موضوع') || g.contains('باطل') || g.contains('كذب') || g.contains('لا أصل له');
+      return g.contains('موضوع') ||
+          g.contains('باطل') ||
+          g.contains('كذب') ||
+          g.contains('لا أصل له');
     }).length;
 
     return Container(
@@ -755,11 +758,26 @@ class _HadithVerificationScreenState
           children: [
             _filterChip('الكل (${_results.length})', 'all', accent, isDark),
             const SizedBox(width: 8),
-            _filterChip('🟢 صحيح وحسن ($sahihCount)', 'sahih', const Color(0xFF2E7D32), isDark),
+            _filterChip(
+              '🟢 صحيح وحسن ($sahihCount)',
+              'sahih',
+              const Color(0xFF2E7D32),
+              isDark,
+            ),
             const SizedBox(width: 8),
-            _filterChip('🔴 ضعيف ومتروك ($daeefCount)', 'daeef', const Color(0xFFE65100), isDark),
+            _filterChip(
+              '🔴 ضعيف ومتروك ($daeefCount)',
+              'daeef',
+              const Color(0xFFE65100),
+              isDark,
+            ),
             const SizedBox(width: 8),
-            _filterChip('⚠️ موضوع ومكذوب ($mawdooCount)', 'mawdoo', const Color(0xFFC62828), isDark),
+            _filterChip(
+              '⚠️ موضوع ومكذوب ($mawdooCount)',
+              'mawdoo',
+              const Color(0xFFC62828),
+              isDark,
+            ),
           ],
         ),
       ),
@@ -774,14 +792,20 @@ class _HadithVerificationScreenState
         style: TextStyle(
           fontSize: 11.5,
           fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-          color: isSelected ? Colors.white : (isDark ? Colors.white70 : AppColors.ink),
+          color: isSelected
+              ? Colors.white
+              : (isDark ? Colors.white70 : AppColors.ink),
         ),
       ),
       selected: isSelected,
       selectedColor: color,
-      backgroundColor: isDark ? const Color(0xFF1E2836) : color.withValues(alpha: 0.08),
+      backgroundColor: isDark
+          ? const Color(0xFF1E2836)
+          : color.withValues(alpha: 0.08),
       side: BorderSide(
-        color: isSelected ? color : (isDark ? AppColors.lineDark : AppColors.line),
+        color: isSelected
+            ? color
+            : (isDark ? AppColors.lineDark : AppColors.line),
       ),
       onSelected: (_) => setState(() => _filterGrade = value),
     );
@@ -812,11 +836,11 @@ class _HadithVerificationScreenState
           foregroundColor: accent,
           side: BorderSide(color: accent.withValues(alpha: 0.5)),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
         ),
       ),
     );
   }
 }
-
-

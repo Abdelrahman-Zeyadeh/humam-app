@@ -3,23 +3,74 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/data/user/khatma_prefs.dart';
 import '../../core/data/user/user_prefs.dart';
-import '../../core/data/user/user_repository.dart' show UserCategories, UserRepository;
+import '../../core/data/user/user_repository.dart'
+    show UserCategories, UserRepository;
 import '../../core/theme/app_card.dart';
 import '../../core/theme/app_colors.dart';
 import '../wrapped/ui/faith_wrapped_screen.dart';
 
 /// صفوف التقرير: الصلوات الخمس + قيام الليل + الحفظ + أذكار الصباح/المساء/النوم
 const _kReportRows = [
-  (category: UserCategories.fajr, label: 'الفجر', icon: Icons.nights_stay_outlined, color: AppColors.navy),
-  (category: UserCategories.dhuhr, label: 'الظهر', icon: Icons.wb_sunny_outlined, color: AppColors.goldDeep),
-  (category: UserCategories.asr, label: 'العصر', icon: Icons.wb_sunny, color: AppColors.goldDeep),
-  (category: UserCategories.maghrib, label: 'المغرب', icon: Icons.wb_twilight, color: AppColors.blue),
-  (category: UserCategories.isha, label: 'العشاء', icon: Icons.dark_mode_outlined, color: AppColors.navy),
-  (category: UserCategories.qiyam, label: 'قيام الليل', icon: Icons.bedtime_outlined, color: Color(0xFF8E5B45)),
-  (category: UserCategories.hifz, label: 'الحفظ', icon: Icons.school_outlined, color: AppColors.purple),
-  (category: UserCategories.morningAzkar, label: 'أذكار الصباح', icon: Icons.wb_sunny_outlined, color: AppColors.goldDeep),
-  (category: UserCategories.eveningAzkar, label: 'أذكار المساء', icon: Icons.nights_stay_outlined, color: AppColors.blue),
-  (category: UserCategories.nightAzkar, label: 'أذكار النوم', icon: Icons.dark_mode_outlined, color: AppColors.tealDeep),
+  (
+    category: UserCategories.fajr,
+    label: 'الفجر',
+    icon: Icons.nights_stay_outlined,
+    color: AppColors.navy,
+  ),
+  (
+    category: UserCategories.dhuhr,
+    label: 'الظهر',
+    icon: Icons.wb_sunny_outlined,
+    color: AppColors.goldDeep,
+  ),
+  (
+    category: UserCategories.asr,
+    label: 'العصر',
+    icon: Icons.wb_sunny,
+    color: AppColors.goldDeep,
+  ),
+  (
+    category: UserCategories.maghrib,
+    label: 'المغرب',
+    icon: Icons.wb_twilight,
+    color: AppColors.blue,
+  ),
+  (
+    category: UserCategories.isha,
+    label: 'العشاء',
+    icon: Icons.dark_mode_outlined,
+    color: AppColors.navy,
+  ),
+  (
+    category: UserCategories.qiyam,
+    label: 'قيام الليل',
+    icon: Icons.bedtime_outlined,
+    color: Color(0xFF8E5B45),
+  ),
+  (
+    category: UserCategories.hifz,
+    label: 'الحفظ',
+    icon: Icons.school_outlined,
+    color: AppColors.purple,
+  ),
+  (
+    category: UserCategories.morningAzkar,
+    label: 'أذكار الصباح',
+    icon: Icons.wb_sunny_outlined,
+    color: AppColors.goldDeep,
+  ),
+  (
+    category: UserCategories.eveningAzkar,
+    label: 'أذكار المساء',
+    icon: Icons.nights_stay_outlined,
+    color: AppColors.blue,
+  ),
+  (
+    category: UserCategories.nightAzkar,
+    label: 'أذكار النوم',
+    icon: Icons.dark_mode_outlined,
+    color: AppColors.tealDeep,
+  ),
 ];
 
 const _kFardCategories = [
@@ -52,7 +103,9 @@ int computeOverallScorePercent({
 }) {
   final fardRate = _kFardCategories.isEmpty
       ? 0.0
-      : _kFardCategories.map((c) => weekCompletionRate(categoryWeeks[c])).reduce((a, b) => a + b) /
+      : _kFardCategories
+                .map((c) => weekCompletionRate(categoryWeeks[c]))
+                .reduce((a, b) => a + b) /
             _kFardCategories.length;
   final azkarRate =
       (weekCompletionRate(categoryWeeks[UserCategories.morningAzkar]) +
@@ -84,7 +137,8 @@ class WeeklyReportData {
     required this.overallScorePercent,
   });
 
-  final Map<String, List<bool>> categoryWeeks; // فئة → ٧ أيام ثابتة (السبت..الجمعة)
+  final Map<String, List<bool>>
+  categoryWeeks; // فئة → ٧ أيام ثابتة (السبت..الجمعة)
   final int qiyamAyahsThisWeek;
   final int dailyWirdStreak;
   final int todayIndex; // 0..6 (0=السبت..6=الجمعة)
@@ -110,8 +164,10 @@ class WeeklyReportData {
   /// وُجدت (مباشرة كنسبة مئوية) — يُحسب بـ`weeklyReportProvider`.
   final int overallScorePercent;
 
-  int get fardCompletedCount =>
-      _kFardCategories.fold(0, (sum, c) => sum + (categoryWeeks[c]?.where((d) => d).length ?? 0));
+  int get fardCompletedCount => _kFardCategories.fold(
+    0,
+    (sum, c) => sum + (categoryWeeks[c]?.where((d) => d).length ?? 0),
+  );
 }
 
 /// يجمع بيانات التقرير للأسبوع الحالي الثابت (من السبت إلى الجمعة) — دالة
@@ -149,17 +205,9 @@ Future<WeeklyReportData> loadWeeklyReportData(
   int? khatmaProgressPercent;
   var khatmaPagesRemaining = 0;
   if (khatmaPlans.isNotEmpty) {
-    final best = khatmaPlans.reduce(
-      (a, b) =>
-          (a.currentPage - a.startPage) >= (b.currentPage - b.startPage)
-          ? a
-          : b,
-    );
-    final read = best.currentPage - best.startPage;
-    khatmaProgressPercent = ((read / best.totalPagesToRead) * 100)
-        .clamp(0, 100)
-        .round();
-    khatmaPagesRemaining = (best.totalPagesToRead - read).clamp(0, 604);
+    final best = khatmaPlans.reduce((a, b) => a.progress >= b.progress ? a : b);
+    khatmaProgressPercent = (best.progress * 100).clamp(0, 100).round();
+    khatmaPagesRemaining = best.remainingPages;
   }
 
   // درجة إجمالية موحَّدة — راجع توثيق [WeeklyReportData.overallScorePercent]
@@ -185,7 +233,9 @@ Future<WeeklyReportData> loadWeeklyReportData(
 }
 
 /// غلاف Riverpod رقيق حول [loadWeeklyReportData] — راجع توثيقها.
-final weeklyReportProvider = FutureProvider.autoDispose<WeeklyReportData>((ref) async {
+final weeklyReportProvider = FutureProvider.autoDispose<WeeklyReportData>((
+  ref,
+) async {
   ref.watch(categoryStreakVersionProvider);
   final prefs = ref.watch(userPrefsProvider);
   final khatmaPrefs = ref.watch(khatmaPrefsProvider);
@@ -206,7 +256,10 @@ class WeeklyReportScreen extends ConsumerWidget {
         title: const Text('تقرير أسبوعي'),
         actions: [
           IconButton(
-            icon: const Icon(Icons.auto_awesome_rounded, color: AppColors.goldDeep),
+            icon: const Icon(
+              Icons.auto_awesome_rounded,
+              color: AppColors.goldDeep,
+            ),
             tooltip: 'التقرير المرئي (Faith Wrapped)',
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute(builder: (_) => const FaithWrappedScreen()),
@@ -215,8 +268,12 @@ class WeeklyReportScreen extends ConsumerWidget {
         ],
       ),
       body: reportAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => const Center(child: Text('تعذّر تحميل التقرير')),
+        loading: () => const LoadingState(label: 'جارٍ تجهيز تقرير أسبوعك…'),
+        error: (e, _) => ErrorState(
+          title: 'تعذّر تحميل التقرير',
+          subtitle: 'حدث خطأ أثناء جمع بيانات الأسبوع. حاول مرة أخرى.',
+          onRetry: () => ref.invalidate(weeklyReportProvider),
+        ),
         data: (data) => ListView(
           padding: const EdgeInsets.all(16),
           children: [
@@ -235,7 +292,10 @@ class WeeklyReportScreen extends ConsumerWidget {
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 ),
-                border: Border.all(color: AppColors.gold.withValues(alpha: 0.5), width: 1.2),
+                border: Border.all(
+                  color: AppColors.gold.withValues(alpha: 0.5),
+                  width: 1.2,
+                ),
               ),
               child: ListTile(
                 leading: const IconBadge(
@@ -245,13 +305,21 @@ class WeeklyReportScreen extends ConsumerWidget {
                 ),
                 title: const Text(
                   'التقرير الإيماني المرئي (Wrapped) ✨',
-                  style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.bold, color: Colors.white),
+                  style: TextStyle(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white,
+                  ),
                 ),
                 subtitle: const Text(
                   'شاهد ملخصك الأسبوعي في قصة تفاعلية مميزة',
                   style: TextStyle(fontSize: 12, color: Colors.white70),
                 ),
-                trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: AppColors.gold),
+                trailing: const Icon(
+                  Icons.arrow_forward_ios_rounded,
+                  size: 14,
+                  color: AppColors.gold,
+                ),
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute(builder: (_) => const FaithWrappedScreen()),
                 ),
@@ -324,11 +392,21 @@ class WeeklyReportScreen extends ConsumerWidget {
               ],
             ),
             const SizedBox(height: 20),
-            Text('سجل أيام الأسبوع', style: TextStyle(color: onSurface, fontSize: 15, fontWeight: FontWeight.w700)),
+            Text(
+              'سجل أيام الأسبوع',
+              style: TextStyle(
+                color: onSurface,
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
             const SizedBox(height: 4),
             Text(
               'أيام الأسبوع بترتيب ثابت (السبت..الجمعة) — النقطة الملونة تمثل اليوم الحالي.',
-              style: TextStyle(color: onSurface.withValues(alpha: 0.6), fontSize: 12),
+              style: TextStyle(
+                color: onSurface.withValues(alpha: 0.6),
+                fontSize: 12,
+              ),
             ),
             const SizedBox(height: 16),
             _WeekdayHeaderRow(todayIndex: data.todayIndex),
@@ -385,7 +463,11 @@ class _OverallScoreCard extends StatelessWidget {
                 ),
                 Text(
                   '$percent%',
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: color),
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                    color: color,
+                  ),
                 ),
               ],
             ),
@@ -404,7 +486,9 @@ class _OverallScoreCard extends StatelessWidget {
                   'متوسط الفرائض والحفظ والأذكار والقيام وتقدّم الختمة معاً',
                   style: TextStyle(
                     fontSize: 11.5,
-                    color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
+                    color: Theme.of(
+                      context,
+                    ).colorScheme.onSurface.withValues(alpha: 0.6),
                   ),
                 ),
               ],
@@ -443,8 +527,12 @@ class _WeekdayHeaderRow extends StatelessWidget {
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           fontSize: 12,
-                          fontWeight: i == todayIndex ? FontWeight.w800 : FontWeight.w600,
-                          color: i == todayIndex ? themeAccent(context) : onSurface.withValues(alpha: 0.6),
+                          fontWeight: i == todayIndex
+                              ? FontWeight.w800
+                              : FontWeight.w600,
+                          color: i == todayIndex
+                              ? themeAccent(context)
+                              : onSurface.withValues(alpha: 0.6),
                         ),
                       ),
                       if (i == todayIndex)
@@ -469,7 +557,13 @@ class _WeekdayHeaderRow extends StatelessWidget {
 }
 
 class _SummaryCard extends StatelessWidget {
-  const _SummaryCard({required this.icon, required this.label, required this.value, required this.color, this.wide = false});
+  const _SummaryCard({
+    required this.icon,
+    required this.label,
+    required this.value,
+    required this.color,
+    this.wide = false,
+  });
   final IconData icon;
   final String label;
   final String value;
@@ -488,8 +582,23 @@ class _SummaryCard extends StatelessWidget {
                 children: [
                   Icon(icon, color: color, size: 22),
                   const SizedBox(width: 10),
-                  Expanded(child: Text(label, style: TextStyle(color: onSurface.withValues(alpha: 0.7), fontSize: 12.5))),
-                  Text(value, style: TextStyle(color: color, fontSize: 18, fontWeight: FontWeight.w800)),
+                  Expanded(
+                    child: Text(
+                      label,
+                      style: TextStyle(
+                        color: onSurface.withValues(alpha: 0.7),
+                        fontSize: 12.5,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    value,
+                    style: TextStyle(
+                      color: color,
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
                 ],
               )
             : Column(
@@ -497,9 +606,22 @@ class _SummaryCard extends StatelessWidget {
                 children: [
                   Icon(icon, color: color, size: 20),
                   const SizedBox(height: 8),
-                  Text(value, style: TextStyle(color: color, fontSize: 20, fontWeight: FontWeight.w800)),
+                  Text(
+                    value,
+                    style: TextStyle(
+                      color: color,
+                      fontSize: 20,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
                   const SizedBox(height: 2),
-                  Text(label, style: TextStyle(color: onSurface.withValues(alpha: 0.6), fontSize: 11)),
+                  Text(
+                    label,
+                    style: TextStyle(
+                      color: onSurface.withValues(alpha: 0.6),
+                      fontSize: 11,
+                    ),
+                  ),
                 ],
               ),
       ),
@@ -533,7 +655,16 @@ class _ReportRow extends StatelessWidget {
             children: [
               Icon(icon, size: 16, color: color),
               const SizedBox(width: 6),
-              Expanded(child: Text(label, style: TextStyle(color: onSurface, fontSize: 12.5, fontWeight: FontWeight.w600))),
+              Expanded(
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    color: onSurface,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
             ],
           ),
         ),
@@ -547,13 +678,15 @@ class _ReportRow extends StatelessWidget {
                   height: 22,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: (i < week.length && week[i]) ? color : Colors.transparent,
+                    color: (i < week.length && week[i])
+                        ? color
+                        : Colors.transparent,
                     border: Border.all(
                       color: (i < week.length && week[i])
                           ? color
                           : (i > todayIndex
-                              ? onSurface.withValues(alpha: 0.08)
-                              : onSurface.withValues(alpha: 0.22)),
+                                ? onSurface.withValues(alpha: 0.08)
+                                : onSurface.withValues(alpha: 0.22)),
                       width: 1.5,
                     ),
                   ),

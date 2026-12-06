@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../core/data/user/user_repository.dart';
+
 final fastingPrefsProvider = Provider<FastingPrefs>((ref) => FastingPrefs());
 
 class FastingVersionNotifier extends Notifier<int> {
@@ -16,7 +18,10 @@ final fastingVersionProvider = NotifierProvider<FastingVersionNotifier, int>(
 class FastingPrefs {
   static const _kLoggedFastsKey = 'humam_logged_fasts_v1';
   static const _kEveReminderKey = 'humam_fasting_eve_reminder_enabled';
-  static const _kSuhoorReminderKey = 'humam_fasting_suhoor_reminder_enabled';
+
+  /// مفتاح تفضيل "تنبيه السحور والإمساك" — **عام** ليقرأه
+  /// `AdhanNotificationService` عند كل إعادة جدولة (بند ٤-٢) بلا تكرار نصّي.
+  static const kSuhoorReminderKey = 'humam_fasting_suhoor_reminder_enabled';
 
   Future<Set<String>> getLoggedFasts() async {
     final prefs = await SharedPreferences.getInstance();
@@ -49,23 +54,31 @@ class FastingPrefs {
   }
 
   Future<bool> isEveReminderEnabled() async {
+    final repo = UserRepository.currentInstance;
+    if (repo != null) {
+      return repo.adhanNotifEnabled('sunnah_fasting');
+    }
     final prefs = await SharedPreferences.getInstance();
     return prefs.getBool(_kEveReminderKey) ?? true;
   }
 
   Future<void> setEveReminderEnabled(bool val) async {
+    final repo = UserRepository.currentInstance;
+    if (repo != null) {
+      await repo.setAdhanNotifEnabled('sunnah_fasting', val);
+    }
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_kEveReminderKey, val);
   }
 
   Future<bool> isSuhoorReminderEnabled() async {
     final prefs = await SharedPreferences.getInstance();
-    return prefs.getBool(_kSuhoorReminderKey) ?? true;
+    return prefs.getBool(kSuhoorReminderKey) ?? true;
   }
 
   Future<void> setSuhoorReminderEnabled(bool val) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_kSuhoorReminderKey, val);
+    await prefs.setBool(kSuhoorReminderKey, val);
   }
 
   static String _formatDateKey(DateTime d) {

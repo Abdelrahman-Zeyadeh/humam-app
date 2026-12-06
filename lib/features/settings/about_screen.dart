@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:share_plus/share_plus.dart';
 
+import '../../core/services/github_update_service.dart';
 import '../../core/theme/app_colors.dart';
 
 /// شاشة عن التطبيق والتوثيق والشفافية والتراخيص وسياسة الخصوصية
@@ -14,7 +16,10 @@ class AboutScreen extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('عن هُمَام والمصادر', style: TextStyle(fontWeight: FontWeight.w800)),
+        title: const Text(
+          'عن هُمَام والمصادر',
+          style: TextStyle(fontWeight: FontWeight.w800),
+        ),
         centerTitle: true,
       ),
       body: ListView(
@@ -29,7 +34,11 @@ class AboutScreen extends StatelessWidget {
                 end: Alignment.bottomLeft,
                 colors: isDark
                     ? [const Color(0xFF0E4D40), const Color(0xFF082E26)]
-                    : [const Color(0xFF0E4D40), const Color(0xFF156956), const Color(0xFF09352B)],
+                    : [
+                        const Color(0xFF0E4D40),
+                        const Color(0xFF156956),
+                        const Color(0xFF09352B),
+                      ],
               ),
               borderRadius: BorderRadius.circular(24),
               border: Border.all(
@@ -51,7 +60,10 @@ class AboutScreen extends StatelessWidget {
                   height: 80,
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: const Color(0xFFD4AF67), width: 1.8),
+                    border: Border.all(
+                      color: const Color(0xFFD4AF67),
+                      width: 1.8,
+                    ),
                     boxShadow: [
                       BoxShadow(
                         color: Colors.black.withValues(alpha: 0.25),
@@ -89,13 +101,16 @@ class AboutScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 10),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
                     color: Colors.white.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: const Text(
-                    'الإصدار 1.0.0 (نشر رسمي)',
+                    'الإصدار 1.0.5 (نشر رسمي)',
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w600,
@@ -118,17 +133,20 @@ class AboutScreen extends StatelessWidget {
                 _FeatureBullet(
                   icon: Icons.offline_pin_outlined,
                   title: 'محلي بالكامل (Offline-First)',
-                  desc: 'المصحف، المواقيت، الأذكار، والتفاسير تعمل بالكامل بدون إنترنت في المساجد والسفر.',
+                  desc:
+                      'المصحف، المواقيت، الأذكار، والتفاسير تعمل بالكامل بدون إنترنت في المساجد والسفر.',
                 ),
                 _FeatureBullet(
                   icon: Icons.speed_rounded,
                   title: 'أداء فائق واستجابة لحظية',
-                  desc: 'بناء تقني متطور بدون أي إعلانات مزعجة وبلا استهلاك للبطارية أو الذاكرة.',
+                  desc:
+                      'بناء تقني متطور بدون أي إعلانات مزعجة وبلا استهلاك للبطارية أو الذاكرة.',
                 ),
                 _FeatureBullet(
                   icon: Icons.shield_outlined,
                   title: 'خصوصية وأمان 100%',
-                  desc: 'لا نقوم بتتبع موقعك أو جمع أي بيانات شخصية، وجميع معلوماتك مخزنة على جهازك حصراً.',
+                  desc:
+                      'لا نقوم بتتبع موقعك أو جمع أي بيانات شخصية، وجميع معلوماتك مخزنة على جهازك حصراً.',
                 ),
               ],
             ),
@@ -144,27 +162,32 @@ class AboutScreen extends StatelessWidget {
               children: [
                 _SourceItem(
                   title: 'المصحف الشريف وخطوط QCF v2',
-                  source: 'مجمع الملك فهد لطباعة المصحف الشريف بالمدينة المنورة برواية حفص عن عاصم (مصحف المدينة النبوية 604 صفحات).',
+                  source:
+                      'مجمع الملك فهد لطباعة المصحف الشريف بالمدينة المنورة برواية حفص عن عاصم (مصحف المدينة النبوية 604 صفحات).',
                 ),
                 const Divider(height: 20),
                 _SourceItem(
                   title: 'التفاسير والعلوم القرآنية',
-                  source: 'التفسير الميسر (مجمع الملك فهد)، تفسير السعدي، تفسير ابن كثير، تفسير الطبري (جامع البيان)، تفسير القرطبي (الجامع لأحكام القرآن)، تفسير البغوي (معالم التنزيل)، أضواء البيان (الشنقيطي)، تفسير ابن عثيمين، المختصر في التفسير، وتفسير الجلالين — إضافة إلى إعراب القرآن (الجدول لمحمود صافي، ودرويش، والإعراب الميسر) ومعاني الكلمات وغريب القرآن.',
+                  source:
+                      'التفسير الميسر (مجمع الملك فهد)، تفسير السعدي، تفسير ابن كثير، تفسير الطبري (جامع البيان)، تفسير القرطبي (الجامع لأحكام القرآن)، تفسير البغوي (معالم التنزيل)، أضواء البيان (الشنقيطي)، تفسير ابن عثيمين، المختصر في التفسير، وتفسير الجلالين — إضافة إلى إعراب القرآن (الجدول لمحمود صافي، ودرويش، والإعراب الميسر) ومعاني الكلمات وغريب القرآن.',
                 ),
                 const Divider(height: 20),
                 _SourceItem(
                   title: 'موسوعة الأحاديث النبوية',
-                  source: 'صحيح البخاري، صحيح مسلم، سنن أبي داود، جامع الترمذي، سنن النسائي، سنن ابن ماجه، وموطأ مالك، مع توثيق الأبواب والأرقام.',
+                  source:
+                      'صحيح البخاري، صحيح مسلم، سنن أبي داود، جامع الترمذي، سنن النسائي، سنن ابن ماجه، وموطأ مالك، مع توثيق الأبواب والأرقام.',
                 ),
                 const Divider(height: 20),
                 _SourceItem(
                   title: 'الأذكار والمأثورات',
-                  source: 'أذكار اليوم والليلة مستخرجة من الأحاديث النبوية الصحيحة والمحققة (صحيح الكلم الطيب، حصن المسلم).',
+                  source:
+                      'أذكار اليوم والليلة مستخرجة من الأحاديث النبوية الصحيحة والمحققة (صحيح الكلم الطيب، حصن المسلم).',
                 ),
                 const Divider(height: 20),
                 _SourceItem(
                   title: 'حساب مواقيت الصلاة والقبلة',
-                  source: 'معادلات فلكية دقيقة معتمدة وفق تقويم أم القرى بمكة المكرمة، رابطة العالم الإسلامي، والهيئات الفلكية الرسمية.',
+                  source:
+                      'معادلات فلكية دقيقة معتمدة وفق تقويم أم القرى بمكة المكرمة، رابطة العالم الإسلامي، والهيئات الفلكية الرسمية.',
                 ),
               ],
             ),
@@ -179,34 +202,138 @@ class AboutScreen extends StatelessWidget {
               children: [
                 ListTile(
                   contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.source_outlined, color: Color(0xFF2E8071)),
-                  title: const Text('تراخيص المكتبات مفتوحة المصدر', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5)),
-                  subtitle: const Text('استعراض حزم وتراخيص Flutter و Dart المستخدمة في البناء', style: TextStyle(fontSize: 11.5)),
+                  leading: const Icon(
+                    Icons.source_outlined,
+                    color: Color(0xFF2E8071),
+                  ),
+                  title: const Text(
+                    'تراخيص المكتبات مفتوحة المصدر',
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 13.5,
+                    ),
+                  ),
+                  subtitle: const Text(
+                    'استعراض حزم وتراخيص Flutter و Dart المستخدمة في البناء',
+                    style: TextStyle(fontSize: 11.5),
+                  ),
                   trailing: const Icon(Icons.chevron_left_rounded),
                   onTap: () => showLicensePage(
                     context: context,
                     applicationName: 'هُمَام',
-                    applicationVersion: '1.0.0',
+                    applicationVersion: '1.0.5',
                     applicationIcon: const Padding(
                       padding: EdgeInsets.all(8.0),
-                      child: Icon(Icons.menu_book_rounded, color: AppColors.goldDeep, size: 36),
+                      child: Icon(
+                        Icons.menu_book_rounded,
+                        color: AppColors.goldDeep,
+                        size: 36,
+                      ),
                     ),
                   ),
                 ),
                 const Divider(height: 16),
                 ListTile(
                   contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.share_outlined, color: AppColors.infoBlue),
-                  title: const Text('مشاركة التطبيق واحتساب الأجر', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5)),
-                  subtitle: const Text('الدال على الخير كفاعله، شارك تطبيق هُمَام مع من تحب', style: TextStyle(fontSize: 11.5)),
+                  leading: const Icon(
+                    Icons.system_update_rounded,
+                    color: AppColors.goldDeep,
+                  ),
+                  title: const Text(
+                    'التحقق من التحديثات',
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 13.5,
+                    ),
+                  ),
+                  subtitle: const Text(
+                    'التنزيل والتثبيت المباشر لآخر إصدار بدون فتح المتصفح',
+                    style: TextStyle(fontSize: 11.5),
+                  ),
+                  trailing: const Icon(Icons.chevron_left_rounded),
+                  onTap: () => GithubUpdateService.instance.checkForUpdate(
+                    context,
+                    manual: true,
+                  ),
+                ),
+                const Divider(height: 16),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(
+                    Icons.share_outlined,
+                    color: AppColors.infoBlue,
+                  ),
+                  title: const Text(
+                    'مشاركة التطبيق واحتساب الأجر',
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 13.5,
+                    ),
+                  ),
+                  subtitle: const Text(
+                    'الدال على الخير كفاعله، شارك تطبيق هُمَام مع من تحب',
+                    style: TextStyle(fontSize: 11.5),
+                  ),
                   trailing: const Icon(Icons.chevron_left_rounded),
                   onTap: () {
                     SharePlus.instance.share(
                       ShareParams(
-                        text: 'تطبيق «هُمَام» — رفيقك اليومي للقرآن ومواقيت الصلاة والأذكار، خفيف وسريع وبلا إنترنت ولا إعلانات 🌙✨',
+                        text:
+                            'تطبيق «هُمَام» — رفيقك اليومي للقرآن ومواقيت الصلاة والأذكار، خفيف وسريع وبلا إنترنت ولا إعلانات 🌙✨',
                       ),
                     );
                   },
+                ),
+                const Divider(height: 16),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(
+                    Icons.rate_review_outlined,
+                    color: Color(0xFFD4AF37),
+                  ),
+                  title: const Text(
+                    'تقييم التطبيق على المتجر',
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 13.5,
+                    ),
+                  ),
+                  subtitle: const Text(
+                    'تقييمك الإيجابي يسهم في إيصال التطبيق لعدد أكبر من المسلمين',
+                    style: TextStyle(fontSize: 11.5),
+                  ),
+                  trailing: const Icon(Icons.chevron_left_rounded),
+                  onTap: () {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text(
+                          'جزاك الله خيراً! سيتم فتح صفحة التقييم فور اعتماد ونشر التطبيق 🌟',
+                        ),
+                        backgroundColor: Color(0xFF1B8A72),
+                      ),
+                    );
+                  },
+                ),
+                const Divider(height: 16),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(
+                    Icons.bug_report_outlined,
+                    color: Color(0xFFC0392B),
+                  ),
+                  title: const Text(
+                    'الإبلاغ عن خطأ شرعي أو تقني',
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 13.5,
+                    ),
+                  ),
+                  subtitle: const Text(
+                    'أمانة علمية وصيانة لكتاب الله وسنة نبيه ﷺ',
+                    style: TextStyle(fontSize: 11.5),
+                  ),
+                  trailing: const Icon(Icons.chevron_left_rounded),
+                  onTap: () => _showFeedbackDialog(context),
                 ),
               ],
             ),
@@ -235,10 +362,7 @@ class AboutScreen extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 10, right: 4),
       child: Text(
         title,
-        style: const TextStyle(
-          fontSize: 15,
-          fontWeight: FontWeight.w800,
-        ),
+        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
       ),
     );
   }
@@ -258,10 +382,12 @@ class _CardContainer extends StatelessWidget {
         color: isDark ? const Color(0xFF1E2836) : Colors.white,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: (isDark ? AppColors.lineDark : AppColors.line).withValues(alpha: 0.8),
+          color: (isDark ? AppColors.lineDark : AppColors.line).withValues(
+            alpha: 0.8,
+          ),
         ),
       ),
-      child: child,
+      child: Material(type: MaterialType.transparency, child: child),
     );
   }
 }
@@ -358,4 +484,100 @@ class _SourceItem extends StatelessWidget {
       ],
     );
   }
+}
+
+void _showFeedbackDialog(BuildContext context) {
+  final isDark = Theme.of(context).brightness == Brightness.dark;
+  const feedbackEmail = 'contact@humam-app.com';
+
+  showDialog(
+    context: context,
+    builder: (ctx) {
+      return AlertDialog(
+        backgroundColor: isDark ? const Color(0xFF1E2836) : Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Row(
+          children: const [
+            Icon(
+              Icons.report_problem_rounded,
+              color: Color(0xFFC0392B),
+              size: 24,
+            ),
+            SizedBox(width: 8),
+            Text(
+              'الإبلاغ عن خطأ أو ملاحظة',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+            ),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'أمانة الكلمة وصيانة الوحيين الشريفين غايتنا الأولى. إن لاحظت أي خطأ لغوي، شرعي، أو خلل تقني، نرجو مراسلتنا فوراً لتصحيحه.',
+              style: TextStyle(fontSize: 12.5, height: 1.5),
+            ),
+            const SizedBox(height: 14),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: isDark
+                    ? const Color(0xFF141C26)
+                    : const Color(0xFFF3ECE0),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: isDark ? Colors.white12 : Colors.black12,
+                ),
+              ),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.email_outlined,
+                    size: 20,
+                    color: Color(0xFF1B8A72),
+                  ),
+                  const SizedBox(width: 10),
+                  const Expanded(
+                    child: Text(
+                      feedbackEmail,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.copy_rounded, size: 18),
+                    tooltip: 'نسخ البريد',
+                    onPressed: () {
+                      Clipboard.setData(
+                        const ClipboardData(text: feedbackEmail),
+                      );
+                      Navigator.of(ctx).pop();
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('تم نسخ بريد الملاحظات إلى الحافظة ✨'),
+                          backgroundColor: Color(0xFF1B8A72),
+                        ),
+                      );
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text(
+              'إغلاق',
+              style: TextStyle(fontWeight: FontWeight.bold),
+            ),
+          ),
+        ],
+      );
+    },
+  );
 }

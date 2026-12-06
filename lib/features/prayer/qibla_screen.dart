@@ -8,17 +8,19 @@ import 'package:flutter_compass/flutter_compass.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/data/user/location_prefs.dart';
-import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_card.dart';
+import 'manual_city_picker.dart';
+import 'prayer_location_controller.dart';
 
-/// اتجاه القبلة وحساب المسافة بدقة إلى الكعبة المشرفة بمكة المكرمة
+/// شاشة القبلة الشريفة — الطراز الأندلسي المذهب (Variant A: 3D Astrolabe Compass)
 class QiblaScreen extends ConsumerWidget {
   const QiblaScreen({super.key});
 
-  // إحداثيات الكعبة المشرفة في المسجد الحرام
+  // إحداثيات الكعبة المشرفة في مكة المكرمة
   static const double _makkahLat = 21.422487;
   static const double _makkahLon = 39.826206;
 
-  /// حساب المسافة بالكيلومترات وفق صيغة Haversine
+  /// حساب المسافة الكروية بالكيلومتر عبر صيغة Haversine
   static double _distanceToMakkah(double lat, double lon) {
     const double earthRadiusKm = 6371.0;
     final dLat = (lat - _makkahLat) * math.pi / 180.0;
@@ -39,19 +41,73 @@ class QiblaScreen extends ConsumerWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     if (!prefs.hasLocation) {
+      final locationState = ref.watch(locationControllerProvider);
       return Scaffold(
-        appBar: AppBar(title: const Text('اتجاه القبلة')),
+        appBar: const GradientAppBar(
+          title: 'اتجاه القبلة الشريفة',
+          colors: [Color(0xFF0F3B32), Color(0xFF0A221C)],
+        ),
         body: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.location_off_outlined, size: 64, color: onSurface.withValues(alpha: 0.4)),
-              const SizedBox(height: 16),
-              Text(
-                'يرجى تحديد موقعك أولاً من شاشة مواقيت الصلاة',
-                style: TextStyle(color: onSurface.withValues(alpha: 0.7), fontSize: 15),
-              ),
-            ],
+          child: Padding(
+            padding: const EdgeInsets.all(28),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 80,
+                  height: 80,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFD4AF37).withValues(alpha: 0.12),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.explore_rounded,
+                    size: 44,
+                    color: Color(0xFFD4AF37),
+                  ),
+                ),
+                const SizedBox(height: 20),
+                Text(
+                  'حدّد موقعك لتوجيه بوصلة القبلة',
+                  style: TextStyle(
+                    color: onSurface,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'تحتاج البوصلة لمعرفة مدينتك لحساب زاوية الكعبة المشرفة والمسافة بدقة فلكية.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: onSurface.withValues(alpha: 0.7),
+                    fontSize: 13,
+                  ),
+                ),
+                const SizedBox(height: 24),
+                AppPrimaryButton(
+                  icon: Icons.my_location,
+                  label: 'استخدام موقعي الحالي (GPS)',
+                  onPressed: locationState.isLoading
+                      ? null
+                      : () => ref.read(locationControllerProvider.notifier).useGps(),
+                ),
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.location_city_rounded),
+                  label: const Text('اختيار مدينتي يدوياً'),
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  ),
+                  onPressed: () => showManualCityPicker(context, ref),
+                ),
+                if (locationState.isLoading) ...[
+                  const SizedBox(height: 16),
+                  const CircularProgressIndicator(),
+                ],
+              ],
+            ),
           ),
         ),
       );
@@ -63,80 +119,88 @@ class QiblaScreen extends ConsumerWidget {
     final distanceKm = _distanceToMakkah(lat, lon);
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('اتجاه القبلة الشريفة'),
-        elevation: 0,
+      backgroundColor: isDark ? const Color(0xFF07090C) : const Color(0xFFF9F7F1),
+      appBar: const GradientAppBar(
+        title: 'القبلة الشريفة • الأسطرلاب الأندلسي',
+        colors: [Color(0xFF0F3B32), Color(0xFF0A221C)],
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
         child: Column(
           children: [
-            // بطاقة المعلومات العلوية
+            // بطاقة المعلومات الفلكية العلوية المذهبة
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF1B232E) : Colors.white,
-                borderRadius: BorderRadius.circular(16),
+                gradient: LinearGradient(
+                  begin: Alignment.topRight,
+                  end: Alignment.bottomLeft,
+                  colors: isDark
+                      ? [
+                          const Color(0xFF161C26),
+                          const Color(0xFF0F131A),
+                        ]
+                      : [
+                          Colors.white,
+                          const Color(0xFFFDFBF7),
+                        ],
+                ),
+                borderRadius: BorderRadius.circular(22),
                 border: Border.all(
-                  color: (isDark ? AppColors.lineDark : AppColors.line).withValues(alpha: 0.8),
+                  color: const Color(0xFFD4AF37).withValues(alpha: isDark ? 0.35 : 0.25),
+                  width: 1.2,
                 ),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.05),
-                    blurRadius: 10,
-                    offset: const Offset(0, 3),
+                    color: const Color(0xFFD4AF37).withValues(alpha: isDark ? 0.12 : 0.06),
+                    blurRadius: 18,
+                    offset: const Offset(0, 4),
                   ),
                 ],
               ),
               child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceAround,
                 children: [
-                  _InfoItem(
-                    icon: Icons.explore_outlined,
-                    title: 'زاوية القبلة',
-                    value: '${qiblaBearing.toStringAsFixed(1)}°',
-                    color: AppColors.goldDeep,
-                  ),
-                  Container(height: 32, width: 1, color: isDark ? AppColors.lineDark : AppColors.line),
-                  _InfoItem(
-                    icon: Icons.mosque_outlined,
-                    title: 'المسافة لمكة',
-                    value: '${distanceKm.round()} كم',
-                    color: const Color(0xFF1B8A72),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 32),
-
-            // قرص البوصلة المتطور
-            _EnhancedCompassDial(qiblaBearing: qiblaBearing),
-
-            const SizedBox(height: 32),
-            // تنبيه للمستخدم للمعايرة
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: (isDark ? Colors.white : Colors.black).withValues(alpha: 0.04),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Row(
-                children: [
-                  Icon(Icons.info_outline, size: 18, color: onSurface.withValues(alpha: 0.6)),
-                  const SizedBox(width: 8),
                   Expanded(
-                    child: Text(
-                      'ضع الهاتف بشكل أفقي مستوٍ وقم بتحريكه برسم رقم 8 لمعايرة الحساس المغناطيسي.',
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        color: onSurface.withValues(alpha: 0.65),
-                        height: 1.4,
-                      ),
+                    child: _AstrolabeInfoItem(
+                      icon: Icons.explore_rounded,
+                      title: 'زاوية الانحراف',
+                      value: '${qiblaBearing.toStringAsFixed(1)}°',
+                      color: const Color(0xFFD4AF37),
+                    ),
+                  ),
+                  Container(
+                    height: 36,
+                    width: 1,
+                    color: const Color(0xFFD4AF37).withValues(alpha: 0.25),
+                  ),
+                  Expanded(
+                    child: _AstrolabeInfoItem(
+                      icon: Icons.mosque_rounded,
+                      title: 'المسافة إلى مكة',
+                      value: '${distanceKm.round()} كم',
+                      color: const Color(0xFF10B981),
+                    ),
+                  ),
+                  Container(
+                    height: 36,
+                    width: 1,
+                    color: const Color(0xFFD4AF37).withValues(alpha: 0.25),
+                  ),
+                  Expanded(
+                    child: _AstrolabeInfoItem(
+                      icon: Icons.gps_fixed_rounded,
+                      title: 'دقة الاتجاه',
+                      value: 'فلكية ✦',
+                      color: const Color(0xFF38BDF8),
                     ),
                   ),
                 ],
               ),
             ),
+            const SizedBox(height: 24),
+
+            // قرص الأسطرلاب الأندلسي المذهب
+            _EnhancedCompassDial(qiblaBearing: qiblaBearing),
           ],
         ),
       ),
@@ -144,8 +208,8 @@ class QiblaScreen extends ConsumerWidget {
   }
 }
 
-class _InfoItem extends StatelessWidget {
-  const _InfoItem({
+class _AstrolabeInfoItem extends StatelessWidget {
+  const _AstrolabeInfoItem({
     required this.icon,
     required this.title,
     required this.value,
@@ -160,24 +224,31 @@ class _InfoItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final onSurface = Theme.of(context).colorScheme.onSurface;
     return Column(
+      mainAxisSize: MainAxisSize.min,
       children: [
         Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 16, color: color),
-            const SizedBox(width: 6),
-            Text(
-              title,
-              style: TextStyle(fontSize: 12, color: onSurface.withValues(alpha: 0.6)),
+            Icon(icon, size: 14, color: color),
+            const SizedBox(width: 4),
+            Flexible(
+              child: Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 11, color: onSurface.withValues(alpha: 0.6)),
+              ),
             ),
           ],
         ),
         const SizedBox(height: 4),
         Text(
           value,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w800,
+            fontSize: 15,
+            fontWeight: FontWeight.w900,
             color: onSurface,
           ),
         ),
@@ -194,50 +265,58 @@ class _EnhancedCompassDial extends StatefulWidget {
   State<_EnhancedCompassDial> createState() => _EnhancedCompassDialState();
 }
 
-// عتبة "الاقتراب من القبلة" — راجع [_EnhancedCompassDialState._checkAlignment].
-const double _kQiblaAlignmentThresholdDeg = 2.0;
+const double _kQiblaAlignmentThresholdDeg = 3.0;
 
 class _EnhancedCompassDialState extends State<_EnhancedCompassDial> {
   StreamSubscription<CompassEvent>? _sub;
   double? _heading;
   bool _compassUnavailable = false;
-
-  // اهتزاز قصير **متكرر** طالما الاتجاه ضمن العتبة (لا نبضة واحدة فقط) —
-  // يتوقّف تلقائياً بمجرّد الخروج من العتبة أو إغلاق الشاشة (`dispose`).
   Timer? _hapticTimer;
+  Timer? _initTimeoutTimer;
 
   @override
   void initState() {
     super.initState();
-    final events = FlutterCompass.events;
-    if (events == null) {
-      _compassUnavailable = true;
-      return;
-    }
-    _sub = events.listen(
-      (event) {
-        if (!mounted) return;
-        final h = event.heading;
-        if (h != null) {
-          setState(() => _heading = h);
-          _checkAlignment(h);
+    try {
+      final events = FlutterCompass.events;
+      if (events == null) {
+        _compassUnavailable = true;
+        return;
+      }
+      _initTimeoutTimer = Timer(const Duration(seconds: 4), () {
+        if (mounted && _heading == null) {
+          setState(() => _compassUnavailable = true);
         }
-      },
-      onError: (_) {
-        if (mounted) setState(() => _compassUnavailable = true);
-      },
-    );
+      });
+      _sub = events.listen(
+        (event) {
+          if (!mounted) return;
+          final h = event.heading;
+          if (h != null) {
+            setState(() {
+              _heading = h;
+              _compassUnavailable = false;
+            });
+            _checkAlignment(h);
+          }
+        },
+        onError: (_) {
+          if (mounted) setState(() => _compassUnavailable = true);
+        },
+      );
+    } catch (_) {
+      _compassUnavailable = true;
+    }
   }
 
   void _checkAlignment(double heading) {
-    // الفرق بين اتجاه الجهاز وزاوية القبلة
     double diff = (heading - widget.qiblaBearing).abs();
     if (diff > 180) diff = 360 - diff;
 
     final isAligned = diff <= _kQiblaAlignmentThresholdDeg;
     if (isAligned) {
-      _hapticTimer ??= Timer.periodic(const Duration(milliseconds: 700), (_) {
-        HapticFeedback.lightImpact();
+      _hapticTimer ??= Timer.periodic(const Duration(milliseconds: 600), (_) {
+        HapticFeedback.mediumImpact();
       });
     } else {
       _hapticTimer?.cancel();
@@ -247,6 +326,7 @@ class _EnhancedCompassDialState extends State<_EnhancedCompassDial> {
 
   @override
   void dispose() {
+    _initTimeoutTimer?.cancel();
     _hapticTimer?.cancel();
     _sub?.cancel();
     super.dispose();
@@ -258,9 +338,7 @@ class _EnhancedCompassDialState extends State<_EnhancedCompassDial> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     final heading = _heading ?? 0.0;
-    // زاوية تدوير قرص البوصلة
     final compassRotation = -heading * (math.pi / 180.0);
-    // زاوية مؤشر القبلة بالنسبة للشاشة
     final qiblaAngle = (widget.qiblaBearing - heading) * (math.pi / 180.0);
 
     double diff = (_heading != null ? (_heading! - widget.qiblaBearing).abs() : 100);
@@ -269,37 +347,90 @@ class _EnhancedCompassDialState extends State<_EnhancedCompassDial> {
 
     return Column(
       children: [
-        // شارة التطابق
+        if (_compassUnavailable)
+          Container(
+            margin: const EdgeInsets.only(bottom: 16),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            decoration: BoxDecoration(
+              color: Colors.amber.withValues(alpha: isDark ? 0.15 : 0.12),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: Colors.amber.withValues(alpha: 0.4),
+                width: 1,
+              ),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.info_outline_rounded, color: Colors.amber, size: 22),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    'حساس البوصلة غير مدعوم على هذا الجهاز — استخدم الزاوية الرقمية للاستدلال (${widget.qiblaBearing.toStringAsFixed(1)}° بالنسبة للشمال).',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: isDark ? const Color(0xFFFDE68A) : const Color(0xFF92400E),
+                      height: 1.4,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+        // شارة التطابق النورانية
         AnimatedContainer(
           duration: const Duration(milliseconds: 300),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 9),
           decoration: BoxDecoration(
-            color: isAligned
-                ? const Color(0xFF1B8A72).withValues(alpha: 0.15)
-                : Colors.transparent,
-            borderRadius: BorderRadius.circular(24),
+            gradient: isAligned
+                ? const LinearGradient(
+                    colors: [Color(0xFF10B981), Color(0xFF059669)],
+                  )
+                : null,
+            color: isAligned ? null : (isDark ? const Color(0xFF141923) : const Color(0xFFE2E8F0)),
+            borderRadius: BorderRadius.circular(28),
             border: Border.all(
-              color: isAligned ? const Color(0xFF1B8A72) : Colors.transparent,
+              color: isAligned ? const Color(0xFF34D399) : Colors.transparent,
               width: 1.5,
             ),
+            boxShadow: isAligned
+                ? [
+                    BoxShadow(
+                      color: const Color(0xFF10B981).withValues(alpha: 0.45),
+                      blurRadius: 18,
+                      offset: const Offset(0, 3),
+                    ),
+                  ]
+                : null,
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(
-                isAligned ? Icons.check_circle : Icons.navigation_outlined,
+                isAligned
+                    ? Icons.check_circle_rounded
+                    : (_compassUnavailable
+                        ? Icons.explore_off_rounded
+                        : Icons.navigation_rounded),
                 size: 18,
-                color: isAligned ? const Color(0xFF1B8A72) : onSurface.withValues(alpha: 0.5),
+                color: isAligned ? Colors.white : onSurface.withValues(alpha: 0.6),
               ),
               const SizedBox(width: 8),
-              Text(
-                isAligned
-                    ? 'أنت باتجاه القبلة تماماً 🕋 ✓'
-                    : 'وجّه إبرة الكعبة الذهبية للأعلى',
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                  color: isAligned ? const Color(0xFF1B8A72) : onSurface.withValues(alpha: 0.7),
+              Flexible(
+                child: Text(
+                  isAligned
+                      ? 'أنت باتجاه القبلة المشرفة تماماً 🕋 ✓'
+                      : (_compassUnavailable
+                          ? 'الزاوية الرقمية: ${widget.qiblaBearing.toStringAsFixed(1)}°'
+                          : 'وجّه إبرة الكعبة الذهبية للأعلى'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w800,
+                    color: isAligned ? Colors.white : onSurface.withValues(alpha: 0.8),
+                  ),
                 ),
               ),
             ],
@@ -307,19 +438,19 @@ class _EnhancedCompassDialState extends State<_EnhancedCompassDial> {
         ),
         const SizedBox(height: 24),
 
-        // قرص البوصلة الكبير
+        // قرص الأسطرلاب الأندلسي المذهب
         SizedBox(
-          width: 270,
-          height: 270,
+          width: 290,
+          height: 290,
           child: Stack(
             alignment: Alignment.center,
             children: [
-              // قرص الدرجات والجهات الدوار
+              // قرص الدرجات والجهات الأندلسي الدوار
               Transform.rotate(
                 angle: compassRotation,
                 child: CustomPaint(
-                  size: const Size(270, 270),
-                  painter: _CompassDialPainter(
+                  size: const Size(290, 290),
+                  painter: _AstrolabeDialPainter(
                     isDark: isDark,
                     onSurface: onSurface,
                     qiblaBearing: widget.qiblaBearing,
@@ -327,47 +458,88 @@ class _EnhancedCompassDialState extends State<_EnhancedCompassDial> {
                 ),
               ),
 
-              // مؤشر الكعبة الشريفة الذهبي
+              // شعاع القبلة الكوني المنبثق نحو الكعبة
+              Transform.rotate(
+                angle: qiblaAngle,
+                child: Container(
+                  width: 6,
+                  height: 120,
+                  margin: const EdgeInsets.only(bottom: 120),
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.bottomCenter,
+                      end: Alignment.topCenter,
+                      colors: [
+                        Colors.transparent,
+                        const Color(0xFF10B981).withValues(alpha: 0.4),
+                        const Color(0xFF10B981),
+                      ],
+                    ),
+                    borderRadius: BorderRadius.circular(4),
+                    boxShadow: [
+                      BoxShadow(
+                        color: const Color(0xFF10B981).withValues(alpha: 0.6),
+                        blurRadius: 10,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+
+              // مؤشر الكعبة الشريفة المذهب الفاخر
               Transform.rotate(
                 angle: qiblaAngle,
                 child: Align(
                   alignment: Alignment.topCenter,
                   child: Padding(
-                    padding: const EdgeInsets.only(top: 8),
+                    padding: const EdgeInsets.only(top: 10),
                     child: Container(
-                      padding: const EdgeInsets.all(6),
+                      width: 44,
+                      height: 44,
                       decoration: BoxDecoration(
-                        color: AppColors.gold,
+                        gradient: const LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [Color(0xFF10B981), Color(0xFF064E3B)],
+                        ),
                         shape: BoxShape.circle,
+                        border: Border.all(color: const Color(0xFF34D399), width: 2),
                         boxShadow: [
                           BoxShadow(
-                            color: AppColors.gold.withValues(alpha: 0.5),
-                            blurRadius: 10,
+                            color: const Color(0xFF10B981).withValues(alpha: 0.6),
+                            blurRadius: 14,
                             spreadRadius: 2,
                           ),
                         ],
                       ),
-                      child: const Text('🕋', style: TextStyle(fontSize: 16)),
+                      alignment: Alignment.center,
+                      child: const Text('🕋', style: TextStyle(fontSize: 18)),
                     ),
                   ),
                 ),
               ),
 
-              // دائرة المركز الفخمة
+              // جوهرة المركز النحاسية الفخمة
               Container(
-                width: 76,
-                height: 76,
+                width: 78,
+                height: 78,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: isDark ? const Color(0xFF1B232E) : Colors.white,
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: isDark
+                        ? [const Color(0xFF1B232E), const Color(0xFF0F141C)]
+                        : [Colors.white, const Color(0xFFF6F0E4)],
+                  ),
                   border: Border.all(
-                    color: isAligned ? const Color(0xFF1B8A72) : AppColors.gold,
-                    width: 2.5,
+                    color: isAligned ? const Color(0xFF10B981) : const Color(0xFFD4AF37),
+                    width: 2.8,
                   ),
                   boxShadow: [
                     BoxShadow(
-                      color: (isAligned ? const Color(0xFF1B8A72) : Colors.black)
-                          .withValues(alpha: isAligned ? 0.35 : 0.15),
+                      color: (isAligned ? const Color(0xFF10B981) : const Color(0xFFD4AF37))
+                          .withValues(alpha: 0.4),
                       blurRadius: 16,
                       spreadRadius: 1,
                     ),
@@ -380,17 +552,17 @@ class _EnhancedCompassDialState extends State<_EnhancedCompassDial> {
                       Text(
                         '${heading.round()}°',
                         style: TextStyle(
-                          fontSize: 18,
+                          fontSize: 19,
                           fontWeight: FontWeight.w900,
-                          color: isAligned ? const Color(0xFF1B8A72) : onSurface,
+                          color: isAligned ? const Color(0xFF10B981) : onSurface,
                         ),
                       ),
                       Text(
                         _headingName(heading),
                         style: TextStyle(
                           fontSize: 10.5,
-                          fontWeight: FontWeight.w600,
-                          color: onSurface.withValues(alpha: 0.6),
+                          fontWeight: FontWeight.w700,
+                          color: onSurface.withValues(alpha: 0.7),
                         ),
                       ),
                     ],
@@ -402,17 +574,52 @@ class _EnhancedCompassDialState extends State<_EnhancedCompassDial> {
                 Positioned(
                   bottom: 12,
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                     decoration: BoxDecoration(
                       color: Colors.black87,
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: const Text(
                       'حساس البوصلة غير متوفر — الاتجاه ثابت',
-                      style: TextStyle(fontSize: 10, color: Colors.white70),
+                      style: TextStyle(fontSize: 10.5, color: Colors.white70),
                     ),
                   ),
                 ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 24),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          decoration: BoxDecoration(
+            color: (isDark ? Colors.white : Colors.black).withValues(alpha: 0.04),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: (isDark ? Colors.white : Colors.black).withValues(alpha: 0.06),
+            ),
+          ),
+          child: Row(
+            children: [
+              Icon(
+                _compassUnavailable
+                    ? Icons.explore_off_rounded
+                    : Icons.screen_rotation_rounded,
+                size: 20,
+                color: onSurface.withValues(alpha: 0.7),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  _compassUnavailable
+                      ? 'في حال عدم توفر البوصلة الرقمية، يمكنك توجيه أعلى الهاتف نحو الشمال الجغرافي بالاستعانة بموقع الشمس نهاراً، ثم الاعتماد على الزاوية الرقمية (${widget.qiblaBearing.toStringAsFixed(1)}°).'
+                      : 'ضع الهاتف بشكل أفقي مستوٍ وقم بتحريكه برسم رقم 8 لمعايرة الحساس المغناطيسي للحصول على أعلى دقة.',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    color: onSurface.withValues(alpha: 0.7),
+                    height: 1.45,
+                  ),
+                ),
+              ),
             ],
           ),
         ),
@@ -432,8 +639,9 @@ class _EnhancedCompassDialState extends State<_EnhancedCompassDial> {
   }
 }
 
-class _CompassDialPainter extends CustomPainter {
-  _CompassDialPainter({
+/// رسم قرص الأسطرلاب الأندلسي المذهب
+class _AstrolabeDialPainter extends CustomPainter {
+  _AstrolabeDialPainter({
     required this.isDark,
     required this.onSurface,
     required this.qiblaBearing,
@@ -448,27 +656,36 @@ class _CompassDialPainter extends CustomPainter {
     final center = Offset(size.width / 2, size.height / 2);
     final radius = size.width / 2;
 
-    // الخلفية الدائرية مع التدرج
+    // خلفية القرص الملكية الداكنة
     final bgPaint = Paint()
-      ..color = (isDark ? const Color(0xFF141A23) : const Color(0xFFF7F8FA))
+      ..color = isDark ? const Color(0xFF0F141B) : const Color(0xFFF9F6EE)
       ..style = PaintingStyle.fill;
     canvas.drawCircle(center, radius, bgPaint);
 
-    // الحلقة الخارجية
-    final ringPaint = Paint()
-      ..color = (isDark ? AppColors.lineDark : AppColors.line).withValues(alpha: 0.9)
+    // إطار الأسطرلاب النحاسي المذهب الخارجي
+    final brassRing = Paint()
+      ..shader = const LinearGradient(
+        colors: [Color(0xFFD4AF37), Color(0xFF8C6D1F), Color(0xFFF5D78E)],
+      ).createShader(Rect.fromCircle(center: center, radius: radius))
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 2;
-    canvas.drawCircle(center, radius - 2, ringPaint);
+      ..strokeWidth = 3.5;
+    canvas.drawCircle(center, radius - 2, brassRing);
 
-    // حلقة ثانوية داخلية
-    final innerRingPaint = Paint()
-      ..color = onSurface.withValues(alpha: 0.1)
+    // حلقة وسيطة فلكية منقوطة
+    final dashedRing = Paint()
+      ..color = const Color(0xFFD4AF37).withValues(alpha: 0.35)
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1;
-    canvas.drawCircle(center, radius - 30, innerRingPaint);
+      ..strokeWidth = 1.2;
+    canvas.drawCircle(center, radius - 14, dashedRing);
 
-    // رسم علامات الدرجات والجهات
+    // حلقة داخلية
+    final innerRing = Paint()
+      ..color = const Color(0xFFD4AF37).withValues(alpha: 0.2)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.0;
+    canvas.drawCircle(center, radius - 36, innerRing);
+
+    // علامات الدرجات والجهات
     final tickPaint = Paint()..strokeCap = StrokeCap.round;
     final textPainter = TextPainter(textDirection: TextDirection.rtl);
 
@@ -477,27 +694,27 @@ class _CompassDialPainter extends CustomPainter {
       final isMajor = i % 30 == 0;
       final isCardinal = i % 90 == 0;
 
-      final tickLength = isCardinal ? 14.0 : (isMajor ? 9.0 : 5.0);
+      final tickLength = isCardinal ? 16.0 : (isMajor ? 10.0 : 6.0);
       tickPaint.strokeWidth = isCardinal ? 2.5 : (isMajor ? 1.8 : 1.0);
       tickPaint.color = isCardinal
-          ? (i == 0 ? const Color(0xFFE53935) : onSurface)
-          : onSurface.withValues(alpha: isMajor ? 0.45 : 0.2);
+          ? (i == 0 ? const Color(0xFFEF4444) : const Color(0xFFD4AF37))
+          : const Color(0xFFD4AF37).withValues(alpha: isMajor ? 0.6 : 0.25);
 
       final p1 = Offset(
-        center.dx + (radius - 4) * math.cos(angle),
-        center.dy + (radius - 4) * math.sin(angle),
+        center.dx + (radius - 5) * math.cos(angle),
+        center.dy + (radius - 5) * math.sin(angle),
       );
       final p2 = Offset(
-        center.dx + (radius - 4 - tickLength) * math.cos(angle),
-        center.dy + (radius - 4 - tickLength) * math.sin(angle),
+        center.dx + (radius - 5 - tickLength) * math.cos(angle),
+        center.dy + (radius - 5 - tickLength) * math.sin(angle),
       );
       canvas.drawLine(p1, p2, tickPaint);
 
-      // رسم الحروف الرئيسية (شمال N، شرق E، جنوب S، غرب W)
+      // رسم الحروف الكاردينالية العربية الأصيلة (شمال، شرق، جنوب، غرب)
       if (isCardinal) {
         String label = switch (i) {
           0 => 'ش',
-          90 => 'شر',
+          90 => 'ق',
           180 => 'ج',
           270 => 'غ',
           _ => '',
@@ -506,14 +723,14 @@ class _CompassDialPainter extends CustomPainter {
           text: label,
           style: TextStyle(
             fontSize: 13,
-            fontWeight: FontWeight.w800,
-            color: i == 0 ? const Color(0xFFE53935) : onSurface.withValues(alpha: 0.8),
+            fontWeight: FontWeight.w900,
+            color: i == 0 ? const Color(0xFFEF4444) : const Color(0xFFD4AF37),
           ),
         );
         textPainter.layout();
         final textOffset = Offset(
-          center.dx + (radius - 24) * math.cos(angle) - (textPainter.width / 2),
-          center.dy + (radius - 24) * math.sin(angle) - (textPainter.height / 2),
+          center.dx + (radius - 26) * math.cos(angle) - (textPainter.width / 2),
+          center.dy + (radius - 26) * math.sin(angle) - (textPainter.height / 2),
         );
         textPainter.paint(canvas, textOffset);
       }
@@ -521,6 +738,6 @@ class _CompassDialPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _CompassDialPainter oldDelegate) =>
+  bool shouldRepaint(covariant _AstrolabeDialPainter oldDelegate) =>
       oldDelegate.isDark != isDark || oldDelegate.qiblaBearing != qiblaBearing;
 }

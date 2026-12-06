@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
 
 import '../../core/platform/floating_dhikr_service.dart';
+import '../../core/theme/app_card.dart';
 import '../../core/theme/app_colors.dart';
 import '../notifications/adhan_notification_service.dart';
 
@@ -46,8 +47,8 @@ class _PermissionsGuideScreenState extends ConsumerState<PermissionsGuideScreen>
 
   Future<void> _checkAllPermissions() async {
     try {
-      final notifs =
-          await AdhanNotificationService.instance.areNotificationsEnabled();
+      final notifs = await AdhanNotificationService.instance
+          .areNotificationsEnabled();
       final exactAlarms = await AdhanNotificationService.instance
           .canScheduleExactNotifications();
 
@@ -160,7 +161,7 @@ class _PermissionsGuideScreenState extends ConsumerState<PermissionsGuideScreen>
         ],
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const LoadingState(label: 'جارٍ التحقّق من الأذونات…')
           : ListView(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 40),
               children: [
@@ -231,10 +232,11 @@ class _PermissionsGuideScreenState extends ConsumerState<PermissionsGuideScreen>
                           vertical: 4,
                         ),
                         decoration: BoxDecoration(
-                          color: (grantedCount == totalCount
-                                  ? const Color(0xFF2E7D32)
-                                  : const Color(0xFFE65100))
-                              .withValues(alpha: 0.14),
+                          color:
+                              (grantedCount == totalCount
+                                      ? const Color(0xFF2E7D32)
+                                      : const Color(0xFFE65100))
+                                  .withValues(alpha: 0.14),
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: Text(
@@ -263,8 +265,9 @@ class _PermissionsGuideScreenState extends ConsumerState<PermissionsGuideScreen>
                   icon: Icons.notifications_active_rounded,
                   accentColor: const Color(0xFF1B8A72),
                   isGranted: _notifsGranted,
-                  actionLabel:
-                      _notifsGranted ? 'الإذن مفعّل ✓' : 'تفعيل الإذن الآن',
+                  actionLabel: _notifsGranted
+                      ? 'الإذن مفعّل ✓'
+                      : 'تفعيل الإذن الآن',
                   onAction: _requestNotificationPermission,
                 ),
                 const SizedBox(height: 12),
@@ -277,10 +280,11 @@ class _PermissionsGuideScreenState extends ConsumerState<PermissionsGuideScreen>
                   desc:
                       'يُستخدم لتحديد إحداثيات موقعك بدقة لحساب مواقيت الصلاة الفلكية الدقيقة لمدينتك، وتوجيه بوصلة القبلة نحو الكعبة المشرفة بدقة تامة.',
                   icon: Icons.location_on_rounded,
-                  accentColor: const Color(0xFF1976D2),
+                  accentColor: const Color(0xFF005B52),
                   isGranted: _locationGranted,
-                  actionLabel:
-                      _locationGranted ? 'الموقع مفعّل ✓' : 'تفعيل إذن الموقع',
+                  actionLabel: _locationGranted
+                      ? 'الموقع مفعّل ✓'
+                      : 'تفعيل إذن الموقع',
                   onAction: _requestLocationPermission,
                 ),
                 const SizedBox(height: 12),
@@ -293,13 +297,18 @@ class _PermissionsGuideScreenState extends ConsumerState<PermissionsGuideScreen>
                   desc:
                       'يسمح لنظام أندرويد بإطلاق الأذان في وقته بالثانية بالضبط حتى لو كان الهاتف مقفلاً أو في وضع السكون العميق (Doze Mode).',
                   icon: Icons.alarm_on_rounded,
-                  accentColor: const Color(0xFF8E24AA),
+                  accentColor: const Color(0xFFA9822F),
                   isGranted: _exactAlarmsGranted,
                   actionLabel: _exactAlarmsGranted
                       ? 'المنبهات جاهزة ✓'
                       : 'ضبط المنبهات الدقيقة',
                   onAction: () async {
-                    await Geolocator.openAppSettings();
+                    // كانت تفتح إعدادات التطبيق العامة بدل صفحة "المنبهات
+                    // والتذكيرات" المطلوبة (بند ٢-٦).
+                    await AdhanNotificationService.instance
+                        .requestExactAlarmsPermission();
+                    await Future.delayed(const Duration(milliseconds: 400));
+                    await _checkAllPermissions();
                   },
                 ),
                 if (FloatingDhikrService.isSupported) ...[
@@ -312,7 +321,7 @@ class _PermissionsGuideScreenState extends ConsumerState<PermissionsGuideScreen>
                     desc:
                         'يتيح تشغيل كبسولة التسبيح والذكر العائمة الذكية أثناء تصفحك للتطبيقات الأخرى، لتستمر في ذكر الله دون الحاجة لفتح التطبيق.',
                     icon: Icons.layers_rounded,
-                    accentColor: const Color(0xFF5C6BC0),
+                    accentColor: const Color(0xFF8D6E4A),
                     isGranted: _overlayGranted,
                     actionLabel: _overlayGranted
                         ? 'الظهور مفعّل ✓'
@@ -384,7 +393,8 @@ class _PermissionsGuideScreenState extends ConsumerState<PermissionsGuideScreen>
                       ),
                       const Divider(height: 16),
                       _vendorTile(
-                        brand: 'هواتف شاومي وبوكو وريدمي (Xiaomi / POCO / Redmi)',
+                        brand:
+                            'هواتف شاومي وبوكو وريدمي (Xiaomi / POCO / Redmi)',
                         steps:
                             'الإعدادات ← التطبيقات ← هُمَام ← التشغيل التلقائي (مفعّل) ← موفر البطارية: "لا توجد قيود".',
                       ),
@@ -396,7 +406,8 @@ class _PermissionsGuideScreenState extends ConsumerState<PermissionsGuideScreen>
                       ),
                       const Divider(height: 16),
                       _vendorTile(
-                        brand: 'هواتف أوبو وريلمي ووان بلس (Oppo / Realme / OnePlus)',
+                        brand:
+                            'هواتف أوبو وريلمي ووان بلس (Oppo / Realme / OnePlus)',
                         steps:
                             'الإعدادات ← إدارة التطبيقات ← هُمَام ← البطارية ← السماح بالنشاط في الخلفية والتشغيل التلقائي.',
                       ),
@@ -442,13 +453,7 @@ class _PermissionsGuideScreenState extends ConsumerState<PermissionsGuideScreen>
           ),
         ),
         const SizedBox(height: 3),
-        Text(
-          steps,
-          style: const TextStyle(
-            fontSize: 11.5,
-            height: 1.45,
-          ),
-        ),
+        Text(steps, style: const TextStyle(fontSize: 11.5, height: 1.45)),
       ],
     );
   }
@@ -532,10 +537,11 @@ class _InteractivePermissionCard extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
-                  color: (isGranted
-                          ? const Color(0xFF2E7D32)
-                          : const Color(0xFFE65100))
-                      .withValues(alpha: 0.12),
+                  color:
+                      (isGranted
+                              ? const Color(0xFF2E7D32)
+                              : const Color(0xFFE65100))
+                          .withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Row(
@@ -607,7 +613,10 @@ class _InteractivePermissionCard extends StatelessWidget {
                           padding: const EdgeInsets.symmetric(horizontal: 8),
                         ),
                         onPressed: onAction,
-                        child: const Text('إعادة فحص', style: TextStyle(fontSize: 11)),
+                        child: const Text(
+                          'إعادة فحص',
+                          style: TextStyle(fontSize: 11),
+                        ),
                       ),
                     ],
                   )

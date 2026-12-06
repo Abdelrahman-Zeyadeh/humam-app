@@ -39,7 +39,9 @@ Future<List<String>> qiyamReminderMessages(HadithRepository repo) async {
     'لاَ تَدَعْ قِيَامَ اللَّيْلِ فَإِنَّ رَسُولَ اللَّهِ صلى الله عليه وسلم كَانَ لاَ يَدَعُهُ — قول عائشة رضي الله عنها (رواه أبو داود ١٣٠٧)',
   );
 
-  if (messages.isEmpty) messages.add('حان وقت التذكير الذي اخترته لقيام الليل');
+  if (messages.isEmpty) {
+    messages.add('«أَفْضَلُ الصَّلَاةِ بَعْدَ الْفَرِيضَةِ صَلَاةُ اللَّيْلِ» (صحيح مسلم) — قيام الليل');
+  }
   return messages;
 }
 
@@ -60,7 +62,7 @@ Future<List<String>> hifzReminderMessages(HadithRepository repo) async {
   if (bukhari5033 != null) messages.add(hadithMatnOnly(bukhari5033.content));
 
   if (messages.isEmpty) {
-    messages.add('حان وقت التذكير الذي اخترته لمتابعة حفظك');
+    messages.add('«تَعَاهَدُوا القُرْآنَ فَوَالَّذِي نَفْسِي بِيَدِهِ لَهُوَ أَشَدُّ تَفَصِّياً مِنَ الإِبِلِ فِي عُقُلِهَا» (صحيح البخاري)');
   }
   return messages;
 }

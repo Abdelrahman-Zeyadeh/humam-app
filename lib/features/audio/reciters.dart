@@ -63,6 +63,8 @@ const List<Reciter> kReciters = [
   Reciter(id: 'abkar', nameAr: 'إدريس أبكر', mode: ReciterAudioMode.perSurahOnly),
   Reciter(id: 'hazza', nameAr: 'هزاع البلوشي', mode: ReciterAudioMode.perSurahOnly),
   Reciter(id: 'saeedan', nameAr: 'وليد بن راشد السعيدان', mode: ReciterAudioMode.perSurahOnly),
+  Reciter(id: 'abdulaziz_turki', nameAr: 'عبد العزيز التركي', mode: ReciterAudioMode.perSurahOnly),
+  Reciter(id: 'dhafer_qulaib', nameAr: 'ظفر بن مفلح القليب', mode: ReciterAudioMode.perSurahOnly),
 ];
 
 const String kDefaultReciterId = 'husary';
@@ -115,17 +117,19 @@ String ayahAudioUrl(String reciterId, int surah, int ayah) {
   return 'https://everyayah.com/data/$folder/$s$a.mp3';
 }
 
-/// مسار السيرفر السحابي لقراء السورة الكاملة (Mp3Quran)
+/// مسار السيرفر السحابي لقراء السورة الكاملة (شبكة التوزيع المباشرة Mp3Quran CDN)
 String _surahAudioBaseUrl(String reciterId) => switch (reciterId) {
-  'qarafi' => 'https://server16.mp3quran.net/a_alqrafi/Rewayat-Hafs-A-n-Assem',
-  'barhaji' => 'https://server16.mp3quran.net/M_Burhaji/Rewayat-Hafs-A-n-Assem',
-  'talib_hamid' => 'https://server16.mp3quran.net/a_binhameed/Rewayat-Hafs-A-n-Assem',
-  'baleela' => 'https://server6.mp3quran.net/balilah',
-  'badr_turki' => 'https://server10.mp3quran.net/bader/Rewayat-Hafs-A-n-Assem',
-  'buaijan' => 'https://server8.mp3quran.net/buajan',
-  'abkar' => 'https://server6.mp3quran.net/abkr',
-  'hazza' => 'https://server11.mp3quran.net/hazza',
+  'qarafi' => 'https://cdn.mp3quran.net/audio/abdullah-qarafi/r1',
+  'barhaji' => 'https://cdn.mp3quran.net/audio/muhammad-burhaji/r1',
+  'talib_hamid' => 'https://cdn.mp3quran.net/audio/ahmad-humaid/r1',
+  'baleela' => 'https://cdn.mp3quran.net/audio/bandar-baleela/r1',
+  'badr_turki' => 'https://cdn.mp3quran.net/audio/badr-turki/r1',
+  'buaijan' => 'https://cdn.mp3quran.net/audio/abdullah-buaijan/r1',
+  'abkar' => 'https://cdn.mp3quran.net/audio/idrees-abkar/r1',
+  'hazza' => 'https://cdn.mp3quran.net/audio/hazza-balushi/r1',
   'saeedan' => 'https://archive.org/download/Walid-Alsaeedan-1438',
+  'abdulaziz_turki' => 'https://cdn.mp3quran.net/audio/abdulaziz-turki/r1',
+  'dhafer_qulaib' => 'https://archive.org/download/zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz002_201806',
   _ => throw ArgumentError(
     'استخدم قائمة ملفات آيات بدل ملف سورة واحد لهذا القارئ: $reciterId',
   ),

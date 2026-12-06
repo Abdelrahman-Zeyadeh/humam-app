@@ -49,15 +49,20 @@ class FloatingDhikrService : Service() {
             private set
         var currentTotalCount: Int = 0
             private set
+        var currentTarget: Int = 0
+            private set
 
         fun updateDhikr(newText: String) {
             currentDhikrText = newText
             instance?.updateDhikrDisplay()
         }
 
-        fun updateCounts(count: Int, totalCount: Int) {
+        fun updateCounts(count: Int, totalCount: Int, target: Int = 0) {
             currentCount = count
             currentTotalCount = totalCount
+            if (target > 0) {
+                currentTarget = target
+            }
             instance?.updateCounterDisplay()
         }
     }
@@ -94,6 +99,9 @@ class FloatingDhikrService : Service() {
         }
         if (intent != null && intent.hasExtra("total_count")) {
             currentTotalCount = intent.getIntExtra("total_count", currentTotalCount)
+        }
+        if (intent != null && intent.hasExtra("target")) {
+            currentTarget = intent.getIntExtra("target", currentTarget)
         }
 
         updateDhikrDisplay()
@@ -303,8 +311,14 @@ class FloatingDhikrService : Service() {
             setOnClickListener {
                 currentCount++
                 currentTotalCount++
-                text = "$currentCount"
-                vibrate(28)
+                if (currentTarget > 0 && currentCount >= currentTarget) {
+                    currentCount = 0
+                    text = "0"
+                    vibrate(120) // اهتزاز مميز للوصول للهدف
+                } else {
+                    text = "$currentCount"
+                    vibrate(28)
+                }
                 saveProgress()
             }
 

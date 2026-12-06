@@ -13,6 +13,9 @@
 
          This Theme is only used starting with V2 of Flutter's Android embedding. -->
     <style name="NormalTheme" parent="@android:style/Theme.Light.NoTitleBar">
-        <item name="android:windowBackground">?android:colorBackground</item>
+        <!-- نفس شاشة الإقلاع (أخضر + شعار) بدل `?android:colorBackground`
+             — تبقى خلف نافذة فلاتر أثناء تهيئة المحرّك فيتصل المشهد بلا
+             أي ومضة داكنة/سوداء بالمنتصف. -->
+        <item name="android:windowBackground">@drawable/launch_background</item>
     </style>
 </resources>

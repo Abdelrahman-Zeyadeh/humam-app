@@ -11,6 +11,7 @@ import 'package:humam_app/core/data/user/user_providers.dart';
 import 'package:humam_app/core/data/user/user_repository.dart';
 import 'package:humam_app/features/prayer/prayer_location_controller.dart';
 import 'package:humam_app/features/prayer/prayer_screen.dart';
+import 'package:humam_app/features/prayer/widgets/calculation_method_dialog.dart';
 
 class _FakeLoadingLocationController extends LocationController {
   @override
@@ -19,7 +20,8 @@ class _FakeLoadingLocationController extends LocationController {
 
 class _FakeErrorLocationController extends LocationController {
   @override
-  AsyncValue<void> build() => AsyncValue.error('GPS disabled', StackTrace.empty);
+  AsyncValue<void> build() =>
+      AsyncValue.error('GPS disabled', StackTrace.empty);
 }
 
 void main() {
@@ -30,6 +32,7 @@ void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(kPrayerCalcMethodConfirmedKey, true);
     db = UserDatabase.forTesting(NativeDatabase.memory());
     repo = UserRepository(db);
     await repo.preload();
@@ -37,7 +40,9 @@ void main() {
 
   tearDown(() => db.close());
 
-  testWidgets('شاشة الصلاة: عرض المواقيت كاملة عند توفر الموقع', (tester) async {
+  testWidgets('شاشة الصلاة: عرض المواقيت كاملة عند توفر الموقع', (
+    tester,
+  ) async {
     // ضبط موقع مكة المكرمة
     await repo.setLocation(lat: 21.4225, lon: 39.8262, cityName: 'مكة المكرمة');
 
@@ -48,9 +53,7 @@ void main() {
           userRepositoryProvider.overrideWithValue(repo),
           locationPrefsProvider.overrideWithValue(LocationPrefs(repo)),
         ],
-        child: const MaterialApp(
-          home: PrayerScreen(),
-        ),
+        child: const MaterialApp(home: PrayerScreen()),
       ),
     );
     await tester.pumpAndSettle();
@@ -66,6 +69,39 @@ void main() {
     expect(find.text('العشاء'), findsWidgets);
   });
 
+  testWidgets('شاشة الصلاة: نافذة طريقة الحساب تظهر أول مرة وتحفظ الاختيار', (
+    tester,
+  ) async {
+    await prefs.setBool(kPrayerCalcMethodConfirmedKey, false);
+    await repo.setLocation(lat: 21.4225, lon: 39.8262, cityName: 'مكة المكرمة');
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          userRepositoryProvider.overrideWithValue(repo),
+          locationPrefsProvider.overrideWithValue(LocationPrefs(repo)),
+        ],
+        child: const MaterialApp(home: PrayerScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    // النافذة تُفتح بعد تأخير قصير حتى يظهر جدول المواقيت أولاً.
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+
+    expect(find.text('طريقة حساب المواقيت'), findsOneWidget);
+
+    await tester.tap(find.text('الهيئة المصرية العامة للمساحة'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('اعتماد وحفظ الطريقة'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('طريقة حساب المواقيت'), findsNothing);
+    expect(repo.calculationMethod, 'egyptian');
+    expect(prefs.getBool(kPrayerCalcMethodConfirmedKey), isTrue);
+  });
+
   testWidgets('شاشة الصلاة: عرض مؤشر التحميل أثناء جلب الموقع', (tester) async {
     // الموقع غير محدد وحالة المتحكم في حالة تحميل
     await tester.pumpWidget(
@@ -74,11 +110,11 @@ void main() {
           sharedPreferencesProvider.overrideWithValue(prefs),
           userRepositoryProvider.overrideWithValue(repo),
           locationPrefsProvider.overrideWithValue(LocationPrefs(repo)),
-          locationControllerProvider.overrideWith(_FakeLoadingLocationController.new),
+          locationControllerProvider.overrideWith(
+            _FakeLoadingLocationController.new,
+          ),
         ],
-        child: const MaterialApp(
-          home: PrayerScreen(),
-        ),
+        child: const MaterialApp(home: PrayerScreen()),
       ),
     );
     await tester.pump();
@@ -87,7 +123,9 @@ void main() {
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
   });
 
-  testWidgets('شاشة الصلاة: عرض رسالة خطأ واضحة عند تعذر تحديد الموقع عبر GPS', (tester) async {
+  testWidgets('شاشة الصلاة: عرض رسالة خطأ واضحة عند تعذر تحديد الموقع عبر GPS', (
+    tester,
+  ) async {
     // الموقع غير محدد وحالة المتحكم في حالة خطأ
     await tester.pumpWidget(
       ProviderScope(
@@ -95,18 +133,20 @@ void main() {
           sharedPreferencesProvider.overrideWithValue(prefs),
           userRepositoryProvider.overrideWithValue(repo),
           locationPrefsProvider.overrideWithValue(LocationPrefs(repo)),
-          locationControllerProvider.overrideWith(_FakeErrorLocationController.new),
+          locationControllerProvider.overrideWith(
+            _FakeErrorLocationController.new,
+          ),
         ],
-        child: const MaterialApp(
-          home: PrayerScreen(),
-        ),
+        child: const MaterialApp(home: PrayerScreen()),
       ),
     );
     await tester.pumpAndSettle();
 
     expect(find.text('حدّد موقعك لحساب مواقيت الصلاة'), findsOneWidget);
     expect(
-      find.text('تعذّر تحديد الموقع عبر GPS. يرجى التحقق من أذونات الموقع والمحاولة مجدداً.'),
+      find.text(
+        'تعذّر تحديد الموقع عبر GPS. يرجى التحقق من أذونات الموقع والمحاولة مجدداً.',
+      ),
       findsOneWidget,
     );
   });

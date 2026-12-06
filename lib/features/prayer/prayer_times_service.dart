@@ -214,3 +214,33 @@ bool isWithinQiyamWindow({
   // بعد فجر اليوم — مفتوحة فقط لو دخل عشاء الليلة (حتى فجر الغد).
   return !now.isBefore(todayIsha);
 }
+
+/// **"اليوم المنطقي" لليلة قيام الليل** — الليلة تبدأ بدخول عشاء اليوم
+/// وتنتهي بدخول فجر الغد (عابرة منتصف الليل). فالتسجيل بعد منتصف الليل
+/// وقبل الفجر يخصّ **ليلة أمس** (الليلة اللي بدأت بعشاء أمس)، لا اليوم
+/// التقويمي الجديد — بدونه كان تسجيل ٢٣:٣٠ ثم آخر ٠٠:٣٠ يُحتسبان ليلتين
+/// مختلفتين فتتضاعف السلسلة لنفس الليلة الواحدة (بند ٥-٤). تُرجَع هنا
+/// `DateTime` يومها التقويمي هو اليوم المنطقي (السنة/الشهر/اليوم فقط
+/// تُستخدَم لتكوين مفتاح التاريخ).
+DateTime qiyamLogicalDay({
+  required double? lat,
+  required double? lon,
+  required String methodKey,
+  DateTime? now,
+}) {
+  final effectiveLat = lat ?? kDefaultFallbackLat;
+  final effectiveLon = lon ?? kDefaultFallbackLon;
+  final current = now ?? DateTime.now();
+  final todayFajr = computeDayTimes(
+    lat: effectiveLat,
+    lon: effectiveLon,
+    date: current,
+    methodKey: methodKey,
+  ).firstWhere((t) => t.moment == PrayerMoment.fajr).time;
+  if (current.isBefore(todayFajr)) {
+    // تجنّب طرح Duration عند حدود اليوم (توقيت صيفي): بانية DateTime
+    // تُطبّع اليوم ٠ تلقائياً لآخر يوم بالشهر السابق.
+    return DateTime(current.year, current.month, current.day - 1);
+  }
+  return current;
+}

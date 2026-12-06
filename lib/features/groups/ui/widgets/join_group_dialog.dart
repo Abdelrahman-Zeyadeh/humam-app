@@ -20,17 +20,19 @@ Future<void> showJoinGroupDialog(
   final codeCtrl = TextEditingController(text: initialCode ?? '');
   var isLoading = false;
   var selectedAvatarIndex = await GroupsService.instance.getMyAvatarIndex();
-  if (!context.mounted) return;
+  if (!context.mounted) {
+    codeCtrl.dispose();
+    return;
+  }
 
-  showDialog(
+  await showDialog<void>(
     context: context,
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, setDlgState) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        // راجع تعليق `Expanded` بعنوان حوار الإنشاء — نفس السبب.
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
         title: const Row(
           children: [
-            Text('🔑', style: TextStyle(fontSize: 22)),
+            Icon(Icons.vpn_key_rounded, color: AppColors.goldDeep, size: 22),
             SizedBox(width: 8),
             Expanded(child: Text('الانضمام برمز المجموعة')),
           ],
@@ -125,4 +127,5 @@ Future<void> showJoinGroupDialog(
       ),
     ),
   );
+  codeCtrl.dispose();
 }

@@ -24,27 +24,17 @@ class DhikrTextFrame extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: color.withValues(alpha: 0.22), width: 1.1),
       ),
-      child: Column(
-        children: [
-          Icon(
-            Icons.auto_awesome,
-            size: 13,
-            color: color.withValues(alpha: 0.55),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            text,
-            textAlign: TextAlign.center,
-            textDirection: TextDirection.rtl,
-            style: TextStyle(
-              fontFamily: 'AmiriQuran',
-              color: done ? onSurface.withValues(alpha: 0.55) : onSurface,
-              fontSize: 16.5,
-              height: 2.0,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ],
+      child: Text(
+        text,
+        textAlign: TextAlign.center,
+        textDirection: TextDirection.rtl,
+        style: TextStyle(
+          fontFamily: 'AmiriQuran',
+          color: done ? onSurface.withValues(alpha: 0.55) : onSurface,
+          fontSize: 16.5,
+          height: 2.0,
+          fontWeight: FontWeight.w600,
+        ),
       ),
     );
   }

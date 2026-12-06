@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'app_colors.dart';
+import 'islamic_pattern.dart';
 
 /// بطاقة المحتوى الرئيسية الموحّدة — تجمّع منطق اللون/الحدود/الظل الذي
 /// كان مكرَّراً كدوال خاصة (`_cardSurface`/`_cardBorder`/`_cardShadow`) في
@@ -27,17 +28,28 @@ class AppCard extends StatelessWidget {
   final double borderRadius;
 
   static Color surface(BuildContext c) =>
-      Theme.of(c).brightness == Brightness.dark ? AppColors.surfaceDark : Colors.white;
+      Theme.of(c).cardTheme.color ??
+      (Theme.of(c).brightness == Brightness.dark
+          ? AppColors.surfaceDark
+          : AppColors.paper);
 
   static Color border(BuildContext c) =>
-      Theme.of(c).brightness == Brightness.dark ? AppColors.lineDark : AppColors.line;
+      Theme.of(c).dividerTheme.color ??
+      (Theme.of(c).brightness == Brightness.dark
+          ? AppColors.lineDark
+          : AppColors.line);
 
   static List<BoxShadow> shadow(BuildContext c) => [
     BoxShadow(
-      color: (Theme.of(c).brightness == Brightness.dark ? Colors.black : AppColors.navy)
-          .withValues(alpha: Theme.of(c).brightness == Brightness.dark ? 0.32 : 0.06),
-      blurRadius: 16,
-      offset: const Offset(0, 5),
+      color:
+          (Theme.of(c).brightness == Brightness.dark
+                  ? Colors.black
+                  : const Color(0xFF0B2545))
+              .withValues(
+                alpha: Theme.of(c).brightness == Brightness.dark ? 0.32 : 0.045,
+              ),
+      blurRadius: 10,
+      offset: const Offset(0, 2),
     ),
   ];
 
@@ -112,9 +124,8 @@ class GradientAppBar extends StatelessWidget implements PreferredSizeWidget {
   final PreferredSizeWidget? bottom;
 
   @override
-  Size get preferredSize => Size.fromHeight(
-    kToolbarHeight + (bottom?.preferredSize.height ?? 0),
-  );
+  Size get preferredSize =>
+      Size.fromHeight(kToolbarHeight + (bottom?.preferredSize.height ?? 0));
 
   @override
   Widget build(BuildContext context) {
@@ -130,11 +141,16 @@ class GradientAppBar extends StatelessWidget implements PreferredSizeWidget {
           // القصيرة العادية.
           FittedBox(
             fit: BoxFit.scaleDown,
-            alignment: centerTitle ? Alignment.center : AlignmentDirectional.centerStart,
+            alignment: centerTitle
+                ? Alignment.center
+                : AlignmentDirectional.centerStart,
             child: Text(
               title,
               maxLines: 1,
-              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800),
+              style: const TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.w800,
+              ),
             ),
           ),
       centerTitle: centerTitle,
@@ -142,11 +158,36 @@ class GradientAppBar extends StatelessWidget implements PreferredSizeWidget {
       elevation: 0,
       iconTheme: const IconThemeData(color: Colors.white),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(bottom: Radius.circular(bottomRadius)),
+        borderRadius: BorderRadius.vertical(
+          bottom: Radius.circular(bottomRadius),
+        ),
       ),
-      flexibleSpace: Container(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(begin: Alignment.topRight, end: Alignment.bottomLeft, colors: colors),
+      flexibleSpace: ClipRRect(
+        borderRadius: BorderRadius.vertical(
+          bottom: Radius.circular(bottomRadius),
+        ),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topRight,
+                  end: Alignment.bottomLeft,
+                  colors: colors,
+                ),
+              ),
+            ),
+            IgnorePointer(
+              child: CustomPaint(
+                painter: AndalusiPatternPainter(
+                  color: Colors.white.withValues(alpha: 0.065),
+                  tileSize: 54,
+                  strokeWidth: 0.8,
+                ),
+              ),
+            ),
+          ],
         ),
       ),
       actions: actions,
@@ -189,7 +230,9 @@ class AppPrimaryButton extends StatelessWidget {
     final style = FilledButton.styleFrom(
       backgroundColor: color ?? themeAccent(context),
       foregroundColor: foregroundColor ?? Colors.white,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(radius),
+      ),
     );
 
     if (loading) {
@@ -205,7 +248,9 @@ class AppPrimaryButton extends StatelessWidget {
           ),
         ),
       );
-      return expanded ? SizedBox(width: double.infinity, child: button) : button;
+      return expanded
+          ? SizedBox(width: double.infinity, child: button)
+          : button;
     }
 
     final button = icon != null
@@ -273,6 +318,7 @@ class EmptyState extends StatelessWidget {
     this.iconSize = 48,
     this.color,
     this.padding = const EdgeInsets.all(24),
+    this.action,
   });
 
   final IconData icon;
@@ -280,6 +326,65 @@ class EmptyState extends StatelessWidget {
   final String? subtitle;
   final double iconSize;
   final Color? color;
+  final EdgeInsetsGeometry padding;
+
+  /// زر/إجراء اختياري تحت الرسالة (مثل «ابدأ الآن» أو «افتح المصحف»).
+  final Widget? action;
+
+  @override
+  Widget build(BuildContext context) {
+    final onSurface = Theme.of(context).colorScheme.onSurface;
+    return Center(
+      child: Padding(
+        padding: padding,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              icon,
+              size: iconSize,
+              color: color ?? onSurface.withValues(alpha: 0.4),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: onSurface.withValues(alpha: 0.65),
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            if (subtitle != null) ...[
+              const SizedBox(height: 6),
+              Text(
+                subtitle!,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: onSurface.withValues(alpha: 0.55),
+                  fontSize: 13,
+                ),
+              ),
+            ],
+            if (action != null) ...[const SizedBox(height: 18), action!],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// حالة "جارٍ التحميل" الموحّدة — مؤشر دائري مع تسمية اختيارية تشرح ما
+/// ينتظره المستخدم. الشاشات التي كانت تعرض مؤشراً عارياً فقط كانت تبدو
+/// كأنها معلَّقة بلا سياق (خصوصاً عند بطء الشبكة).
+class LoadingState extends StatelessWidget {
+  const LoadingState({
+    super.key,
+    this.label,
+    this.padding = const EdgeInsets.all(24),
+  });
+
+  final String? label;
   final EdgeInsetsGeometry padding;
 
   @override
@@ -291,19 +396,89 @@ class EmptyState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: iconSize, color: color ?? onSurface.withValues(alpha: 0.4)),
+            const SizedBox(
+              width: 26,
+              height: 26,
+              child: CircularProgressIndicator(strokeWidth: 2.4),
+            ),
+            if (label != null) ...[
+              const SizedBox(height: 14),
+              Text(
+                label!,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: onSurface.withValues(alpha: 0.6),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// حالة خطأ موحّدة — أيقونة + عنوان + شرح اختياري + زر إعادة محاولة.
+/// تستبدل الرسائل المتناثرة التي كانت تعرض `$e` خاماً أو نصاً بلا أي
+/// مخرج للمستخدم لإعادة المحاولة.
+class ErrorState extends StatelessWidget {
+  const ErrorState({
+    super.key,
+    required this.title,
+    this.subtitle,
+    this.icon = Icons.cloud_off_rounded,
+    this.onRetry,
+    this.retryLabel = 'إعادة المحاولة',
+    this.padding = const EdgeInsets.all(28),
+  });
+
+  final String title;
+  final String? subtitle;
+  final IconData icon;
+  final VoidCallback? onRetry;
+  final String retryLabel;
+  final EdgeInsetsGeometry padding;
+
+  @override
+  Widget build(BuildContext context) {
+    final onSurface = Theme.of(context).colorScheme.onSurface;
+    return Center(
+      child: Padding(
+        padding: padding,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 42, color: onSurface.withValues(alpha: 0.35)),
             const SizedBox(height: 12),
             Text(
-              message,
+              title,
               textAlign: TextAlign.center,
-              style: TextStyle(color: onSurface.withValues(alpha: 0.65), fontSize: 14, fontWeight: FontWeight.w600),
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w800,
+                color: onSurface,
+              ),
             ),
             if (subtitle != null) ...[
               const SizedBox(height: 6),
               Text(
                 subtitle!,
                 textAlign: TextAlign.center,
-                style: TextStyle(color: onSurface.withValues(alpha: 0.55), fontSize: 13),
+                style: TextStyle(
+                  fontSize: 12.5,
+                  height: 1.6,
+                  color: onSurface.withValues(alpha: 0.6),
+                ),
+              ),
+            ],
+            if (onRetry != null) ...[
+              const SizedBox(height: 16),
+              OutlinedButton.icon(
+                onPressed: onRetry,
+                icon: const Icon(Icons.refresh_rounded, size: 18),
+                label: Text(retryLabel),
               ),
             ],
           ],

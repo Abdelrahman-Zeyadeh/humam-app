@@ -133,6 +133,26 @@ class GroupsService {
     await prefs.setStringList(_kSavedGroupIdsKey, list);
   }
 
+  /// يحذف كود مجموعة غادرها المستخدم — بدونه كانت العضوية **تعود حية**
+  /// عند أول استعادة سحابية (`rejoinGroupsByCodes`) لأن الأكواد تبقى محفوظة.
+  Future<void> _removeGroupCodeLocally(String code) async {
+    final prefs = await SharedPreferences.getInstance();
+    final codes = prefs.getStringList(_kSavedGroupCodesKey) ?? [];
+    if (codes.remove(code)) {
+      await prefs.setStringList(_kSavedGroupCodesKey, codes);
+    }
+  }
+
+  /// يُفرغ كاش **معرّفات** العضويات المحلي دون المساس بالأكواد — يُستدعى عند
+  /// تسجيل الخروج من حساب حقيقي (بند ٥-١): الجلسة المجهولة الجديدة التي
+  /// ستنشأ لاحقاً تحمل uid مختلفاً، فعرض مجموعات العضوية القديمة عليها يعني
+  /// بطاقات مكسورة وفشل صلاحيات. الأكواد تبقى كي تُستعاد العضويات فعلياً عند
+  /// الدخول من جديد (`_applyCloudData` → `rejoinGroupsByCodes`).
+  Future<void> clearLocalMembershipCache() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_kSavedGroupIdsKey);
+  }
+
   static const String _kGroupCodeChars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
   /// إنشاء مجموعة جديدة — **معاملة ذرّية واحدة**: حجز رمز فريد في
@@ -274,6 +294,7 @@ class GroupsService {
       return;
     }
 
+    String? leftCode;
     try {
       final groupRef = _firestore.collection('groups').doc(groupId);
       final memberRef = groupRef.collection('members').doc(user.uid);
@@ -286,6 +307,7 @@ class GroupsService {
         final groupDoc = await transaction.get(groupRef);
         transaction.delete(memberRef);
         if (groupDoc.exists) {
+          leftCode = groupDoc.data()?['code'] as String?;
           final count = (groupDoc.data()?['membersCount'] as num?)?.toInt() ?? 1;
           transaction.update(groupRef, {
             'membersCount': max(0, count - 1),
@@ -297,6 +319,10 @@ class GroupsService {
     }
 
     await _removeGroupIdLocally(groupId);
+    // الكود يُحذف أيضاً وإلا عادت العضوية عند أول استعادة سحابية بالأكواد
+    if (leftCode != null && leftCode!.isNotEmpty) {
+      await _removeGroupCodeLocally(leftCode!);
+    }
   }
 
   /// **تطهير بيانات المستخدم من كل المجموعات** — يُستدعى من تدفّق حذف
@@ -368,7 +394,7 @@ class GroupsService {
     }
   }
 
-  /// إرسال نكزة أو تشجيع إيماني لعضو في المجموعة
+  /// إرسال نكزة أو تذكير إيماني لعضو في المجموعة
   Future<void> sendNudge({
     required String groupId,
     required String toUserId,
@@ -376,6 +402,8 @@ class GroupsService {
     required String fromUserName,
     required String message,
     required String type,
+    int? scheduledHour,
+    int? scheduledMinute,
   }) async {
     final user = await ensureAuthenticated();
     if (user == null) return;
@@ -395,9 +423,55 @@ class GroupsService {
       type: type,
       message: message,
       sentAt: DateTime.now(),
+      scheduledHour: scheduledHour,
+      scheduledMinute: scheduledMinute,
     );
 
     await nudgeRef.set(nudge.toMap());
+  }
+
+  /// إرسال تذكير/إشعار جماعي لعضو أو عدة أعضاء أو كامل المجموعة عبر دفعة ذرية
+  Future<int> sendGroupNotification({
+    required String groupId,
+    required List<GroupMember> recipients,
+    required String fromUserName,
+    required String message,
+    required String type,
+    int? scheduledHour,
+    int? scheduledMinute,
+  }) async {
+    final user = await ensureAuthenticated();
+    if (user == null || recipients.isEmpty) return 0;
+
+    final batch = _firestore.batch();
+    final now = DateTime.now();
+    final nudgesCol = _firestore
+        .collection('groups')
+        .doc(groupId)
+        .collection('nudges');
+
+    var count = 0;
+    for (final m in recipients) {
+      final docRef = nudgesCol.doc();
+      final nudge = GroupNudge(
+        id: docRef.id,
+        fromUserId: user.uid,
+        fromUserName: fromUserName,
+        toUserId: m.userId,
+        toUserName: m.displayName,
+        type: type,
+        message: message,
+        sentAt: now,
+        scheduledHour: scheduledHour,
+        scheduledMinute: scheduledMinute,
+      );
+      batch.set(docRef, nudge.toMap());
+      count++;
+    }
+    if (count > 0) {
+      await batch.commit();
+    }
+    return count;
   }
 
   /// الاستماع المباشر لبيانات المجموعة

@@ -1,18 +1,30 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/data/tajweed/tajweed_data.dart';
 import '../../../core/theme/app_card.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../learning/learning_tracks_screen.dart';
 import 'tajweed_color_legend_sheet.dart';
 
-class TajweedScreen extends StatefulWidget {
+/// تحويل سلسلة لون hex إلى [Color] — مقاومة لبيانات فاسدة: أي سلسلة غير
+/// قابلة للتحليل السداسي عشر (فارغة/رموز غريبة) ترجع لِلون ذهبي افتراضي
+/// بدل رمي `FormatException` يُسقط بناء بطاقة الحكم كاملة.
+Color tajweedHexToColor(String hex) {
+  final normalized = hex.replaceFirst('#', '').trim();
+  final withAlpha = normalized.length == 6 ? 'ff$normalized' : normalized;
+  final parsed = int.tryParse(withAlpha, radix: 16);
+  return parsed == null ? AppColors.goldDeep : Color(parsed);
+}
+
+class TajweedScreen extends ConsumerStatefulWidget {
   const TajweedScreen({super.key});
 
   @override
-  State<TajweedScreen> createState() => _TajweedScreenState();
+  ConsumerState<TajweedScreen> createState() => _TajweedScreenState();
 }
 
-class _TajweedScreenState extends State<TajweedScreen>
+class _TajweedScreenState extends ConsumerState<TajweedScreen>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
   final TextEditingController _searchCtrl = TextEditingController();
@@ -21,7 +33,7 @@ class _TajweedScreenState extends State<TajweedScreen>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 2, vsync: this);
+    _tabController = TabController(length: 3, vsync: this);
   }
 
   @override
@@ -31,44 +43,60 @@ class _TajweedScreenState extends State<TajweedScreen>
     super.dispose();
   }
 
-  Color _hexToColor(String hex) {
-    final buffer = StringBuffer();
-    if (hex.length == 6 || hex.length == 7) buffer.write('ff');
-    buffer.write(hex.replaceFirst('#', ''));
-    return Color(int.parse(buffer.toString(), radix: 16));
-  }
+  Color _hexToColor(String hex) => tajweedHexToColor(hex);
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('أحكام التجويد والضبط'),
+      appBar: GradientAppBar(
+        title: 'أحكام ودليل التجويد',
+        centerTitle: true,
+        colors: isDark
+            ? const [Color(0xFF132E27), Color(0xFF0B1915)]
+            : const [Color(0xFF1B6E53), Color(0xFF114B3A)],
         actions: [
           IconButton(
-            tooltip: 'مفتاح ألوان التجويد',
+            tooltip: 'مسارات التعلم اليومية',
+            icon: const Icon(Icons.school_outlined),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const LearningTracksScreen()),
+            ),
+          ),
+          IconButton(
+            tooltip: 'دليل ألوان التجويد',
             icon: const Icon(Icons.palette_outlined),
             onPressed: () => TajweedColorLegendSheet.show(context),
           ),
         ],
         bottom: TabBar(
           controller: _tabController,
-          indicatorColor: AppColors.goldDeep,
+          indicatorColor: AppColors.gold,
+          labelColor: Colors.white,
+          unselectedLabelColor: Colors.white70,
+          labelStyle: const TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w800,
+          ),
           tabs: const [
-            Tab(icon: Icon(Icons.menu_book_outlined), text: 'أحكام التجويد'),
-            Tab(icon: Icon(Icons.signpost_outlined), text: 'علامات الوقف'),
+            Tab(text: 'أحكام التجويد'),
+            Tab(text: 'علامات الوقف'),
+            Tab(text: 'تدرّب'),
           ],
         ),
       ),
       body: TabBarView(
         controller: _tabController,
         children: [
-          // 1. أحكام التجويد
+          // 1. قائمة أحكام التجويد الموضحة
           _buildRulesTab(context, isDark),
 
           // 2. علامات الوقف والضبط
           _buildStopMarksTab(context, isDark),
+
+          // 3. وضع تدرّب على قواعد التجويد
+          const _TajweedPracticeTab(),
         ],
       ),
     );
@@ -97,6 +125,7 @@ class _TajweedScreenState extends State<TajweedScreen>
               prefixIcon: const Icon(Icons.search, size: 20),
               suffixIcon: _searchQuery.isNotEmpty
                   ? IconButton(
+                      tooltip: 'مسح البحث',
                       icon: const Icon(Icons.clear, size: 18),
                       onPressed: () {
                         _searchCtrl.clear();
@@ -104,7 +133,10 @@ class _TajweedScreenState extends State<TajweedScreen>
                       },
                     )
                   : null,
-              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 10,
+              ),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(14),
                 borderSide: BorderSide(
@@ -142,9 +174,7 @@ class _TajweedScreenState extends State<TajweedScreen>
       margin: const EdgeInsets.only(bottom: 14),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(18),
-        side: BorderSide(
-          color: isDark ? AppColors.lineDark : AppColors.line,
-        ),
+        side: BorderSide(color: isDark ? AppColors.lineDark : AppColors.line),
       ),
       child: Theme(
         data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
@@ -225,7 +255,11 @@ class _TajweedScreenState extends State<TajweedScreen>
                         children: [
                           const Row(
                             children: [
-                              Icon(Icons.format_quote, size: 16, color: AppColors.goldDeep),
+                              Icon(
+                                Icons.format_quote,
+                                size: 16,
+                                color: AppColors.goldDeep,
+                              ),
                               SizedBox(width: 4),
                               Text(
                                 'الشاهد من المتن (تحفة الأطفال / الجزرية):',
@@ -245,7 +279,7 @@ class _TajweedScreenState extends State<TajweedScreen>
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
                               height: 1.6,
-                              fontFamily: 'Kitab',
+                              fontFamily: 'Amiri',
                             ),
                           ),
                         ],
@@ -257,7 +291,10 @@ class _TajweedScreenState extends State<TajweedScreen>
                   const SizedBox(height: 14),
                   const Text(
                     '✨ أمثلة قرآنية تطبيقية:',
-                    style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold),
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                   const SizedBox(height: 8),
 
@@ -312,7 +349,7 @@ class _TajweedScreenState extends State<TajweedScreen>
                             '«${ex.versePart}»',
                             style: const TextStyle(
                               fontSize: 14.5,
-                              fontFamily: 'Kitab',
+                              fontFamily: 'Amiri',
                               fontWeight: FontWeight.w600,
                             ),
                           ),
@@ -346,7 +383,8 @@ class _TajweedScreenState extends State<TajweedScreen>
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: highlightColor ??
+        color:
+            highlightColor ??
             (isDark
                 ? Colors.white.withValues(alpha: 0.03)
                 : Colors.black.withValues(alpha: 0.02)),
@@ -412,7 +450,7 @@ class _TajweedScreenState extends State<TajweedScreen>
                           style: const TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.bold,
-                            fontFamily: 'Kitab',
+                            fontFamily: 'Amiri',
                           ),
                         ),
                       ),
@@ -466,13 +504,19 @@ class _TajweedScreenState extends State<TajweedScreen>
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('مثال: ', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                      const Text(
+                        'مثال: ',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
                       Expanded(
                         child: Text(
                           mark.example,
                           style: const TextStyle(
                             fontSize: 12.5,
-                            fontFamily: 'Kitab',
+                            fontFamily: 'Amiri',
                             height: 1.4,
                           ),
                         ),
@@ -485,6 +529,536 @@ class _TajweedScreenState extends State<TajweedScreen>
           ),
         );
       },
+    );
+  }
+}
+
+/// سؤال تدرّب واحد — مثال قرآني من [TajweedData] نفسه، بلا بيانات مؤلَّفة.
+class _PracticeQuestion {
+  const _PracticeQuestion({
+    required this.rule,
+    required this.example,
+    required this.options,
+  });
+
+  final TajweedRule rule;
+  final TajweedExample example;
+  final List<String> options;
+
+  String get correctTitle => rule.title;
+}
+
+/// تبويب «تدرّب»: ٨ أسئلة قصيرة على الأقل من أمثلة قواعد التجويد الموجودة
+/// داخل التطبيق، مع تصحيح فوري وشرح وإعادة. لا يخزّن نتيجة ولا يضيف بيانات.
+class _TajweedPracticeTab extends StatefulWidget {
+  const _TajweedPracticeTab();
+
+  @override
+  State<_TajweedPracticeTab> createState() => _TajweedPracticeTabState();
+}
+
+class _TajweedPracticeTabState extends State<_TajweedPracticeTab> {
+  late List<_PracticeQuestion> _questions;
+  int _index = 0;
+  int _score = 0;
+  String? _selected;
+  bool _answered = false;
+  bool _finished = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _questions = _buildQuestions();
+  }
+
+  List<_PracticeQuestion> _buildQuestions() {
+    final rules = TajweedData.allRules
+        .where((r) => r.examples.isNotEmpty)
+        .toList();
+    if (rules.isEmpty) return const [];
+
+    final questions = <_PracticeQuestion>[];
+    // سؤال واحد من كل قاعدة أولاً — تنوّع مضمون على ٣ قواعد على الأقل.
+    for (final rule in rules) {
+      if (questions.length >= 8) break;
+      questions.add(
+        _makeQuestion(rule, rule.examples.first, questions.length, rules),
+      );
+    }
+    // أمثلة إضافية من القواعد نفسها لإطالة التدرّب.
+    for (final rule in rules) {
+      for (final example in rule.examples.skip(1)) {
+        if (questions.length >= 8) break;
+        questions.add(_makeQuestion(rule, example, questions.length, rules));
+      }
+      if (questions.length >= 8) break;
+    }
+    return questions;
+  }
+
+  _PracticeQuestion _makeQuestion(
+    TajweedRule rule,
+    TajweedExample example,
+    int seed,
+    List<TajweedRule> rules,
+  ) {
+    final distractors = rules
+        .where((r) => r.title != rule.title)
+        .map((r) => r.title)
+        .toList();
+    final options = <String>[rule.title];
+    for (var i = 0; i < distractors.length && options.length < 4; i++) {
+      final candidate = distractors[(seed * 3 + i) % distractors.length];
+      if (!options.contains(candidate)) options.add(candidate);
+    }
+    final shift = options.isEmpty ? 0 : seed % options.length;
+    final ordered = [...options.sublist(shift), ...options.sublist(0, shift)];
+    return _PracticeQuestion(rule: rule, example: example, options: ordered);
+  }
+
+  void _answer(String option) {
+    if (_answered) return;
+    setState(() {
+      _selected = option;
+      _answered = true;
+      if (option == _questions[_index].correctTitle) _score++;
+    });
+  }
+
+  void _next() {
+    if (_index + 1 >= _questions.length) {
+      setState(() => _finished = true);
+      return;
+    }
+    setState(() {
+      _index++;
+      _selected = null;
+      _answered = false;
+    });
+  }
+
+  void _restart() {
+    setState(() {
+      _index = 0;
+      _score = 0;
+      _selected = null;
+      _answered = false;
+      _finished = false;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final onSurface = Theme.of(context).colorScheme.onSurface;
+
+    if (_questions.isEmpty) {
+      return const EmptyState(
+        icon: Icons.school_outlined,
+        message: 'لا توجد أمثلة كافية للتدرّب بعد',
+      );
+    }
+
+    if (_finished) {
+      final pct = (_score * 100 / _questions.length).round();
+      return ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          AppCard(
+            padding: const EdgeInsets.all(22),
+            child: Column(
+              children: [
+                Container(
+                  width: 74,
+                  height: 74,
+                  decoration: BoxDecoration(
+                    color: AppColors.gold.withValues(alpha: 0.16),
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: AppColors.gold.withValues(alpha: 0.45),
+                    ),
+                  ),
+                  child: Center(
+                    child: Text(
+                      '$_score/${_questions.length}',
+                      style: const TextStyle(
+                        fontSize: 19,
+                        fontWeight: FontWeight.w900,
+                        color: AppColors.goldDeep,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  pct >= 80
+                      ? 'ما شاء الله — إتقان واضح 🌟'
+                      : pct >= 50
+                      ? 'جيد — راجع القواعد وأعد المحاولة'
+                      : 'لا بأس — التدرّب يصنع الإتقان',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'أجبت إجابة صحيحة على $_score من ${_questions.length} سؤالاً. '
+                  'كل الأمثلة مأخوذة من قواعد التجويد المضمّنة في التطبيق.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 12,
+                    height: 1.6,
+                    color: onSurface.withValues(alpha: 0.65),
+                  ),
+                ),
+                const SizedBox(height: 18),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    onPressed: _restart,
+                    icon: const Icon(Icons.refresh_rounded, size: 18),
+                    label: const Text('أعد التدرّب'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      );
+    }
+
+    final question = _questions[_index];
+    final correct = question.correctTitle;
+    final isCorrect = _selected == correct;
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
+      children: [
+        Row(
+          children: [
+            Text(
+              'سؤال ${_index + 1} من ${_questions.length}',
+              style: const TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const Spacer(),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+              decoration: BoxDecoration(
+                color: AppColors.tealDeep.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                'النقاط: $_score',
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.tealDeep,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(4),
+          child: LinearProgressIndicator(
+            value: (_index + 1) / _questions.length,
+            minHeight: 5,
+            backgroundColor: AppColors.gold.withValues(alpha: 0.15),
+            valueColor: const AlwaysStoppedAnimation(AppColors.tealDeep),
+          ),
+        ),
+        const SizedBox(height: 14),
+        AppCard(
+          padding: const EdgeInsets.all(18),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 9,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.gold.withValues(alpha: 0.13),
+                    borderRadius: BorderRadius.circular(7),
+                  ),
+                  child: Text(
+                    question.rule.category,
+                    style: const TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.goldDeep,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'حدّد الحكم في الكلمة المميّزة:',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: onSurface.withValues(alpha: 0.7),
+                ),
+              ),
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 16,
+                ),
+                decoration: BoxDecoration(
+                  color: isDark
+                      ? Colors.white.withValues(alpha: 0.04)
+                      : const Color(0xFFFCF8EE),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: isDark ? AppColors.lineDark : AppColors.line,
+                  ),
+                ),
+                child: _highlightedVerse(question.example),
+              ),
+              const SizedBox(height: 16),
+              for (final option in question.options) ...[
+                _PracticeOptionButton(
+                  label: option,
+                  state: !_answered
+                      ? _OptionState.idle
+                      : option == correct
+                      ? _OptionState.correct
+                      : option == _selected
+                      ? _OptionState.wrong
+                      : _OptionState.dimmed,
+                  onTap: _answered ? null : () => _answer(option),
+                ),
+                const SizedBox(height: 8),
+              ],
+            ],
+          ),
+        ),
+        if (_answered) ...[
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: (isCorrect ? AppColors.tealDeep : const Color(0xFFB3261E))
+                  .withValues(alpha: isDark ? 0.14 : 0.07),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color:
+                    (isCorrect ? AppColors.tealDeep : const Color(0xFFB3261E))
+                        .withValues(alpha: 0.3),
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(
+                      isCorrect
+                          ? Icons.check_circle_rounded
+                          : Icons.cancel_rounded,
+                      size: 18,
+                      color: isCorrect
+                          ? AppColors.tealDeep
+                          : const Color(0xFFB3261E),
+                    ),
+                    const SizedBox(width: 7),
+                    Expanded(
+                      child: Text(
+                        isCorrect
+                            ? 'إجابة صحيحة — $correct'
+                            : 'الإجابة الصحيحة: $correct',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w800,
+                          color: isCorrect
+                              ? AppColors.tealDeep
+                              : const Color(0xFFB3261E),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  question.rule.definition,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    height: 1.65,
+                    color: onSurface.withValues(alpha: 0.85),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  '${question.example.note} — ${question.rule.letters}',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    height: 1.6,
+                    color: onSurface.withValues(alpha: 0.62),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              onPressed: _next,
+              icon: Icon(
+                _index + 1 >= _questions.length
+                    ? Icons.flag_rounded
+                    : Icons.arrow_back_rounded,
+                size: 18,
+              ),
+              label: Text(
+                _index + 1 >= _questions.length
+                    ? 'عرض النتيجة'
+                    : 'السؤال التالي',
+              ),
+            ),
+          ),
+        ],
+        const SizedBox(height: 14),
+        Text(
+          'التدرّب على أمثلة القواعد المضمّنة — للتذكير والمراجعة، وليس بديلاً '
+          'عن التلقّي من شيخ مجيد.',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 10.5,
+            height: 1.5,
+            color: onSurface.withValues(alpha: 0.45),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _highlightedVerse(TajweedExample example) {
+    final text = example.versePart;
+    final word = example.highlightedWord;
+    final index = text.indexOf(word);
+    const baseStyle = TextStyle(
+      fontFamily: 'AmiriQuran',
+      fontSize: 23,
+      height: 1.9,
+    );
+    if (index < 0) {
+      return Text(
+        text,
+        textDirection: TextDirection.rtl,
+        textAlign: TextAlign.center,
+        style: baseStyle,
+      );
+    }
+    return Text.rich(
+      TextSpan(
+        children: [
+          TextSpan(text: text.substring(0, index), style: baseStyle),
+          TextSpan(
+            text: word,
+            style: baseStyle.copyWith(
+              color: AppColors.goldDeep,
+              fontWeight: FontWeight.w800,
+              backgroundColor: AppColors.gold.withValues(alpha: 0.22),
+            ),
+          ),
+          TextSpan(text: text.substring(index + word.length), style: baseStyle),
+        ],
+      ),
+      textDirection: TextDirection.rtl,
+      textAlign: TextAlign.center,
+    );
+  }
+}
+
+enum _OptionState { idle, correct, wrong, dimmed }
+
+class _PracticeOptionButton extends StatelessWidget {
+  const _PracticeOptionButton({
+    required this.label,
+    required this.state,
+    required this.onTap,
+  });
+
+  final String label;
+  final _OptionState state;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final onSurface = Theme.of(context).colorScheme.onSurface;
+    final (border, fill, textColor, icon) = switch (state) {
+      _OptionState.correct => (
+        AppColors.tealDeep,
+        AppColors.tealDeep.withValues(alpha: isDark ? 0.16 : 0.1),
+        AppColors.tealDeep,
+        Icons.check_circle_rounded,
+      ),
+      _OptionState.wrong => (
+        const Color(0xFFB3261E),
+        const Color(0xFFB3261E).withValues(alpha: isDark ? 0.16 : 0.08),
+        const Color(0xFFB3261E),
+        Icons.cancel_rounded,
+      ),
+      _OptionState.dimmed => (
+        isDark ? AppColors.lineDark : AppColors.line,
+        Colors.transparent,
+        onSurface.withValues(alpha: 0.45),
+        null,
+      ),
+      _OptionState.idle => (
+        isDark ? AppColors.lineDark : AppColors.line,
+        isDark ? Colors.white.withValues(alpha: 0.03) : Colors.white,
+        onSurface.withValues(alpha: 0.85),
+        null,
+      ),
+    };
+
+    return Material(
+      color: fill,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: border),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight:
+                        state == _OptionState.correct ||
+                            state == _OptionState.wrong
+                        ? FontWeight.w800
+                        : FontWeight.w600,
+                    color: textColor,
+                  ),
+                ),
+              ),
+              if (icon != null) Icon(icon, size: 18, color: textColor),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

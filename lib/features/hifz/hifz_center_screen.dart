@@ -12,6 +12,10 @@ import '../../core/text/arabic_normalizer.dart'
 import '../../core/theme/app_card.dart';
 import '../../core/theme/app_colors.dart';
 import '../notifications/smart_reminder_sync.dart';
+import 'widgets/hifz_plans_overview.dart';
+
+/// الاسم البديل الموحد لمركز الحفظ والمراجعة
+typedef HifzHubScreen = HifzCenterScreen;
 
 /// مزود خريطة إتقان الحفظ
 final _hifzCenterMasteryProvider = FutureProvider<Map<int, String>>((ref) {
@@ -29,6 +33,19 @@ enum HifzReviewMode {
 
   /// إكمال الآيات (مطلع الآية ظاهر وباقيها محجوب)
   completeAyah,
+}
+
+String _cleanSurahName(String raw) {
+  var s = raw.trim();
+  s = s
+      .replaceFirst(RegExp(r'^(سُ?ورَ?ةُ?|سورة|سُورَةِ|سُورَةَ)\s*'), '')
+      .trim();
+  return s;
+}
+
+String _formatSurahTitle(String raw) {
+  final clean = _cleanSurahName(raw);
+  return 'سورة $clean';
 }
 
 /// مركز الحفظ والمراجعة الشامل والذكي
@@ -73,7 +90,9 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
   bool _quizActive = false;
   String _quizScopeTitle = '';
   List<Ayah> _quizScopeAyahs = [];
+  final Set<int> _quizUsedAyahIds = {};
   int _quizQuestionCount = 5;
+  int _quizEffectiveCount = 5;
   int _quizCurrentIndex = 0;
   int _quizScore = 0;
   bool _quizFinished = false;
@@ -100,9 +119,9 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
   void initState() {
     super.initState();
     _tabController = TabController(
-      length: 3,
+      length: 4,
       vsync: this,
-      initialIndex: widget.initialTab.clamp(0, 2),
+      initialIndex: widget.initialTab.clamp(0, 3),
     );
     _tabController.addListener(() {
       if (mounted) setState(() {});
@@ -118,6 +137,17 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
     }
 
     _loadSurahsAndPage();
+  }
+
+  @override
+  void didUpdateWidget(HifzCenterScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.initialTab != oldWidget.initialTab) {
+      final target = widget.initialTab.clamp(0, 3);
+      if (_tabController.index != target) {
+        _tabController.animateTo(target);
+      }
+    }
   }
 
   @override
@@ -210,25 +240,23 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
   }
 
   void _startQuizForCurrentPage() {
-    _startQuizWithAyahs(
-      ayahs: _pageAyahs,
-      title: 'صفحة $_currentPage',
-    );
-    _tabController.animateTo(1);
+    _startQuizWithAyahs(ayahs: _pageAyahs, title: 'صفحة $_currentPage');
+    _tabController.animateTo(2);
   }
 
   // ==========================================
   // منطق اختبر حفظك
   // ==========================================
 
-  void _startQuizWithAyahs({
-    required List<Ayah> ayahs,
-    required String title,
-  }) {
+  void _startQuizWithAyahs({required List<Ayah> ayahs, required String title}) {
     if (ayahs.isEmpty) return;
     setState(() {
       _quizScopeTitle = title;
       _quizScopeAyahs = List<Ayah>.from(ayahs);
+      _quizUsedAyahIds.clear();
+      _quizEffectiveCount = _quizQuestionCount <= 0
+          ? _quizScopeAyahs.length
+          : _quizQuestionCount.clamp(1, _quizScopeAyahs.length * 2);
       _quizActive = true;
       _quizCurrentIndex = 0;
       _quizScore = 0;
@@ -269,7 +297,7 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
   }
 
   void _generateQuizQuestion() {
-    if (_quizScopeAyahs.isEmpty || _quizCurrentIndex >= _quizQuestionCount) {
+    if (_quizScopeAyahs.isEmpty || _quizCurrentIndex >= _quizEffectiveCount) {
       setState(() => _quizFinished = true);
       return;
     }
@@ -277,17 +305,32 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
     _quizAnswered = false;
     _quizSelectedOption = null;
 
-    final target = _quizScopeAyahs[_rng.nextInt(_quizScopeAyahs.length)];
+    var pool = _quizScopeAyahs
+        .where((a) => !_quizUsedAyahIds.contains(a.id))
+        .toList();
+    if (pool.isEmpty) {
+      _quizUsedAyahIds.clear();
+      pool = _quizScopeAyahs;
+    }
+    final target = pool[_rng.nextInt(pool.length)];
+    _quizUsedAyahIds.add(target.id);
     _quizTargetAyah = target;
 
-    // نوع السؤال: إكمال الآية أو الآية التالية
-    final questionType = _rng.nextInt(2); // 0: الآية التالية, 1: إكمال الآية
-    final surahName = _surahMap[target.surah]?.nameAr ?? 'سورة ${target.surah}';
+    String safeAyahText(Ayah a) {
+      final clean = stripQuranicMarksForDisplay(a.textUthmani).trim();
+      return clean.isNotEmpty ? clean : a.textSearch.trim();
+    }
+
+    // نوع السؤال: 0 = الآية التالية, 1 = إكمال الآية, 2 = الآية السابقة
+    final questionType = _rng.nextInt(3);
+    final surahName = _formatSurahTitle(
+      _surahMap[target.surah]?.nameArPlain ?? '${target.surah}',
+    );
 
     if (questionType == 0) {
       // ما هي الآية التالية؟
-      _quizPrompt = 'ما هي الآية التالية في $surahName بعد الآية الكريمة:';
-      _quizSnippet = stripQuranicMarksForDisplay(target.textUthmani);
+      _quizPrompt = 'ما هي الآية التالية في $surahName بعد قوله تعالى (الآية ${target.ayah}):';
+      _quizSnippet = safeAyahText(target);
 
       // نبحث عن الآية التالية الفعلية
       final nextAyahIndex = _quizScopeAyahs.indexWhere(
@@ -296,7 +339,7 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
 
       String correctAnswer;
       if (nextAyahIndex != -1) {
-        correctAnswer = stripQuranicMarksForDisplay(_quizScopeAyahs[nextAyahIndex].textUthmani);
+        correctAnswer = safeAyahText(_quizScopeAyahs[nextAyahIndex]);
       } else {
         correctAnswer = '﴿ نهاية السورة الكريمة ﴾';
       }
@@ -306,26 +349,84 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
       final shuffled = List<Ayah>.from(_quizScopeAyahs)..shuffle(_rng);
       for (final a in shuffled) {
         if (a.id != target.id && distractors.length < 3) {
-          final text = stripQuranicMarksForDisplay(a.textUthmani);
-          if (text != correctAnswer && !distractors.contains(text)) {
+          final text = safeAyahText(a);
+          if (text.isNotEmpty && text != correctAnswer && !distractors.contains(text)) {
             distractors.add(text);
           }
         }
       }
 
-      while (distractors.length < 3) {
-        distractors.add('﴿ إِنَّ اللَّهَ غَفُورٌ رَّحِيمٌ ﴾');
+      const fallbackDistractors = [
+        '﴿ وَكَانَ اللَّهُ عَلِيمًا حَكِيمًا ﴾',
+        '﴿ إِنَّ اللَّهَ غَفُورٌ رَّحِيمٌ ﴾',
+        '﴿ وَاللَّهُ عَلَىٰ كُلِّ شَيْءٍ قَدِيرٌ ﴾',
+        '﴿ وَإِلَى اللَّهِ تُرْجَعُ الْأُمُورُ ﴾',
+        '﴿ إِنَّ فِي ذَٰلِكَ لَآيَاتٍ لِّقَوْمٍ يَعْقِلُونَ ﴾',
+      ];
+      for (final fallback in fallbackDistractors) {
+        if (distractors.length >= 3) break;
+        if (fallback != correctAnswer && !distractors.contains(fallback)) {
+          distractors.add(fallback);
+        }
       }
 
       final allOptions = [correctAnswer, ...distractors]..shuffle(_rng);
       _quizOptions = allOptions;
       _quizCorrectOptionIndex = allOptions.indexOf(correctAnswer);
+    } else if (questionType == 2 && target.ayah > 1) {
+      // ما هي الآية السابقة؟ (سؤال أصعب لتمتين الحفظ)
+      _quizPrompt = 'ما هي الآية التي تسبق هذه الآية مباشرة في $surahName؟';
+      _quizSnippet = safeAyahText(target);
+      final prevIdx = _quizScopeAyahs.indexWhere(
+        (a) => a.surah == target.surah && a.ayah == target.ayah - 1,
+      );
+      if (prevIdx != -1) {
+        final correctAnswer = safeAyahText(_quizScopeAyahs[prevIdx]);
+        final distractors = <String>[];
+        final shuffled = List<Ayah>.from(_quizScopeAyahs)..shuffle(_rng);
+        for (final a in shuffled) {
+          if (a.id != target.id && distractors.length < 3) {
+            final text = safeAyahText(a);
+            if (text.isNotEmpty && text != correctAnswer && !distractors.contains(text)) {
+              distractors.add(text);
+            }
+          }
+        }
+        const fallbackPrev = [
+          '﴿ إِنَّ اللَّهَ عَلِيمٌ خَبِيرٌ ﴾',
+          '﴿ ذَٰلِكَ الْكِتَابُ لَا رَيْبَ فِيهِ ﴾',
+          '﴿ وَاعْلَمُوا أَنَّ اللَّهَ شَدِيدُ الْعِقَابِ ﴾',
+        ];
+        for (final fb in fallbackPrev) {
+          if (distractors.length >= 3) break;
+          if (fb != correctAnswer && !distractors.contains(fb)) {
+            distractors.add(fb);
+          }
+        }
+        final allOptions = [correctAnswer, ...distractors]..shuffle(_rng);
+        _quizOptions = allOptions;
+        _quizCorrectOptionIndex = allOptions.indexOf(correctAnswer);
+      } else {
+        _quizPrompt = 'في أي سورة وردت هذه الآية الكريمة؟';
+        final correctAnswer = surahName;
+        final otherSurahNames = _surahMap.values
+            .map((s) => _formatSurahTitle(s.nameArPlain))
+            .where((n) => n != correctAnswer)
+            .toList()
+          ..shuffle(_rng);
+        final allOptions = [correctAnswer, ...otherSurahNames.take(3)]..shuffle(_rng);
+        _quizOptions = allOptions;
+        _quizCorrectOptionIndex = allOptions.indexOf(correctAnswer);
+      }
     } else {
       // إكمال الآية
       _quizPrompt = 'أكمل قوله تعالى في $surahName (الآية ${target.ayah}):';
       final words = _splitWords(target);
       if (words.length > 3) {
-        final startCount = (words.length * 0.4).ceil().clamp(1, words.length - 1);
+        final startCount = (words.length * 0.4).ceil().clamp(
+          1,
+          words.length - 1,
+        );
         _quizSnippet = '${words.take(startCount).join(' ')} ...';
         final correctAnswer = words.skip(startCount).join(' ');
 
@@ -343,17 +444,37 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
             }
           }
         }
-        while (distractors.length < 3) {
-          distractors.add('وَاللَّهُ عَلِيمٌ حَكِيمٌ');
+        const fallbackWords = [
+          'وَاللَّهُ عَلِيمٌ حَكِيمٌ',
+          'وَكَانَ اللَّهُ غَفُورًا رَحِيمًا',
+          'إِنَّ اللَّهَ سَمِيعٌ بَصِيرٌ',
+          'وَإِلَيْهِ الْمَصِيرُ',
+        ];
+        for (final fallback in fallbackWords) {
+          if (distractors.length >= 3) break;
+          if (fallback != correctAnswer && !distractors.contains(fallback)) {
+            distractors.add(fallback);
+          }
         }
 
         final allOptions = [correctAnswer, ...distractors]..shuffle(_rng);
         _quizOptions = allOptions;
         _quizCorrectOptionIndex = allOptions.indexOf(correctAnswer);
       } else {
-        _quizSnippet = stripQuranicMarksForDisplay(target.textUthmani);
-        _quizOptions = ['صحيحة تماماً', 'مكررة', 'منسوخة', 'غير دقيقة'];
-        _quizCorrectOptionIndex = 0;
+        _quizSnippet = safeAyahText(target);
+        _quizPrompt = 'في أي سورة وردت هذه الآية الكريمة؟';
+        final correctAnswer = surahName;
+        final distractors = <String>[];
+        final otherSurahNames =
+            _surahMap.values
+                .map((s) => _formatSurahTitle(s.nameArPlain))
+                .where((n) => n != correctAnswer)
+                .toList()
+              ..shuffle(_rng);
+        distractors.addAll(otherSurahNames.take(3));
+        final allOptions = [correctAnswer, ...distractors]..shuffle(_rng);
+        _quizOptions = allOptions;
+        _quizCorrectOptionIndex = allOptions.indexOf(correctAnswer);
       }
     }
 
@@ -371,7 +492,9 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
         _quizScore++;
         // تحديث آية الحفظ في خريطة الإتقان تلقائياً عند الإجابة الصحيحة!
         if (_quizTargetAyah != null) {
-          ref.read(hifzPrefsProvider).setAyahMasteryStatus(_quizTargetAyah!.id, 'mastered');
+          ref
+              .read(hifzPrefsProvider)
+              .setAyahMasteryStatus(_quizTargetAyah!.id, 'mastered');
           ref.read(hifzVersionProvider.notifier).bump();
         }
       }
@@ -394,15 +517,17 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
     final ayahs = await repo.ayahsForSurah(surah.id);
     final ids = ayahs.map((a) => a.id).toList();
 
-    await ref.read(hifzPrefsProvider).setMultipleAyahsMasteryStatus(ids, status);
+    await ref
+        .read(hifzPrefsProvider)
+        .setMultipleAyahsMasteryStatus(ids, status);
     ref.read(hifzVersionProvider.notifier).bump();
 
     if (!mounted) return;
     final msg = status == 'mastered'
-        ? 'تم تحديد سورة ${surah.nameAr} كاملة كمتقنة ⭐'
+        ? 'تم تحديد ${_formatSurahTitle(surah.nameAr)} كاملة كمتقنة ⭐'
         : status == 'needsReview'
-            ? 'تم تحديد سورة ${surah.nameAr} للمراجعة ⏳'
-            : 'تم إلغاء تحديد سورة ${surah.nameAr}';
+        ? 'تم تحديد ${_formatSurahTitle(surah.nameAr)} للمراجعة ⏳'
+        : 'تم إلغاء تحديد ${_formatSurahTitle(surah.nameAr)}';
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -410,8 +535,8 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
         backgroundColor: status == 'mastered'
             ? const Color(0xFF2E7D32)
             : status == 'needsReview'
-                ? const Color(0xFFF57F17)
-                : Colors.grey.shade800,
+            ? const Color(0xFFF57F17)
+            : Colors.grey.shade800,
         duration: const Duration(seconds: 2),
       ),
     );
@@ -422,7 +547,9 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
     final ayahs = await repo.ayahsForJuz(juzNumber);
     final ids = ayahs.map((a) => a.id).toList();
 
-    await ref.read(hifzPrefsProvider).setMultipleAyahsMasteryStatus(ids, status);
+    await ref
+        .read(hifzPrefsProvider)
+        .setMultipleAyahsMasteryStatus(ids, status);
     ref.read(hifzVersionProvider.notifier).bump();
 
     if (!mounted) return;
@@ -459,29 +586,100 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
     final accent = themeAccent(context);
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text(
-          'مركز الحفظ والمراجعة الذكي',
-          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17),
+      appBar: PreferredSize(
+        preferredSize: Size.fromHeight(
+          MediaQuery.textScalerOf(context).scale(116).clamp(116.0, 146.0),
         ),
-        centerTitle: true,
-        bottom: TabBar(
-          controller: _tabController,
-          indicatorColor: accent,
-          indicatorWeight: 3,
-          labelColor: accent,
-          unselectedLabelColor: isDark ? Colors.white60 : Colors.black54,
-          labelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-          tabs: const [
-            Tab(icon: Icon(Icons.menu_book_rounded, size: 20), text: 'تثبيت ومراجعة'),
-            Tab(icon: Icon(Icons.fact_check_rounded, size: 20), text: 'اختبر حفظك'),
-            Tab(icon: Icon(Icons.analytics_rounded, size: 20), text: 'خريطة الإتقان'),
-          ],
+        child: Container(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              colors: [Color(0xFF0F3B32), Color(0xFF08221D)],
+            ),
+          ),
+          child: SafeArea(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 2,
+                  ),
+                  child: Row(
+                    children: [
+                      IconButton(
+                        tooltip: 'رجوع',
+                        icon: const Icon(
+                          Icons.arrow_forward_rounded,
+                          color: Colors.white,
+                          size: 22,
+                        ),
+                        onPressed: () => Navigator.of(context).maybePop(),
+                      ),
+                      const Expanded(
+                        child: Text(
+                          'مركز الحفظ والمراجعة الذكي',
+                          textAlign: TextAlign.center,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 16.5,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 48),
+                    ],
+                  ),
+                ),
+                Container(
+                  margin: const EdgeInsets.fromLTRB(14, 0, 14, 6),
+                  constraints: const BoxConstraints(minHeight: 40),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: 0.22),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: TabBar(
+                    controller: _tabController,
+                    indicator: BoxDecoration(
+                      color: AppColors.goldDeep,
+                      borderRadius: BorderRadius.circular(18),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.2),
+                          blurRadius: 4,
+                          offset: const Offset(0, 1),
+                        ),
+                      ],
+                    ),
+                    indicatorSize: TabBarIndicatorSize.tab,
+                    dividerColor: Colors.transparent,
+                    labelColor: Colors.white,
+                    unselectedLabelColor: Colors.white70,
+                    labelStyle: const TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 12,
+                    ),
+                    tabs: const [
+                      Tab(text: 'خطط الحفظ'),
+                      Tab(text: 'المراجعة'),
+                      Tab(text: 'اختبر حفظك'),
+                      Tab(text: 'خريطة الإتقان'),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
       body: TabBarView(
         controller: _tabController,
         children: [
+          HifzPlansOverview(
+            onNavigateTab: (tabIndex) => _tabController.animateTo(tabIndex),
+          ),
           _buildReviewTab(accent, isDark),
           _buildQuizTab(accent, isDark),
           _buildHeatmapTab(accent, isDark),
@@ -508,14 +706,20 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
           decoration: BoxDecoration(
             color: isDark ? const Color(0xFF1B232E) : Colors.white,
-            border: Border(bottom: BorderSide(color: (isDark ? Colors.white12 : Colors.black12))),
+            border: Border(
+              bottom: BorderSide(
+                color: (isDark ? Colors.white12 : Colors.black12),
+              ),
+            ),
           ),
           child: Row(
             children: [
               IconButton(
                 icon: const Icon(Icons.arrow_forward_ios_rounded, size: 16),
                 tooltip: 'الصفحة السابقة',
-                onPressed: _currentPage > 1 ? () => _loadPage(_currentPage - 1) : null,
+                onPressed: _currentPage > 1
+                    ? () => _loadPage(_currentPage - 1)
+                    : null,
               ),
               Expanded(
                 child: InkWell(
@@ -532,7 +736,10 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
                               Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 3,
+                                ),
                                 decoration: BoxDecoration(
                                   color: accent.withValues(alpha: 0.12),
                                   borderRadius: BorderRadius.circular(8),
@@ -551,12 +758,17 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
                                 'الجزء $juzNumber',
                                 style: TextStyle(
                                   fontSize: 12,
-                                  color: isDark ? Colors.white70 : Colors.black54,
+                                  color: isDark
+                                      ? Colors.white70
+                                      : Colors.black54,
                                   fontWeight: FontWeight.bold,
                                 ),
                               ),
                               const SizedBox(width: 4),
-                              const Icon(Icons.arrow_drop_down_rounded, size: 18),
+                              const Icon(
+                                Icons.arrow_drop_down_rounded,
+                                size: 18,
+                              ),
                             ],
                           ),
                         ),
@@ -578,9 +790,11 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
                 ),
               ),
               IconButton(
-                icon: const Icon(Icons.arrow_back_ios_rounded, size: 16),
+                icon: const Icon(Icons.chevron_left_rounded, size: 22),
                 tooltip: 'الصفحة التالية',
-                onPressed: _currentPage < 604 ? () => _loadPage(_currentPage + 1) : null,
+                onPressed: _currentPage < 604
+                    ? () => _loadPage(_currentPage + 1)
+                    : null,
               ),
             ],
           ),
@@ -627,7 +841,10 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
                 children: [
                   Text(
                     'نسبة الإخفاء:',
-                    style: TextStyle(fontSize: 11.5, color: isDark ? Colors.white70 : Colors.black54),
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: isDark ? Colors.white70 : Colors.black54,
+                    ),
                   ),
                   const SizedBox(width: 6),
                   ChoiceChip(
@@ -670,11 +887,18 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
                         }
                       });
                     },
-                    child: const Text('كشف الكل', style: TextStyle(fontSize: 11.5)),
+                    child: const Text(
+                      'كشف الكل',
+                      style: TextStyle(fontSize: 11.5),
+                    ),
                   ),
                   TextButton(
-                    onPressed: () => setState(() => _revealedWordIndices.clear()),
-                    child: const Text('إخفاء', style: TextStyle(fontSize: 11.5)),
+                    onPressed: () =>
+                        setState(() => _revealedWordIndices.clear()),
+                    child: const Text(
+                      'إخفاء',
+                      style: TextStyle(fontSize: 11.5),
+                    ),
                   ),
                 ],
               ),
@@ -690,16 +914,28 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
                 children: [
                   Text(
                     'انقر على الآية لإظهار باقيها من حفظك:',
-                    style: TextStyle(fontSize: 11.5, color: isDark ? Colors.white70 : Colors.black54),
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: isDark ? Colors.white70 : Colors.black54,
+                    ),
                   ),
                   const SizedBox(width: 12),
                   TextButton(
-                    onPressed: () => setState(() => _revealedAyahIds.addAll(_pageAyahs.map((a) => a.id))),
-                    child: const Text('كشف الكل', style: TextStyle(fontSize: 11.5)),
+                    onPressed: () => setState(
+                      () =>
+                          _revealedAyahIds.addAll(_pageAyahs.map((a) => a.id)),
+                    ),
+                    child: const Text(
+                      'كشف الكل',
+                      style: TextStyle(fontSize: 11.5),
+                    ),
                   ),
                   TextButton(
                     onPressed: () => setState(() => _revealedAyahIds.clear()),
-                    child: const Text('إخفاء الكل', style: TextStyle(fontSize: 11.5)),
+                    child: const Text(
+                      'إخفاء الكل',
+                      style: TextStyle(fontSize: 11.5),
+                    ),
                   ),
                 ],
               ),
@@ -709,25 +945,31 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
         // ٤. متن الصفحة القرآنية بنص مصحفي موصول وانسيابي
         Expanded(
           child: _pageLoading
-              ? const Center(child: CircularProgressIndicator())
+              ? const LoadingState(label: 'جارٍ تحميل الصفحة…')
               : _pageAyahs.isEmpty
-                  ? const Center(child: Text('لا توجد آيات في هذه الصفحة'))
-                  : Container(
-                      margin: const EdgeInsets.fromLTRB(14, 4, 14, 8),
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: isDark ? const Color(0xFF161E28) : const Color(0xFFFAF7F0),
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(
-                          color: (isDark ? AppColors.lineDark : AppColors.line).withValues(alpha: 0.6),
-                          width: 1.2,
-                        ),
-                      ),
-                      child: SingleChildScrollView(
-                        physics: const BouncingScrollPhysics(),
-                        child: _buildFlowingMushafPage(accent, isDark),
-                      ),
+              ? const EmptyState(
+                  icon: Icons.menu_book_rounded,
+                  message: 'لا توجد آيات في هذه الصفحة',
+                )
+              : Container(
+                  margin: const EdgeInsets.fromLTRB(14, 4, 14, 8),
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: isDark
+                        ? const Color(0xFF161E28)
+                        : const Color(0xFFFAF7F0),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: (isDark ? AppColors.lineDark : AppColors.line)
+                          .withValues(alpha: 0.6),
+                      width: 1.2,
                     ),
+                  ),
+                  child: SingleChildScrollView(
+                    physics: const BouncingScrollPhysics(),
+                    child: _buildFlowingMushafPage(accent, isDark),
+                  ),
+                ),
         ),
 
         // ٥. شريط الأزرار التفاعلية أسفل التثبيت
@@ -735,7 +977,11 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
           decoration: BoxDecoration(
             color: isDark ? const Color(0xFF1B232E) : Colors.white,
-            border: Border(top: BorderSide(color: (isDark ? Colors.white12 : Colors.black12))),
+            border: Border(
+              top: BorderSide(
+                color: (isDark ? Colors.white12 : Colors.black12),
+              ),
+            ),
           ),
           child: Row(
             children: [
@@ -750,7 +996,9 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
                     backgroundColor: const Color(0xFF1B8A72),
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 11),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
                   ),
                   onPressed: _markEntirePageAsMastered,
                 ),
@@ -765,8 +1013,13 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
                 style: OutlinedButton.styleFrom(
                   foregroundColor: accent,
                   side: BorderSide(color: accent),
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 11),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 11,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                 ),
                 onPressed: _startQuizForCurrentPage,
               ),
@@ -801,7 +1054,7 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
                 border: Border.all(color: accent.withValues(alpha: 0.35)),
               ),
               child: Text(
-                'سُورَةُ ${surah.nameAr}',
+                surah.nameAr,
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontFamily: 'AmiriQuran',
@@ -835,7 +1088,9 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
                 decoration: BoxDecoration(
-                  color: isMarked ? const Color(0xFF2E7D32).withValues(alpha: 0.16) : Colors.transparent,
+                  color: isMarked
+                      ? const Color(0xFF2E7D32).withValues(alpha: 0.16)
+                      : Colors.transparent,
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: Text(
@@ -846,7 +1101,9 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
                     fontSize: 21,
                     height: 2.1,
                     color: isMarked
-                        ? (isDark ? const Color(0xFF81C784) : const Color(0xFF1B5E20))
+                        ? (isDark
+                              ? const Color(0xFF81C784)
+                              : const Color(0xFF1B5E20))
                         : (isDark ? Colors.white : const Color(0xFF1C2733)),
                     fontWeight: isMarked ? FontWeight.bold : FontWeight.normal,
                   ),
@@ -872,7 +1129,10 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
                 child: InkWell(
                   onTap: () {
                     setState(() {
-                      final set = _revealedWordIndices.putIfAbsent(ayah.id, () => <int>{});
+                      final set = _revealedWordIndices.putIfAbsent(
+                        ayah.id,
+                        () => <int>{},
+                      );
                       if (isRevealed) {
                         set.remove(i);
                       } else {
@@ -883,14 +1143,19 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
                   borderRadius: BorderRadius.circular(6),
                   child: Container(
                     margin: const EdgeInsets.symmetric(horizontal: 2),
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 2,
+                    ),
                     decoration: BoxDecoration(
                       color: isRevealed
                           ? const Color(0xFF1B8A72).withValues(alpha: 0.18)
                           : accent.withValues(alpha: 0.18),
                       borderRadius: BorderRadius.circular(6),
                       border: Border.all(
-                        color: isRevealed ? const Color(0xFF1B8A72) : accent.withValues(alpha: 0.6),
+                        color: isRevealed
+                            ? const Color(0xFF1B8A72)
+                            : accent.withValues(alpha: 0.6),
                         width: 1.1,
                       ),
                     ),
@@ -947,7 +1212,9 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
                 decoration: BoxDecoration(
-                  color: isRevealed ? Colors.green.withValues(alpha: 0.1) : Colors.transparent,
+                  color: isRevealed
+                      ? Colors.green.withValues(alpha: 0.1)
+                      : Colors.transparent,
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: Text.rich(
@@ -964,14 +1231,20 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
                       ),
                       if (hiddenPart.isNotEmpty)
                         TextSpan(
-                          text: isRevealed ? hiddenPart : ' [اضغط لإكمال الآية] ',
+                          text: isRevealed
+                              ? hiddenPart
+                              : ' [اضغط لإكمال الآية] ',
                           style: TextStyle(
                             fontFamily: 'AmiriQuran',
                             fontSize: isRevealed ? 21 : 16,
                             color: isRevealed
-                                ? (isDark ? Colors.white : const Color(0xFF1C2733))
+                                ? (isDark
+                                      ? Colors.white
+                                      : const Color(0xFF1C2733))
                                 : (isDark ? Colors.white38 : Colors.black38),
-                            fontStyle: isRevealed ? FontStyle.normal : FontStyle.italic,
+                            fontStyle: isRevealed
+                                ? FontStyle.normal
+                                : FontStyle.italic,
                           ),
                         ),
                     ],
@@ -1005,15 +1278,22 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
     );
   }
 
-  void _showPageJumpModal() {
+  Future<void> _showPageJumpModal() async {
     final pageCtrl = TextEditingController(text: '$_currentPage');
-    showModalBottomSheet(
+    await showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
       builder: (ctx) {
         return Padding(
-          padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(ctx).viewInsets.bottom + 20),
+          padding: EdgeInsets.fromLTRB(
+            20,
+            20,
+            20,
+            MediaQuery.of(ctx).viewInsets.bottom + 20,
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1031,7 +1311,9 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
                 textAlign: TextAlign.center,
                 decoration: InputDecoration(
                   hintText: 'أدخل رقم الصفحة (1 - 604)',
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                 ),
               ),
               const SizedBox(height: 14),
@@ -1050,6 +1332,262 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
         );
       },
     );
+    pageCtrl.dispose();
+  }
+
+  void _showQuizSurahPickerSheet() {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (sheetContext) {
+        final onSurface = Theme.of(sheetContext).colorScheme.onSurface;
+        final isDark = Theme.of(sheetContext).brightness == Brightness.dark;
+        var query = '';
+        final surahsList = _surahMap.values.toList()
+          ..sort((a, b) => a.id.compareTo(b.id));
+
+        return SafeArea(
+          child: FractionallySizedBox(
+            heightFactor: 0.82,
+            child: StatefulBuilder(
+              builder: (sheetContext, setSheetState) {
+                final filtered = query.trim().isEmpty
+                    ? surahsList
+                    : surahsList.where((s) {
+                        final q = query.trim();
+                        return s.nameArPlain.contains(q) ||
+                            s.nameAr.contains(q) ||
+                            s.id.toString() == q;
+                      }).toList();
+
+                return Column(
+                  children: [
+                    const SizedBox(height: 12),
+                    Container(
+                      width: 44,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: onSurface.withValues(alpha: 0.2),
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Text(
+                      'اختر السورة للاختبار',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                        color: onSurface,
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
+                      child: TextField(
+                        onChanged: (v) => setSheetState(() => query = v),
+                        decoration: InputDecoration(
+                          hintText: 'ابحث باسم السورة أو رقمها...',
+                          prefixIcon: const Icon(Icons.search, size: 20),
+                          isDense: true,
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 10,
+                          ),
+                          filled: true,
+                          fillColor: isDark
+                              ? Colors.white.withValues(alpha: 0.05)
+                              : const Color(0xFFF4F1EA),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(14),
+                            borderSide: BorderSide.none,
+                          ),
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      child: filtered.isEmpty
+                          ? Center(
+                              child: Text(
+                                'لا توجد سورة مطابقة',
+                                style: TextStyle(
+                                  color: onSurface.withValues(alpha: 0.5),
+                                ),
+                              ),
+                            )
+                          : ListView.builder(
+                              itemCount: filtered.length,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 6,
+                              ),
+                              itemBuilder: (context, i) {
+                                final s = filtered[i];
+                                final isSelected = s.id == _quizSelectedSurahId;
+                                return ListTile(
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  selected: isSelected,
+                                  selectedTileColor: AppColors.teal.withValues(
+                                    alpha: 0.12,
+                                  ),
+                                  leading: CircleAvatar(
+                                    radius: 16,
+                                    backgroundColor: isSelected
+                                        ? AppColors.teal
+                                        : (isDark
+                                              ? Colors.white12
+                                              : const Color(0xFFE5ECE8)),
+                                    child: Text(
+                                      '${s.id}',
+                                      style: TextStyle(
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.bold,
+                                        color: isSelected
+                                            ? Colors.white
+                                            : onSurface,
+                                      ),
+                                    ),
+                                  ),
+                                  title: Text(
+                                    _formatSurahTitle(s.nameArPlain),
+                                    style: TextStyle(
+                                      fontWeight: isSelected
+                                          ? FontWeight.w800
+                                          : FontWeight.w600,
+                                      color: isSelected
+                                          ? AppColors.teal
+                                          : onSurface,
+                                    ),
+                                  ),
+                                  subtitle: Text(
+                                    '${s.ayahCount} آية · ${s.revelationPlace == 'makkah' ? "مكية" : "مدنية"}',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      color: onSurface.withValues(alpha: 0.55),
+                                    ),
+                                  ),
+                                  trailing: isSelected
+                                      ? const Icon(
+                                          Icons.check_circle_rounded,
+                                          color: AppColors.teal,
+                                        )
+                                      : null,
+                                  onTap: () {
+                                    setState(() => _quizSelectedSurahId = s.id);
+                                    Navigator.of(sheetContext).pop();
+                                  },
+                                );
+                              },
+                            ),
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  void _showQuizJuzPickerSheet() {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (sheetContext) {
+        final onSurface = Theme.of(sheetContext).colorScheme.onSurface;
+        final isDark = Theme.of(sheetContext).brightness == Brightness.dark;
+
+        return SafeArea(
+          child: FractionallySizedBox(
+            heightFactor: 0.65,
+            child: Column(
+              children: [
+                const SizedBox(height: 12),
+                Container(
+                  width: 44,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: onSurface.withValues(alpha: 0.2),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  'اختر الجزء للاختبار',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: onSurface,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Expanded(
+                  child: GridView.builder(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 8,
+                    ),
+                    gridDelegate:
+                        const SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 3,
+                          childAspectRatio: 2.2,
+                          crossAxisSpacing: 10,
+                          mainAxisSpacing: 10,
+                        ),
+                    itemCount: 30,
+                    itemBuilder: (context, i) {
+                      final juz = i + 1;
+                      final isSelected = juz == _quizSelectedJuz;
+                      return InkWell(
+                        onTap: () {
+                          setState(() => _quizSelectedJuz = juz);
+                          Navigator.of(sheetContext).pop();
+                        },
+                        borderRadius: BorderRadius.circular(12),
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: isSelected
+                                ? AppColors.teal
+                                : (isDark
+                                      ? Colors.white.withValues(alpha: 0.06)
+                                      : Colors.white),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: isSelected
+                                  ? AppColors.teal
+                                  : (isDark ? Colors.white12 : Colors.black12),
+                            ),
+                          ),
+                          child: Center(
+                            child: Text(
+                              'الجزء $juz',
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.bold,
+                                color: isSelected ? Colors.white : onSurface,
+                              ),
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
   }
 
   // ==========================================
@@ -1061,7 +1599,8 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
       return _buildActiveQuizView(accent, isDark);
     }
 
-    // شاشة إعداد الاختبار الذكية (لا تفوت فوراً على الفاتحة!)
+    final selectedSurah = _surahMap[_quizSelectedSurahId];
+
     return SingleChildScrollView(
       padding: const EdgeInsets.all(20),
       physics: const BouncingScrollPhysics(),
@@ -1093,7 +1632,9 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
                         style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.bold,
-                          color: isDark ? Colors.white : const Color(0xFF0E4D40),
+                          color: isDark
+                              ? Colors.white
+                              : const Color(0xFF0E4D40),
                         ),
                       ),
                       const SizedBox(height: 4),
@@ -1113,13 +1654,19 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
           const SizedBox(height: 20),
 
           // تحديد نطاق الاختبار
-          const Text('١. نطاق الاختبار:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+          const Text(
+            '١. نطاق الاختبار:',
+            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+          ),
           const SizedBox(height: 10),
           SegmentedButton<int>(
             segments: [
               ButtonSegment(
                 value: 0,
-                label: Text('صفحة $_currentPage', style: const TextStyle(fontSize: 12)),
+                label: Text(
+                  'صفحة $_currentPage',
+                  style: const TextStyle(fontSize: 12),
+                ),
                 icon: const Icon(Icons.menu_book_rounded, size: 16),
               ),
               const ButtonSegment(
@@ -1134,57 +1681,140 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
               ),
             ],
             selected: {_quizScopeSelection},
-            onSelectionChanged: (set) => setState(() => _quizScopeSelection = set.first),
+            onSelectionChanged: (set) =>
+                setState(() => _quizScopeSelection = set.first),
           ),
           const SizedBox(height: 14),
 
-          // خيار اختيار السورة إذا تم اختيار "سورة محددة"
-          if (_quizScopeSelection == 1) ...[
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-              decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF1B232E) : Colors.white,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Colors.grey.withValues(alpha: 0.3)),
-              ),
-              child: DropdownButtonHideUnderline(
-                child: DropdownButton<int>(
-                  isExpanded: true,
-                  value: _quizSelectedSurahId,
-                  items: _surahMap.values.map((s) {
-                    return DropdownMenuItem<int>(
-                      value: s.id,
-                      child: Text('${s.id}. سورة ${s.nameAr} (${s.ayahCount} آية)'),
-                    );
-                  }).toList(),
-                  onChanged: (id) {
-                    if (id != null) setState(() => _quizSelectedSurahId = id);
-                  },
+          // منتقي السورة الراقي (بدل القائمة المنسدلة البدائية)
+          if (_quizScopeSelection == 1 && selectedSurah != null) ...[
+            InkWell(
+              onTap: _showQuizSurahPickerSheet,
+              borderRadius: BorderRadius.circular(14),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 13,
+                ),
+                decoration: BoxDecoration(
+                  color: isDark ? const Color(0xFF1B232E) : Colors.white,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: accent.withValues(alpha: 0.3)),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        color: accent.withValues(alpha: 0.12),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Center(
+                        child: Text(
+                          '${selectedSurah.id}',
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            color: accent,
+                            fontSize: 12.5,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            _formatSurahTitle(selectedSurah.nameArPlain),
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 14.5,
+                            ),
+                          ),
+                          Text(
+                            '${selectedSurah.ayahCount} آية · اضغط لتغيير السورة',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: isDark ? Colors.white60 : Colors.black54,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Icon(
+                      Icons.keyboard_arrow_down_rounded,
+                      color: accent,
+                      size: 22,
+                    ),
+                  ],
                 ),
               ),
             ),
             const SizedBox(height: 14),
           ] else if (_quizScopeSelection == 2) ...[
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-              decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF1B232E) : Colors.white,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Colors.grey.withValues(alpha: 0.3)),
-              ),
-              child: DropdownButtonHideUnderline(
-                child: DropdownButton<int>(
-                  isExpanded: true,
-                  value: _quizSelectedJuz,
-                  items: List.generate(30, (i) => i + 1).map((j) {
-                    return DropdownMenuItem<int>(
-                      value: j,
-                      child: Text('الجزء $j من القرآن الكريم'),
-                    );
-                  }).toList(),
-                  onChanged: (j) {
-                    if (j != null) setState(() => _quizSelectedJuz = j);
-                  },
+            InkWell(
+              onTap: _showQuizJuzPickerSheet,
+              borderRadius: BorderRadius.circular(14),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 13,
+                ),
+                decoration: BoxDecoration(
+                  color: isDark ? const Color(0xFF1B232E) : Colors.white,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: accent.withValues(alpha: 0.3)),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        color: accent.withValues(alpha: 0.12),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Center(
+                        child: Text(
+                          '$_quizSelectedJuz',
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            color: accent,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'الجزء $_quizSelectedJuz من القرآن الكريم',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 14.5,
+                            ),
+                          ),
+                          Text(
+                            'اضغط لتغيير الجزء',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: isDark ? Colors.white60 : Colors.black54,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Icon(
+                      Icons.keyboard_arrow_down_rounded,
+                      color: accent,
+                      size: 22,
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -1192,19 +1822,20 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
           ],
 
           // عدد الأسئلة
-          const Text('٢. عدد الأسئلة:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+          const Text(
+            '٢. عدد الأسئلة:',
+            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+          ),
           const SizedBox(height: 10),
-          Row(
-            children: [5, 10, 15].map((count) {
-              return Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  child: ChoiceChip(
-                    label: Text('$count أسئلة'),
-                    selected: _quizQuestionCount == count,
-                    onSelected: (_) => setState(() => _quizQuestionCount = count),
-                  ),
-                ),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [5, 10, 20, -1].map((count) {
+              return ChoiceChip(
+                label: Text(count == -1 ? 'مفتوح (كل النطاق)' : '$count أسئلة'),
+                selected: _quizQuestionCount == count,
+                onSelected: (_) =>
+                    setState(() => _quizQuestionCount = count),
               );
             }).toList(),
           ),
@@ -1213,12 +1844,17 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
           // زر بدء الاختبار الفخم
           ElevatedButton.icon(
             icon: const Icon(Icons.play_arrow_rounded, size: 24),
-            label: const Text('ابدأ الاختبار الآن 🚀', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            label: const Text(
+              'ابدأ الاختبار الآن',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+            ),
             style: ElevatedButton.styleFrom(
               backgroundColor: accent,
               foregroundColor: Colors.white,
               padding: const EdgeInsets.symmetric(vertical: 14),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
               elevation: 3,
             ),
             onPressed: _startConfiguredQuiz,
@@ -1231,34 +1867,148 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
   /// واجهة الاختبار الجارية
   Widget _buildActiveQuizView(Color accent, bool isDark) {
     if (_quizFinished) {
-      final percent = ((_quizScore / _quizQuestionCount) * 100).round();
+      final percent = _quizEffectiveCount > 0
+        ? ((_quizScore / _quizEffectiveCount) * 100).round()
+        : 0;
+      final isGreat = percent >= 80;
       return Center(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
-                percent >= 80 ? Icons.emoji_events_rounded : Icons.check_circle_rounded,
-                color: percent >= 80 ? Colors.amber : accent,
-                size: 72,
+              Container(
+                width: 90,
+                height: 90,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: (isGreat ? Colors.amber : accent).withValues(
+                    alpha: 0.15,
+                  ),
+                ),
+                child: Icon(
+                  isGreat
+                      ? Icons.emoji_events_rounded
+                      : Icons.thumb_up_alt_rounded,
+                  color: isGreat ? Colors.amber : accent,
+                  size: 52,
+                ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 20),
               Text(
-                percent >= 80 ? 'ما شاء الله! حفظ متقن 🌟' : 'أحسنت! واصل المراجعة والتعاهد 👍',
+                isGreat
+                    ? 'ما شاء الله! حفظ متقن 🌟'
+                    : 'أحسنت! واصل المراجعة والتعاهد 👍',
                 textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                style: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 10),
               Text(
-                'أجبت على $_quizScore من أصل $_quizQuestionCount سؤال بنجاح ($percent٪)',
-                style: const TextStyle(fontSize: 14, color: Colors.grey),
+                'أجبت على $_quizScore من أصل $_quizEffectiveCount سؤال بنجاح ($percent٪)',
+                style: TextStyle(
+                  fontSize: 14,
+                  color: isDark ? Colors.white70 : Colors.black54,
+                ),
               ),
               const SizedBox(height: 24),
-              ElevatedButton.icon(
-                icon: const Icon(Icons.refresh_rounded),
-                label: const Text('إعادة الاختبار'),
-                onPressed: () => setState(() => _quizActive = false),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 24,
+                  vertical: 16,
+                ),
+                decoration: BoxDecoration(
+                  color: isDark ? const Color(0xFF1B232E) : Colors.white,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(
+                    color: isDark ? Colors.white12 : Colors.black12,
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Column(
+                      children: [
+                        const Text(
+                          'الصحيحة',
+                          style: TextStyle(fontSize: 12, color: Colors.grey),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          '$_quizScore',
+                          style: const TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.green,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(width: 32),
+                    Container(
+                      width: 1,
+                      height: 32,
+                      color: Colors.grey.withValues(alpha: 0.3),
+                    ),
+                    const SizedBox(width: 32),
+                    Column(
+                      children: [
+                        const Text(
+                          'الخاطئة',
+                          style: TextStyle(fontSize: 12, color: Colors.grey),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          '${(_quizEffectiveCount - _quizScore).clamp(0, 9999)}',
+                          style: const TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.red,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 28),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.arrow_back_rounded, size: 18),
+                    label: const Text('تغيير النطاق'),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 12,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    onPressed: () => setState(() => _quizActive = false),
+                  ),
+                  const SizedBox(width: 12),
+                  ElevatedButton.icon(
+                    icon: const Icon(Icons.refresh_rounded, size: 18),
+                    label: const Text('إعادة الاختبار'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: accent,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: 12,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    onPressed: _startConfiguredQuiz,
+                  ),
+                ],
               ),
             ],
           ),
@@ -1276,19 +2026,30 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
           Row(
             children: [
               Text(
-                'السؤال ${_quizCurrentIndex + 1} من $_quizQuestionCount',
-                style: TextStyle(fontWeight: FontWeight.bold, color: accent),
+                'السؤال ${_quizCurrentIndex + 1} من $_quizEffectiveCount',
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  color: accent,
+                  fontSize: 13,
+                ),
               ),
               const Spacer(),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
                 decoration: BoxDecoration(
                   color: accent.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(
                   _quizScopeTitle,
-                  style: TextStyle(fontSize: 11.5, color: accent, fontWeight: FontWeight.bold),
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    color: accent,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ),
             ],
@@ -1297,7 +2058,7 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
           ClipRRect(
             borderRadius: BorderRadius.circular(6),
             child: LinearProgressIndicator(
-              value: (_quizCurrentIndex + 1) / _quizQuestionCount,
+              value: (_quizCurrentIndex + 1) / _quizEffectiveCount,
               color: accent,
               minHeight: 6,
             ),
@@ -1313,7 +2074,7 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
                 Text(
                   _quizPrompt,
                   style: TextStyle(
-                    fontSize: 13,
+                    fontSize: 13.5,
                     color: isDark ? Colors.white70 : Colors.black87,
                     fontWeight: FontWeight.bold,
                   ),
@@ -1344,7 +2105,7 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
           ),
           const SizedBox(height: 16),
 
-          // الخيارات
+          // الخيارات المرتبة
           for (var i = 0; i < _quizOptions.length; i++) ...[
             Builder(
               builder: (context) {
@@ -1352,8 +2113,8 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
                 final isSelected = _quizSelectedOption == i;
                 final isCorrect = i == _quizCorrectOptionIndex;
 
-                Color borderColor = Colors.grey.withValues(alpha: 0.3);
-                Color bgColor = isDark ? const Color(0xFF1B232E) : Colors.white;
+                Color borderColor = isDark ? Colors.white12 : Colors.black12;
+                Color bgColor = AppCard.surface(context);
 
                 if (_quizAnswered) {
                   if (isCorrect) {
@@ -1371,7 +2132,10 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
                     borderRadius: BorderRadius.circular(14),
                     onTap: () => _submitQuizAnswer(i),
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 14,
+                      ),
                       decoration: BoxDecoration(
                         color: bgColor,
                         borderRadius: BorderRadius.circular(14),
@@ -1379,6 +2143,45 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
                       ),
                       child: Row(
                         children: [
+                          Container(
+                            width: 28,
+                            height: 28,
+                            decoration: BoxDecoration(
+                              color: (_quizAnswered && isCorrect)
+                                  ? Colors.green
+                                  : (_quizAnswered && isSelected && !isCorrect)
+                                  ? Colors.red
+                                  : (isDark
+                                        ? Colors.white10
+                                        : const Color(0xFFE8ECEF)),
+                              shape: BoxShape.circle,
+                            ),
+                            child: Center(
+                              child: (_quizAnswered && isCorrect)
+                                  ? const Icon(
+                                      Icons.check_rounded,
+                                      color: Colors.white,
+                                      size: 16,
+                                    )
+                                  : (_quizAnswered && isSelected && !isCorrect)
+                                  ? const Icon(
+                                      Icons.close_rounded,
+                                      color: Colors.white,
+                                      size: 16,
+                                    )
+                                  : Text(
+                                      ['أ', 'ب', 'ج', 'د'][i.clamp(0, 3)],
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 12,
+                                        color: isDark
+                                            ? Colors.white70
+                                            : AppColors.ink,
+                                      ),
+                                    ),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
                           Expanded(
                             child: Text(
                               optionText,
@@ -1387,16 +2190,12 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
                                 fontFamily: 'AmiriQuran',
                                 fontSize: 18,
                                 fontWeight: FontWeight.bold,
-                                color: isDark ? Colors.white : const Color(0xFF1C2733),
+                                color: isDark
+                                    ? Colors.white
+                                    : const Color(0xFF1C2733),
                               ),
                             ),
                           ),
-                          if (_quizAnswered) ...[
-                            if (isCorrect)
-                              const Icon(Icons.check_circle_rounded, color: Colors.green, size: 22)
-                            else if (isSelected)
-                              const Icon(Icons.cancel_rounded, color: Colors.red, size: 22),
-                          ],
                         ],
                       ),
                     ),
@@ -1413,12 +2212,19 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
                 backgroundColor: accent,
                 foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(vertical: 12),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
               ),
               onPressed: _nextQuizQuestion,
               child: Text(
-                _quizCurrentIndex + 1 >= _quizQuestionCount ? 'عرض النتيجة النهائية 🏆' : 'السؤال التالي ⬅',
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                _quizCurrentIndex + 1 >= _quizEffectiveCount
+                    ? 'عرض النتيجة النهائية'
+                    : 'السؤال التالي',
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 15,
+                ),
               ),
             ),
           ],
@@ -1436,17 +2242,29 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
     final surahsAsync = ref.watch(allSurahsProvider);
 
     return masteryAsync.when(
-      loading: () => const Center(child: CircularProgressIndicator()),
-      error: (e, _) => Center(child: Text('تعذّر تحميل البيانات: $e')),
+      loading: () => const LoadingState(label: 'جارٍ تحميل خريطة الإتقان…'),
+      error: (e, _) => ErrorState(
+        title: 'تعذّر تحميل بيانات الإتقان',
+        subtitle: 'أعد المحاولة بعد لحظات.',
+        onRetry: () => ref.invalidate(_hifzCenterMasteryProvider),
+      ),
       data: (masteryMap) {
-        final totalMastered = masteryMap.values.where((v) => v == 'mastered').length;
-        final totalNeedsReview = masteryMap.values.where((v) => v == 'needsReview').length;
+        final totalMastered = masteryMap.values
+            .where((v) => v == 'mastered')
+            .length;
+        final totalNeedsReview = masteryMap.values
+            .where((v) => v == 'needsReview')
+            .length;
         final totalSaved = totalMastered + totalNeedsReview;
         final percent = (totalSaved / 6236 * 100).toStringAsFixed(1);
 
         return surahsAsync.when(
-          loading: () => const Center(child: CircularProgressIndicator()),
-          error: (e, _) => Center(child: Text('تعذّر تحميل السور: $e')),
+          loading: () => const LoadingState(label: 'جارٍ تحميل السور…'),
+          error: (e, _) => ErrorState(
+            title: 'تعذّر تحميل السور',
+            subtitle: 'أعد المحاولة بعد لحظات.',
+            onRetry: () => ref.invalidate(allSurahsProvider),
+          ),
           data: (surahs) {
             return Column(
               children: [
@@ -1457,7 +2275,9 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
                   decoration: BoxDecoration(
                     color: isDark ? const Color(0xFF1B232E) : Colors.white,
                     borderRadius: BorderRadius.circular(18),
-                    border: Border.all(color: (isDark ? Colors.white12 : Colors.black12)),
+                    border: Border.all(
+                      color: (isDark ? Colors.white12 : Colors.black12),
+                    ),
                   ),
                   child: Row(
                     children: [
@@ -1467,20 +2287,44 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
                           children: [
                             Text(
                               '$totalSaved / ٦٢٣٦ آية',
-                              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: accent),
+                              style: TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.bold,
+                                color: accent,
+                              ),
                             ),
                             const SizedBox(height: 2),
-                            Text('نسبة الإنجاز: $percent٪', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                            Text(
+                              'نسبة الإنجاز: $percent٪',
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
                             const SizedBox(height: 6),
                             Row(
                               children: [
-                                Icon(Icons.check_circle_rounded, size: 14, color: const Color(0xFF2E7D32)),
+                                Icon(
+                                  Icons.check_circle_rounded,
+                                  size: 14,
+                                  color: const Color(0xFF2E7D32),
+                                ),
                                 const SizedBox(width: 4),
-                                Text('متقن: $totalMastered', style: const TextStyle(fontSize: 11)),
+                                Text(
+                                  'متقن: $totalMastered',
+                                  style: const TextStyle(fontSize: 11),
+                                ),
                                 const SizedBox(width: 12),
-                                Icon(Icons.access_time_filled_rounded, size: 14, color: const Color(0xFFF57F17)),
+                                Icon(
+                                  Icons.access_time_filled_rounded,
+                                  size: 14,
+                                  color: const Color(0xFFF57F17),
+                                ),
                                 const SizedBox(width: 4),
-                                Text('مراجعة: $totalNeedsReview', style: const TextStyle(fontSize: 11)),
+                                Text(
+                                  'مراجعة: $totalNeedsReview',
+                                  style: const TextStyle(fontSize: 11),
+                                ),
                               ],
                             ),
                           ],
@@ -1497,7 +2341,11 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
                         child: Center(
                           child: Text(
                             '$percent٪',
-                            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: accent),
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 12,
+                              color: accent,
+                            ),
                           ),
                         ),
                       ),
@@ -1507,17 +2355,27 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
 
                 // شريط التبديل بين السور والأجزاء
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 4,
+                  ),
                   child: Row(
                     children: [
                       Expanded(
                         child: SegmentedButton<int>(
                           segments: const [
-                            ButtonSegment(value: 0, label: Text('حسب السور (١١٤)')),
-                            ButtonSegment(value: 1, label: Text('حسب الأجزاء (٣٠)')),
+                            ButtonSegment(
+                              value: 0,
+                              label: Text('حسب السور (١١٤)'),
+                            ),
+                            ButtonSegment(
+                              value: 1,
+                              label: Text('حسب الأجزاء (٣٠)'),
+                            ),
                           ],
                           selected: {_heatmapViewMode},
-                          onSelectionChanged: (set) => setState(() => _heatmapViewMode = set.first),
+                          onSelectionChanged: (set) =>
+                              setState(() => _heatmapViewMode = set.first),
                         ),
                       ),
                     ],
@@ -1526,15 +2384,24 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
 
                 if (_heatmapViewMode == 0)
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 4,
+                    ),
                     child: TextField(
-                      onChanged: (q) => setState(() => _heatmapSearchQuery = q.trim()),
+                      onChanged: (q) =>
+                          setState(() => _heatmapSearchQuery = q.trim()),
                       decoration: InputDecoration(
                         hintText: 'ابحث باسم السورة أو رقمها...',
                         prefixIcon: const Icon(Icons.search, size: 20),
                         isDense: true,
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
                       ),
                     ),
                   ),
@@ -1550,22 +2417,40 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
                                   s.id.toString() == _heatmapSearchQuery;
                             }).toList();
                             return ListView.builder(
-                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 8,
+                              ),
                               itemCount: filtered.length,
                               itemBuilder: (context, i) {
                                 final surah = filtered[i];
-                                final isExpanded = _heatmapExpandedSurahId == surah.id;
-                                return _buildSurahMasteryTile(surah, masteryMap, isExpanded, accent, isDark);
+                                final isExpanded =
+                                    _heatmapExpandedSurahId == surah.id;
+                                return _buildSurahMasteryTile(
+                                  surah,
+                                  masteryMap,
+                                  isExpanded,
+                                  accent,
+                                  isDark,
+                                );
                               },
                             );
                           },
                         )
                       : ListView.builder(
-                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 8,
+                          ),
                           itemCount: 30,
                           itemBuilder: (context, i) {
                             final juz = i + 1;
-                            return _buildJuzMasteryTile(juz, masteryMap, accent, isDark);
+                            return _buildJuzMasteryTile(
+                              juz,
+                              masteryMap,
+                              accent,
+                              isDark,
+                            );
                           },
                         ),
                 ),
@@ -1622,7 +2507,10 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
                   });
                 },
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 11,
+                  ),
                   child: Row(
                     children: [
                       Container(
@@ -1640,7 +2528,9 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.bold,
-                              color: ratio == 1.0 ? const Color(0xFF2E7D32) : accent,
+                              color: ratio == 1.0
+                                  ? const Color(0xFF2E7D32)
+                                  : accent,
                             ),
                           ),
                         ),
@@ -1652,7 +2542,10 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
                           children: [
                             Text(
                               surah.nameAr,
-                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14.5),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 14.5,
+                              ),
                             ),
                             Text(
                               '${ayahs.length} آية · $mastered متقن · $needsReview مراجعة',
@@ -1669,11 +2562,16 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.bold,
-                          color: ratio > 0 ? const Color(0xFF2E7D32) : Colors.grey,
+                          color: ratio > 0
+                              ? const Color(0xFF2E7D32)
+                              : Colors.grey,
                         ),
                       ),
                       const SizedBox(width: 6),
-                      Icon(isExpanded ? Icons.expand_less : Icons.expand_more, color: Colors.grey),
+                      Icon(
+                        isExpanded ? Icons.expand_less : Icons.expand_more,
+                        color: Colors.grey,
+                      ),
                     ],
                   ),
                 ),
@@ -1697,38 +2595,62 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
                               icon: const Icon(Icons.star_rounded, size: 16),
                               label: const FittedBox(
                                 fit: BoxFit.scaleDown,
-                                child: Text('إتقان كامل السورة ⭐', style: TextStyle(fontSize: 11.5)),
+                                child: Text(
+                                  'إتقان كامل السورة ⭐',
+                                  style: TextStyle(fontSize: 11.5),
+                                ),
                               ),
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: const Color(0xFF2E7D32),
                                 foregroundColor: Colors.white,
-                                padding: const EdgeInsets.symmetric(vertical: 8),
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 8,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
                               ),
-                              onPressed: () => _setSurahMastery(surah, 'mastered'),
+                              onPressed: () =>
+                                  _setSurahMastery(surah, 'mastered'),
                             ),
                           ),
                           const SizedBox(width: 6),
                           Expanded(
                             child: OutlinedButton.icon(
-                              icon: const Icon(Icons.access_time_rounded, size: 15),
+                              icon: const Icon(
+                                Icons.access_time_rounded,
+                                size: 15,
+                              ),
                               label: const FittedBox(
                                 fit: BoxFit.scaleDown,
-                                child: Text('تحتاج مراجعة ⏳', style: TextStyle(fontSize: 11.5)),
+                                child: Text(
+                                  'تحتاج مراجعة ⏳',
+                                  style: TextStyle(fontSize: 11.5),
+                                ),
                               ),
                               style: OutlinedButton.styleFrom(
                                 foregroundColor: const Color(0xFFF57F17),
-                                padding: const EdgeInsets.symmetric(vertical: 8),
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 8,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
                               ),
-                              onPressed: () => _setSurahMastery(surah, 'needsReview'),
+                              onPressed: () =>
+                                  _setSurahMastery(surah, 'needsReview'),
                             ),
                           ),
                           const SizedBox(width: 6),
                           IconButton(
-                            icon: const Icon(Icons.delete_outline_rounded, size: 20, color: Colors.red),
+                            icon: const Icon(
+                              Icons.delete_outline_rounded,
+                              size: 20,
+                              color: Colors.red,
+                            ),
                             tooltip: 'إلغاء حفظ السورة',
-                            onPressed: () => _setSurahMastery(surah, 'unmemorized'),
+                            onPressed: () =>
+                                _setSurahMastery(surah, 'unmemorized'),
                           ),
                         ],
                       ),
@@ -1750,15 +2672,24 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
                             blockColor = const Color(0xFFF57F17);
                             textColor = Colors.white;
                           } else {
-                            blockColor = isDark ? Colors.white10 : const Color(0xFFEEEEEE);
-                            textColor = isDark ? Colors.white70 : Colors.black87;
+                            blockColor = isDark
+                                ? Colors.white10
+                                : const Color(0xFFEEEEEE);
+                            textColor = isDark
+                                ? Colors.white70
+                                : Colors.black87;
                           }
 
                           return InkWell(
                             borderRadius: BorderRadius.circular(6),
                             onTap: () => _setAyahQuickToggle(a.id, st),
                             child: Tooltip(
-                              message: 'الآية ${a.ayah}: ${st == 'mastered' ? 'متقن' : st == 'needsReview' ? 'مراجعة' : 'غير محفوظ'}',
+                              message:
+                                  'الآية ${a.ayah}: ${st == 'mastered'
+                                      ? 'متقن'
+                                      : st == 'needsReview'
+                                      ? 'مراجعة'
+                                      : 'غير محفوظ'}',
                               child: Container(
                                 width: 34,
                                 height: 34,
@@ -1769,7 +2700,11 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
                                 child: Center(
                                   child: Text(
                                     '${a.ayah}',
-                                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: textColor),
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.bold,
+                                      color: textColor,
+                                    ),
                                   ),
                                 ),
                               ),
@@ -1817,11 +2752,19 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
           decoration: BoxDecoration(
             color: isDark ? const Color(0xFF1B232E) : Colors.white,
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: (isDark ? Colors.white12 : Colors.black12)),
+            border: Border.all(
+              color: (isDark ? Colors.white12 : Colors.black12),
+            ),
           ),
           child: Row(
             children: [
-              Text('الجزء $juzNumber', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5)),
+              Text(
+                'الجزء $juzNumber',
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 13.5,
+                ),
+              ),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -1838,8 +2781,13 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFF2E7D32),
                   foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 6,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
                 ),
                 onPressed: () => _setJuzMastery(juzNumber, 'mastered'),
               ),
@@ -1851,7 +2799,10 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
   }
 }
 
-final _surahAyahsProvider = FutureProvider.family<List<Ayah>, int>((ref, surahId) {
+final _surahAyahsProvider = FutureProvider.family<List<Ayah>, int>((
+  ref,
+  surahId,
+) {
   return ref.watch(quranRepositoryProvider).ayahsForSurah(surahId);
 });
 

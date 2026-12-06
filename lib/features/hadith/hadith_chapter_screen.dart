@@ -7,9 +7,15 @@ import '../../core/theme/app_card.dart';
 import '../../core/theme/app_colors.dart';
 import 'hadith_detail_screen.dart';
 
-final _hadithsForChapterProvider = FutureProvider.family<List<Hadith>, (int bookId, int chapterId)>((ref, args) {
-  return ref.watch(hadithRepositoryProvider).hadithsForChapter(args.$1, args.$2);
-});
+final _hadithsForChapterProvider =
+    FutureProvider.family<List<Hadith>, (int bookId, int chapterId)>((
+      ref,
+      args,
+    ) {
+      return ref
+          .watch(hadithRepositoryProvider)
+          .hadithsForChapter(args.$1, args.$2);
+    });
 
 /// أحاديث باب واحد — أكبر باب فعلياً ~٥٨٠ حديثاً، تحميل دفعة وحدة كافٍ
 /// (خلافاً لكتاب كامل الذي يحتاج ترقيماً تدريجياً، راجع `hadith_books_screen.dart`).
@@ -25,7 +31,8 @@ class HadithChapterScreen extends ConsumerStatefulWidget {
   final String chapterTitle;
 
   @override
-  ConsumerState<HadithChapterScreen> createState() => _HadithChapterScreenState();
+  ConsumerState<HadithChapterScreen> createState() =>
+      _HadithChapterScreenState();
 }
 
 class _HadithChapterScreenState extends ConsumerState<HadithChapterScreen> {
@@ -40,7 +47,9 @@ class _HadithChapterScreenState extends ConsumerState<HadithChapterScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final hadithsAsync = ref.watch(_hadithsForChapterProvider((widget.bookId, widget.chapterId)));
+    final hadithsAsync = ref.watch(
+      _hadithsForChapterProvider((widget.bookId, widget.chapterId)),
+    );
     final onSurface = Theme.of(context).colorScheme.onSurface;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
@@ -74,6 +83,7 @@ class _HadithChapterScreenState extends ConsumerState<HadithChapterScreen> {
                     prefixIcon: const Icon(Icons.search, size: 18),
                     suffixIcon: _filter.isNotEmpty
                         ? IconButton(
+                            tooltip: 'مسح البحث',
                             icon: const Icon(Icons.clear, size: 16),
                             onPressed: () {
                               _searchCtrl.clear();
@@ -90,8 +100,18 @@ class _HadithChapterScreenState extends ConsumerState<HadithChapterScreen> {
             const Divider(height: 1),
             Expanded(
               child: hadithsAsync.when(
-                loading: () => const Center(child: CircularProgressIndicator()),
-                error: (e, _) => const Center(child: Text('تعذّر تحميل أحاديث الباب')),
+                loading: () =>
+                    const LoadingState(label: 'جارٍ تحميل الأحاديث…'),
+                error: (e, _) => ErrorState(
+                  title: 'تعذّر تحميل أحاديث الباب',
+                  subtitle: 'تأكد من اتصالك بالإنترنت وحاول مرة أخرى.',
+                  onRetry: () => ref.invalidate(
+                    _hadithsForChapterProvider((
+                      widget.bookId,
+                      widget.chapterId,
+                    )),
+                  ),
+                ),
                 data: (hadiths) {
                   final filtered = hadiths.where((h) {
                     if (_filter.isEmpty) return true;
@@ -99,11 +119,10 @@ class _HadithChapterScreenState extends ConsumerState<HadithChapterScreen> {
                   }).toList();
 
                   if (filtered.isEmpty) {
-                    return Center(
-                      child: Text(
-                        'لا توجد أحاديث مطابقة',
-                        style: TextStyle(color: onSurface.withValues(alpha: 0.6)),
-                      ),
+                    return const EmptyState(
+                      icon: Icons.search_off_rounded,
+                      message: 'لا توجد أحاديث مطابقة',
+                      subtitle: 'جرّب كلمة بحث أخرى أو امسح خانة البحث.',
                     );
                   }
 
@@ -129,9 +148,14 @@ class _HadithChapterScreenState extends ConsumerState<HadithChapterScreen> {
                             Row(
                               children: [
                                 Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 4,
+                                  ),
                                   decoration: BoxDecoration(
-                                    color: themeAccent(context).withValues(alpha: 0.15),
+                                    color: themeAccent(
+                                      context,
+                                    ).withValues(alpha: 0.15),
                                     borderRadius: BorderRadius.circular(10),
                                   ),
                                   child: Text(

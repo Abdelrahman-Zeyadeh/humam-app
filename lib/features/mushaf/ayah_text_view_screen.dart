@@ -4,7 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/data/quran/quran_database.dart';
 import '../../core/data/quran/quran_providers.dart';
 import '../../core/data/quran/tafsir_edition_catalog.dart';
-import '../../core/text/arabic_normalizer.dart' show stripQuranicMarksForDisplay;
+import '../../core/text/arabic_normalizer.dart'
+    show stripQuranicMarksForDisplay;
+import '../../core/theme/app_card.dart';
 import '../../core/theme/app_colors.dart';
 import 'mushaf_settings.dart' show readingTafsirEditionProvider;
 import 'tafsir_download_service.dart';
@@ -58,7 +60,8 @@ class AyahTextViewScreen extends ConsumerStatefulWidget {
 class _AyahTextViewScreenState extends ConsumerState<AyahTextViewScreen> {
   late int _ayahId = widget.ayahId;
   late MainTafsirTab _activeTab = widget.initialTab;
-  String _tafsirLengthFilter = 'mukhtasarat'; // 'mukhtasarat' | 'mutawassitat' | 'tiwal'
+  String _tafsirLengthFilter =
+      'mukhtasarat'; // 'mukhtasarat' | 'mutawassitat' | 'tiwal'
   // يبدأ مفتوحاً على "تفسير المستخدم الرئيسي" المحفوظ (نفس تفضيل شاشة
   // "قراءة مع التفسير" — `readingTafsirEditionProvider`) بدل قيمة ثابتة،
   // فيكون هناك تفسير واحد افتراضي متّسق بكل الشاشة، والبقية مطويّة تحته.
@@ -146,12 +149,19 @@ class _AyahTextViewScreenState extends ConsumerState<AyahTextViewScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('التفسير والعلوم القرآنية', style: TextStyle(fontWeight: FontWeight.w800)),
+        title: const Text(
+          'التفسير والعلوم القرآنية',
+          style: TextStyle(fontWeight: FontWeight.w800),
+        ),
         centerTitle: true,
       ),
       body: ayahAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('تعذّر تحميل الآية: $e')),
+        loading: () => const LoadingState(label: 'جارٍ تحميل الآية…'),
+        error: (e, _) => ErrorState(
+          title: 'تعذّر تحميل الآية',
+          subtitle: 'تأكد من توفر بيانات المصحف ثم أعد المحاولة.',
+          onRetry: () => ref.invalidate(_ayahRefProvider(_ayahId)),
+        ),
         data: (ayah) {
           final isFirst = _ayahId <= 1;
           final isLast = _ayahId >= kQuranAyahCount;
@@ -164,12 +174,17 @@ class _AyahTextViewScreenState extends ConsumerState<AyahTextViewScreen> {
                   children: [
                     // نص الآية الشريفة (نقي وبلا تلوين تجويد بالتفسير)
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 14,
+                      ),
                       decoration: BoxDecoration(
-                        color: (isDark ? Colors.white : Colors.black).withValues(alpha: 0.03),
+                        color: (isDark ? Colors.white : Colors.black)
+                            .withValues(alpha: 0.03),
                         borderRadius: BorderRadius.circular(16),
                         border: Border.all(
-                          color: (isDark ? AppColors.lineDark : AppColors.line).withValues(alpha: 0.6),
+                          color: (isDark ? AppColors.lineDark : AppColors.line)
+                              .withValues(alpha: 0.6),
                         ),
                       ),
                       child: Column(
@@ -204,22 +219,29 @@ class _AyahTextViewScreenState extends ConsumerState<AyahTextViewScreen> {
                         _MainTabButton(
                           label: 'تفاسير',
                           isActive: _activeTab == MainTafsirTab.tafasir,
-                          onTap: () => setState(() => _activeTab = MainTafsirTab.tafasir),
+                          onTap: () => setState(
+                            () => _activeTab = MainTafsirTab.tafasir,
+                          ),
                         ),
                         _MainTabButton(
                           label: 'لغويات',
                           isActive: _activeTab == MainTafsirTab.lughawiyyat,
-                          onTap: () => setState(() => _activeTab = MainTafsirTab.lughawiyyat),
+                          onTap: () => setState(
+                            () => _activeTab = MainTafsirTab.lughawiyyat,
+                          ),
                         ),
                         _MainTabButton(
                           label: 'علوم',
                           isActive: _activeTab == MainTafsirTab.uloom,
-                          onTap: () => setState(() => _activeTab = MainTafsirTab.uloom),
+                          onTap: () =>
+                              setState(() => _activeTab = MainTafsirTab.uloom),
                         ),
                         _MainTabButton(
                           label: 'تدبرات',
                           isActive: _activeTab == MainTafsirTab.tadabbur,
-                          onTap: () => setState(() => _activeTab = MainTafsirTab.tadabbur),
+                          onTap: () => setState(
+                            () => _activeTab = MainTafsirTab.tadabbur,
+                          ),
                         ),
                       ],
                     ),
@@ -233,7 +255,9 @@ class _AyahTextViewScreenState extends ConsumerState<AyahTextViewScreen> {
                             child: _FilterPill(
                               label: 'المختصرات',
                               isSelected: _tafsirLengthFilter == 'mukhtasarat',
-                              onTap: () => setState(() => _tafsirLengthFilter = 'mukhtasarat'),
+                              onTap: () => setState(
+                                () => _tafsirLengthFilter = 'mukhtasarat',
+                              ),
                             ),
                           ),
                           const SizedBox(width: 8),
@@ -241,7 +265,9 @@ class _AyahTextViewScreenState extends ConsumerState<AyahTextViewScreen> {
                             child: _FilterPill(
                               label: 'المتوسطات',
                               isSelected: _tafsirLengthFilter == 'mutawassitat',
-                              onTap: () => setState(() => _tafsirLengthFilter = 'mutawassitat'),
+                              onTap: () => setState(
+                                () => _tafsirLengthFilter = 'mutawassitat',
+                              ),
                             ),
                           ),
                           const SizedBox(width: 8),
@@ -249,7 +275,8 @@ class _AyahTextViewScreenState extends ConsumerState<AyahTextViewScreen> {
                             child: _FilterPill(
                               label: 'المطولات',
                               isSelected: _tafsirLengthFilter == 'tiwal',
-                              onTap: () => setState(() => _tafsirLengthFilter = 'tiwal'),
+                              onTap: () =>
+                                  setState(() => _tafsirLengthFilter = 'tiwal'),
                             ),
                           ),
                         ],
@@ -273,10 +300,17 @@ class _AyahTextViewScreenState extends ConsumerState<AyahTextViewScreen> {
 
               // شريط التنقل بين الآيات السابق والتالي
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 10,
+                ),
                 decoration: BoxDecoration(
                   color: isDark ? const Color(0xFF1B232E) : Colors.white,
-                  border: Border(top: BorderSide(color: isDark ? AppColors.lineDark : AppColors.line)),
+                  border: Border(
+                    top: BorderSide(
+                      color: isDark ? AppColors.lineDark : AppColors.line,
+                    ),
+                  ),
                 ),
                 child: SafeArea(
                   child: FittedBox(
@@ -297,14 +331,19 @@ class _AyahTextViewScreenState extends ConsumerState<AyahTextViewScreen> {
                           padding: const EdgeInsets.symmetric(horizontal: 8),
                           child: Text(
                             'آية ${ayah.ayah} / سورة ${ayah.surah}',
-                            style: TextStyle(fontWeight: FontWeight.w700, color: onSurface.withValues(alpha: 0.7)),
+                            style: TextStyle(
+                              fontWeight: FontWeight.w700,
+                              color: onSurface.withValues(alpha: 0.7),
+                            ),
                           ),
                         ),
                         Directionality(
                           textDirection: TextDirection.ltr,
                           child: TextButton.icon(
                             style: TextButton.styleFrom(
-                              padding: const EdgeInsets.symmetric(horizontal: 8),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                              ),
                               visualDensity: VisualDensity.compact,
                             ),
                             icon: const Icon(Icons.arrow_back_ios, size: 14),
@@ -338,26 +377,35 @@ class _MainTabButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final accent = themeAccent(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final onSurface = Theme.of(context).colorScheme.onSurface;
+
     return Expanded(
-      child: InkWell(
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          decoration: BoxDecoration(
-            border: Border(
-              bottom: BorderSide(
-                color: isActive ? themeAccent(context) : Colors.transparent,
-                width: 2.5,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 2.5),
+        child: Material(
+          color: isActive
+              ? accent
+              : (isDark ? const Color(0xFF1E2836) : const Color(0xFFF0EFE9)),
+          borderRadius: BorderRadius.circular(10),
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(10),
+            child: Container(
+              padding: const EdgeInsets.symmetric(vertical: 9),
+              alignment: Alignment.center,
+              child: Text(
+                label,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 13.0,
+                  fontWeight: isActive ? FontWeight.w800 : FontWeight.w600,
+                  color: isActive
+                      ? Colors.white
+                      : onSurface.withValues(alpha: 0.75),
+                ),
               ),
-            ),
-          ),
-          child: Text(
-            label,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 13.5,
-              fontWeight: isActive ? FontWeight.w800 : FontWeight.w500,
-              color: isActive ? themeAccent(context) : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
             ),
           ),
         ),
@@ -397,7 +445,11 @@ class _FilterPill extends StatelessWidget {
             style: TextStyle(
               fontSize: 12.5,
               fontWeight: isSelected ? FontWeight.w800 : FontWeight.w500,
-              color: isSelected ? Colors.white : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
+              color: isSelected
+                  ? Colors.white
+                  : Theme.of(
+                      context,
+                    ).colorScheme.onSurface.withValues(alpha: 0.7),
             ),
           ),
         ),
@@ -421,10 +473,11 @@ class _AccordionTafsirTile extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final tafsirAsync = ref.watch(_tafsirProvider((ayahId: ayahId, edition: edition.key)));
-    final isDownloaded = ref
-            .watch(tafsirDownloadControllerProvider)
-            .statusFor(edition.key) ==
+    final tafsirAsync = ref.watch(
+      _tafsirProvider((ayahId: ayahId, edition: edition.key)),
+    );
+    final isDownloaded =
+        ref.watch(tafsirDownloadControllerProvider).statusFor(edition.key) ==
         TafsirEditionDownloadStatus.downloaded;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final onSurface = Theme.of(context).colorScheme.onSurface;
@@ -434,7 +487,9 @@ class _AccordionTafsirTile extends ConsumerWidget {
         color: isDark ? const Color(0xFF1E2836) : Colors.white,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
-          color: (isDark ? AppColors.lineDark : AppColors.line).withValues(alpha: 0.7),
+          color: (isDark ? AppColors.lineDark : AppColors.line).withValues(
+            alpha: 0.7,
+          ),
         ),
       ),
       child: Column(
@@ -442,7 +497,7 @@ class _AccordionTafsirTile extends ConsumerWidget {
         children: [
           // شريط العنوان القابل للضغط لفتح وإغلاق القائمة
           Material(
-            color: isDark ? const Color(0xFF243345) : const Color(0xFF3B5998),
+            color: isDark ? const Color(0xFF1B8A72) : AppColors.emeraldPrimary,
             borderRadius: BorderRadius.vertical(
               top: const Radius.circular(14),
               bottom: Radius.circular(isExpanded ? 0 : 14),
@@ -454,7 +509,10 @@ class _AccordionTafsirTile extends ConsumerWidget {
               ),
               onTap: onToggle,
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
                 child: Row(
                   children: [
                     Icon(
@@ -495,12 +553,20 @@ class _AccordionTafsirTile extends ConsumerWidget {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Icon(Icons.info_outline_rounded, size: 15, color: AppColors.goldDeep),
+                  const Icon(
+                    Icons.info_outline_rounded,
+                    size: 15,
+                    color: AppColors.goldDeep,
+                  ),
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
                       edition.coverageNote!,
-                      style: TextStyle(fontSize: 11, height: 1.5, color: onSurface.withValues(alpha: 0.75)),
+                      style: TextStyle(
+                        fontSize: 11,
+                        height: 1.5,
+                        color: onSurface.withValues(alpha: 0.75),
+                      ),
                     ),
                   ),
                 ],
@@ -518,7 +584,9 @@ class _AccordionTafsirTile extends ConsumerWidget {
                     child: CircularProgressIndicator(strokeWidth: 2),
                   ),
                 ),
-                error: (e, _) => Text('تعذّر جلب التفسير: $e'),
+                error: (e, _) => const Text(
+                  'تعذّر جلب التفسير — تحقّق من الاتصال بالإنترنت وحاول مرة أخرى',
+                ),
                 data: (tafsir) {
                   final text = tafsir?.content.trim() ?? '';
                   if (text.isEmpty) {
@@ -532,7 +600,10 @@ class _AccordionTafsirTile extends ConsumerWidget {
                       return Text(
                         'لا يوجد تفسير لهذه الآية بهذا الإصدار'
                         '${edition.coverageNote != null ? ' (خارج نطاق تغطيته)' : ''}.',
-                        style: TextStyle(fontSize: 12, color: onSurface.withValues(alpha: 0.55)),
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: onSurface.withValues(alpha: 0.55),
+                        ),
                       );
                     }
                     return Column(
@@ -540,14 +611,19 @@ class _AccordionTafsirTile extends ConsumerWidget {
                       children: [
                         Text(
                           'هذا التفسير يحتاج إلى تنزيل ملف القاعدة (${edition.key}.db) للاستفادة منه بلا إنترنت.',
-                          style: TextStyle(fontSize: 12, color: onSurface.withValues(alpha: 0.6)),
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: onSurface.withValues(alpha: 0.6),
+                          ),
                         ),
                         const SizedBox(height: 10),
                         FilledButton.tonalIcon(
                           icon: const Icon(Icons.download, size: 18),
                           label: const Text('تنزيل التفسير الآن'),
                           onPressed: () async {
-                            await ref.read(tafsirDownloadControllerProvider.notifier).downloadEdition(edition.key);
+                            await ref
+                                .read(tafsirDownloadControllerProvider.notifier)
+                                .downloadEdition(edition.key);
                             ref.invalidate(_tafsirProvider);
                           },
                         ),
@@ -562,7 +638,8 @@ class _AccordionTafsirTile extends ConsumerWidget {
                   // Naskh كامل، مستخدَم أصلاً لنص الآية بأعلى الشاشة) يعرضها
                   // سليمة. التفاسير العادية (نثر تفسيري بتشكيل خفيف) تبقى
                   // بخط الواجهة — وضوح أفضل لقراءة طويلة.
-                  final isTashkeelHeavy = edition.category == 'words' || edition.category == 'irab';
+                  final isTashkeelHeavy =
+                      edition.category == 'words' || edition.category == 'irab';
                   return SelectableText(
                     text,
                     textDirection: TextDirection.rtl,
@@ -602,12 +679,19 @@ class _TranslationView extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('القرآن الكريم بالترجمة', style: TextStyle(fontWeight: FontWeight.w800)),
+        title: const Text(
+          'القرآن الكريم بالترجمة',
+          style: TextStyle(fontWeight: FontWeight.w800),
+        ),
         centerTitle: true,
       ),
       body: ayahAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('تعذّر تحميل الآية: $e')),
+        loading: () => const LoadingState(label: 'جارٍ تحميل الآية…'),
+        error: (e, _) => ErrorState(
+          title: 'تعذّر تحميل الآية',
+          subtitle: 'تأكد من توفر بيانات المصحف ثم أعد المحاولة.',
+          onRetry: () => ref.invalidate(_ayahRefProvider(ayahId)),
+        ),
         data: (ayah) {
           return Column(
             children: [
@@ -616,19 +700,27 @@ class _TranslationView extends ConsumerWidget {
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
                   children: [
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 14,
+                      ),
                       decoration: BoxDecoration(
-                        color: (isDark ? Colors.white : Colors.black).withValues(alpha: 0.03),
+                        color: (isDark ? Colors.white : Colors.black)
+                            .withValues(alpha: 0.03),
                         borderRadius: BorderRadius.circular(16),
                         border: Border.all(
-                          color: (isDark ? AppColors.lineDark : AppColors.line).withValues(alpha: 0.6),
+                          color: (isDark ? AppColors.lineDark : AppColors.line)
+                              .withValues(alpha: 0.6),
                         ),
                       ),
                       child: Column(
                         children: [
                           Text(
                             'السورة ${ayah.surah} · الآية ${ayah.ayah}',
-                            style: TextStyle(fontSize: 12, color: onSurface.withValues(alpha: 0.6)),
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: onSurface.withValues(alpha: 0.6),
+                            ),
                           ),
                           const SizedBox(height: 8),
                           Text(
@@ -651,9 +743,11 @@ class _TranslationView extends ConsumerWidget {
                         padding: EdgeInsets.symmetric(vertical: 24),
                         child: Center(child: CircularProgressIndicator()),
                       ),
-                      error: (e, _) => Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Text('تعذّر تحميل الترجمة: $e'),
+                      error: (e, _) => const Padding(
+                        padding: EdgeInsets.all(16),
+                        child: Text(
+                          'تعذّر تحميل الترجمة — تحقّق من الاتصال بالإنترنت وحاول مرة أخرى',
+                        ),
                       ),
                       data: (translation) {
                         if (translation == null) {
@@ -665,7 +759,9 @@ class _TranslationView extends ConsumerWidget {
                         return Container(
                           padding: const EdgeInsets.all(16),
                           decoration: BoxDecoration(
-                            color: AppColors.goldDeep.withValues(alpha: isDark ? 0.12 : 0.07),
+                            color: AppColors.goldDeep.withValues(
+                              alpha: isDark ? 0.12 : 0.07,
+                            ),
                             borderRadius: BorderRadius.circular(16),
                           ),
                           child: Column(
@@ -683,7 +779,11 @@ class _TranslationView extends ConsumerWidget {
                               SelectableText(
                                 translation.content,
                                 textDirection: TextDirection.ltr,
-                                style: TextStyle(fontSize: 15, height: 1.6, color: onSurface),
+                                style: TextStyle(
+                                  fontSize: 15,
+                                  height: 1.6,
+                                  color: onSurface,
+                                ),
                               ),
                             ],
                           ),
@@ -694,10 +794,17 @@ class _TranslationView extends ConsumerWidget {
                 ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 10,
+                ),
                 decoration: BoxDecoration(
                   color: isDark ? const Color(0xFF1B232E) : Colors.white,
-                  border: Border(top: BorderSide(color: isDark ? AppColors.lineDark : AppColors.line)),
+                  border: Border(
+                    top: BorderSide(
+                      color: isDark ? AppColors.lineDark : AppColors.line,
+                    ),
+                  ),
                 ),
                 child: SafeArea(
                   child: FittedBox(
@@ -718,14 +825,19 @@ class _TranslationView extends ConsumerWidget {
                           padding: const EdgeInsets.symmetric(horizontal: 8),
                           child: Text(
                             'آية ${ayah.ayah} / سورة ${ayah.surah}',
-                            style: TextStyle(fontWeight: FontWeight.w700, color: onSurface.withValues(alpha: 0.7)),
+                            style: TextStyle(
+                              fontWeight: FontWeight.w700,
+                              color: onSurface.withValues(alpha: 0.7),
+                            ),
                           ),
                         ),
                         Directionality(
                           textDirection: TextDirection.ltr,
                           child: TextButton.icon(
                             style: TextButton.styleFrom(
-                              padding: const EdgeInsets.symmetric(horizontal: 8),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                              ),
                               visualDensity: VisualDensity.compact,
                             ),
                             icon: const Icon(Icons.arrow_back_ios, size: 14),

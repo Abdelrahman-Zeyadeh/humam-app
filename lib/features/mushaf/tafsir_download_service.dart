@@ -65,7 +65,12 @@ class TafsirDownloadController extends Notifier<TafsirDownloadState> {
   }
 
   Future<void> _scanExisting() async {
-    state = state.copyWith(downloadedKeys: await scanDownloadedTafsirEditionKeys());
+    try {
+      final keys = await scanDownloadedTafsirEditionKeys();
+      state = state.copyWith(downloadedKeys: keys);
+    } catch (_) {
+      // Ignore if storage is inaccessible or in test environment
+    }
   }
 
   Future<void> downloadEdition(String editionKey) async {
@@ -78,7 +83,7 @@ class TafsirDownloadController extends Notifier<TafsirDownloadState> {
     state = state.copyWith(downloadingKey: editionKey, downloadProgress: 0, errorMessage: null);
 
     final result = await downloadAndExtractZip(
-      dio: Dio(),
+      dio: createDownloadDio(),
       url: tafsirEditionDownloadUrl(editionKey),
       zipDestination: zipFile,
       targetDir: file.parent,

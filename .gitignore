@@ -67,6 +67,9 @@ macos/.symlinks/
 # Widget Preview related
 .widget_preview/
 
+# أدوات لقطات/مراجعة التصميم المحلية — لا تُرفع
+design_review/_tools/node_modules/
+
 # نسخ PDF خام لمصحف مجمع الملك فهد (ملفات ضخمة، مصدر بيانات وسيط فقط)
 tools/mushaf/
 tools/v4_tajweed_fonts_for_release/
@@ -109,3 +112,14 @@ analysis_options.yaml
 release_zips/
 .firebase/
 android/.kotlin/
+
+# حزم التثبيت ومفاتيح التوقيع والملفات الحساسة ومسودات التدقيق المحلية
+*.apk
+*.aab
+*.jks
+*.keystore
+android/key.properties
+audit_and_remediation_plan.md
+humam_screens_showcase.html
+design_review/
+test/golden_tests/*capture*_test.dart

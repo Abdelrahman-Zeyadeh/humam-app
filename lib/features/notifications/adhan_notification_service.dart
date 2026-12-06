@@ -1,4 +1,4 @@
-﻿import 'dart:async' show unawaited;
+import 'dart:async' show unawaited;
 
 import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart' show debugPrint;
@@ -19,6 +19,7 @@ import '../prayer/prayer_times_service.dart';
 part 'adhan_notification_handlers.dart';
 
 const _kNotifIdBase = 9000;
+const _kPreAdhanIdBase = 9050; // مدى منفصل ومستقل لمنع التداخل وإلغائه بدقة
 const _kMaxScheduledPerCall = 20; // يومان × ٥ صلوات + هامش
 
 /// معرّف القناة/اسمها لصوت أذان معيّن — قناة مستقلة لكل [AdhanVoice] لأن
@@ -69,9 +70,12 @@ const _kCheckinChannelId = 'prayer_checkin_ch';
 const _kCheckinChannelName = 'متابعة "هل صليت؟"';
 const _kCheckinIdBase = 9400; // بعيد عن كل المدايات المستخدَمة (٩٠٠٠-٩٣٠٢)
 const _kCheckinMaxSlots = 10; // يومان × ٥ صلوات — نفس حدّ `rescheduleUpcoming`
-const _kCheckinMaxRepeatsPerSlot = 6; // ~ساعة تكرار كل ١٠د، يغطي فاصل عشاء-فجر
+const _kCheckinMaxRepeatsPerSlot = 1; // تنبيه هادئ واحد فقط بلا إزعاج أو تكرار مزعج
 const _kCheckinYesAction = 'prayer_checkin_yes';
 const _kCheckinNoAction = 'prayer_checkin_no';
+const _kAdhanAzkarAction = 'adhan_action_azkar';
+const _kAdhanSnoozeAction = 'adhan_action_snooze_10';
+const _kAdhanPayloadPrefix = 'adhan_moment|';
 // تنبيه "أذكار بعد الصلاة" — كان هون قبل معرّفاً فردياً واحداً (٩٥٠٠) لإشعار
 // فوري يُطلَق فقط عند ضغط "صليت"؛ صار الآن سلسلة مجدولة مسبقاً (نفس نمط
 // `_kCheckinIdBase`/[_kCheckinMaxSlots]) بمعدَّل واحد لكل صلاة قادمة، مستقلة
@@ -217,12 +221,12 @@ const _kRepeatingReminderMeta = {
   UserCategories.dailyHadith: _RepeatingReminderMeta(
     channelId: 'daily_hadith_repeat_ch',
     channelName: 'تكرار تذكير حديث اليوم',
-    title: 'حديث اليوم 📖',
+    title: 'حديث نبوي شريف',
   ),
   UserCategories.dailyNameOfAllah: _RepeatingReminderMeta(
     channelId: 'daily_name_repeat_ch',
     channelName: 'تكرار تذكير اسم من أسماء الله',
-    title: 'اسم من أسماء الله الحسنى ✨',
+    title: 'من أسماء الله الحسنى',
   ),
   'sunnah_kahf': _RepeatingReminderMeta(
     channelId: 'sunnah_kahf_repeat_ch',
@@ -243,68 +247,68 @@ const _kRepeatingReminderMeta = {
 
 const List<({String title, String body})> kHourlyDhikrPool = [
   (
-    title: '📿 ذكر وتثقيل الميزان',
-    body: '«سُبْحَانَ اللَّهِ وَبِحَمْدِهِ ، سُبْحَانَ اللَّهِ الْعَظِيمِ»',
+    title: '«كَلِمَتَانِ حَبِيبَتَانِ إِلَى الرَّحْمَنِ»',
+    body: '«سُبْحَانَ اللَّهِ وَبِحَمْدِهِ ، سُبْحَانَ اللَّهِ الْعَظِيمِ» — خفيفتان على اللسان ثقيلتان في الميزان (متفق عليه)',
   ),
   (
-    title: '🤲 دعاء العافية والستر',
-    body:
-        '«اللَّهُمَّ إِنِّي أَسْأَلُكَ الْعَفْوَ وَالْعَافِيَةَ فِي الدُّنْيَا وَالآخِرَةِ»',
+    title: '«كَنْزٌ مِنْ كُنُوزِ الجَنَّةِ»',
+    body: '«لَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللَّهِ» — أوصى بها النبي ﷺ أبا موسى الأشعري (متفق عليه)',
   ),
   (
-    title: '🌸 الصلاة على النبي ﷺ',
-    body: '«اللَّهُمَّ صَلِّ وَسَلِّمْ عَلَى نَبِيِّنَا مُحَمَّدٍ»',
+    title: '«أَحَبُّ الكَلَامِ إِلَى اللَّهِ»',
+    body: '«سُبْحَانَ اللَّهِ، وَالْحَمْدُ لِلَّهِ، وَلَا إِلَهَ إِلَّا اللَّهُ، وَاللَّهُ أَكْبَرُ» — الباقيات الصالحات (صحيح مسلم)',
   ),
   (
-    title: '🕊️ كنز من كنوز الجنة',
-    body: '«لَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللَّهِ الْعَلِيِّ الْعَظِيمِ»',
+    title: '«الصَّلَاةُ عَلَى النَّبِيِّ ﷺ»',
+    body: '«اللَّهُمَّ صَلِّ عَلَى مُحَمَّدٍ وَعَلَى آلِ مُحَمَّدٍ كَمَا صَلَّيْتَ عَلَى إِبْرَاهِيمَ وَعَلَى آلِ إِبْرَاهِيمَ إِنَّكَ حَمِيدٌ مَجِيدٌ» (متفق عليه)',
   ),
   (
-    title: '🌿 استغفار وتوبة',
-    body: '«أَسْتَغْفِرُ اللَّهَ الْعَظِيمَ وَأَتُوبُ إِلَيْهِ»',
+    title: '«سَيِّدُ الاِسْتِغْفَارِ»',
+    body: '«اللَّهُمَّ أَنْتَ رَبِّي لَا إِلَهَ إِلَّا أَنْتَ، خَلَقْتَنِي وَأَنَا عَبْدُكَ، وَأَنَا عَلَى عَهْدِكَ وَوَعْدِكَ مَا اسْتَطَعْتُ» (صحيح البخاري)',
   ),
   (
-    title: '✨ توحيد وذكر جامع',
-    body:
-        '«لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ»',
+    title: '«دَعْوَةُ ذِي النُّونِ عَلَيْهِ السَّلَامُ»',
+    body: '«لَا إِلَهَ إِلَّا أَنْتَ سُبْحَانَكَ إِنِّي كُنْتُ مِنَ الظَّالِمِينَ» — ما دعا بها مكروب قط إلا فرّج الله عنه (سنن الترمذي)',
   ),
   (
-    title: '🤲 دعاء تفريج الكرب',
-    body:
-        '«لَا إِلَهَ إِلَّا أَنْتَ سُبْحَانَكَ إِنِّي كُنْتُ مِنَ الظَّالِمِينَ»',
+    title: '«التَّوْحِيدُ وَتَجْدِيدُ الإِيمَانِ»',
+    body: '«لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ، وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ» (متفق عليه)',
   ),
   (
-    title: '🤍 الباقيات الصالحات',
-    body:
-        '«سُبْحَانَ اللَّهِ، وَالْحَمْدُ لِلَّهِ، وَلَا إِلَهَ إِلَّا اللَّهُ، وَاللَّهُ أَكْبَرُ»',
+    title: '«دُعَاءُ العَفْوِ وَالعَافِيَةِ»',
+    body: '«اللَّهُمَّ إِنِّي أَسْأَلُكَ الْعَفْوَ وَالْعَافِيَةَ فِي الدُّنْيَا وَالآخِرَةِ» (سنن أبي داود وابن ماجه)',
   ),
   (
-    title: '🤲 دعاء الثبات والقلب',
-    body: '«يَا مُقَلِّبَ الْقُلُوبِ ثَبِّتْ قَلْبِي عَلَى دِينِكَ»',
+    title: '«الاِسْتِغْفَارُ وَالتَّوْبَةُ»',
+    body: '«رَبِّ اغْفِرْ لِي وَتُبْ عَلَيَّ إِنَّكَ أَنْتَ التَّوَّابُ الرَّحِيمُ» — كان النبي ﷺ يعدها في المجلس مائة مرة (سنن أبي داود)',
   ),
   (
-    title: '💎 دعاء تيسير الأمور',
-    body:
-        '«اللَّهُمَّ لَا سَهْلَ إِلَّا مَا جَعَلْتَهُ سَهْلًا، وَأَنْتَ تَجْعَلُ الْحَزْنَ إِذَا شِئْتَ سَهْلًا»',
+    title: '«دُعَاءُ الثَّبَاتِ عَلَى الدِّينِ»',
+    body: '«يَا مُقَلِّبَ الْقُلُوبِ ثَبِّتْ قَلْبِي عَلَى دِينِكَ» — كان أكثر دعاء النبي ﷺ (جامع الترمذي)',
   ),
   (
-    title: '🌾 غراس الجنة',
-    body:
-        '«سُبْحَانَ اللَّهِ الْعَظِيمِ وَبِحَمْدِهِ» (تُغرس لك بها نخلة في الجنة)',
+    title: '«دُعَاءُ تَيْسِيرِ الأُمُورِ»',
+    body: '«اللَّهُمَّ لَا سَهْلَ إِلَّا مَا جَعَلْتَهُ سَهْلًا، وَأَنْتَ تَجْعَلُ الْحَزْنَ إِذَا شِئْتَ سَهْلًا» (صحيح ابن حبان)',
   ),
   (
-    title: '🤲 دعاء المغفرة والرحمة',
-    body:
-        '«رَبِّ اغْفِرْ لِي وَتُبْ عَلَيَّ إِنَّكَ أَنْتَ التَّوَّابُ الرَّحِيمُ»',
+    title: '«غِرَاسُ الجَنَّةِ»',
+    body: '«سُبْحَانَ اللَّهِ الْعَظِيمِ وَبِحَمْدِهِ» — مَن قالها غُرست له نخلة في الجنة (جامع الترمذي)',
   ),
   (
-    title: '🌟 شكر النعمة والفضل',
-    body: '«الْحَمْدُ لِلَّهِ حَمْدًا كَثِيرًا طَيِّبًا مُبَارَكًا فِيهِ»',
+    title: '«دُعَاءُ الهِدَايَةِ وَالتُّقَى»',
+    body: '«اللَّهُمَّ إِنِّي أَسْأَلُكَ الْهُدَى وَالتُّقَى وَالْعَفَافَ وَالْغِنَى» (صحيح مسلم)',
   ),
   (
-    title: '🤲 دعاء الهداية والتقى',
-    body:
-        '«اللَّهُمَّ إِنِّي أَسْأَلُكَ الْهُدَى وَالتُّقَى وَالْعَفَافَ وَالْغِنَى»',
+    title: '«دُعَاءُ الكَرْبِ العَظِيمِ»',
+    body: '«لَا إِلَهَ إِلَّا اللَّهُ الْعَظِيمُ الْحَلِيمُ، لَا إِلَهَ إِلَّا اللَّهُ رَبُّ الْعَرْشِ الْعَظِيمِ» (صحيح البخاري)',
+  ),
+  (
+    title: '«تَحْصِينُ النَّفْسِ»',
+    body: '«أَعُوذُ بِكَلِمَاتِ اللَّهِ التَّامَّاتِ مِنْ شَرِّ مَا خَلَقَ» — لم يضره شيء حتى يرتحل من منزله ذلك (صحيح مسلم)',
+  ),
+  (
+    title: '«شُكْرُ النِّعْمَةِ وَالحَمْدُ»',
+    body: '«الْحَمْدُ لِلَّهِ حَمْدًا كَثِيرًا طَيِّبًا مُبَارَكًا فِيهِ» — بادرها بضعة وثلاثون مَلَكاً أيهم يكتبها أولاً (صحيح البخاري)',
   ),
 ];
 
@@ -339,7 +343,7 @@ const Map<String, _ActivityReminderMeta> _kActivityReminderMeta = {
         'تذكير يومي بالساعة التي يختارها المستخدم لأذكار الصباح',
     notifId: 9300,
     title: 'أذكار الصباح',
-    body: 'حان وقت التذكير الذي اخترته لأذكار الصباح',
+    body: '«أَصْبَحْنَا وَأَصْبَحَ الْمُلْكُ لِلَّهِ» — وقت أذكار الصباح وحصن المسلم المبارك',
   ),
   UserCategories.eveningAzkar: _ActivityReminderMeta(
     channelId: 'evening_azkar_reminder_ch',
@@ -348,7 +352,7 @@ const Map<String, _ActivityReminderMeta> _kActivityReminderMeta = {
         'تذكير يومي بالساعة التي يختارها المستخدم لأذكار المساء',
     notifId: 9301,
     title: 'أذكار المساء',
-    body: 'حان وقت التذكير الذي اخترته لأذكار المساء',
+    body: '«أَمْسَيْنَا وَأَمْسَى الْمُلْكُ لِلَّهِ» — وقت أذكار المساء والحفظ والسكينة',
   ),
   UserCategories.dailyWird: _ActivityReminderMeta(
     channelId: 'daily_wird_reminder_ch',
@@ -356,8 +360,8 @@ const Map<String, _ActivityReminderMeta> _kActivityReminderMeta = {
     channelDescription:
         'تذكير يومي بالساعة التي يختارها المستخدم للورد اليومي من القرآن',
     notifId: 9302,
-    title: 'الورد اليومي',
-    body: 'حان وقت التذكير الذي اخترته لورد اليوم من القرآن',
+    title: 'الورد القرآني اليومي',
+    body: '«اقْرَؤُوا القُرْآنَ فَإِنَّهُ يَأْتِي يَوْمَ القِيَامَةِ شَفِيعاً لأَصْحَابِهِ» — حان موعد وردك اليومي',
   ),
 };
 
@@ -588,6 +592,19 @@ class AdhanNotificationService {
     }
   }
 
+  /// طلب إذن المنبهات الدقيقة (Schedule Exact Alarms) على أندرويد
+  Future<void> requestExactAlarmsPermission() async {
+    final android = _plugin
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >();
+    try {
+      await android?.requestExactAlarmsPermission();
+    } catch (e) {
+      debugPrint('طلب إذن المنبهات الدقيقة فشل: $e');
+    }
+  }
+
   /// التحقق من منح إذن الإشعارات
   Future<bool> areNotificationsEnabled() async {
     try {
@@ -623,6 +640,13 @@ class AdhanNotificationService {
   Future<void> cancelAll() async {
     for (var i = 0; i < _kMaxScheduledPerCall; i++) {
       await _plugin.cancel(id: _kNotifIdBase + i);
+    }
+  }
+
+  /// يلغي كل تنبيهات ما قبل الأذان المجدولة
+  Future<void> cancelAllPreAdhanReminders() async {
+    for (var i = 0; i < _kMaxScheduledPerCall; i++) {
+      await _plugin.cancel(id: _kPreAdhanIdBase + i);
     }
   }
 
@@ -745,26 +769,6 @@ class AdhanNotificationService {
     }
   }
 
-  /// إرسال إشعار تجريبي فوري لذكر ودعاء الساعة
-  Future<void> sendTestHourlyDhikrNotification() async {
-    if (!_initialized) await initialize();
-    final item =
-        kHourlyDhikrPool[DateTime.now().minute % kHourlyDhikrPool.length];
-    await _plugin.show(
-      id: 9991,
-      title: item.title,
-      body: item.body,
-      notificationDetails: const NotificationDetails(
-        android: AndroidNotificationDetails(
-          _kHourlyDhikrChannelId,
-          _kHourlyDhikrChannelName,
-          importance: Importance.high,
-          priority: Priority.high,
-        ),
-      ),
-    );
-  }
-
   /// معرّف الإشعار الأساسي المخصَّص لتكرار فئة معيّنة — `null` لو الفئة
   /// لا تدعم التكرار العام (راجع [_kRepeatingReminderIdBases]).
   static int? repeatingReminderIdBaseFor(String category) =>
@@ -881,12 +885,15 @@ class AdhanNotificationService {
     bool postPrayerAzkarEnabled = false,
     int postPrayerAzkarDelayMinutes = 5,
     bool rawatibEnabled = false,
+    bool suhoorReminderEnabled = true,
     int Function(PrayerMoment)? getIqamahMinutesFor,
     bool Function(PrayerMoment)? isIqamahEnabledFor,
     int Function(PrayerMoment)? getPreAdhanMinutesFor,
+    int Function(PrayerMoment)? getOffsetMinutesFor,
   }) async {
     if (!_initialized) await initialize();
     await cancelAll();
+    await cancelAllPreAdhanReminders();
     await cancelAllPrayerCheckins();
     await cancelAllPostPrayerAzkarReminders();
     await cancelAllRawatibReminders();
@@ -936,7 +943,7 @@ class AdhanNotificationService {
     // تذكير السحور في رمضان
     for (final dayOffset in [0, 1]) {
       final date = now.add(Duration(days: dayOffset));
-      if (isRamadan(date)) {
+      if (suhoorReminderEnabled && isRamadan(date)) {
         final list = dayOffset == 0 ? todayTimes : tomorrowTimes;
         final fTime = list
             .firstWhere((t) => t.moment == PrayerMoment.fajr)
@@ -964,7 +971,7 @@ class AdhanNotificationService {
         final preTime = p.time.subtract(Duration(minutes: effectivePreMins));
         if (preTime.isAfter(now)) {
           await _schedulePreAdhanOne(
-            id + 200,
+            _kPreAdhanIdBase + i,
             p.moment,
             preTime,
             effectivePreMins,
@@ -1081,8 +1088,8 @@ class AdhanNotificationService {
       try {
         await _plugin.zonedSchedule(
           id: id,
-          title: 'هل صليت ${prayer.nameAr}؟',
-          body: 'اضغط "صليت" لو أدّيتها، أو تجاهل ليُعاد السؤال بعد ١٠ دقائق',
+          title: 'متابعة صلاة ${prayer.nameAr}',
+          body: '«أَحَبُّ الْأَعْمَالِ إِلَى اللَّهِ الصَّلَاةُ عَلَى وَقْتِهَا» — هل أتممت صلاة ${prayer.nameAr}؟',
           scheduledDate: scheduled,
           notificationDetails: details,
           androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
@@ -1094,8 +1101,8 @@ class AdhanNotificationService {
         );
         await _plugin.zonedSchedule(
           id: id,
-          title: 'هل صليت ${prayer.nameAr}؟',
-          body: 'اضغط "صليت" لو أدّيتها، أو تجاهل ليُعاد السؤال بعد ١٠ دقائق',
+          title: 'متابعة صلاة ${prayer.nameAr}',
+          body: '«أَحَبُّ الْأَعْمَالِ إِلَى اللَّهِ الصَّلَاةُ عَلَى وَقْتِهَا» — هل أتممت صلاة ${prayer.nameAr}؟',
           scheduledDate: scheduled,
           notificationDetails: details,
           androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
@@ -1107,10 +1114,10 @@ class AdhanNotificationService {
 
   /// الصلوات ذات السنن الرواتب المؤكَّدة
   static const _kRawatibTexts = {
-    PrayerMoment.fajr: 'ركعتا الفجر خير من الدنيا وما فيها — لا تنسَ سنة الفجر الراتبة',
-    PrayerMoment.dhuhr: 'لا تنسَ ركعات السنة الراتبة (قبل الظهر وبعده)',
-    PrayerMoment.maghrib: 'لا تنسَ ركعتين بعد المغرب (من السنن الرواتب المؤكَّدة)',
-    PrayerMoment.isha: 'لا تنسَ ركعتين بعد العشاء والوتر (من السنن الرواتب المؤكَّدة)',
+    PrayerMoment.fajr: '«رَكْعَتَا الْفَجْرِ خَيْرٌ مِنَ الدُّنْيَا وَمَا فِيهَا» (صحيح مسلم) — سنة الفجر الراتبة',
+    PrayerMoment.dhuhr: '«مَنْ صَلَّى قَبْلَ الظُّهْرِ أَرْبَعًا وَبَعْدَهَا أَرْبَعًا حَرَّمَهُ اللَّهُ عَلَى النَّارِ» (سنن الترمذي) — سنة الظهر الراتبة',
+    PrayerMoment.maghrib: '«رَكْعَتَانِ بَعْدَ الْمَغْرِبِ» (متفق عليه) — من السنن الرواتب المؤكدة',
+    PrayerMoment.isha: '«رَكْعَتَانِ بَعْدَ الْعِشَاءِ وَالوِتْرِ» (متفق عليه) — من السنن الرواتب المؤكدة',
   };
 
   /// يجدوِل تذكير "السنن الرواتب" الواحد لصلاة واحدة
@@ -1212,8 +1219,8 @@ class AdhanNotificationService {
     try {
       await _plugin.zonedSchedule(
         id: id,
-        title: 'حان وقت أذكار بعد الصلاة',
-        body: 'تقبّل الله طاعتك — لا تنسَ أذكار ما بعد ${prayer.nameAr} 🌿',
+        title: 'أذكار ما بعد صلاة ${prayer.nameAr}',
+        body: 'تقبل الله طاعتكم — «أَسْتَغْفِرُ اللَّهَ، اللَّهُمَّ أَنْتَ السَّلَامُ وَمِنْكَ السَّلَامُ تَبَارَكْتَ يَا ذَا الْجَلَالِ وَالإِكْرَامِ»',
         scheduledDate: scheduled,
         notificationDetails: details,
         androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
@@ -1225,8 +1232,8 @@ class AdhanNotificationService {
       );
       await _plugin.zonedSchedule(
         id: id,
-        title: 'حان وقت أذكار بعد الصلاة',
-        body: 'تقبّل الله طاعتك — لا تنسَ أذكار ما بعد ${prayer.nameAr} 🌿',
+        title: 'أذكار ما بعد صلاة ${prayer.nameAr}',
+        body: 'تقبل الله طاعتكم — «أَسْتَغْفِرُ اللَّهَ، اللَّهُمَّ أَنْتَ السَّلَامُ وَمِنْكَ السَّلَامُ تَبَارَكْتَ يَا ذَا الْجَلَالِ وَالإِكْرَامِ»',
         scheduledDate: scheduled,
         notificationDetails: details,
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
@@ -1262,62 +1269,6 @@ class AdhanNotificationService {
     } catch (e) {
       debugPrint('showInstantAlert error: $e');
     }
-  }
-
-  /// إشعار فوري تجريبي لمتابعة "هل صليت؟"
-  Future<void> sendTestCheckinNotification({PrayerMoment? moment}) async {
-    if (!_initialized) await initialize();
-    final now = DateTime.now();
-    final targetMoment = moment ?? _detectCurrentPrayerMoment(now);
-    final scheduled = tz.TZDateTime.now(
-      tz.local,
-    ).add(const Duration(seconds: 3));
-    final dateKey = '${scheduled.year}-${scheduled.month}-${scheduled.day}';
-    final payload = '$dateKey|${targetMoment.name}|99';
-
-    final details = NotificationDetails(
-      android: AndroidNotificationDetails(
-        _kCheckinChannelId,
-        _kCheckinChannelName,
-        channelDescription: 'سؤال متابعة بعد كل صلاة، بزرّي "صليت"/"لسا"',
-        importance: Importance.high,
-        priority: Priority.high,
-        autoCancel: true,
-        ongoing: false,
-        actions: const [
-          AndroidNotificationAction(
-            _kCheckinYesAction,
-            'صليت ✓',
-            cancelNotification: true,
-          ),
-          AndroidNotificationAction(
-            _kCheckinNoAction,
-            'لسا',
-            cancelNotification: true,
-          ),
-        ],
-      ),
-      iOS: const DarwinNotificationDetails(),
-    );
-
-    await _plugin.zonedSchedule(
-      id: 9998,
-      title: 'هل صليت ${targetMoment.nameAr}؟',
-      body: 'اضغط "صليت" لو أدّيتها، أو "لسا"',
-      scheduledDate: scheduled,
-      notificationDetails: details,
-      androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-      payload: payload,
-    );
-  }
-
-  PrayerMoment _detectCurrentPrayerMoment(DateTime now) {
-    final h = now.hour;
-    if (h >= 4 && h < 12) return PrayerMoment.fajr;
-    if (h >= 12 && h < 15) return PrayerMoment.dhuhr;
-    if (h >= 15 && h < 18) return PrayerMoment.asr;
-    if (h >= 18 && h < 20) return PrayerMoment.maghrib;
-    return PrayerMoment.isha;
   }
 
   /// تذكير قيام الليل — **جدولة دوّارة** (`_kReminderRotationDays` يوماً،
@@ -1598,44 +1549,6 @@ class AdhanNotificationService {
     for (var day = 0; day < _kReminderRotationDays; day++) {
       await _plugin.cancel(id: _kDailyNameOfAllahNotifIdBase + day);
     }
-  }
-
-  /// إشعار فوري تجريبي — "اختبر الآن" (بطلب صاحب المشروع "كيف بدي اتاكد من
-  /// اشعارات الصلاة؟"): يعرض إشعاراً حقيقياً خلال ثوانٍ بنفس قناة/صوت صوت
-  /// الأذان المختار حالياً، بلا انتظار دخول وقت صلاة فعلي. `voiceId` فارغ
-  /// = صوت النظام الافتراضي (نفس دلالة `voiceId` بباقي الدوال).
-  Future<void> sendTestNotification({required String voiceId}) async {
-    if (!_initialized) await initialize();
-    final scheduled = tz.TZDateTime.now(
-      tz.local,
-    ).add(const Duration(seconds: 3));
-    final voice = adhanVoiceById(voiceId);
-    final details = NotificationDetails(
-      android: AndroidNotificationDetails(
-        _adhanChannelId(voiceId),
-        _adhanChannelName(voiceId),
-        channelDescription: 'تنبيه عند دخول وقت كل صلاة',
-        importance: Importance.max,
-        priority: Priority.max,
-        audioAttributesUsage: AudioAttributesUsage.alarm,
-        sound:
-            (voice.isSystemDefault || voice.notificationSoundResource == null)
-            ? null
-            : RawResourceAndroidNotificationSound(
-                voice.notificationSoundResource!,
-              ),
-      ),
-      iOS: const DarwinNotificationDetails(),
-    );
-    await _plugin.zonedSchedule(
-      id: 9999,
-      title: 'إشعار تجريبي',
-      body:
-          'هذا اختبار — لو سمعت صوت الأذان ووصلك هذا الإشعار فكل شيء يعمل بشكل صحيح',
-      scheduledDate: scheduled,
-      notificationDetails: details,
-      androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-    );
   }
 
   /// تذكير يومي عام بمفتاح `category` (أذكار الصباح/المساء، الورد اليومي)
@@ -1939,6 +1852,116 @@ class AdhanNotificationService {
     await _plugin.cancel(id: _groupChallengeReminderId(challengeId));
   }
 
+  /// جدولة تذكير يومي عام بمعرّف ومحتوى ووقت محدّد
+  Future<void> scheduleDailyReminder({
+    required int id,
+    required String title,
+    required String body,
+    required int hour,
+    required int minute,
+  }) async {
+    if (!_initialized) await initialize();
+
+    final now = tz.TZDateTime.now(tz.local);
+    var scheduled = tz.TZDateTime(
+      tz.local,
+      now.year,
+      now.month,
+      now.day,
+      hour,
+      minute,
+    );
+    if (!scheduled.isAfter(now)) {
+      scheduled = scheduled.add(const Duration(days: 1));
+    }
+
+    const details = NotificationDetails(
+      android: AndroidNotificationDetails(
+        _kCustomHabitChannelId,
+        _kCustomHabitChannelName,
+        channelDescription: 'تذكيرات يومية مخصّصة يضبطها المستخدم داخل التطبيق',
+        importance: Importance.high,
+        priority: Priority.high,
+      ),
+      iOS: DarwinNotificationDetails(),
+    );
+
+    Future<void> schedule(AndroidScheduleMode mode) => _plugin.zonedSchedule(
+      id: id,
+      title: title,
+      body: body,
+      scheduledDate: scheduled,
+      notificationDetails: details,
+      androidScheduleMode: mode,
+      matchDateTimeComponents: DateTimeComponents.time,
+    );
+
+    try {
+      await schedule(AndroidScheduleMode.exactAllowWhileIdle);
+    } catch (e) {
+      debugPrint('جدولة التذكير اليومي "$title" فشلت، تراجع لجدولة تقريبية: $e');
+      await schedule(AndroidScheduleMode.inexactAllowWhileIdle);
+    }
+  }
+
+  /// جدولة تذكير لمجموعة الصحبة (تذكير موقوت أو يومي متكرر في ساعة معيّنة).
+  Future<void> scheduleGroupMemberReminder({
+    required String key,
+    required String title,
+    required String body,
+    required int hour,
+    required int minute,
+    bool daily = false,
+  }) async {
+    if (!_initialized) await initialize();
+
+    final now = tz.TZDateTime.now(tz.local);
+    var scheduled = tz.TZDateTime(
+      tz.local,
+      now.year,
+      now.month,
+      now.day,
+      hour,
+      minute,
+    );
+    if (!scheduled.isAfter(now)) {
+      scheduled = scheduled.add(const Duration(days: 1));
+    }
+
+    const details = NotificationDetails(
+      android: AndroidNotificationDetails(
+        _kGroupChallengeReminderChannelId,
+        _kGroupChallengeReminderChannelName,
+        channelDescription: 'تنبيهات وتذكيرات مرسلة ومجدولة ضمن مجموعة الصحبة',
+        importance: Importance.high,
+        priority: Priority.high,
+      ),
+      iOS: DarwinNotificationDetails(),
+    );
+
+    final id = 895000 + (key.hashCode.abs() % 4000);
+    Future<void> schedule(AndroidScheduleMode mode) => _plugin.zonedSchedule(
+      id: id,
+      title: title,
+      body: body,
+      scheduledDate: scheduled,
+      notificationDetails: details,
+      androidScheduleMode: mode,
+      matchDateTimeComponents: daily ? DateTimeComponents.time : null,
+    );
+
+    try {
+      await schedule(AndroidScheduleMode.exactAllowWhileIdle);
+    } catch (e) {
+      debugPrint('جدولة تذكير الصحبة "$title" فشلت، تراجع لجدولة تقريبية: $e');
+      try {
+        await schedule(AndroidScheduleMode.inexactAllowWhileIdle);
+      } catch (inner) {
+        debugPrint('فشلت الجدولة التقريبية لتذكير الصحبة: $inner');
+      }
+    }
+  }
+
   /// راجع توثيق [_kImsakChannelId] بالأعلى وموقع الاستدعاء بـ[rescheduleUpcoming]
   /// — إشعار عادي بلا صوت أذان (قناة/أهمية منفصلتان)، `_kImsakMinutesBeforeFajr`
   /// دقيقة قبل وقت الفجر المحسوب فعلياً.
@@ -1963,9 +1986,9 @@ class AdhanNotificationService {
 
     Future<void> schedule(AndroidScheduleMode mode) => _plugin.zonedSchedule(
       id: _kImsakIdBase + dayOffset,
-      title: 'قرب وقت الإمساك',
+      title: 'تذكير بالسحور والإمساك',
       body:
-          'تبقّى $_kImsakMinutesBeforeFajr دقائق على أذان الفجر — تذكير بالسحور',
+          '«تَسَحَّرُوا فَإِنَّ فِي السَّحُورِ بَرَكَةً» — اقترب وقت أذان الفجر ($_kImsakMinutesBeforeFajr دقائق)',
       scheduledDate: scheduled,
       notificationDetails: details,
       androidScheduleMode: mode,
@@ -2000,9 +2023,9 @@ class AdhanNotificationService {
     try {
       await _plugin.zonedSchedule(
         id: id,
-        title: 'تذكير قبل صلاة ${moment.nameAr}',
+        title: 'الاستعداد لصلاة ${moment.nameAr}',
         body:
-            'متبقي $minutesBefore دقائق على أذان ${moment.nameAr} — وقت الاستعداد والوضوء 🧼',
+            'اقترب موعد أذان ${moment.nameAr} ($minutesBefore دقائق) — أسبغ الوضوء وتأهب للقاء ربك',
         scheduledDate: scheduled,
         notificationDetails: details,
         androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
@@ -2039,8 +2062,8 @@ class AdhanNotificationService {
     try {
       await _plugin.zonedSchedule(
         id: id,
-        title: 'حان موعد إقامة صلاة ${moment.nameAr}',
-        body: 'أقيمت الصلاة — استووا واعتدلوا، وتوجّه إلى صلاتك بخشوع 🕌',
+        title: 'إقامة صلاة ${moment.nameAr}',
+        body: 'حان موعد الإقامة — «أَقِيمُوا صُفُوفَكُمْ وَتَرَاصُّوا»، تقبل الله طاعتكم',
         scheduledDate: scheduled,
         notificationDetails: details,
         androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
@@ -2060,6 +2083,20 @@ class AdhanNotificationService {
     final scheduled = tz.TZDateTime.from(time, tz.local);
     final voice = adhanVoiceById(voiceId);
 
+    final adhanPayload = '$_kAdhanPayloadPrefix${moment.nameAr}|${moment.name}|$id';
+    const adhanActions = [
+      AndroidNotificationAction(
+        _kAdhanAzkarAction,
+        'أذكار بعد الصلاة',
+        cancelNotification: true,
+      ),
+      AndroidNotificationAction(
+        _kAdhanSnoozeAction,
+        'تأجيل ١٠ دقائق',
+        cancelNotification: true,
+      ),
+    ];
+
     NotificationDetails details;
     if (mode == 'silent') {
       details = const NotificationDetails(
@@ -2070,6 +2107,7 @@ class AdhanNotificationService {
           importance: Importance.defaultImportance,
           priority: Priority.defaultPriority,
           playSound: false,
+          actions: adhanActions,
         ),
         iOS: DarwinNotificationDetails(presentSound: false),
       );
@@ -2081,6 +2119,7 @@ class AdhanNotificationService {
           channelDescription: 'نغمة إشعار قصيرة عند دخول وقت الصلاة',
           importance: Importance.high,
           priority: Priority.high,
+          actions: adhanActions,
         ),
         iOS: DarwinNotificationDetails(),
       );
@@ -2099,6 +2138,7 @@ class AdhanNotificationService {
               : RawResourceAndroidNotificationSound(
                   voice.notificationSoundResource!,
                 ),
+          actions: adhanActions,
         ),
         iOS: const DarwinNotificationDetails(),
       );
@@ -2107,11 +2147,12 @@ class AdhanNotificationService {
     try {
       await _plugin.zonedSchedule(
         id: id,
-        title: 'حان وقت صلاة ${moment.nameAr}',
-        body: 'حيّ على الصلاة، حيّ على الفلاح',
+        title: 'أذان صلاة ${moment.nameAr}',
+        body: 'الله أكبر، الله أكبر — حان موعد صلاة ${moment.nameAr}',
         scheduledDate: scheduled,
         notificationDetails: details,
         androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+        payload: adhanPayload,
       );
     } catch (e) {
       // غالباً رفض `SCHEDULE_EXACT_ALARM` (بحاجة موافقة يدوية بأندرويد
@@ -2121,11 +2162,12 @@ class AdhanNotificationService {
       );
       await _plugin.zonedSchedule(
         id: id,
-        title: 'حان وقت صلاة ${moment.nameAr}',
-        body: 'حيّ على الصلاة، حيّ على الفلاح',
+        title: 'أذان صلاة ${moment.nameAr}',
+        body: 'الله أكبر، الله أكبر — حان موعد صلاة ${moment.nameAr}',
         scheduledDate: scheduled,
         notificationDetails: details,
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        payload: adhanPayload,
       );
     }
   }
@@ -2393,28 +2435,33 @@ class AdhanNotificationService {
     if (!enabled) return;
 
     final now = DateTime.now();
-    DateTime? targetGregorian;
+    final tzNow = tz.TZDateTime.now(tz.local);
+    tz.TZDateTime? scheduled;
 
-    for (var dayOffset = 0; dayOffset < 35; dayOffset++) {
+    // نبحث عن اليوم الـ ١٢ الهجري القادم الذي يقع وقت تنبيهه في المستقبل (حتى 65 يوماً للأمام لتغطية رمضان أو فوات موعد اليوم)
+    for (var dayOffset = 0; dayOffset < 65; dayOffset++) {
       final d = now.add(Duration(days: dayOffset));
       final h = HijriCalendar.fromDate(d);
+      // نستثني رمضان (الصيام فريضة كاملة) وليلة 13 ذي الحجة (13 ذو الحجة من أيام التشريق المحرم صيامها)
+      if (h.hMonth == 9 || (h.hMonth == 12 && h.hDay == 12)) continue;
+
       if (h.hDay == 12) {
-        // ليلة 13
-        targetGregorian = d;
-        break;
+        final candidate = tz.TZDateTime(
+          tz.local,
+          d.year,
+          d.month,
+          d.day,
+          hour,
+          minute,
+        );
+        if (candidate.isAfter(tzNow)) {
+          scheduled = candidate;
+          break;
+        }
       }
     }
 
-    if (targetGregorian == null) return;
-    var scheduled = tz.TZDateTime(
-      tz.local,
-      targetGregorian.year,
-      targetGregorian.month,
-      targetGregorian.day,
-      hour,
-      minute,
-    );
-    if (!scheduled.isAfter(tz.TZDateTime.now(tz.local))) return;
+    if (scheduled == null) return;
 
     const details = NotificationDetails(
       android: AndroidNotificationDetails(

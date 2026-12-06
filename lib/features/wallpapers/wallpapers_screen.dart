@@ -10,7 +10,7 @@ import 'package:share_plus/share_plus.dart';
 import '../../core/platform/gallery_saver.dart';
 import '../story_maker/ui/widgets/islamic_luxury_card.dart';
 
-/// نموذج خلفية فذكّر الفاخرة
+/// نموذج خلفية هُمَام الفاخرة
 class FathakkirWallpaperItem {
   final String id;
   final String title;
@@ -38,7 +38,7 @@ class FathakkirWallpaperItem {
 }
 
 const List<List<Color>> kLuxuryColorThemes = [
-  // 1. عنبر فذكّر (المعتمد في صورة المستخدم)
+  // 1. عنبر هُمَام (المعتمد في صورة المستخدم)
   [Color(0xFF1B0E06), Color(0xFF381F0D), Color(0xFF140A04)],
   // 2. زمردي ملكي
   [Color(0xFF061A10), Color(0xFF0E3823), Color(0xFF05140C)],
@@ -104,7 +104,8 @@ const List<FathakkirWallpaperItem> kFathakkirWallpapers = [
     title: 'دعاء الكرب والفرج',
     caption: 'دعاء ذي النون عليه السلام',
     badgeText: 'دعاء الفرج',
-    mainText: 'لَا إِلَهَ إِلَّا أَنْتَ\nسُبْحَانَكَ إِنِّي\nكُنْتُ مِنَ\nالظَّالِمِينَ',
+    mainText:
+        'لَا إِلَهَ إِلَّا أَنْتَ\nسُبْحَانَكَ إِنِّي\nكُنْتُ مِنَ\nالظَّالِمِينَ',
     colors: [Color(0xFF1F0814), Color(0xFF3B1228), Color(0xFF16050E)],
   ),
   FathakkirWallpaperItem(
@@ -128,12 +129,13 @@ const List<FathakkirWallpaperItem> kFathakkirWallpapers = [
     title: 'ذكر وشكر',
     caption: 'سورة البقرة — آية ١٥٢',
     badgeText: 'عهد ووعد',
-    mainText: 'فَاذْكُرُونِي\nأَذْكُرْكُـــمْ\nوَاشْكُرُوا لِي\nوَلَا تَكْفُرُونِ',
+    mainText:
+        'فَاذْكُرُونِي\nأَذْكُرْكُـــمْ\nوَاشْكُرُوا لِي\nوَلَا تَكْفُرُونِ',
     colors: [Color(0xFF111113), Color(0xFF22201C), Color(0xFF0C0C0D)],
   ),
 ];
 
-/// شاشة خلفيات فذكّر بتصميم أنيق ومطابق للصورة
+/// شاشة خلفيات هُمَام بتصميم أنيق ومطابق للصورة
 class WallpapersScreen extends StatefulWidget {
   const WallpapersScreen({super.key});
 
@@ -145,7 +147,9 @@ class _WallpapersScreenState extends State<WallpapersScreen> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final scaffoldBg = isDark ? const Color(0xFF121214) : const Color(0xFFFAF7F0);
+    final scaffoldBg = isDark
+        ? const Color(0xFF121214)
+        : const Color(0xFFFAF7F0);
 
     return Directionality(
       textDirection: TextDirection.rtl,
@@ -223,7 +227,10 @@ class _WallpapersScreenState extends State<WallpapersScreen> {
     );
   }
 
-  void _openWallpaperDetail(BuildContext context, FathakkirWallpaperItem initialItem) {
+  void _openWallpaperDetail(
+    BuildContext context,
+    FathakkirWallpaperItem initialItem,
+  ) {
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => _WallpaperDetailViewer(item: initialItem),
@@ -262,7 +269,9 @@ class _WallpaperDetailViewerState extends State<_WallpaperDetailViewer> {
   }
 
   Future<Uint8List?> _captureImageBytes() async {
-    final boundary = _cardBoundaryKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
+    final boundary =
+        _cardBoundaryKey.currentContext?.findRenderObject()
+            as RenderRepaintBoundary?;
     if (boundary == null) return null;
     final image = await boundary.toImage(pixelRatio: 4.0); // UHD
     final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
@@ -274,26 +283,34 @@ class _WallpaperDetailViewerState extends State<_WallpaperDetailViewer> {
     try {
       final bytes = await _captureImageBytes();
       if (bytes == null) return;
-      final filename = 'fathakkir_wallpaper_${DateTime.now().millisecondsSinceEpoch}.png';
+      final filename =
+          'humam_wallpaper_${DateTime.now().millisecondsSinceEpoch}.png';
       final res = await savePngToGallery(bytes, displayName: filename);
       if (!mounted) return;
 
-      final message = (res.saved && res.inGallery)
-          ? 'تم حفظ خلفية فذكّر في المعرض بنجاح 🖼️✨'
-          : 'تم حفظ الخلفية بنجاح';
+      // كان يعرض "تم الحفظ بنجاح" حتى لو فشل الحفظ فعلياً (بند ٣-١١).
+      final message = !res.saved
+          ? 'تعذّر حفظ الخلفية — تحقّق من مساحة التخزين وإذن الصور'
+          : res.inGallery
+          ? 'تم حفظ خلفية هُمَام في المعرض بنجاح 🖼️✨'
+          : 'حُفظت الخلفية داخل مجلد التطبيق (تعذّر الوصول للمعرض)';
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
           content: Text(message),
-          backgroundColor: const Color(0xFF2E7D32),
+          backgroundColor: res.saved
+              ? const Color(0xFF2E7D32)
+              : const Color(0xFFB3261E),
         ),
       );
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('تعذّر حفظ الخلفية: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('تعذّر حفظ الخلفية: $e')));
       }
     } finally {
       if (mounted) setState(() => _isExporting = false);
@@ -306,7 +323,8 @@ class _WallpaperDetailViewerState extends State<_WallpaperDetailViewer> {
       final bytes = await _captureImageBytes();
       if (bytes == null) return;
       final tempDir = await getTemporaryDirectory();
-      final filePath = '${tempDir.path}/fathakkir_wallpaper_${DateTime.now().millisecondsSinceEpoch}.png';
+      final filePath =
+          '${tempDir.path}/fathakkir_wallpaper_${DateTime.now().millisecondsSinceEpoch}.png';
       final file = File(filePath);
       await file.writeAsBytes(bytes);
 
@@ -318,9 +336,9 @@ class _WallpaperDetailViewerState extends State<_WallpaperDetailViewer> {
       );
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('تعذّر المشاركة: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('تعذّر المشاركة: $e')));
       }
     } finally {
       if (mounted) setState(() => _isExporting = false);
@@ -368,7 +386,9 @@ class _WallpaperDetailViewerState extends State<_WallpaperDetailViewer> {
                 labelStyle: const TextStyle(color: Colors.white60),
                 filled: true,
                 fillColor: Colors.white.withValues(alpha: 0.06),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
               ),
             ),
             const SizedBox(height: 12),
@@ -381,7 +401,9 @@ class _WallpaperDetailViewerState extends State<_WallpaperDetailViewer> {
                 labelStyle: const TextStyle(color: Colors.white60),
                 filled: true,
                 fillColor: Colors.white.withValues(alpha: 0.06),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
               ),
             ),
             const SizedBox(height: 20),
@@ -397,9 +419,14 @@ class _WallpaperDetailViewerState extends State<_WallpaperDetailViewer> {
                 backgroundColor: const Color(0xFFD4AF37),
                 foregroundColor: Colors.black,
                 padding: const EdgeInsets.symmetric(vertical: 14),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
               ),
-              child: const Text('تطبيق التعديلات', style: TextStyle(fontWeight: FontWeight.bold)),
+              child: const Text(
+                'تطبيق التعديلات',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
             ),
           ],
         ),
@@ -417,12 +444,16 @@ class _WallpaperDetailViewerState extends State<_WallpaperDetailViewer> {
           backgroundColor: Colors.transparent,
           elevation: 0,
           leading: IconButton(
+            tooltip: 'رجوع',
             icon: const Icon(Icons.arrow_back_ios_new, color: Colors.white),
             onPressed: () => Navigator.pop(context),
           ),
           actions: [
             IconButton(
-              icon: const Icon(Icons.edit_note_rounded, color: Color(0xFFD4AF37)),
+              icon: const Icon(
+                Icons.edit_note_rounded,
+                color: Color(0xFFD4AF37),
+              ),
               tooltip: 'تعديل العبارة',
               onPressed: _showCustomizeDialog,
             ),
@@ -434,7 +465,10 @@ class _WallpaperDetailViewerState extends State<_WallpaperDetailViewer> {
             Expanded(
               child: Center(
                 child: SingleChildScrollView(
-                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 24,
+                    vertical: 8,
+                  ),
                   child: RepaintBoundary(
                     key: _cardBoundaryKey,
                     child: IslamicLuxuryCard(
@@ -496,19 +530,27 @@ class _WallpaperDetailViewerState extends State<_WallpaperDetailViewer> {
                             ? const SizedBox(
                                 width: 18,
                                 height: 18,
-                                child: CircularProgressIndicator(strokeWidth: 2, color: Colors.black),
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.black,
+                                ),
                               )
                             : const Icon(Icons.download_rounded, size: 20),
                         label: const Text(
                           'حفظ في المعرض (UHD)',
-                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 13.5,
+                          ),
                         ),
                         onPressed: _isExporting ? null : _saveToGallery,
                         style: ElevatedButton.styleFrom(
                           backgroundColor: const Color(0xFFD4AF37),
                           foregroundColor: Colors.black,
                           padding: const EdgeInsets.symmetric(vertical: 14),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                          ),
                           elevation: 4,
                         ),
                       ),
@@ -519,14 +561,22 @@ class _WallpaperDetailViewerState extends State<_WallpaperDetailViewer> {
                         icon: const Icon(Icons.share_outlined, size: 18),
                         label: const Text(
                           'مشاركة',
-                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 13,
+                          ),
                         ),
                         onPressed: _isExporting ? null : _shareWallpaper,
                         style: OutlinedButton.styleFrom(
                           foregroundColor: const Color(0xFFE5C378),
-                          side: const BorderSide(color: Color(0xFFD4AF37), width: 1.2),
+                          side: const BorderSide(
+                            color: Color(0xFFD4AF37),
+                            width: 1.2,
+                          ),
                           padding: const EdgeInsets.symmetric(vertical: 14),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                          ),
                         ),
                       ),
                     ),

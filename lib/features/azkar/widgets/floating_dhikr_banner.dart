@@ -1,15 +1,19 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/platform/floating_dhikr_service.dart';
+import '../../../core/theme/widgets/app_confirmation_dialog.dart';
 
 /// كبسولة/بطاقة تفعيل عداد الذكر والتسبيح العائم فوق التطبيقات
-class FloatingDhikrBanner extends ConsumerWidget {
+class FloatingDhikrBanner extends ConsumerStatefulWidget {
   const FloatingDhikrBanner({
     super.key,
     required this.currentPhrase,
     this.count,
     this.totalCount,
+    this.target = 0,
     required this.accent,
     required this.isDark,
   });
@@ -17,16 +21,123 @@ class FloatingDhikrBanner extends ConsumerWidget {
   final String currentPhrase;
   final int? count;
   final int? totalCount;
+  final int target;
   final Color accent;
   final bool isDark;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<FloatingDhikrBanner> createState() =>
+      _FloatingDhikrBannerState();
+}
+
+class _FloatingDhikrBannerState extends ConsumerState<FloatingDhikrBanner>
+    with WidgetsBindingObserver {
+  /// طلب تشغيل معلَّق بعد منح إذن "الظهور فوق التطبيقات" — كان المستخدم
+  /// يُطلب منه ضغط الزر مرّة ثانية يدوياً بعد العودة من الإعدادات
+  /// (بند ٣-١٣).
+  bool _pendingEnableAfterPermission = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && _pendingEnableAfterPermission) {
+      _pendingEnableAfterPermission = false;
+      unawaited(_startIfPermitted());
+    }
+  }
+
+  Future<void> _startIfPermitted() async {
+    final granted = await FloatingDhikrService.canDrawOverlays();
+    if (!granted || !mounted) return;
+    if (ref.read(floatingDhikrProvider)) return;
+    await _toggleFloating();
+  }
+
+  Future<void> _toggleFloating() async {
+    final wasActive = ref.read(floatingDhikrProvider);
+    await ref
+        .read(floatingDhikrProvider.notifier)
+        .toggle(
+          dhikrText: widget.currentPhrase,
+          count: widget.count,
+          totalCount: widget.totalCount,
+          target: widget.target,
+        );
+    if (!mounted) return;
+    final activeNow = ref.read(floatingDhikrProvider);
+    if (activeNow == wasActive) {
+      _showSnack('تعذّر تشغيل عداد الذكر العائم', isError: true);
+      return;
+    }
+    _showSnack(
+      activeNow
+          ? 'تم تفعيل عداد الذكر العائم على شاشتك ✨'
+          : 'تم إيقاف عداد الذكر العائم',
+    );
+  }
+
+  Future<void> _onTap() async {
+    if (ref.read(floatingDhikrProvider)) {
+      await _toggleFloating();
+      return;
+    }
+
+    final hasPerm = await FloatingDhikrService.canDrawOverlays();
+    if (!hasPerm) {
+      if (!mounted) return;
+      final grant = await AppConfirmationDialog.show(
+        context,
+        title: 'الذكر العائم فوق التطبيقات',
+        message: 'لعرض عداد التسبيح العائم على شاشة هاتفك أثناء تصفح التطبيقات الأخرى (مثل واتساب والإنترنت)، يرجى منح إذن "الظهور فوق التطبيقات الأخرى".',
+        icon: Icons.picture_in_picture_alt_rounded,
+        iconColor: const Color(0xFFC5A059),
+        confirmLabel: 'منح الإذن',
+        cancelLabel: 'إلغاء',
+      );
+
+      if (grant != true) return;
+      _pendingEnableAfterPermission = true;
+      await FloatingDhikrService.requestOverlayPermission();
+      return;
+    }
+
+    await _toggleFloating();
+  }
+
+  void _showSnack(String text, {bool isError = false}) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          text,
+          style: const TextStyle(fontWeight: FontWeight.bold),
+        ),
+        duration: const Duration(seconds: 2),
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: isError ? const Color(0xFFB3261E) : null,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
     if (!FloatingDhikrService.isSupported) {
       return const SizedBox.shrink();
     }
 
     final isFloatingActive = ref.watch(floatingDhikrProvider);
+    final accent = widget.accent;
+    final isDark = widget.isDark;
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -46,68 +157,7 @@ class FloatingDhikrBanner extends ConsumerWidget {
         elevation: isDark ? 0 : 0.5,
         child: InkWell(
           borderRadius: BorderRadius.circular(14),
-          onTap: () async {
-            final notifier = ref.read(floatingDhikrProvider.notifier);
-            final hasPerm = await FloatingDhikrService.canDrawOverlays();
-
-            if (!hasPerm) {
-              if (!context.mounted) return;
-              final grant = await showDialog<bool>(
-                context: context,
-                builder: (ctx) => AlertDialog(
-                  title: const Row(
-                    children: [
-                      Icon(Icons.picture_in_picture_alt_rounded, color: Color(0xFFC5A059)),
-                      SizedBox(width: 8),
-                      Text('الذكر العائم فوق التطبيقات', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-                    ],
-                  ),
-                  content: const Text(
-                    'لعرض عداد التسبيح العائم على شاشة هاتفك أثناء تصفح التطبيقات الأخرى (مثل واتساب والإنترنت)، يرجى منح إذن "الظهور فوق التطبيقات الأخرى".',
-                    style: TextStyle(fontSize: 13.5, height: 1.6),
-                  ),
-                  actions: [
-                    TextButton(
-                      onPressed: () => Navigator.of(ctx).pop(false),
-                      child: const Text('إلغاء'),
-                    ),
-                    FilledButton(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: const Color(0xFFC5A059),
-                      ),
-                      onPressed: () => Navigator.of(ctx).pop(true),
-                      child: const Text('منح الإذن'),
-                    ),
-                  ],
-                ),
-              );
-
-              if (grant == true) {
-                await FloatingDhikrService.requestOverlayPermission();
-              }
-              return;
-            }
-
-            await notifier.toggle(
-              dhikrText: currentPhrase,
-              count: count,
-              totalCount: totalCount,
-            );
-            if (!context.mounted) return;
-
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(
-                  isFloatingActive
-                      ? 'تم إيقاف عداد الذكر العائم'
-                      : 'تم تفعيل عداد الذكر العائم على شاشتك ✨',
-                  style: const TextStyle(fontWeight: FontWeight.bold),
-                ),
-                duration: const Duration(seconds: 2),
-                behavior: SnackBarBehavior.floating,
-              ),
-            );
-          },
+          onTap: _onTap,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             child: Row(
@@ -145,7 +195,10 @@ class FloatingDhikrBanner extends ConsumerWidget {
                           if (isFloatingActive) ...[
                             const SizedBox(width: 6),
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 2,
+                              ),
                               decoration: BoxDecoration(
                                 color: Colors.green.withValues(alpha: 0.2),
                                 borderRadius: BorderRadius.circular(6),
@@ -169,7 +222,9 @@ class FloatingDhikrBanner extends ConsumerWidget {
                             : 'سبّح أثناء استخدام واتساب والتطبيقات الأخرى',
                         style: TextStyle(
                           fontSize: 11,
-                          color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
+                          color: Theme.of(
+                            context,
+                          ).colorScheme.onSurface.withValues(alpha: 0.6),
                         ),
                       ),
                     ],
@@ -179,19 +234,7 @@ class FloatingDhikrBanner extends ConsumerWidget {
                   value: isFloatingActive,
                   activeTrackColor: accent.withValues(alpha: 0.6),
                   activeThumbColor: accent,
-                  onChanged: (_) async {
-                    final notifier = ref.read(floatingDhikrProvider.notifier);
-                    final hasPerm = await FloatingDhikrService.canDrawOverlays();
-                    if (!hasPerm) {
-                      await FloatingDhikrService.requestOverlayPermission();
-                      return;
-                    }
-                    await notifier.toggle(
-                      dhikrText: currentPhrase,
-                      count: count,
-                      totalCount: totalCount,
-                    );
-                  },
+                  onChanged: (_) => _onTap(),
                 ),
               ],
             ),

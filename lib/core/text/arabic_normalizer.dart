@@ -3,22 +3,97 @@
 /// بينهما يكسر البحث لأن الفهرس `fts_ayahs` مبنيّ بمنطق بايثون.
 library;
 
-// النطاقات الأربعة أدناه (بالترتيب): إشارات الوصل القرآنية، علامات التشكيل
-// الأساسية، علامات إضافية، علامات الضبط القرآنية + الألف الخنجرية — مطابقة
-// حرفياً لنطاقات `_DIACRITICS` في tools/build_quran_db.py.
-final RegExp _diacritics = RegExp(
-  '[ؐ-ًؚ-ْٖ-ٟۖ-ٰۭ]',
+// نطاق التشكيل وعلامات الضبط الموسعة (بما فيها التنوين القرآني 08F0-08F2 وعلامات الضبط)
+final RegExp _diacriticsExceptDagger = RegExp(
+  r'[\u0610-\u061A\u064B-\u065F\u06D6-\u06ED\u08F0-\u08F2]',
 );
 
 /// يحذف التشكيل وعلامات الضبط القرآنية، ويوحّد الحروف المتشابهة رسماً
-/// (أإآٱ → ا، ة → ه، ى → ي) — لمطابقة نص البحث `text_search` بقاعدة البيانات.
+/// (أإآٱ → ا، ة → ه، ى → ي)، ويعالج الألف الخنجرية العثمانية
+/// لمطابقة نص البحث `text_search` بقاعدة البيانات سواء كُتب قياسياً أو عثمانياً.
 String normalizeArabicSearch(String input) {
-  var text = input.replaceAll(_diacritics, '');
+  var text = input;
+
+  // 1. دمج وتوحيد الهمزات المنفصلة
+  text = text.replaceAll('\u0627\u0654', 'ا').replaceAll('\u0627\u0655', 'ا');
+  text = text.replaceAll('\u064A\u0654', 'ئ').replaceAll('\u0649\u0654', 'ئ').replaceAll('\u0640\u0654', 'ئ');
+  text = text.replaceAll('\u0648\u0654', 'ؤ');
+  text = text.replaceAll('\u06E7', 'ي'); // ياء إبراهيم الصغيرة بسورة البقرة
+
+  // 2. حذف التشكيل والرموز عدا الألف الخنجرية
+  text = text.replaceAll(_diacriticsExceptDagger, '');
   text = text.replaceAll('ـ', ''); // تطويل
-  text = text.replaceAll(RegExp('[آأإٱ]'), 'ا');
+
+  // 3. الواو الحاملة للألف الخنجرية (الصلاة، الزكاة، الحياة، الربا...)
+  text = text.replaceAll('وٰة', 'اة');
+  text = text.replaceAll('ربوٰ', 'ربا');
+
+  // 4. أسماء الإشارة والكلمات التي لا يُكتب فيها ألف إملائياً
+  text = text.replaceAllMapped(RegExp(r'هٰ(ذ[اهيك])'), (m) => 'ه${m[1]}');
+  text = text.replaceAllMapped(RegExp(r'هٰ(ؤ[للا])'), (m) => 'ه${m[1]}');
+  text = text.replaceAllMapped(RegExp(r'ذٰ(ل[ككم])'), (m) => 'ذ${m[1]}');
+  text = text.replaceAllMapped(RegExp(r'كذٰ(ل[ككم])'), (m) => 'كذ${m[1]}');
+  text = text.replaceAllMapped(RegExp(r'ولٰ(ك[نن])'), (m) => 'ول${m[1]}');
+  text = text.replaceAllMapped(RegExp(r'لٰ(ك[نن])'), (m) => 'ل${m[1]}');
+  text = text.replaceAllMapped(RegExp(r'اولٰ(ئ[ككم])'), (m) => 'اول${m[1]}');
+  text = text.replaceAllMapped(RegExp(r'فاولٰ(ئ[ككم])'), (m) => 'فاول${m[1]}');
+  text = text.replaceAll('رحمٰن', 'رحمن');
+  text = text.replaceAll('الٰه', 'اله');
+
+  // 5. ياء / ألف مقصورة في أواخر الكلمات
+  text = text.replaceAll(RegExp(r'[ىي]ٰ'), 'ي');
+
+  // 6. سائر الألفات الخنجرية تُستبدل بألف عادية (مالك، الصراط، العالمين، السماوات...)
+  text = text.replaceAll('ٰ', 'ا');
+
+  // 7. همزة منفصلة متبوعة بألف (ءامنوا -> امنوا، ءايات -> ايات)
+  text = text.replaceAll(RegExp(r'ءا'), 'ا');
+
+  // 8. توحيد الحروف الشائعة
+  text = text.replaceAll(RegExp(r'[آأإٱ]'), 'ا');
   text = text.replaceAll('ة', 'ه');
   text = text.replaceAll('ى', 'ي');
-  return text;
+
+  return text.replaceAll(RegExp(r'\s+'), ' ').trim();
+}
+
+/// يفحص إن كانت الكلمة في المصحف تطابق رمز بحث معيّن (مع مراعاة الألف الخنجرية
+/// وبدائل الرسم العثماني والقياسي كـ مالك/ملك، ابراهيم/ابرهيم، العالمين/العلمين،
+/// السماوات/السموات، الصلاة/الصلوة، والبادئات كـ و/ف).
+bool isQuranWordMatch(String rawWord, String queryToken) {
+  final normWord = normalizeArabicSearch(rawWord);
+  final normToken = normalizeArabicSearch(queryToken);
+
+  if (normWord.isEmpty || normToken.isEmpty) return false;
+  if (normWord == normToken || normWord.contains(normToken)) return true;
+
+  // تطابق بدون ألف (يعالج كل حالات الألف الخنجرية العثمانية: مالك/ملك، ابراهيم/ابرهيم...)
+  final wordNoAlif = normWord.replaceAll('ا', '');
+  final tokenNoAlif = normToken.replaceAll('ا', '');
+  if (wordNoAlif.isNotEmpty && wordNoAlif == tokenNoAlif) return true;
+
+  // بدائل خاصة متكافئة:
+  if ((normWord == 'الرحمن' && normToken == 'الرحمان') ||
+      (normWord == 'الرحمان' && normToken == 'الرحمن')) {
+    return true;
+  }
+  if ((normWord == 'داود' && normToken == 'داوود') ||
+      (normWord == 'داوود' && normToken == 'داود')) {
+    return true;
+  }
+  if (normWord == 'الصلاه' && (normToken == 'الصلوه' || normToken == 'الصلوة')) {
+    return true;
+  }
+
+  // تجريد واو أو فاء العطف من الكلمة إن كانت متصلة:
+  if ((normWord.startsWith('و') || normWord.startsWith('ف')) && normWord.length >= 4) {
+    final baseWord = normWord.substring(1);
+    if (baseWord == normToken || baseWord.contains(normToken)) return true;
+    final baseNoAlif = baseWord.replaceAll('ا', '');
+    if (baseNoAlif.isNotEmpty && baseNoAlif == tokenNoAlif) return true;
+  }
+
+  return false;
 }
 
 /// نطاق علامات الضبط القرآنية الخاصة فقط (ۖ-ۭ، أي U+06D6–U+06ED: علامات وقف/سكتة/رأس آية...)
@@ -114,3 +189,12 @@ String surahShortName(String full) {
 }
 
 
+
+/// يُزيل أي بقايا بسملة قد تلتصق خطأً بالآية الأولى لأي سورة عدا الفاتحة
+String cleanAyahTextForDisplay(String text, {int? surah, int? ayah}) {
+  var t = text.trim();
+  if (surah != null && surah > 1 && ayah == 1) {
+    t = t.replaceFirst(RegExp(r'^[؀-ۿ\s]*?(?:الرَّحِيمِ|ٱلرَّحِيمِ)\s*'), '');
+  }
+  return t;
+}

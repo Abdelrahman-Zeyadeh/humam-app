@@ -8,6 +8,7 @@ import '../../onboarding/onboarding_target_keys.dart';
 import '../quran_audio_bar.dart';
 import '../mushaf_screen.dart' show kMushafPageCount;
 import '../mushaf_settings.dart';
+import 'surah_frame_ornaments.dart';
 
 /// أشرطة/شرائط المصحف العائمة والدائمة — استُخرجت من `mushaf_screen.dart`
 /// أثناء تفكيك الملف بلا أي تغيير سلوكي: كل هذي الودجتات كانت أصلاً
@@ -108,18 +109,21 @@ class ChromeSlide extends StatelessWidget {
   }
 }
 
-/// الشريط العلوي العائم: فهرس السور، رقم الصفحة، بحث، قراءة مع التفسير، الإعدادات.
-class TopChromeBar extends StatelessWidget {
+/// الشريط العلوي العائم: يبرز الأدوات الرئيسية مباشرة (فهرس السور، بحث، قراءة مع التفسير، وضع اختبار الحفظ، التمرير التلقائي)
+class TopChromeBar extends ConsumerWidget {
   const TopChromeBar({
     super.key,
     required this.bg,
     required this.fg,
-    required this.currentPage,
+    this.currentPage = 1,
     required this.onSurahIndex,
     required this.onSearch,
     required this.onSave,
     required this.onReadWithTafsir,
-    required this.onSettings,
+    this.onReadWithTajweed,
+    this.onAutoScroll,
+    this.isAutoScrollActive = false,
+    this.onSettings,
   });
 
   final Color bg;
@@ -129,10 +133,23 @@ class TopChromeBar extends StatelessWidget {
   final VoidCallback onSearch;
   final VoidCallback onSave;
   final VoidCallback onReadWithTafsir;
-  final VoidCallback onSettings;
+  final VoidCallback? onReadWithTajweed;
+  final VoidCallback? onAutoScroll;
+  final bool isAutoScrollActive;
+  final VoidCallback? onSettings;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final isHifzMode = ref.watch(memorizationModeProvider);
+    var isTajweedMode = false;
+    if (onReadWithTajweed != null) {
+      try {
+        isTajweedMode =
+            ref.watch(mushafFontEditionProvider) == MushafFontEdition.v4Tajweed;
+      } catch (_) {}
+    }
+    final accent = themeAccent(context);
+
     return Padding(
       padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
       child: Material(
@@ -141,87 +158,183 @@ class TopChromeBar extends StatelessWidget {
         shadowColor: Colors.black.withValues(alpha: 0.2),
         borderRadius: BorderRadius.circular(14),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-          child: Row(
-            children: [
-              // فهرس السور
-              IconButton(
-                key: mushafSurahIndexButtonKey,
-                visualDensity: VisualDensity.compact,
-                constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
-                padding: const EdgeInsets.all(6),
-                iconSize: 20,
-                icon: Icon(Icons.list_alt_outlined, color: fg),
-                tooltip: 'فهرس السور',
-                onPressed: onSurahIndex,
-              ),
-              // رقم الصفحة (عرض فقط — القفز لصفحة محدَّدة عبر الشريط السفلي `onJump`)
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 4),
-                  child: Text(
-                    'صفحة $currentPage',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: fg,
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w700,
-                      fontFamily: 'Cairo',
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final isNarrow = constraints.maxWidth < 360;
+              return Row(
+                children: [
+                  // 1. فهرس السور
+                  IconButton(
+                    key: mushafSurahIndexButtonKey,
+                    visualDensity: VisualDensity.compact,
+                    constraints: const BoxConstraints(minWidth: 32, minHeight: 34),
+                    padding: const EdgeInsets.all(4),
+                    iconSize: 19,
+                    icon: Icon(Icons.list_alt_outlined, color: fg),
+                    tooltip: 'فهرس السور',
+                    onPressed: onSurahIndex,
+                  ),
+                  // 2. رقم الصفحة
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
+                      child: Text(
+                        'صفحة $currentPage',
+                        textAlign: TextAlign.center,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: fg,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          fontFamily: 'Cairo',
+                        ),
+                      ),
                     ),
                   ),
-                ),
-              ),
-              // بحث
-              IconButton(
-                visualDensity: VisualDensity.compact,
-                constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
-                padding: const EdgeInsets.all(6),
-                iconSize: 20,
-                icon: Icon(Icons.search, color: fg),
-                tooltip: 'بحث',
-                onPressed: onSearch,
-              ),
-              // وضع الحفظ الذاتي وإخفاء الآيات
-              Consumer(
-                builder: (context, ref, _) {
-                  final isHifzMode = ref.watch(memorizationModeProvider);
-                  final accent = themeAccent(context);
-                  return IconButton(
+                  // 3. بحث في القرآن
+                  IconButton(
                     visualDensity: VisualDensity.compact,
-                    constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
-                    padding: const EdgeInsets.all(6),
-                    iconSize: 20,
-                    icon: Icon(
-                      isHifzMode ? Icons.visibility_off_rounded : Icons.visibility_outlined,
-                      color: isHifzMode ? accent : fg,
+                    constraints: const BoxConstraints(minWidth: 32, minHeight: 34),
+                    padding: const EdgeInsets.all(4),
+                    iconSize: 19,
+                    icon: Icon(Icons.search_rounded, color: fg),
+                    tooltip: 'بحث',
+                    onPressed: onSearch,
+                  ),
+                  // 4. قراءة مع التفسير
+                  IconButton(
+                    key: mushafTafsirReadingButtonKey,
+                    visualDensity: VisualDensity.compact,
+                    constraints: const BoxConstraints(minWidth: 32, minHeight: 34),
+                    padding: const EdgeInsets.all(4),
+                    iconSize: 19,
+                    icon: Icon(Icons.menu_book_outlined, color: fg),
+                    tooltip: 'قراءة مع التفسير',
+                    onPressed: onReadWithTafsir,
+                  ),
+                  // 4-ب. أحكام التجويد الملوّن (يُعرض مباشرة في الشاشات الأوسع)
+                  if (!isNarrow && onReadWithTajweed != null)
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      constraints: const BoxConstraints(minWidth: 32, minHeight: 34),
+                      padding: const EdgeInsets.all(4),
+                      iconSize: 19,
+                      icon: Icon(
+                        Icons.palette_outlined,
+                        color: isTajweedMode ? accent : fg,
+                      ),
+                      tooltip: isTajweedMode
+                          ? 'دليل وإيقاف التجويد الملوّن'
+                          : 'أحكام التجويد الملوّن',
+                      onPressed: onReadWithTajweed,
                     ),
-                    tooltip: isHifzMode ? 'إيقاف وضع اختبار الحفظ' : 'بدء وضع اختبار الحفظ والتسميع',
-                    onPressed: () => ref.read(memorizationModeProvider.notifier).toggle(),
-                  );
-                },
-              ),
-              // قراءة مع التفسير — تمرير طولي متواصل، كل آية وتحتها تفسيرها
-              IconButton(
-                key: mushafTafsirReadingButtonKey,
-                visualDensity: VisualDensity.compact,
-                constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
-                padding: const EdgeInsets.all(6),
-                iconSize: 20,
-                icon: Icon(Icons.menu_book_outlined, color: fg),
-                tooltip: 'قراءة مع التفسير',
-                onPressed: onReadWithTafsir,
-              ),
-              // الإعدادات
-              IconButton(
-                visualDensity: VisualDensity.compact,
-                constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
-                padding: const EdgeInsets.all(6),
-                iconSize: 20,
-                icon: Icon(Icons.settings_outlined, color: fg),
-                tooltip: 'الإعدادات',
-                onPressed: onSettings,
-              ),
-            ],
+                  // 5. الإعدادات
+                  if (onSettings != null)
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      constraints: const BoxConstraints(minWidth: 32, minHeight: 34),
+                      padding: const EdgeInsets.all(4),
+                      iconSize: 19,
+                      icon: Icon(Icons.settings_outlined, color: fg),
+                      tooltip: 'الإعدادات',
+                      onPressed: onSettings,
+                    ),
+                  // 6. قائمة الأدوات الإضافية (حفظ العلامة، وضع الحفظ، التمرير التلقائي، التجويد على الضيقة)
+                  PopupMenuButton<String>(
+                    tooltip: 'المزيد من خيارات القراءة',
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(minWidth: 32, minHeight: 34),
+                    icon: Icon(Icons.more_vert_rounded, color: fg, size: 19),
+                    onSelected: (value) {
+                      switch (value) {
+                        case 'hifz':
+                          ref.read(memorizationModeProvider.notifier).toggle();
+                        case 'save':
+                          onSave();
+                        case 'tajweed':
+                          onReadWithTajweed?.call();
+                        case 'autoscroll':
+                          onAutoScroll?.call();
+                      }
+                    },
+                    itemBuilder: (_) => [
+                      PopupMenuItem<String>(
+                        value: 'hifz',
+                        child: Row(
+                          children: [
+                            Icon(
+                              isHifzMode
+                                  ? Icons.visibility_off_rounded
+                                  : Icons.visibility_outlined,
+                              size: 18,
+                              color: isHifzMode ? accent : null,
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              isHifzMode
+                                  ? 'إيقاف وضع اختبار الحفظ'
+                                  : 'وضع اختبار وتسميع الحفظ',
+                            ),
+                          ],
+                        ),
+                      ),
+                      const PopupMenuItem<String>(
+                        value: 'save',
+                        child: Row(
+                          children: [
+                            Icon(Icons.bookmark_add_outlined, size: 18),
+                            SizedBox(width: 8),
+                            Text('حفظ موضع القراءة'),
+                          ],
+                        ),
+                      ),
+                      if (isNarrow && onReadWithTajweed != null)
+                        PopupMenuItem<String>(
+                          value: 'tajweed',
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.palette_outlined,
+                                size: 18,
+                                color: isTajweedMode ? accent : null,
+                              ),
+                              const SizedBox(width: 8),
+                              Text(
+                                isTajweedMode
+                                    ? 'دليل وإيقاف التجويد الملوّن'
+                                    : 'أحكام التجويد الملوّن',
+                              ),
+                            ],
+                          ),
+                        ),
+                      if (onAutoScroll != null)
+                        PopupMenuItem<String>(
+                          value: 'autoscroll',
+                          child: Row(
+                            children: [
+                              Icon(
+                                isAutoScrollActive
+                                    ? Icons.motion_photos_paused_rounded
+                                    : Icons.motion_photos_auto_rounded,
+                                size: 18,
+                                color: isAutoScrollActive ? accent : null,
+                              ),
+                              const SizedBox(width: 8),
+                              Text(
+                                isAutoScrollActive
+                                    ? 'إيقاف التمرير التلقائي'
+                                    : 'التمرير التلقائي المستمر',
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+              );
+            },
           ),
         ),
       ),
@@ -328,10 +441,7 @@ class _PageIdentityBarState extends ConsumerState<PageIdentityBar> {
     final rubAsync = ref.watch(_pageRubProvider(widget.page));
     final surahAsync = ref.watch(_pageSurahNameProvider(widget.page));
     final surahIdAsync = ref.watch(_pageSurahIdProvider(widget.page));
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final accent = themeAccent(context);
     final bg = widget.bg;
-    final fg = widget.fg;
     final onSurahTap = widget.onSurahTap;
     final onJuzTap = widget.onJuzTap;
 
@@ -358,125 +468,203 @@ class _PageIdentityBarState extends ConsumerState<PageIdentityBar> {
       child: SafeArea(
         bottom: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 2, 16, 3),
-          child: Container(
-            height: 36,
-            decoration: BoxDecoration(
-              color: accent.withValues(alpha: isDark ? 0.08 : 0.05),
-              borderRadius: BorderRadius.circular(9),
-              border: Border.all(color: accent.withValues(alpha: 0.25)),
-            ),
-            child: Row(
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+          child: SizedBox(
+            height: 30,
+            child: Stack(
+              fit: StackFit.expand,
               children: [
-                // لمسة الجزء / الحزب
-                Expanded(
-                  child: InkWell(
-                    onTap: onJuzTap,
-                    borderRadius: const BorderRadius.horizontal(left: Radius.circular(10)),
-                    child: Center(
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            juzText,
-                            style: TextStyle(
-                              color: fg.withValues(alpha: 0.9),
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                              fontFamily: 'Cairo',
-                            ),
-                          ),
-                          if (hizbFraction.isNotEmpty) ...[
-                            Container(
-                              width: 3.5,
-                              height: 3.5,
-                              margin: const EdgeInsets.symmetric(horizontal: 6),
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: accent.withValues(alpha: 0.8),
-                              ),
-                            ),
-                            Text(
-                              hizbFraction,
-                              style: TextStyle(
-                                color: fg.withValues(alpha: 0.75),
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                                fontFamily: 'Cairo',
-                              ),
-                            ),
-                          ],
-                        ],
+                // 1) خلفية الإطار المذهّب (Row بـLTR ثابتة كي لا يقلب)
+                Directionality(
+                  textDirection: TextDirection.ltr,
+                  child: Row(
+                    children: [
+                      Image.asset(
+                        'assets/images/surah_frame_end_l.png',
+                        fit: BoxFit.fitHeight,
                       ),
-                    ),
-                  ),
-                ),
-                // الخط الفاصل — يوصل الإطارين ببعض بصرياً كقطعة واحدة
-                Container(width: 1, height: 24, color: accent.withValues(alpha: 0.28)),
-
-                // لمسة اسم السورة
-                Expanded(
-                  child: InkWell(
-                    onTap: onSurahTap,
-                    borderRadius: const BorderRadius.horizontal(right: Radius.circular(10)),
-                    child: Center(
-                      // `surahId == null` فقط أول رسمة إطلاقاً قبل حلّ أي
-                      // provider مرّة — سريع جداً (استعلام SQLite محلي)،
-                      // فراغ لحظي بلا وميض اسم خاطئ أفضل من عرض الفاتحة
-                      // افتراضياً (كان السلوك القديم).
-                      child: surahId == null
-                          ? const SizedBox.shrink()
-                          : Semantics(
-                        label: surahText,
-                        child: ExcludeSemantics(
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              // نفس غليف "سورة" + اسم السورة العثماني
-                              // (SurahNameV4) المستخدَم بصفحة المصحف
-                              // والفهرس — بدل نص AmiriQuran، بطلب صاحب
-                              // المشروع.
-                              Text(
-                                'surah-icon',
-                                style: TextStyle(
-                                  color: isDark
-                                      ? const Color(0xFFF3DA8E)
-                                      : const Color(0xFF1B3022),
-                                  fontSize: 19,
-                                  fontFamily: 'SurahNameV4',
-                                  fontFeatures: const [FontFeature.enable('liga')],
-                                ),
-                              ),
-                              const SizedBox(width: 3),
-                              Text(
-                                'surah${surahId.toString().padLeft(3, '0')}',
-                                style: TextStyle(
-                                  color: isDark
-                                      ? const Color(0xFFF3DA8E)
-                                      : const Color(0xFF1B3022),
-                                  fontSize: 19,
-                                  fontFamily: 'SurahNameV4',
-                                  fontFeatures: const [FontFeature.enable('liga')],
-                                ),
-                              ),
-                              const SizedBox(width: 4),
-                              Icon(
-                                Icons.arrow_drop_down_rounded,
-                                size: 18,
-                                color: fg.withValues(alpha: 0.5),
-                              ),
-                            ],
-                          ),
+                      Expanded(
+                        child: Image.asset(
+                          'assets/images/surah_frame_mid.png',
+                          fit: BoxFit.fill,
                         ),
                       ),
-                    ),
+                      Image.asset(
+                        'assets/images/surah_frame_end_r.png',
+                        fit: BoxFit.fitHeight,
+                      ),
+                    ],
                   ),
+                ),
+                // 2) الشمصتان المركزيتان فوق الشريط الممدد
+                const Positioned.fill(
+                  child: CustomPaint(
+                    painter: SurahFrameFinialPainter(scale: 30.0 / 42.0),
+                  ),
+                ),
+                // 3) المحتوى
+                _BarContent(
+                  juzText: juzText,
+                  hizbFraction: hizbFraction,
+                  surahText: surahText,
+                  surahId: surahId,
+                  onJuzTap: onJuzTap,
+                  onSurahTap: onSurahTap,
                 ),
               ],
             ),
           ),
         ),
       ),
+    );
+  }
+}
+
+class _BarContent extends StatelessWidget {
+  const _BarContent({
+    required this.juzText,
+    required this.hizbFraction,
+    required this.surahText,
+    required this.surahId,
+    required this.onJuzTap,
+    required this.onSurahTap,
+  });
+
+  static const _juzStyle = TextStyle(
+    color: Color(0xFF7A5713),
+    fontSize: 12,
+    fontWeight: FontWeight.w700,
+    fontFamily: 'Cairo',
+    height: 1.15,
+  );
+  static const _hizbStyle = TextStyle(
+    color: Color(0xFF8A6516),
+    fontSize: 10.5,
+    fontWeight: FontWeight.w600,
+    fontFamily: 'Cairo',
+    height: 1.15,
+  );
+  static const _nameStyle = TextStyle(
+    color: Color(0xFF6B4B0D),
+    fontSize: 17.5,
+    fontFamily: 'SurahNameV4',
+    fontFeatures: [FontFeature.enable('liga')],
+  );
+
+  static const _dot = BoxDecoration(shape: BoxShape.circle, color: Color(0xFFC9A85C));
+
+  final String juzText;
+  final String hizbFraction;
+  final String surahText;
+  final int? surahId;
+  final VoidCallback onJuzTap;
+  final VoidCallback onSurahTap;
+
+  Widget _buildJuzComposite() => Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(juzText, style: _juzStyle),
+          if (hizbFraction.isNotEmpty) ...[
+            Container(
+              width: 3.5,
+              height: 3.5,
+              margin: const EdgeInsets.symmetric(horizontal: 5),
+              decoration: _dot,
+            ),
+            Text(hizbFraction, style: _hizbStyle),
+          ],
+        ],
+      );
+
+  Widget _buildNameRow({bool withArrow = true}) => Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text('surah-icon', style: _nameStyle),
+          const SizedBox(width: 4),
+          Text(
+            surahId == null
+                ? ''
+                : 'surah${surahId!.toString().padLeft(3, '0')}',
+            style: _nameStyle,
+          ),
+          if (withArrow) ...[
+            const SizedBox(width: 4),
+            const Icon(
+              Icons.arrow_drop_down_rounded,
+              size: 17,
+              color: Color(0x738A6516),
+            ),
+          ],
+        ],
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, box) {
+        final w = box.maxWidth;
+
+        final tapLayer = Row(
+          children: [
+            Expanded(
+              child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: onJuzTap),
+            ),
+            Expanded(
+              child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: onSurahTap),
+            ),
+          ],
+        );
+
+        // إزاحة النص عن الطرفين الأيمن والأيسر لكي لا يتداخل مع الزخرفة الذهبية للطرف
+        const endInset = 32.0;
+
+        return Stack(
+          clipBehavior: Clip.none,
+          children: [
+            tapLayer,
+            // الجزء ورقم الحزب على اليمين دائماً
+            Positioned(
+              right: endInset,
+              top: 0,
+              bottom: 0,
+              left: w / 2 + 8,
+              child: IgnorePointer(
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerRight,
+                    child: _buildJuzComposite(),
+                  ),
+                ),
+              ),
+            ),
+            // اسم السورة على اليسار دائماً
+            if (surahId != null)
+              Positioned(
+                left: endInset,
+                top: 0,
+                bottom: 0,
+                right: w / 2 + 8,
+                child: IgnorePointer(
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Semantics(
+                      label: surahText,
+                      child: ExcludeSemantics(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: _buildNameRow(),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
     );
   }
 }

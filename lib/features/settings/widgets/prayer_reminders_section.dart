@@ -8,45 +8,28 @@ import '../../../core/data/user/location_prefs.dart';
 import '../../../core/data/user/user_prefs.dart';
 import '../../../core/platform/dnd_service.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../notifications/adhan_notification_prefs.dart';
-import '../../notifications/adhan_notification_service.dart';
+import '../../../core/theme/widgets/app_confirmation_dialog.dart';
 import '../../prayer/adhan_voices.dart';
+import '../../prayer/prayer_location_controller.dart';
 import '../../more/reminders_screen.dart';
-import '../permissions_guide_screen.dart';
 import 'settings_section_helpers.dart';
 
 /// يُعيد جدولة كل إشعارات الصلاة (أذان + متابعة + أذكار بعد الصلاة) بأحدث
 /// الإعدادات — يُستدعى من أكثر من ودجت بهالملف، فاستُخرج دالة حرة بدل تكراره.
 Future<void> _rescheduleAllPrayerNotifications(WidgetRef ref) async {
-  final loc = ref.read(locationPrefsProvider);
-  if (!loc.hasLocation) return;
-  final notifPrefs = ref.read(adhanNotificationPrefsProvider);
-  final userPrefs = ref.read(userPrefsProvider);
-  await AdhanNotificationService.instance.rescheduleUpcoming(
-    lat: loc.lat!,
-    lon: loc.lon!,
-    methodKey: loc.calculationMethod,
-    isEnabled: notifPrefs.effectivelyEnabled,
-    voiceId: userPrefs.adhanVoiceId,
-    getVoiceIdFor: (m) => userPrefs.adhanVoiceFor(m.name),
-    getModeFor: (m) => notifPrefs.notificationModeFor(m),
-    preAdhanMinutes: userPrefs.preAdhanMinutes,
-    checkinEnabled: userPrefs.prayerCheckinEnabled,
-    checkinFirstDelayMinutes: userPrefs.prayerCheckinFirstDelayMinutes,
-    postPrayerAzkarEnabled: userPrefs.postPrayerAzkarEnabled,
-    postPrayerAzkarDelayMinutes: userPrefs.postPrayerAzkarDelayMinutes,
-    rawatibEnabled: userPrefs.rawatibEnabled,
-    getIqamahMinutesFor: (m) => userPrefs.iqamahMinutesFor(m.name),
-  );
+  await rescheduleAdhanNotifications(ref, ref.read(locationPrefsProvider));
 }
 
-/// قسم "الصلاة والتذكيرات" — يجمع ٣ أقسام (صوت الأذان، التذكيرات، دقة
-/// الأذان) ببطاقة واحدة بنفس مبدأ بقية أقسام شاشة الإعدادات. استُخرج من
-/// `settings_screen.dart` أثناء تفكيكه بلا أي تغيير سلوكي.
+/// قسم "الصلاة والتذكيرات" — يجمع أقسام (صوت الأذان، الصامت التلقائي،
+/// كل تذكيرات التطبيق) ببطاقة واحدة بنفس مبدأ بقية أقسام شاشة الإعدادات.
+/// استُخرج من `settings_screen.dart` أثناء تفكيكه بلا أي تغيير سلوكي.
 ///
 /// (كان يضم أيضاً "أحكام التجويد والضبط" و"دليل ألوان التجويد" — نُقلا
 /// لشاشة "أدواتي" بطلب صريح لاحق: علم قرآني عام مالوش علاقة بالصلاة/الأذان.
-/// راجع `_ToolItem` بمعرّف `tajweed` في `more_placeholder_screen.dart`.)
+/// راجع `_ToolItem` بمعرّف `tajweed` في `more_placeholder_screen.dart`.
+/// وكان يضم صفّاً ثالثاً "مساعد دقة الأذان والبطارية" يفتح نفس
+/// `PermissionsGuideScreen` الموجود بقسم "الخصوصية والشفافية" — أُزيل
+/// تكراراً بطلب صاحب المشروع: دليل الأذونات الواحد يكفي بموضع واحد.)
 class PrayerRemindersSection extends StatelessWidget {
   const PrayerRemindersSection({super.key});
 
@@ -77,24 +60,6 @@ class PrayerRemindersSection extends StatelessWidget {
                 trailing: const Icon(Icons.chevron_left_rounded),
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute(builder: (_) => const RemindersScreen()),
-                ),
-              ),
-              const Divider(height: 1),
-              ListTile(
-                leading: const Icon(
-                  Icons.alarm_on_rounded,
-                  color: AppColors.goldDeep,
-                ),
-                title: const Text('مساعد دقة الأذان والبطارية'),
-                subtitle: const Text(
-                  'استثناء توفير الطاقة وضبط المنبهات الدقيقة لضمان انطلاق الأذان في وقته',
-                  style: TextStyle(fontSize: 12),
-                ),
-                trailing: const Icon(Icons.chevron_left_rounded),
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => const PermissionsGuideScreen(),
-                  ),
                 ),
               ),
             ],
@@ -190,8 +155,11 @@ class _AdhanVoiceSectionState extends ConsumerState<_AdhanVoiceSection> {
   @override
   Widget build(BuildContext context) {
     ref.watch(adhanVoiceVersionProvider);
-    final selected = ref.read(userPrefsProvider).adhanVoiceId;
-    final currentVoice = adhanVoiceById(selected);
+    // معرّف قديم/محذوف يُطبَّع لصوت النظام حتى لا تظهر الورقة بلا اختيار.
+    final currentVoice = adhanVoiceById(
+      ref.read(userPrefsProvider).adhanVoiceId,
+    );
+    final selected = currentVoice.id;
 
     // بلا `Card` خاص فيها — الودجت الأب (قسم "الصلاة والتذكيرات" بـ
     // `settings_screen.dart`) هو اللي يوفّر البطاقة المحيطة الآن، فتصير
@@ -223,6 +191,7 @@ class _AdhanVoiceSectionState extends ConsumerState<_AdhanVoiceSection> {
     WidgetRef ref,
     String currentSelected,
   ) {
+    var selectedId = currentSelected;
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -278,9 +247,10 @@ class _AdhanVoiceSectionState extends ConsumerState<_AdhanVoiceSection> {
                     const Divider(height: 1),
                     Flexible(
                       child: RadioGroup<String>(
-                        groupValue: currentSelected,
+                        groupValue: selectedId,
                         onChanged: (value) {
                           if (value == null) return;
+                          selectedId = value;
                           _select(
                             kAdhanVoices.firstWhere((v) => v.id == value),
                           );
@@ -293,7 +263,7 @@ class _AdhanVoiceSectionState extends ConsumerState<_AdhanVoiceSection> {
                           separatorBuilder: (_, __) => const Divider(height: 1),
                           itemBuilder: (c, idx) {
                             final voice = kAdhanVoices[idx];
-                            final isSelected = voice.id == currentSelected;
+                            final isSelected = voice.id == selectedId;
                             final isThisPlaying = _previewingId == voice.id;
 
                             return ListTile(
@@ -365,7 +335,6 @@ class _AdhanVoiceSectionState extends ConsumerState<_AdhanVoiceSection> {
   }
 }
 
-
 /// ميزة "الصامت التلقائي وقت الصلاة" — كتم صوت الجهاز تلقائياً وقت الصلاة والمساجد
 class _DndDuringPrayerSection extends ConsumerWidget {
   const _DndDuringPrayerSection();
@@ -377,11 +346,17 @@ class _DndDuringPrayerSection extends ConsumerWidget {
     final enabled = userPrefs.dndDuringPrayerEnabled;
 
     return SwitchListTile.adaptive(
-      secondary: Icon(Icons.do_not_disturb_on_outlined, color: themeAccent(context)),
+      secondary: Icon(
+        Icons.do_not_disturb_on_outlined,
+        color: themeAccent(context),
+      ),
       title: const Text('الصامت التلقائي وقت الصلاة'),
       subtitle: Text(
         'وضع الهاتف على الصامت تلقائياً عند دخول وقت الصلاة ولغاية انتهاء الصلاة',
-        style: TextStyle(fontSize: 11.5, color: onSurface.withValues(alpha: 0.6)),
+        style: TextStyle(
+          fontSize: 11.5,
+          color: onSurface.withValues(alpha: 0.6),
+        ),
       ),
       value: enabled,
       onChanged: (v) async {
@@ -389,41 +364,14 @@ class _DndDuringPrayerSection extends ConsumerWidget {
           final granted = await DndService.isPolicyAccessGranted();
           if (!granted) {
             if (!context.mounted) return;
-            final proceed = await showDialog<bool>(
-              context: context,
-              builder: (dialogContext) => AlertDialog(
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                title: Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: themeAccent(context).withValues(alpha: 0.12),
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(Icons.do_not_disturb_on_rounded, color: themeAccent(context), size: 24),
-                    ),
-                    const SizedBox(width: 12),
-                    const Expanded(
-                      child: Text('وضع الصامت في المسجد', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-                    ),
-                  ],
-                ),
-                content: const Text(
+            final proceed = await AppConfirmationDialog.show(
+              context,
+              title: 'وضع الصامت في المسجد',
+              message:
                   'لتفعيل الكتم التلقائي وقت الصلاة دون مقاطعة، يحتاج التطبيق إذن "الوصول لسياسة عدم الإزعاج" من إعدادات النظام.',
-                  style: TextStyle(fontSize: 13, height: 1.5),
-                ),
-                actions: [
-                  TextButton(
-                    onPressed: () => Navigator.of(dialogContext).pop(false),
-                    child: const Text('إلغاء'),
-                  ),
-                  FilledButton(
-                    onPressed: () => Navigator.of(dialogContext).pop(true),
-                    child: const Text('فتح الإعدادات'),
-                  ),
-                ],
-              ),
+              icon: Icons.do_not_disturb_on_rounded,
+              confirmLabel: 'فتح الإعدادات',
+              cancelLabel: 'إلغاء',
             );
             if (proceed == true) {
               await DndService.openPolicyAccessSettings();

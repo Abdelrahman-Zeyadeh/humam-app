@@ -8,6 +8,7 @@ import '../../mushaf/font_download_screen.dart';
 import '../../mushaf/font_download_service.dart';
 import '../../mushaf/mushaf_page_provider.dart';
 import '../../mushaf/mushaf_settings.dart';
+import '../../wallpapers/wallpapers_screen.dart';
 import 'settings_section_helpers.dart';
 
 const Map<ThemeMode, String> _kThemeLabels = {
@@ -79,6 +80,17 @@ class AppearanceSettingsSection extends ConsumerWidget {
                 const SizedBox(height: 16),
                 const SubHeader('حجم خط صفحة المصحف والتخطيط'),
                 const _TextSizeSlider(),
+                const Divider(height: 24),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.wallpaper_rounded, color: AppColors.goldDeep),
+                  title: const Text('معرض خلفيات هُمَام الإسلامية', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+                  subtitle: const Text('خلفيات قرآنية وإسلامية فاخرة لهاتفك بجودة عالية', style: TextStyle(fontSize: 12)),
+                  trailing: const Icon(Icons.chevron_left_rounded),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const WallpapersScreen()),
+                  ),
+                ),
               ],
             ),
           ),

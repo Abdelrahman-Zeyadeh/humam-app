@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/text/time_format.dart' show toArabicDigits;
 import '../../../core/theme/app_colors.dart';
 
 /// شريط التنقل بين الأحاديث (السابق/التالي)، زر اختيار حديث عشوائي، وعدّاد
@@ -58,7 +59,7 @@ class DailyHadithNavigationBar extends StatelessWidget {
                   border: Border.all(color: themeAccent(context).withValues(alpha: 0.3)),
                 ),
                 child: Text(
-                  '$hadithId / $totalCount',
+                  '${toArabicDigits(hadithId)} / ${toArabicDigits(totalCount)}',
                   style: TextStyle(
                     fontSize: 11.5,
                     fontWeight: FontWeight.w700,

@@ -2,6 +2,7 @@ import 'dart:async' show Timer, unawaited;
 
 import 'package:flutter/gestures.dart' show kMinFlingVelocity;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show SystemChrome, SystemUiMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/data/quran/quran_providers.dart';
@@ -14,9 +15,11 @@ import '../../core/data/user/user_repository.dart'
 import '../../core/platform/screen_wakelock_service.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/mushaf_palettes.dart';
+import '../../core/theme/widgets/app_confirmation_dialog.dart';
 import '../audio/quran_audio_controller.dart';
 import '../notifications/smart_reminder_sync.dart';
-import '../settings/settings_screen.dart';
+import '../tajweed/ui/tajweed_color_legend_sheet.dart';
+
 import 'font_download_screen.dart';
 import 'font_download_service.dart';
 import 'mushaf_page_widget.dart';
@@ -24,6 +27,7 @@ import 'mushaf_search_screen.dart';
 import 'mushaf_settings.dart';
 import 'mushaf_surah_index_sheet.dart';
 import 'tafsir_reading_screen.dart';
+
 import 'widgets/ayah_share_format.dart' show toArabicDigits;
 import 'widgets/mushaf_chrome_bars.dart';
 
@@ -124,8 +128,9 @@ class MushafScreen extends ConsumerStatefulWidget {
 }
 
 class _MushafScreenState extends ConsumerState<MushafScreen> {
-  late final PageController _controller;
+  late PageController _controller;
   late int _currentPage;
+
   /// أسماء طبعات (`MushafFontEdition.name`) طوى المستخدم شريط تنزيلها
   /// لأيقونة صغيرة — راجع توثيق [_fontDownloadBannerDismissedKey]. **لم
   /// يعد "إخفاء نهائي"** كما كان سابقاً (بلاغ: الشريط الكامل يزعج بعد أول
@@ -144,22 +149,134 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
   // [MushafScreen.wirdTargetPage]) — لا تتكرّر لو رجع المستخدم للصفحة
   // نفسها بتصفّح إضافي بعد بلوغها أول مرة.
   bool _wirdCelebrationShown = false;
+  // حوار القفز الكبير بالختمة — يمنع فتحه أكثر من مرة إذا وصلت عدة نداءات
+  // `onPageChanged` متتابعة، و`_khatmaSuppressNextChange` يمنع احتساب
+  // رجوع «إلغاء» للصفحة السابقة.
+  bool _khatmaChangeDialogOpen = false;
+  bool _khatmaSuppressNextChange = false;
   // `true` لتصفّح واحد قادم فقط: يمنع `_onPageChanged` من مسح التظليل
   // المؤقت الذي *سيُضبط* حالاً بعد `_jumpTo` هون تحديداً — راجع
   // [_handleJumpRequest]. بقية استدعاءات `_jumpTo` (فهرس/بحث/صوت) تترك
   // القيمة `false` عمداً فيُمسَح أي تظليل مؤقت سابق طبيعياً بقفزها.
   bool _skipNextHighlightClear = false;
   int? _lastHandledJumpNonce;
+  // كاش لـ`userPrefsProvider` وقيمة "لا تُزعجني" — Riverpod يمنع قراءة `ref`
+  // بعد إزالة الودجت (`dispose`)، وكان هذا يرمي StateError أثناء الخروج من
+  // المصحف فيمنع `DndService.setActive(false)` من التنفيذ ويترك وضع عدم
+  // الإزعاج عالقاً. نقرأ القيمة مرة واحدة هنا ونستخدمها بأمان في `dispose`.
+  late final UserPrefs _cachedUserPrefs;
+  late final bool _dndWhileReadingEnabled;
+
+  // --- القراءة التلقائية / التمرير التلقائي المستمر للصفحات عمودياً ---
+  bool _autoScrollActive = false;
+  bool _autoScrollPaused = false;
+  ScrollController? _verticalScrollController;
+  double _viewportHeight = 600.0;
+  _AutoScrollSpeed _currentScrollSpeed = _availableScrollSpeeds[2]; // 1.0x معتدلة
+  Timer? _autoScrollTimer;
+
+  void _toggleAutoScroll() {
+    if (_autoScrollActive) {
+      _stopAutoScroll();
+    } else {
+      _startAutoScroll();
+    }
+  }
+
+  void _startAutoScroll() {
+    final initialOffset = ((_currentPage - 1) * _viewportHeight).clamp(0.0, double.infinity);
+    _verticalScrollController = ScrollController(
+      initialScrollOffset: initialOffset,
+    );
+
+    setState(() {
+      _autoScrollActive = true;
+      _autoScrollPaused = false;
+    });
+
+    ref.read(mushafChromeVisibleProvider.notifier).hide();
+    unawaited(ScreenWakelockService.setKeepScreenOn(true));
+
+    _autoScrollTimer?.cancel();
+    _autoScrollTimer = Timer.periodic(const Duration(milliseconds: 32), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      if (_autoScrollPaused) return;
+      if (_verticalScrollController == null || !_verticalScrollController!.hasClients) return;
+
+      final currentOffset = _verticalScrollController!.offset;
+      final maxOffset = _verticalScrollController!.position.maxScrollExtent;
+      final newOffset = currentOffset + _currentScrollSpeed.pixelsPerTick;
+
+      if (newOffset < maxOffset) {
+        _verticalScrollController!.jumpTo(newOffset);
+        final page = (newOffset / _viewportHeight).round() + 1;
+        if (page != _currentPage && page >= 1 && page <= kMushafPageCount) {
+          _onPageChanged(page - 1);
+        }
+      } else {
+        _stopAutoScroll();
+      }
+    });
+  }
+
+  void _toggleAutoScrollPause() {
+    setState(() {
+      _autoScrollPaused = !_autoScrollPaused;
+    });
+  }
+
+  void _setAutoScrollSpeed(_AutoScrollSpeed speed) {
+    setState(() {
+      _currentScrollSpeed = speed;
+    });
+  }
+
+  void _stopAutoScroll() {
+    _autoScrollTimer?.cancel();
+    _autoScrollTimer = null;
+
+    int targetPage = _currentPage;
+    if (_verticalScrollController != null &&
+        _verticalScrollController!.hasClients &&
+        _viewportHeight > 0) {
+      targetPage = ((_verticalScrollController!.offset / _viewportHeight).round() + 1)
+          .clamp(1, kMushafPageCount);
+    }
+
+    _controller.dispose();
+    _controller = PageController(initialPage: targetPage - 1);
+    _currentPage = targetPage;
+    _onPageChanged(targetPage - 1);
+
+    _verticalScrollController?.dispose();
+    _verticalScrollController = null;
+
+    setState(() {
+      _autoScrollActive = false;
+      _autoScrollPaused = false;
+    });
+
+    if (!ref.read(keepScreenOnMushafProvider)) {
+      unawaited(ScreenWakelockService.setKeepScreenOn(false));
+    }
+  }
 
   @override
   void initState() {
     super.initState();
+    // وضع التركيز الكامل في المصحف: إخفاء شريط إشعارات الموبايل
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+    _cachedUserPrefs = ref.read(userPrefsProvider);
+    _dndWhileReadingEnabled = _cachedUserPrefs.dndWhileReadingEnabled;
     final pendingJump = ref.read(mushafJumpRequestProvider);
-    _currentPage =
-        pendingJump?.page ??
-        widget.initialPage ??
-        ref.read(userPrefsProvider).lastReadPage ??
-        1;
+    _currentPage = mushafInitialPageFor(
+      initialPage: widget.initialPage,
+      pendingJumpPage: pendingJump?.page,
+      lastReadPage: ref.read(userPrefsProvider).lastReadPage,
+    );
     _controller = PageController(initialPage: _currentPage - 1);
     if (pendingJump != null) {
       _lastHandledJumpNonce = pendingJump.nonce;
@@ -187,6 +304,10 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
           .read(userPrefsProvider)
           .bumpCategoryStreakIfNewDay(UserCategories.hifz);
     }
+    if (widget.khatmaPracticeMode) {
+      // فتح المصحف يحدّث **الموضع فقط** — لا يحتسب الصفحة الحالية قراءةً.
+      unawaited(_recordKhatmaPosition(_currentPage));
+    }
     if (widget.qiyamSessionMode) {
       // `qiyamSessionProvider.notifier.start()` **لا** يُستدعى هون — نفس
       // القيد أعلاه بالضبط. المستدعي (`QiyamScreen` أزرار "ابدأ قيام"/خطط
@@ -207,8 +328,7 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
     // **والتصريح ممنوح فعلاً** (`DndService` تتحقّق داخلياً وتفشل بصمت
     // بدونه). لا يُطبَّق بأوضاع اختيار نطاق حفظ فرعية (`pickingHifzRange`)
     // لأنها شاشة مؤقتة جداً تُفتح وتُغلَق بثوانٍ ضمن تدفّق آخر أصلاً.
-    if (ref.read(userPrefsProvider).dndWhileReadingEnabled &&
-        !widget.pickingHifzRange) {
+    if (_dndWhileReadingEnabled && !widget.pickingHifzRange) {
       unawaited(DndService.setActive(true));
     }
 
@@ -230,13 +350,16 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
 
   @override
   void dispose() {
+    _autoScrollTimer?.cancel();
+    _verticalScrollController?.dispose();
+    // استعادة أشرطة النظام عند الخروج من المصحف
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     _controller.dispose();
     _highlightClearTimer?.cancel();
     _readingLogIdleTimer?.cancel();
     _flushReadingLog();
     unawaited(ScreenWakelockService.setKeepScreenOn(false));
-    if (ref.read(userPrefsProvider).dndWhileReadingEnabled &&
-        !widget.pickingHifzRange) {
+    if (_dndWhileReadingEnabled && !widget.pickingHifzRange) {
       unawaited(DndService.setActive(false));
     }
     if (widget.pickingHifzRange) {
@@ -340,11 +463,7 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
     );
   }
 
-  void _openSettings() {
-    Navigator.of(
-      context,
-    ).push(MaterialPageRoute(builder: (_) => const SettingsScreen()));
-  }
+
 
   /// يفتح شاشة "قراءة مع التفسير" على نفس صفحة المصحف المفتوحة حالياً —
   /// الشاشة الجديدة صفحة-بصفحة (`PageView`) بنفس ترقيم المصحف، فتمرير
@@ -357,10 +476,38 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
     );
   }
 
+  void _toggleTajweedReading() {
+    final current = ref.read(mushafFontEditionProvider);
+    final notifier = ref.read(mushafFontEditionProvider.notifier);
+    if (current == MushafFontEdition.v4Tajweed) {
+      notifier.set(MushafFontEdition.v2);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('تم الرجوع للرسم العثماني الافتراضي'),
+          duration: Duration(seconds: 2),
+        ),
+      );
+    } else {
+      notifier.set(MushafFontEdition.v4Tajweed);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('تم تفعيل القراءة بأحكام التجويد الملوّنة'),
+          duration: const Duration(seconds: 4),
+          action: SnackBarAction(
+            label: 'دليل الألوان',
+            onPressed: () {
+              if (mounted) TajweedColorLegendSheet.show(context);
+            },
+          ),
+        ),
+      );
+    }
+  }
+
+
+
   Future<void> _openSearch() async {
-    final page = await Navigator.of(
-      context,
-    ).push<int>(MaterialPageRoute(builder: (_) => const MushafSearchScreen()));
+    final page = await MushafSearchScreen.showSheet(context);
     if (page != null) _jumpTo(page);
   }
 
@@ -370,7 +517,7 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
     if (_pendingReadingPages <= 0) return;
     final pages = _pendingReadingPages;
     _pendingReadingPages = 0;
-    final userPrefs = ref.read(userPrefsProvider);
+    final userPrefs = _cachedUserPrefs;
     userPrefs.logReadingSession(pagesRead: pages).then((_) {
       // إلغاء فوري لتذكير "الورد اليومي" لو صار اليوم مقروءاً فعلاً — بدل
       // انتظار إعادة التقييم بالإقلاع التالي فقط (راجع توثيق
@@ -413,6 +560,9 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
       );
     }
 
+    if (widget.khatmaPracticeMode) {
+      unawaited(_handleKhatmaPageChange(oldPage, page));
+    }
     if (widget.qiyamSessionMode) {
       unawaited(_recordQiyamAyahs(page));
     }
@@ -421,12 +571,6 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
       // `lastReadPage`/سلسلة القراءة اليومية العاديين، هذا صلب فصل تقدّم
       // الحفظ عن تقدّم القراءة (راجع توثيق `hifzPracticeMode` أعلى الودجت).
       unawaited(_updateHifzProgressForPage(page));
-      return;
-    }
-    if (widget.khatmaPracticeMode) {
-      // نفس مبدأ hifzPracticeMode أعلاه بالضبط — راجع توثيق
-      // [MushafScreen.khatmaPracticeMode].
-      unawaited(_updateKhatmaProgressForPage(page));
       return;
     }
     final prefs = ref.read(userPrefsProvider);
@@ -464,22 +608,15 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
     ref.read(qiyamSessionProvider.notifier).reset();
     ref.read(categoryStreakVersionProvider.notifier).bump();
     if (!mounted) return;
-    await showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('انتهت جلسة القيام'),
-        content: Text(
-          count > 0
-              ? 'قرأت $count آية هذه الليلة — تقبّل الله.'
-              : 'أُنهيت الجلسة بلا آيات مسجَّلة.',
-        ),
-        actions: [
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('حسناً'),
-          ),
-        ],
-      ),
+    await AppConfirmationDialog.show(
+      context,
+      title: 'انتهت جلسة القيام',
+      message: count > 0
+          ? 'قرأت $count آية هذه الليلة — تقبّل الله.'
+          : 'أُنهيت الجلسة بلا آيات مسجَّلة.',
+      icon: Icons.nights_stay_rounded,
+      confirmLabel: 'حسناً',
+      showCancel: false,
     );
     if (mounted) Navigator.of(context).pop();
   }
@@ -510,27 +647,109 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
     ref.read(hifzVersionProvider.notifier).bump();
   }
 
-  Future<void> _updateKhatmaProgressForPage(int page) async {
+  /// فتح/إغلاق صفحة: يحدّث موضع الخطة فقط، لا يسجّل قراءة.
+  Future<void> _recordKhatmaPosition(int page) async {
     final planId = widget.khatmaPlanId;
     // دفاعي فقط: `KhatmaScreen` تمرّر `khatmaPlanId` دوماً مع
     // `khatmaPracticeMode` — لا يجب أن يحصل هذا فعلياً.
     if (planId == null) return;
+    await ref.read(khatmaPrefsProvider).recordPosition(planId, page);
     if (!mounted) return;
-    await ref.read(khatmaPrefsProvider).updateCurrentPage(planId, page);
     ref.read(khatmaVersionProvider.notifier).bump();
+    _maybeCelebrateKhatma(page);
+  }
 
-    final target = widget.wirdTargetPage;
-    if (target != null && !_wirdCelebrationShown && page >= target) {
-      _wirdCelebrationShown = true;
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('أحسنت! أتممت ورد اليوم 🎉'),
-            duration: Duration(seconds: 3),
-          ),
-        );
-      }
+  /// قلب صفحة/قفز مؤكَّد: يسجّل الصفحات المقروءة فعلاً في نطاق
+  /// `[fromPage, toPage]` (الصفحة التي غادرها المستخدم وأي صفحات بينهما).
+  Future<void> _recordKhatmaPagesRead(int fromPage, int toPage) async {
+    final planId = widget.khatmaPlanId;
+    if (planId == null) return;
+    final position = toPage >= 604 ? 604 : toPage + 1;
+    final logged = await ref
+        .read(khatmaPrefsProvider)
+        .recordPagesRead(planId, fromPage, toPage, positionPage: position);
+    if (!mounted) return;
+    if (logged > 0) ref.read(khatmaVersionProvider.notifier).bump();
+    _maybeCelebrateKhatma(position);
+  }
+
+  /// يفرّق بين قلب الصفحة العادي (يُحتسب) والقفز الكبير (يسأل أولاً) —
+  /// راجع خطة إصلاح «متابعة الختمة»: القفزة > ٣ صفحات لا تُحتسب قراءةً
+  /// إلا بموافقة صريحة، و«إلغاء» يرجع للصفحة السابقة بلا أي تسجيل.
+  Future<void> _handleKhatmaPageChange(int oldPage, int newPage) async {
+    if (widget.khatmaPlanId == null || newPage == oldPage) return;
+    if (_khatmaSuppressNextChange) {
+      _khatmaSuppressNextChange = false;
+      return;
     }
+    if (newPage < oldPage) {
+      // الرجوع للخلف يحدّث الموضع فقط، ولا يمحو تقدّماً ولا يحتسب صفحة.
+      await _recordKhatmaPosition(newPage);
+      return;
+    }
+    final diff = newPage - oldPage;
+    if (diff <= 3) {
+      await _recordKhatmaPagesRead(oldPage, newPage - 1);
+      return;
+    }
+    if (_khatmaChangeDialogOpen) return;
+    _khatmaChangeDialogOpen = true;
+    final choice = await showDialog<_KhatmaJumpChoice>(
+      context: context,
+      builder: (ctx) => AppConfirmationDialog(
+        title: 'انتقال كبير في الختمة',
+        message:
+            'أنت على صفحة $oldPage، والصفحة الجديدة $newPage. هل قرأت ما بينهما؟',
+        icon: Icons.menu_book_rounded,
+        confirmLabel: 'نعم، احتسبها',
+        cancelLabel: 'إلغاء',
+        onConfirm: () => Navigator.of(ctx).pop(_KhatmaJumpChoice.count),
+        onCancel: () => Navigator.of(ctx).pop(_KhatmaJumpChoice.cancel),
+        content: Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: SizedBox(
+            width: double.infinity,
+            child: OutlinedButton(
+              style: OutlinedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
+              onPressed: () =>
+                  Navigator.of(ctx).pop(_KhatmaJumpChoice.moveOnly),
+              child: const Text('لا، انتقال فقط دون احتساب'),
+            ),
+          ),
+        ),
+      ),
+    );
+    _khatmaChangeDialogOpen = false;
+    if (!mounted) return;
+    switch (choice) {
+      case _KhatmaJumpChoice.count:
+        await _recordKhatmaPagesRead(oldPage, newPage - 1);
+      case _KhatmaJumpChoice.moveOnly:
+        await _recordKhatmaPosition(newPage);
+      case _KhatmaJumpChoice.cancel:
+      case null:
+        // نرجع للصفحة السابقة بلا احتساب ولا تغيير موضع.
+        _khatmaSuppressNextChange = true;
+        _controller.jumpToPage(oldPage - 1);
+    }
+  }
+
+  void _maybeCelebrateKhatma(int page) {
+    final target = widget.wirdTargetPage;
+    if (target == null || _wirdCelebrationShown || page < target) return;
+    _wirdCelebrationShown = true;
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('أحسنت! أتممت ورد اليوم 🎉'),
+        duration: Duration(seconds: 3),
+      ),
+    );
   }
 
   @override
@@ -599,22 +818,32 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
     // فعلياً حالياً (`mushafFontEditionProvider`) دايماً، ويتبدّل تلقائياً
     // لعدّاد الطبعة الجديدة فور تبديلها بالإعدادات (بطلب صاحب المشروع).
     final currentFontEdition = ref.watch(mushafFontEditionProvider);
-    final (downloadableFirst, downloadableLast) = downloadableRangeFor(currentFontEdition);
+    final (downloadableFirst, downloadableLast) = downloadableRangeFor(
+      currentFontEdition,
+    );
     final totalDownloadable = downloadableLast - downloadableFirst + 1;
-    final downloadedCountAsync = ref.watch(fontDownloadedCountProvider(currentFontEdition));
+    final downloadedCountAsync = ref.watch(
+      fontDownloadedCountProvider(currentFontEdition),
+    );
     final missingPages = totalDownloadable - (downloadedCountAsync.value ?? 0);
     final bulkRunningForCurrentEdition =
-        downloadState.isBulkRunning && downloadState.activeEdition == currentFontEdition;
-    final downloadBannerRelevant = missingPages > 0 || bulkRunningForCurrentEdition;
+        downloadState.isBulkRunning &&
+        downloadState.activeEdition == currentFontEdition;
+    final downloadBannerRelevant =
+        missingPages > 0 || bulkRunningForCurrentEdition;
     final showDownloadBanner =
-        downloadBannerRelevant && !_collapsedFontDownloadBanners.contains(currentFontEdition.name);
+        downloadBannerRelevant &&
+        !_collapsedFontDownloadBanners.contains(currentFontEdition.name);
     final showCollapsedDownloadIcon =
         downloadBannerRelevant &&
         _collapsedFontDownloadBanners.contains(currentFontEdition.name) &&
-        !_collapsedFontDownloadBanners.contains('hide_all_${currentFontEdition.name}');
+        !_collapsedFontDownloadBanners.contains(
+          'hide_all_${currentFontEdition.name}',
+        );
 
     return Scaffold(
       backgroundColor: bg,
+      resizeToAvoidBottomInset: false,
       body: Column(
         children: [
           if (widget.pickingHifzRange)
@@ -698,7 +927,10 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
                 return Container(
                   width: double.infinity,
                   color: AppColors.navy,
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 8,
+                  ),
                   child: SafeArea(
                     bottom: false,
                     child: Row(
@@ -722,9 +954,14 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
                           ),
                         ),
                         InkWell(
-                          onTap: () => ref.read(memorizationModeProvider.notifier).toggle(),
+                          onTap: () => ref
+                              .read(memorizationModeProvider.notifier)
+                              .toggle(),
                           child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
                             decoration: BoxDecoration(
                               color: Colors.white.withValues(alpha: 0.15),
                               borderRadius: BorderRadius.circular(10),
@@ -733,14 +970,20 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 Icon(
-                                  isMemorization ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+                                  isMemorization
+                                      ? Icons.visibility_outlined
+                                      : Icons.visibility_off_outlined,
                                   color: Colors.white,
                                   size: 13,
                                 ),
                                 const SizedBox(width: 4),
                                 Text(
                                   isMemorization ? 'كشف' : 'إخفاء',
-                                  style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold),
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.bold,
+                                  ),
                                 ),
                               ],
                             ),
@@ -749,33 +992,53 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
                         const SizedBox(width: 6),
                         InkWell(
                           onTap: () async {
-                            final ayahs = await ref.read(quranRepositoryProvider).ayahsForPage(_currentPage);
+                            final ayahs = await ref
+                                .read(quranRepositoryProvider)
+                                .ayahsForPage(_currentPage);
                             if (ayahs.isEmpty || !context.mounted) return;
-                            await ref.read(hifzPrefsProvider).setMultipleAyahsMasteryStatus(
-                              ayahs.map((a) => a.id).toList(),
-                              'mastered',
-                            );
+                            await ref
+                                .read(hifzPrefsProvider)
+                                .setMultipleAyahsMasteryStatus(
+                                  ayahs.map((a) => a.id).toList(),
+                                  'mastered',
+                                );
                             ref.read(hifzVersionProvider.notifier).bump();
                             if (context.mounted) {
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(
-                                  content: Text('تم تثبيت صفحة $_currentPage كاملة كمتقنة ⭐'),
+                                  content: Text(
+                                    'تم تثبيت صفحة $_currentPage كاملة كمتقنة ⭐',
+                                  ),
                                   duration: const Duration(seconds: 2),
                                 ),
                               );
                             }
                           },
                           child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
                             decoration: BoxDecoration(
-                              color: themeAccent(context).withValues(alpha: 0.25),
+                              color: themeAccent(
+                                context,
+                              ).withValues(alpha: 0.25),
                               borderRadius: BorderRadius.circular(10),
-                              border: Border.all(color: themeAccent(context).withValues(alpha: 0.5), width: 0.8),
+                              border: Border.all(
+                                color: themeAccent(
+                                  context,
+                                ).withValues(alpha: 0.5),
+                                width: 0.8,
+                              ),
                             ),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                const Icon(Icons.star_rounded, color: Colors.amber, size: 14),
+                                const Icon(
+                                  Icons.star_rounded,
+                                  color: Colors.amber,
+                                  size: 14,
+                                ),
                                 const SizedBox(width: 3),
                                 Text(
                                   'تثبيت الصفحة',
@@ -806,18 +1069,19 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
                 );
                 if (plan == null) return const SizedBox.shrink();
 
-                final remainingToKhatma = (604 - _currentPage).clamp(0, 604);
-                final expectedYesterday =
-                    (plan.startPage - 1 + (plan.daysElapsed - 1) * plan.dailyPages)
-                        .clamp(plan.startPage - 1, 604);
-                final readToday = (_currentPage - expectedYesterday).clamp(0, plan.dailyPages + 20);
-                final remainingToday = (plan.dailyPages - readToday).clamp(0, plan.dailyPages);
-                final doneToday = readToday >= plan.dailyPages;
+                final remainingToKhatma = plan.remainingPages;
+                // نفس مصدر شاشة الختمة بالضبط — `readToday` الفعلي من سجل
+                // القراءة، لا اشتقاق من `expectedPageByNow`/الجدول.
+                final remainingToday = plan.remainingToday;
+                final doneToday = plan.isTodayDone;
 
                 return Container(
                   width: double.infinity,
                   color: AppColors.navy,
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 8,
+                  ),
                   child: SafeArea(
                     bottom: false,
                     child: Row(
@@ -841,12 +1105,17 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
                           ),
                         ),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 2,
+                          ),
                           decoration: BoxDecoration(
                             color: themeAccent(context).withValues(alpha: 0.2),
                             borderRadius: BorderRadius.circular(10),
                             border: Border.all(
-                              color: themeAccent(context).withValues(alpha: 0.5),
+                              color: themeAccent(
+                                context,
+                              ).withValues(alpha: 0.5),
                               width: 0.8,
                             ),
                           ),
@@ -882,7 +1151,11 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: 10),
                 child: Row(
                   children: [
-                    Icon(Icons.cloud_download_outlined, size: 15, color: themeAccent(context)),
+                    Icon(
+                      Icons.cloud_download_outlined,
+                      size: 15,
+                      color: themeAccent(context),
+                    ),
                     const SizedBox(width: 6),
                     Expanded(
                       child: Text(
@@ -896,7 +1169,10 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
                       onTap: () async {
                         _collapseDownloadBanner(currentFontEdition);
                         await Navigator.of(context).push(
-                          MaterialPageRoute(builder: (_) => FontDownloadScreen(edition: currentFontEdition)),
+                          MaterialPageRoute(
+                            builder: (_) =>
+                                FontDownloadScreen(edition: currentFontEdition),
+                          ),
                         );
                       },
                       child: Text(
@@ -915,7 +1191,8 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
                       constraints: const BoxConstraints(),
                       visualDensity: VisualDensity.compact,
                       color: fg.withValues(alpha: 0.6),
-                      onPressed: () => _collapseDownloadBanner(currentFontEdition),
+                      onPressed: () =>
+                          _collapseDownloadBanner(currentFontEdition),
                     ),
                   ],
                 ),
@@ -926,11 +1203,16 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
               bottom: false,
               child: Container(
                 margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
                 decoration: BoxDecoration(
                   color: themeAccent(context).withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: themeAccent(context).withValues(alpha: 0.3)),
+                  border: Border.all(
+                    color: themeAccent(context).withValues(alpha: 0.3),
+                  ),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -938,18 +1220,30 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
                     InkWell(
                       onTap: () async {
                         await Navigator.of(context).push(
-                          MaterialPageRoute(builder: (_) => FontDownloadScreen(edition: currentFontEdition)),
+                          MaterialPageRoute(
+                            builder: (_) =>
+                                FontDownloadScreen(edition: currentFontEdition),
+                          ),
                         );
                       },
-                      onLongPress: () => _expandDownloadBanner(currentFontEdition),
+                      onLongPress: () =>
+                          _expandDownloadBanner(currentFontEdition),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.cloud_download_outlined, size: 14, color: themeAccent(context)),
+                          Icon(
+                            Icons.cloud_download_outlined,
+                            size: 14,
+                            color: themeAccent(context),
+                          ),
                           const SizedBox(width: 5),
                           Text(
                             'تنزيل باقي صفحات المصحف ($missingPages)',
-                            style: TextStyle(color: themeAccent(context), fontSize: 11, fontWeight: FontWeight.w700),
+                            style: TextStyle(
+                              color: themeAccent(context),
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ],
                       ),
@@ -958,9 +1252,17 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
                     InkWell(
                       onTap: () {
                         // إغلاق مؤقت للأيقونة المصغرة أيضاً لهذه الجلسة
-                        setState(() => _collapsedFontDownloadBanners.add('hide_all_${currentFontEdition.name}'));
+                        setState(
+                          () => _collapsedFontDownloadBanners.add(
+                            'hide_all_${currentFontEdition.name}',
+                          ),
+                        );
                       },
-                      child: Icon(Icons.close, size: 13, color: fg.withValues(alpha: 0.6)),
+                      child: Icon(
+                        Icons.close,
+                        size: 13,
+                        color: fg.withValues(alpha: 0.6),
+                      ),
                     ),
                   ],
                 ),
@@ -974,62 +1276,126 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
             onJuzTap: _openJuzIndex,
           ),
           Expanded(
-            child: Stack(
-              children: [
-                GestureDetector(
-                  behavior: HitTestBehavior.translucent,
-                  onTap: _handlePageTap,
-                  child: PageView.builder(
-                    controller: _controller,
-                    physics: const _EasySwipePageScrollPhysics(),
-                    itemCount: kMushafPageCount,
-                    onPageChanged: _onPageChanged,
-                    itemBuilder: (context, index) {
-                      final page = index + 1;
-                      return RepaintBoundary(
-                        key: ValueKey('mushaf_page_${page}_${textSize.name}'),
-                        child: MediaQuery.withNoTextScaling(
-                          child: MushafPageWidget(page: page),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                _viewportHeight = constraints.maxHeight;
+
+                return Stack(
+                  children: [
+                    GestureDetector(
+                      behavior: HitTestBehavior.translucent,
+                      onTap: _handlePageTap,
+                      child: _autoScrollActive
+                          ? NotificationListener<ScrollNotification>(
+                              onNotification: (notification) {
+                                if (notification is ScrollUpdateNotification) {
+                                  if (_verticalScrollController != null &&
+                                      _verticalScrollController!.hasClients) {
+                                    final page =
+                                        (_verticalScrollController!.offset /
+                                                _viewportHeight)
+                                            .round() +
+                                        1;
+                                    if (page != _currentPage &&
+                                        page >= 1 &&
+                                        page <= kMushafPageCount) {
+                                      _onPageChanged(page - 1);
+                                    }
+                                  }
+                                }
+                                return false;
+                              },
+                              child: ListView.builder(
+                                controller: _verticalScrollController,
+                                physics: const BouncingScrollPhysics(),
+                                scrollDirection: Axis.vertical,
+                                itemCount: kMushafPageCount,
+                                itemBuilder: (context, index) {
+                                  final page = index + 1;
+                                  return SizedBox(
+                                    height: constraints.maxHeight,
+                                    child: RepaintBoundary(
+                                      key: ValueKey(
+                                        'mushaf_page_vert_${page}_${textSize.name}',
+                                      ),
+                                      child: MediaQuery.withNoTextScaling(
+                                        child: MushafPageWidget(page: page),
+                                      ),
+                                    ),
+                                  );
+                                },
+                              ),
+                            )
+                          : PageView.builder(
+                              controller: _controller,
+                              physics: const _EasySwipePageScrollPhysics(),
+                              itemCount: kMushafPageCount,
+                              onPageChanged: _onPageChanged,
+                              itemBuilder: (context, index) {
+                                final page = index + 1;
+                                return RepaintBoundary(
+                                  key: ValueKey(
+                                    'mushaf_page_${page}_${textSize.name}',
+                                  ),
+                                  child: MediaQuery.withNoTextScaling(
+                                    child: MushafPageWidget(page: page),
+                                  ),
+                                );
+                              },
+                            ),
+                    ),
+                    Positioned(
+                      top: 0,
+                      right: 0,
+                      left: 0,
+                      child: ChromeSlide(
+                        visible: chromeVisible,
+                        fromTop: true,
+                        child: TopChromeBar(
+                          bg: bg,
+                          fg: fg,
+                          currentPage: _currentPage,
+                          onSurahIndex: _openSurahIndex,
+                          onSearch: _openSearch,
+                          onSave: _saveCurrentPageBookmark,
+                          onReadWithTafsir: _openTafsirReading,
+                          onReadWithTajweed: _toggleTajweedReading,
+                          onAutoScroll: _toggleAutoScroll,
+                          isAutoScrollActive: _autoScrollActive,
                         ),
-                      );
-                    },
-                  ),
-                ),
-                Positioned(
-                  top: 0,
-                  right: 0,
-                  left: 0,
-                  child: ChromeSlide(
-                    visible: chromeVisible,
-                    fromTop: true,
-                    child: TopChromeBar(
-                      bg: bg,
-                      fg: fg,
-                      currentPage: _currentPage,
-                      onSurahIndex: _openSurahIndex,
-                      onSearch: _openSearch,
-                      onSave: _saveCurrentPageBookmark,
-                      onReadWithTafsir: _openTafsirReading,
-                      onSettings: _openSettings,
+                      ),
                     ),
-                  ),
-                ),
-                Positioned(
-                  bottom: 74,
-                  right: 0,
-                  left: 0,
-                  child: ChromeSlide(
-                    visible: chromeVisible,
-                    fromTop: false,
-                    child: BottomChromeBar(
-                      bg: bg,
-                      fg: fg,
-                      currentPage: _currentPage,
-                      onJump: _jumpTo,
+                    Positioned(
+                      bottom: 74,
+                      right: 0,
+                      left: 0,
+                      child: ChromeSlide(
+                        visible: chromeVisible,
+                        fromTop: false,
+                        child: BottomChromeBar(
+                          bg: bg,
+                          fg: fg,
+                          currentPage: _currentPage,
+                          onJump: _jumpTo,
+                        ),
+                      ),
                     ),
-                  ),
-                ),
-              ],
+                    if (_autoScrollActive)
+                      Positioned(
+                        bottom: 24,
+                        left: 20,
+                        right: 20,
+                        child: _AutoScrollControlBar(
+                          currentSpeed: _currentScrollSpeed,
+                          isPaused: _autoScrollPaused,
+                          onTogglePause: _toggleAutoScrollPause,
+                          onSpeedSelected: _setAutoScrollSpeed,
+                          onClose: _stopAutoScroll,
+                        ),
+                      ),
+                  ],
+                );
+              },
             ),
           ),
           Padding(
@@ -1051,3 +1417,181 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
     );
   }
 }
+
+/// سرعات التمرير التلقائي المستمر عمودياً
+class _AutoScrollSpeed {
+  final String label;
+  final String multiplier;
+  final double pixelsPerTick;
+  const _AutoScrollSpeed(this.label, this.multiplier, this.pixelsPerTick);
+}
+
+const List<_AutoScrollSpeed> _availableScrollSpeeds = [
+  _AutoScrollSpeed('تدبّر وتأنٍّ', '0.5x', 0.22),
+  _AutoScrollSpeed('قراءة متأنية', '0.75x', 0.33),
+  _AutoScrollSpeed('سرعة معتدلة', '1.0x', 0.45),
+  _AutoScrollSpeed('سرعة متوسطة', '1.25x', 0.58),
+  _AutoScrollSpeed('مراجعة سريعة', '1.5x', 0.72),
+  _AutoScrollSpeed('قراءة حدر', '2.0x', 0.95),
+];
+
+class _AutoScrollControlBar extends StatelessWidget {
+  const _AutoScrollControlBar({
+    required this.currentSpeed,
+    required this.isPaused,
+    required this.onTogglePause,
+    required this.onSpeedSelected,
+    required this.onClose,
+  });
+
+  final _AutoScrollSpeed currentSpeed;
+  final bool isPaused;
+  final VoidCallback onTogglePause;
+  final ValueChanged<_AutoScrollSpeed> onSpeedSelected;
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final accent = themeAccent(context);
+
+    return Material(
+      color: Colors.transparent,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        decoration: BoxDecoration(
+          color: isDark ? const Color(0xFF1B2430) : Colors.white,
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(
+            color: accent.withValues(alpha: 0.35),
+            width: 1.2,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: isDark ? 0.45 : 0.15),
+              blurRadius: 18,
+              offset: const Offset(0, 6),
+            ),
+          ],
+        ),
+        child: Row(
+          children: [
+            IconButton(
+              icon: Icon(
+                isPaused ? Icons.play_arrow_rounded : Icons.pause_rounded,
+                color: accent,
+                size: 26,
+              ),
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+              tooltip: isPaused ? 'استئناف التمرير' : 'إيقاف مؤقت',
+              onPressed: onTogglePause,
+            ),
+            const SizedBox(width: 8),
+            Container(
+              width: 32,
+              height: 32,
+              decoration: BoxDecoration(
+                color: accent.withValues(alpha: 0.12),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                isPaused
+                    ? Icons.pause_circle_outline_rounded
+                    : Icons.swap_vertical_circle_outlined,
+                color: accent,
+                size: 20,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    isPaused ? 'التمرير متوقف مؤقتاً' : 'تمرير عمودي مستمر',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                      color: isDark ? Colors.white : const Color(0xFF1B2430),
+                    ),
+                  ),
+                  Text(
+                    '${currentSpeed.label} (${currentSpeed.multiplier})',
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w600,
+                      color: isDark ? Colors.white60 : Colors.black54,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            PopupMenuButton<_AutoScrollSpeed>(
+              tooltip: 'سرعة التمرير',
+              icon: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: accent.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.speed_rounded, size: 14, color: accent),
+                    const SizedBox(width: 4),
+                    Text(
+                      currentSpeed.multiplier,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        color: accent,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              onSelected: onSpeedSelected,
+              itemBuilder: (ctx) => _availableScrollSpeeds.map((s) {
+                final isSelected = s.multiplier == currentSpeed.multiplier;
+                return PopupMenuItem(
+                  value: s,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        '${s.label} (${s.multiplier})',
+                        style: TextStyle(
+                          fontWeight: isSelected ? FontWeight.w800 : FontWeight.w500,
+                          color: isSelected ? accent : null,
+                        ),
+                      ),
+                      if (isSelected)
+                        Icon(Icons.check_rounded, color: accent, size: 18),
+                    ],
+                  ),
+                );
+              }).toList(),
+            ),
+            const SizedBox(width: 4),
+            IconButton(
+              icon: Icon(
+                Icons.close_rounded,
+                size: 18,
+                color: isDark ? Colors.white54 : Colors.black45,
+              ),
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+              tooltip: 'إغلاق التمرير التلقائي',
+              onPressed: onClose,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// خيارات حوار القفز الكبير في الختمة (أكثر من ٣ صفحات).
+enum _KhatmaJumpChoice { count, moveOnly, cancel }

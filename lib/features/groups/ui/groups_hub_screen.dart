@@ -36,24 +36,26 @@ class _GroupsHubScreenState extends ConsumerState<GroupsHubScreen> {
   }
 
   Future<void> _syncAllMyGroups() async {
-    final groupIds = ref.read(myGroupIdsProvider).value ?? [];
-    final myProgress = ref.read(myDailyDeedsProgressProvider);
-    final userPrefs = ref.read(userPrefsProvider);
-    final name = userPrefs.userName.isNotEmpty
-        ? userPrefs.userName
-        : 'صاحب همّة';
-    // القيمتان الحقيقيتان (لا `0`/`1` ثابتين كالسابق) — راجع
-    // `UserRepository.bestCurrentStreakDays`/`GroupsService.getMyAvatarIndex`.
-    final avatarIndex = await GroupsService.instance.getMyAvatarIndex();
-    final streak = ref.read(userRepositoryProvider).bestCurrentStreakDays();
-    for (final id in groupIds) {
-      await GroupsService.instance.syncMyProgress(
-        groupId: id,
-        progress: myProgress,
-        displayName: name,
-        avatarIndex: avatarIndex,
-        streak: streak,
-      );
+    try {
+      final groupIds = ref.read(myGroupIdsProvider).value ?? [];
+      final myProgress = ref.read(myDailyDeedsProgressProvider);
+      final userPrefs = ref.read(userPrefsProvider);
+      final name = userPrefs.userName.isNotEmpty
+          ? userPrefs.userName
+          : 'صاحب همّة';
+      final avatarIndex = await GroupsService.instance.getMyAvatarIndex();
+      final streak = ref.read(userRepositoryProvider).bestCurrentStreakDays();
+      for (final id in groupIds) {
+        await GroupsService.instance.syncMyProgress(
+          groupId: id,
+          progress: myProgress,
+          displayName: name,
+          avatarIndex: avatarIndex,
+          streak: streak,
+        );
+      }
+    } catch (e) {
+      debugPrint('Sync groups error: $e');
     }
   }
 
@@ -179,7 +181,59 @@ class _GroupsHubScreenState extends ConsumerState<GroupsHubScreen> {
                 child: CircularProgressIndicator(),
               ),
             ),
-            error: (e, _) => Center(child: Text('تعذّر جلب المجموعات: $e')),
+            error: (e, _) => Container(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+              decoration: BoxDecoration(
+                color: isDark ? AppColors.surfaceDark : Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color: isDark ? AppColors.lineDark : AppColors.line,
+                ),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 50,
+                    height: 50,
+                    decoration: BoxDecoration(
+                      color: AppColors.teal.withValues(alpha: 0.12),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.cloud_off_rounded,
+                      size: 26,
+                      color: AppColors.teal,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  const Text(
+                    'تعذّر مزامنة المجموعات حالياً',
+                    style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.bold),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 6),
+                  const Text(
+                    'يرجى التأكد من اتصال الإنترنت أو المحاولة مجدداً.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 12, color: AppColors.inkSoft),
+                  ),
+                  const SizedBox(height: 16),
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                    icon: const Icon(Icons.refresh_rounded, size: 18),
+                    label: const Text('إعادة المحاولة', style: TextStyle(fontSize: 13)),
+                    onPressed: () {
+                      ref.invalidate(myGroupIdsProvider);
+                      _syncAllMyGroups();
+                    },
+                  ),
+                ],
+              ),
+            ),
           ),
         ],
       ),

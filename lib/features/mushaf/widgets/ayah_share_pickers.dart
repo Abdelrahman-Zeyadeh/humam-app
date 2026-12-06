@@ -16,20 +16,35 @@ void showAyahShareTafsirDialog(
   showDialog(
     context: context,
     builder: (ctx) => AlertDialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: BorderSide(
+          color: const Color(0xFFC5A059).withValues(alpha: 0.35),
+          width: 1.2,
+        ),
+      ),
       contentPadding: EdgeInsets.zero,
       titlePadding: EdgeInsets.zero,
       title: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         decoration: const BoxDecoration(
-          color: AyahShareColors.primaryGreen,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+          gradient: LinearGradient(
+            colors: [Color(0xFF135B4C), Color(0xFF1B7A66)],
+          ),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(19)),
+          border: Border(
+            bottom: BorderSide(
+              color: Color(0xFFC5A059),
+              width: 1,
+            ),
+          ),
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             const Text('اختر كتاب التفسير', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
             IconButton(
+              tooltip: 'إغلاق',
               icon: const Icon(Icons.close, color: Colors.white, size: 20),
               onPressed: () => Navigator.pop(ctx),
               visualDensity: VisualDensity.compact,
@@ -164,6 +179,7 @@ void showAyahShareSearchPicker(
               children: [
                 Text(isFrom ? 'اختر آية البداية' : 'اختر آية النهاية', style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
                 IconButton(
+                  tooltip: 'إغلاق',
                   icon: const Icon(Icons.close, color: Colors.white, size: 20),
                   onPressed: () => Navigator.pop(ctx),
                   visualDensity: VisualDensity.compact,
@@ -173,31 +189,45 @@ void showAyahShareSearchPicker(
           ),
           content: SizedBox(
             width: double.maxFinite,
-            height: 380,
+            height: MediaQuery.of(context).size.height * 0.65,
             child: Column(
               children: [
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+                  padding: const EdgeInsets.fromLTRB(14, 14, 14, 10),
                   child: TextField(
                     onChanged: (val) => setDialogState(() => searchQuery = val.trim()),
                     decoration: InputDecoration(
                       hintText: 'ابحث برقم الآية أو كلماتها...',
                       prefixIcon: const Icon(Icons.search, color: AyahShareColors.primaryGreen, size: 20),
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
                     ),
                   ),
                 ),
                 Expanded(
-                  child: ListView.builder(
+                  child: ListView.separated(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    separatorBuilder: (_, _) => const SizedBox(height: 10),
                     itemCount: filtered.length,
                     itemBuilder: (ctx, i) {
                       final a = filtered[i];
                       final isSel = isFrom ? a.ayah == fromAyah : a.ayah == toAyah;
                       return ListTile(
+                        dense: false,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                          side: BorderSide(
+                            color: isSel ? AyahShareColors.primaryGreen : Colors.black.withValues(alpha: 0.08),
+                            width: isSel ? 1.6 : 0.8,
+                          ),
+                        ),
+                        tileColor: isSel
+                            ? AyahShareColors.primaryGreen.withValues(alpha: 0.1)
+                            : Colors.transparent,
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                         leading: Container(
-                          width: 34,
-                          height: 34,
+                          width: 38,
+                          height: 38,
                           alignment: Alignment.center,
                           decoration: BoxDecoration(
                             color: isSel ? AyahShareColors.primaryGreen : const Color(0xFFE8F3EB),
@@ -208,7 +238,7 @@ void showAyahShareSearchPicker(
                             style: TextStyle(
                               color: isSel ? Colors.white : AyahShareColors.primaryGreen,
                               fontWeight: FontWeight.bold,
-                              fontSize: 13,
+                              fontSize: 14,
                             ),
                           ),
                         ),
@@ -272,6 +302,7 @@ void showAyahSharePagePicker(
                 children: [
                   const Text('اختر صفحة المصحف', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
                   IconButton(
+                    tooltip: 'إغلاق',
                     icon: const Icon(Icons.close, color: Colors.white, size: 20),
                     onPressed: () => Navigator.pop(ctx),
                     visualDensity: VisualDensity.compact,
@@ -288,6 +319,7 @@ void showAyahSharePagePicker(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       IconButton.filledTonal(
+                        tooltip: 'الصفحة السابقة',
                         icon: const Icon(Icons.remove),
                         onPressed: tempPage > 1
                             ? () {
@@ -320,6 +352,7 @@ void showAyahSharePagePicker(
                       ),
                       const SizedBox(width: 14),
                       IconButton.filledTonal(
+                        tooltip: 'الصفحة التالية',
                         icon: const Icon(Icons.add),
                         onPressed: tempPage < 604
                             ? () {

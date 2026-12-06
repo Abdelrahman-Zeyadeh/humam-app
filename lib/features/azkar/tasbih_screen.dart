@@ -9,6 +9,8 @@ import '../../core/data/user/user_prefs.dart';
 import '../../core/platform/floating_dhikr_service.dart';
 import '../../core/theme/app_card.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/islamic_pattern.dart';
+import '../notifications/adhan_notification_service.dart';
 import 'widgets/floating_dhikr_banner.dart';
 import 'widgets/tasbih_counter_dial.dart';
 import 'widgets/tasbih_dialogs.dart';
@@ -89,12 +91,16 @@ class _TasbihScreenState extends ConsumerState<TasbihScreen>
       final fCount = (fState['count'] as num?)?.toInt();
       final fTotal = (fState['totalCount'] as num?)?.toInt();
       if (fCount != null && fTotal != null && (fCount != _count || fTotal != _totalCount)) {
+        var normalizedCount = fCount;
+        if (_targetGoal > 0 && normalizedCount >= _targetGoal) {
+          normalizedCount = normalizedCount % _targetGoal;
+        }
         setState(() {
-          _count = fCount;
+          _count = normalizedCount;
           _totalCount = fTotal;
         });
         final prefs = ref.read(tasbihPrefsProvider);
-        await prefs.setCount(fCount);
+        await prefs.setCount(normalizedCount);
         await prefs.setTotalCount(fTotal);
       }
     }
@@ -137,7 +143,7 @@ class _TasbihScreenState extends ConsumerState<TasbihScreen>
     prefs.setTargetGoal(item.target);
     prefs.setCount(0);
     FloatingDhikrService.updateDhikr(item.phrase);
-    FloatingDhikrService.updateCounts(count: 0, totalCount: _totalCount);
+    FloatingDhikrService.updateCounts(count: 0, totalCount: _totalCount, target: item.target);
   }
 
   void _onTapIncrement() {
@@ -178,7 +184,7 @@ class _TasbihScreenState extends ConsumerState<TasbihScreen>
     prefs.setCount(_count);
     prefs.setCompletedCycles(_completedCycles);
     prefs.setTotalCount(_totalCount);
-    FloatingDhikrService.updateCounts(count: _count, totalCount: _totalCount);
+    FloatingDhikrService.updateCounts(count: _count, totalCount: _totalCount, target: _targetGoal);
 
     // تسجيل إتمام سبحة المكتبة بـ`tasbih_log` — العدّ الحر/المخصَّص (بلا
     // مفتاح مكتبة) لا يُسجَّل، راجع توثيق [TasbihLibraryItem].
@@ -208,7 +214,7 @@ class _TasbihScreenState extends ConsumerState<TasbihScreen>
     }
     prefs.setCount(_count);
     prefs.setTotalCount(_totalCount);
-    FloatingDhikrService.updateCounts(count: _count, totalCount: _totalCount);
+    FloatingDhikrService.updateCounts(count: _count, totalCount: _totalCount, target: _targetGoal);
   }
 
   void _setGoal(int goal) {
@@ -221,7 +227,7 @@ class _TasbihScreenState extends ConsumerState<TasbihScreen>
     if (_vibrationEnabled) HapticFeedback.selectionClick();
     ref.read(tasbihPrefsProvider).setTargetGoal(goal);
     ref.read(tasbihPrefsProvider).setCount(0);
-    FloatingDhikrService.updateCounts(count: 0, totalCount: _totalCount);
+    FloatingDhikrService.updateCounts(count: 0, totalCount: _totalCount, target: goal);
   }
 
   void _selectPhrase(String phrase) {
@@ -248,7 +254,7 @@ class _TasbihScreenState extends ConsumerState<TasbihScreen>
           _count = 0;
         });
         ref.read(tasbihPrefsProvider).setCount(0);
-        FloatingDhikrService.updateCounts(count: 0, totalCount: _totalCount);
+        FloatingDhikrService.updateCounts(count: 0, totalCount: _totalCount, target: _targetGoal);
         if (_vibrationEnabled) HapticFeedback.heavyImpact();
       },
       onResetAll: () {
@@ -261,7 +267,7 @@ class _TasbihScreenState extends ConsumerState<TasbihScreen>
         prefs.setCount(0);
         prefs.setCompletedCycles(0);
         prefs.setTotalCount(0);
-        FloatingDhikrService.updateCounts(count: 0, totalCount: 0);
+        FloatingDhikrService.updateCounts(count: 0, totalCount: 0, target: _targetGoal);
         if (_vibrationEnabled) HapticFeedback.heavyImpact();
       },
     );
@@ -283,7 +289,7 @@ class _TasbihScreenState extends ConsumerState<TasbihScreen>
         prefs.setTargetGoal(goal);
         prefs.setCount(0);
         FloatingDhikrService.updateDhikr(phrase);
-        FloatingDhikrService.updateCounts(count: 0, totalCount: _totalCount);
+        FloatingDhikrService.updateCounts(count: 0, totalCount: _totalCount, target: goal);
       },
     );
   }
@@ -303,9 +309,9 @@ class _TasbihScreenState extends ConsumerState<TasbihScreen>
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final accent = themeAccent(context);
-    final fg = isDark ? AppColors.inkOnDark : const Color(0xFF135B4C);
-    final surface = isDark ? AppColors.surfaceDark : Colors.white;
-    final border = isDark ? AppColors.lineDark : AppColors.line;
+    final fg = isDark ? AppColors.inkOnDark : accent;
+    final surface = AppCard.surface(context);
+    final border = AppCard.border(context);
     final progress = _targetGoal > 0
         ? (_count / _targetGoal).clamp(0.0, 1.0)
         : 1.0;
@@ -315,11 +321,18 @@ class _TasbihScreenState extends ConsumerState<TasbihScreen>
       appBar: GradientAppBar(
         title: 'المسبحة الإلكترونية',
         centerTitle: true,
-        colors: const [Color(0xFF135B4C), Color(0xFF0D3B31)],
+        colors: isDark
+            ? const [Color(0xFF132E27), Color(0xFF0B1915)]
+            : const [Color(0xFF1B6E53), Color(0xFF114B3A)],
         actions: [
           IconButton(
+            icon: const Icon(Icons.notifications_active_outlined),
+            tooltip: 'تذكير يومي بورد التسبيح',
+            onPressed: _configureTasbihReminder,
+          ),
+          IconButton(
             icon: const Icon(Icons.add_circle_outline),
-            tooltip: 'إضافة ذكر خاص ➕',
+            tooltip: 'إضافة ذكر خاص',
             onPressed: _showAddCustomDhikrDialog,
           ),
           IconButton(
@@ -341,9 +354,15 @@ class _TasbihScreenState extends ConsumerState<TasbihScreen>
           ),
         ],
       ),
-      body: SafeArea(
-        child: Column(
-          children: [
+      body: IslamicPatternBackground(
+        child: SafeArea(
+          child: LayoutBuilder(
+            builder: (context, constraints) => SingleChildScrollView(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                child: IntrinsicHeight(
+                  child: Column(
+                    children: [
             const SizedBox(height: 10),
 
             // شريط الإحصائيات (الإجمالي والدورات المكتملة)
@@ -385,6 +404,7 @@ class _TasbihScreenState extends ConsumerState<TasbihScreen>
               currentPhrase: _selectedPhrase,
               count: _count,
               totalCount: _totalCount,
+              target: _targetGoal,
               accent: accent,
               isDark: isDark,
             ),
@@ -544,9 +564,43 @@ class _TasbihScreenState extends ConsumerState<TasbihScreen>
                 ],
               ),
             ),
-          ],
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );
+  }
+
+  Future<void> _configureTasbihReminder() async {
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: const TimeOfDay(hour: 21, minute: 0),
+    );
+    if (picked == null || !mounted) return;
+    try {
+      await AdhanNotificationService.instance.requestPermissions();
+      await AdhanNotificationService.instance.scheduleDailyReminder(
+        id: 7741,
+        title: 'ورد التسبيح والذكر',
+        body: 'لا تنسَ وردك اليومي من التسبيح: «$_selectedPhrase»',
+        hour: picked.hour,
+        minute: picked.minute,
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('تم ضبط التذكير اليومي لورد التسبيح بنجاح')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('تعذر جدولة التذكير على هذا الجهاز: $e')),
+        );
+      }
+    }
   }
 }

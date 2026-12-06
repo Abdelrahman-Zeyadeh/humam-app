@@ -66,6 +66,71 @@ void main() {
     expect(results.first.ayah.surah, 1);
   });
 
+  test('البحث القرآني يدعم الألف الخنجرية والرسم القياسي والعثماني (مالك/ملك، العالمين/العلمين، الصراط/الصرط، ابراهيم، السماوات)', () async {
+    // مالك يوم الدين مقابل ملك يوم الدين
+    final malikResults = await repo.search('مالك يوم الدين');
+    expect(malikResults.any((r) => r.ayah.surah == 1 && r.ayah.ayah == 4), isTrue);
+
+    final malikUthmaniResults = await repo.search('ملك يوم الدين');
+    expect(malikUthmaniResults.any((r) => r.ayah.surah == 1 && r.ayah.ayah == 4), isTrue);
+
+    // العالمين مقابل العلمين
+    final alameenResults = await repo.search('الحمد لله رب العالمين');
+    expect(alameenResults.any((r) => r.ayah.surah == 1 && r.ayah.ayah == 2), isTrue);
+
+    final alameenUthmani = await repo.search('الحمد لله رب العلمين');
+    expect(alameenUthmani.any((r) => r.ayah.surah == 1 && r.ayah.ayah == 2), isTrue);
+
+    // الصراط مقابل الصرط
+    final siratResults = await repo.search('اهدنا الصراط المستقيم');
+    expect(siratResults.any((r) => r.ayah.surah == 1 && r.ayah.ayah == 6), isTrue);
+
+    final siratUthmani = await repo.search('اهدنا الصرط المستقيم');
+    expect(siratUthmani.any((r) => r.ayah.surah == 1 && r.ayah.ayah == 6), isTrue);
+
+    // ابراهيم مقابل ابرهيم (بما فيها آية ٢:١٢٥ بياء صغيرةۧ)
+    final ibrahimResults = await repo.search('ابراهيم');
+    expect(ibrahimResults.any((r) => r.ayah.surah == 2 && r.ayah.ayah == 125), isTrue);
+
+    final ibrahimUthmani = await repo.search('ابرهيم');
+    expect(ibrahimUthmani.any((r) => r.ayah.surah == 2 && r.ayah.ayah == 125), isTrue);
+
+    // اسماعيل والعاكفين
+    final ismailResults = await repo.search('اسماعيل');
+    expect(ismailResults.any((r) => r.ayah.surah == 2 && r.ayah.ayah == 125), isTrue);
+
+    final aakifeenResults = await repo.search('العاكفين');
+    expect(aakifeenResults.any((r) => r.ayah.surah == 2 && r.ayah.ayah == 125), isTrue);
+
+    // السماوات مقابل السموات والسموت
+    final samawatResults = await repo.search('السماوات والارض');
+    expect(samawatResults.any((r) => r.ayah.surah == 2 && r.ayah.ayah == 255), isTrue);
+
+    final samawatUthmani = await repo.search('السموات والارض');
+    expect(samawatUthmani.any((r) => r.ayah.surah == 2 && r.ayah.ayah == 255), isTrue);
+
+    // الصلاة مقابل الصلوة
+    final salahResults = await repo.search('الصلاة');
+    expect(salahResults.any((r) => r.ayah.surah == 2 && r.ayah.ayah == 3), isTrue);
+
+    final salahUthmani = await repo.search('الصلوة');
+    expect(salahUthmani.any((r) => r.ayah.surah == 2 && r.ayah.ayah == 3), isTrue);
+
+    // آمنوا وعملوا الصالحات
+    final amanuResults = await repo.search('آمنوا وعملوا الصالحات');
+    expect(amanuResults.any((r) => r.ayah.surah == 2 && r.ayah.ayah == 25), isTrue);
+
+    final amanuPlainResults = await repo.search('امنوا وعملوا الصالحات');
+    expect(amanuPlainResults.any((r) => r.ayah.surah == 2 && r.ayah.ayah == 25), isTrue);
+
+    // داود مقابل داوود
+    final dawudResults = await repo.search('داود');
+    expect(dawudResults.any((r) => r.ayah.surah == 2 && r.ayah.ayah == 251), isTrue);
+
+    final dawudVariant = await repo.search('داوود');
+    expect(dawudVariant.any((r) => r.ayah.surah == 2 && r.ayah.ayah == 251), isTrue);
+  });
+
   test('تخطيط الصفحة ١: ٨ أسطر، وآخر كلمة بكل آية علامة نهاية الآية', () async {
     final page1 = await repo.pageLayout(1);
     expect(page1.lines.length, 8);

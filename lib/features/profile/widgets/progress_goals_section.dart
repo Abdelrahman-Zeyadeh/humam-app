@@ -2,27 +2,28 @@ import 'package:flutter/material.dart';
 
 import 'profile_shared_widgets.dart';
 
-/// قسم "تحليل التقدم": صفوف تقدّم نحو أهداف الأذكار، التسبيح، القرآن،
-/// الصلوات، والحفظ والمراجعة.
 class ProgressGoalsSection extends StatelessWidget {
   const ProgressGoalsSection({
     super.key,
-    required this.morningStreak,
-    required this.eveningStreak,
-    required this.streakDays,
-    required this.fajrStreak,
+    required this.morningDone,
+    required this.eveningDone,
+    required this.pagesToday,
+    required this.prayersToday,
+    required this.audioMinutesToday,
     required this.hifzStreak,
   });
 
-  final int morningStreak;
-  final int eveningStreak;
-  final int streakDays;
-  final int fajrStreak;
+  final bool morningDone;
+  final bool eveningDone;
+  final int pagesToday;
+  final int prayersToday;
+  final int audioMinutesToday;
   final int hifzStreak;
 
   @override
   Widget build(BuildContext context) {
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SectionHeader(title: 'تحليل التقدم'),
         const SizedBox(height: 10),
@@ -33,40 +34,38 @@ class ProgressGoalsSection extends StatelessWidget {
             child: Column(
               children: [
                 ProgressGoalRow(
-                  label: 'الأذكار',
-                  current:
-                      (morningStreak > 0 ? 50 : 0) +
-                      (eveningStreak > 0 ? 50 : 0),
-                  total: 100,
+                  label: 'أذكار الصباح والمساء',
+                  current: (morningDone ? 1 : 0) + (eveningDone ? 1 : 0),
+                  total: 2,
                   icon: Icons.auto_awesome,
                 ),
                 const SizedBox(height: 12),
-                const ProgressGoalRow(
-                  label: 'التسبيح',
-                  current: 33,
-                  total: 100,
-                  icon: Icons.fingerprint,
+                ProgressGoalRow(
+                  label: 'ورد القرآن اليوم (4 صفحات)',
+                  current: pagesToday,
+                  total: 4,
+                  icon: Icons.menu_book_outlined,
                 ),
                 const SizedBox(height: 12),
                 ProgressGoalRow(
-                  label: 'القرآن (ساعة)',
-                  current: streakDays,
-                  total: 10,
-                  icon: Icons.headphones,
-                ),
-                const SizedBox(height: 12),
-                ProgressGoalRow(
-                  label: 'الصلوات',
-                  current: fajrStreak > 0 ? 5 : 0,
+                  label: 'الصلوات المسجلة',
+                  current: prayersToday,
                   total: 5,
-                  icon: Icons.mosque,
+                  icon: Icons.mosque_outlined,
                 ),
                 const SizedBox(height: 12),
                 ProgressGoalRow(
-                  label: 'الحفظ والمراجعة',
-                  current: hifzStreak,
+                  label: 'استماع القرآن (30 دقيقة)',
+                  current: audioMinutesToday,
+                  total: 30,
+                  icon: Icons.headphones_outlined,
+                ),
+                const SizedBox(height: 12),
+                ProgressGoalRow(
+                  label: 'الحفظ والمراجعة (7 أيام)',
+                  current: hifzStreak.clamp(0, 7),
                   total: 7,
-                  icon: Icons.school,
+                  icon: Icons.school_outlined,
                 ),
               ],
             ),

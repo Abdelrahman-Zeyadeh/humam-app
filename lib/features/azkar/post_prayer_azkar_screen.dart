@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/theme/app_card.dart';
 import 'azkar_full_repository.dart';
 import 'azkar_library_category_screen.dart';
 
@@ -19,12 +20,17 @@ class PostPrayerAzkarScreen extends ConsumerWidget {
     final categoriesAsync = ref.watch(azkarLibraryProvider);
 
     return categoriesAsync.when(
-      loading: () => const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
+      loading: () => Scaffold(
+        appBar: AppBar(title: const Text('أذكار بعد الصلاة')),
+        body: const LoadingState(label: 'جارٍ تحميل الأذكار…'),
       ),
       error: (e, _) => Scaffold(
         appBar: AppBar(title: const Text('أذكار بعد الصلاة')),
-        body: Center(child: Text('تعذّر تحميل الأذكار: $e')),
+        body: ErrorState(
+          title: 'تعذّر تحميل الأذكار',
+          subtitle: 'تأكد من توفر بيانات الأذكار ثم أعد المحاولة.',
+          onRetry: () => ref.invalidate(azkarLibraryProvider),
+        ),
       ),
       data: (categories) {
         final category = categories.firstWhere(

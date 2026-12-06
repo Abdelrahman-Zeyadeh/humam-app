@@ -58,7 +58,7 @@ class QiyamWeekTracker extends ConsumerWidget {
                     ),
                   ),
                   child: (i < done.length && done[i])
-                      ? const Icon(Icons.check, size: 18, color: AppColors.navy)
+                      ? const Icon(Icons.check_rounded, size: 18, color: Colors.white)
                       : Text(
                           _dayNames[i],
                           style: TextStyle(

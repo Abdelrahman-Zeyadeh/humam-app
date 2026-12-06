@@ -3,8 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/data/user/location_prefs.dart';
 import '../../../core/data/user/user_prefs.dart';
-import '../../notifications/adhan_notification_prefs.dart';
 import '../../notifications/adhan_notification_service.dart';
+import '../prayer_location_controller.dart';
 
 /// إعداد متابعة "هل صليت؟" — تفعيل مستقل عن إشعار الأذان العادي (بطلب
 /// صاحب المشروع: "اشعار بعد كل صلاة... مع تذكير وسؤال صليت؟... وتكرير
@@ -101,20 +101,8 @@ class PrayerCheckinCard extends ConsumerWidget {
     );
     try {
       if (!prefs.hasLocation) return;
-      final notifPrefs = ref.read(adhanNotificationPrefsProvider);
       if (enabled) await AdhanNotificationService.instance.requestPermissions();
-      await AdhanNotificationService.instance.rescheduleUpcoming(
-        lat: prefs.lat!,
-        lon: prefs.lon!,
-        methodKey: prefs.calculationMethod,
-        isEnabled: notifPrefs.effectivelyEnabled,
-        voiceId: userPrefs.adhanVoiceId,
-        checkinEnabled: enabled,
-        checkinFirstDelayMinutes: delay,
-        postPrayerAzkarEnabled: userPrefs.postPrayerAzkarEnabled,
-        postPrayerAzkarDelayMinutes: userPrefs.postPrayerAzkarDelayMinutes,
-        getIqamahMinutesFor: (m) => userPrefs.iqamahMinutesFor(m.name),
-      );
+      await rescheduleAdhanNotifications(ref, prefs);
     } catch (e) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(

@@ -1,14 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/islamic_pattern.dart';
 import '../onboarding/onboarding_screen.dart';
 import '../onboarding/permissions_screen.dart';
+import '../onboarding/quick_onboarding_screen.dart';
 import '../shell/root_shell.dart';
 
-/// شاشة الترحيب — تُعرض لحظات عند الإقلاع ثم تنتقل للجولة التعريفية (أول
-/// فتح فقط، راجع `kOnboardingSeenKey`) أو مباشرة للقشرة الرئيسية. الأيقونة
-/// النهائية (`assets/icon/icon.png`) هي الشعار — فيها اسم "هُمَام" مكتوباً
-/// بالذهبي أصلاً، فلا نص إضافي منفصل هون.
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
 
@@ -17,88 +16,119 @@ class SplashScreen extends StatefulWidget {
 }
 
 class _SplashScreenState extends State<SplashScreen> {
-  // الأيقونة تُفكّ ترميزها (decode) بشكل غير متزامن حتى لو بُنيت مع النص
-  // بنفس الفريم — فبدون هالتحميل المسبق، ممكن يظهر النص أولاً ثم "تقفز"
-  // الأيقونة بعده بفريم أو اثنين (بالضبط الملاحظة: "الصورة بتظهر بعدين
-  // الاسم" أو العكس، حسب سرعة الجهاز). نحمّلها هون وما نبني المحتوى إلا
-  // لما تخلص، فيظهران معاً بنفس اللحظة دايماً.
-  bool _iconReady = false;
-  bool _precacheStarted = false;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    // `precacheImage` بحاجة `context` مربوط بالكامل بالشجرة (لقراءة
-    // MediaQuery/DefaultAssetBundle) — `didChangeDependencies` هو المكان
-    // الموصى فيه رسمياً لهيك نداء، لا `initState`. الحارس تحت يمنع تكراره
-    // لو استُدعيت هالدالة أكتر من مرة.
-    if (_precacheStarted) return;
-    _precacheStarted = true;
-    precacheImage(const AssetImage('assets/icon/icon.png'), context).then((
-      _,
-    ) {
-      if (mounted) setState(() => _iconReady = true);
-    });
-  }
+  static const _logoProvider = AssetImage('assets/images/splash_emblem.png');
 
   @override
   void initState() {
     super.initState();
-    // ٩٠٠ملث الأصلية كانت تأخيراً ثابتاً بالكامل فوق وقت التحميل الفعلي
-    // (`UserRepository.preload` يخلص كلياً قبل ما `runApp`/هالشاشة حتى
-    // تُرسَم — راجع `main.dart`)، فتُضاف صراحة لوقت الإقلاع المُدرَك بلا
-    // أي فائدة وظيفية. أُبقيت "لحظة شعار" قصيرة لا تُلغى كلياً (لمسة
-    // هوية مقصودة)، بس مخفَّضة لأقل مدة تبقى محسوسة كلمحة لا كتأخير.
-    Future.delayed(const Duration(milliseconds: 60), () async {
-      // `SharedPreferences.getInstance()` يرجع نفس النسخة المحمَّلة أصلاً
-      // بـ`main.dart` قبل `runApp` (Singleton داخلي بالحزمة) — لا تحميل
-      // مضاعف فعلي، مجرّد قراءة فورية من الذاكرة.
-      final prefs = await SharedPreferences.getInstance();
-      final seenPermissions = prefs.getBool(kPermissionsSeenKey) ?? false;
-      final seenOnboarding = prefs.getBool(kOnboardingSeenKey) ?? false;
-      if (!mounted) return;
-      if (!seenPermissions) {
-        Navigator.of(context).pushReplacement(
-          MaterialPageRoute(
-            builder: (_) => const PermissionsScreen(),
-          ),
-        );
-      } else {
-        Navigator.of(context).pushReplacement(
-          MaterialPageRoute(
-            builder: (_) => RootShell(startTour: !seenOnboarding),
-          ),
-        );
-      }
+    // بدء الانتقال بسرعة بعد أول رسمة لتفادي التأخير المزعج عند الإقلاع
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _startQuickLaunch();
     });
+  }
+
+  Future<void> _startQuickLaunch() async {
+    // مهلة بصرية سريعة جداً وأنيقة (150ms) لإبراز الشعار دون تعطيل المستخدم
+    await Future<void>.delayed(const Duration(milliseconds: 150));
+    if (!mounted) return;
+    await _navigate();
+  }
+
+  Future<void> _navigate() async {
+    if (!mounted) return;
+    final prefs = await SharedPreferences.getInstance();
+    final seenPermissions = prefs.getBool(kPermissionsSeenKey) ?? false;
+    final seenOnboarding = prefs.getBool(kOnboardingSeenKey) ?? false;
+    if (!mounted) return;
+    if (!seenPermissions || !seenOnboarding) {
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(builder: (_) => const QuickOnboardingScreen()),
+      );
+    } else {
+      Navigator.of(context).pushReplacement(
+        PageRouteBuilder(
+          pageBuilder: (_, __, ___) => const RootShell(startTour: false),
+          transitionDuration: const Duration(milliseconds: 250),
+          transitionsBuilder: (_, animation, __, child) {
+            return FadeTransition(opacity: animation, child: child);
+          },
+        ),
+      );
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFF0E4D40),
-      // بدون الأيقونة الجاهزة، الخلفية الكحلية لحالها مطابقة تمامًا لخلفية
-      // شاشة الإقلاع الأصلية بأندرويد (راجع
-      // `android/.../drawable/launch_background.xml`) — فالانتقال من نظام
-      // التشغيل لفلاتر بلا أي ومضة، وما إن تجهز الأيقونة يظهر المحتوى
-      // كاملاً (أيقونة + اسم) دفعة واحدة بدل ما يتباينان بينهما.
-      // لا نص "هُمَام" منفصل هون عمداً — الأيقونة نفسها فيها الاسم مكتوباً
-      // بالذهبي جوّاها أصلاً (راجع `assets/icon/icon.png`)، فنص أبيض إضافي
-      // بالأسفل كان يكرّر نفس الاسم مرّتين بلون مختلف بلا داعٍ.
-      body: Center(
-        // الأيقونة تُعرَض فور جهوزيتها — قبلها نُبقي نفس الخلفية الكحلية
-        // بلا null (null يُسبّب شاشة سوداء على بعض أجهزة Android بدل
-        // الاستمرار بلون الـScaffold المُعيَّن).
-        child: AnimatedOpacity(
-          opacity: _iconReady ? 1.0 : 0.0,
-          duration: const Duration(milliseconds: 150),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(26),
-            child: Image.asset(
-              'assets/icon/icon.png',
-              width: 120,
-              height: 120,
-              fit: BoxFit.cover,
+      body: IslamicPatternBackground(
+        color: AppColors.goldSoft,
+        opacity: 0.085,
+        tileSize: 68,
+        child: Center(
+          child: TweenAnimationBuilder<double>(
+            tween: Tween(begin: 0.92, end: 1.0),
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            builder: (context, scale, child) => Transform.scale(
+              scale: scale,
+              child: child,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 148,
+                  height: 148,
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: RadialGradient(
+                      colors: [
+                        AppColors.gold.withValues(alpha: 0.22),
+                        AppColors.gold.withValues(alpha: 0.04),
+                        Colors.transparent,
+                      ],
+                    ),
+                    border: Border.all(
+                      color: AppColors.goldSoft.withValues(alpha: 0.3),
+                      width: 1.2,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.28),
+                        blurRadius: 30,
+                        offset: const Offset(0, 10),
+                      ),
+                    ],
+                  ),
+                  child: const Image(
+                    image: _logoProvider,
+                    fit: BoxFit.contain,
+                  ),
+                ),
+                const SizedBox(height: 18),
+                const Text(
+                  'هُمَام',
+                  style: TextStyle(
+                    fontFamily: 'Amiri',
+                    fontSize: 38,
+                    height: 1.2,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.goldSoft,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'رفيق المسلم اليومي',
+                  style: TextStyle(
+                    fontFamily: 'Cairo',
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.goldSoft.withValues(alpha: 0.78),
+                  ),
+                ),
+              ],
             ),
           ),
         ),

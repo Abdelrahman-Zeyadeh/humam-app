@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 1.0.0+2007
+version: 1.0.5+4001
 
 environment:
   sdk: ^3.9.2
@@ -115,11 +115,13 @@ flutter:
     - assets/azkar/azkar_categories.json
     - assets/hadith/hadith.db
     - assets/hadith/hadith_db_version.txt
+    - assets/books/turath_catalog.json
     # صور شخصية حقيقية لبعض علماء/مشايخ قسم "الدروس" (مصدرها ويكيبيديا
     # العربية wikimedia commons، بطلب صاحب المشروع) — راجع
     # duroos_screen.dart لخريطة كل مصدر لصورته. الباقي (بلا صورة بعد) يعرض
     # أيقونة احتياطية تلقائياً.
     - assets/images/scholars/
+    - assets/images/hadith_books/
     # صور شخصية للقرّاء المعتمدين بالتطبيق
     - assets/images/reciters/
     # أول ٥٠ صفحة فقط مضمّنة كـ asset (~١٨ ميجا) — الباقي (٥١-٦٠٤) يُنزَّل
@@ -157,6 +159,13 @@ flutter:
   # الوزن واحد (SIL OFL 1.1، من google/fonts) يغطي كل الأوزان المستخدمة
   # (400-700) بلا الحاجة لملفات ثابتة منفصلة لكل وزن.
   fonts:
+
+    - family: Amiri
+      fonts:
+        - asset: assets/fonts/Amiri-Regular.ttf
+        - asset: assets/fonts/Amiri-Bold.ttf
+          weight: 700
+
     - family: Cairo
       fonts:
         - asset: assets/fonts/Cairo-Variable.ttf

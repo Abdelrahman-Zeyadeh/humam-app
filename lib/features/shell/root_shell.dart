@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../core/services/github_update_service.dart';
+import '../../core/theme/app_card.dart';
 import '../../core/theme/app_colors.dart';
 import '../audio/ui/global_mini_audio_player_bar.dart';
 import '../auth/cloud_sync_service.dart';
@@ -90,15 +92,18 @@ class RootShell extends ConsumerStatefulWidget {
 
 class _RootShellState extends ConsumerState<RootShell> with WidgetsBindingObserver {
   final _built = List<Widget?>.filled(_tabs.length, null);
+  late final PageController _pageController;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _pageController = PageController(initialPage: ref.read(rootTabIndexProvider));
     initHomeWidgetLaunchHandler(ref);
     // نسخ احتياطي سحابي دوري تلقائي — راجع `CloudSyncController.
     // maybeAutoSync` (فشل صامت تماماً لو غير مسجَّل دخول/بلا إنترنت الآن).
     unawaited(ref.read(cloudSyncControllerProvider.notifier).maybeAutoSync());
+    unawaited(GithubUpdateService.instance.checkForUpdateOnStartup(context));
     // "اقرأ الآن" بتنبيه أذكار بعد الصلاة — فتح فوري لو التطبيق حيّ بنفس
     // الجلسة (راجع توثيق `postPrayerAzkarOpenCallback`)، بلا حاجة إعادة
     // بناء الشاشة أو انتظار استئناف. تُلغى بالتخلّص (`dispose`) لتفادي
@@ -150,6 +155,7 @@ class _RootShellState extends ConsumerState<RootShell> with WidgetsBindingObserv
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _pageController.dispose();
     postPrayerAzkarOpenCallback = null;
     super.dispose();
   }
@@ -168,19 +174,38 @@ class _RootShellState extends ConsumerState<RootShell> with WidgetsBindingObserv
     final isDark = Theme.of(context).brightness == Brightness.dark;
     _tabAt(activeIndex, context);
 
+    ref.listen<int>(rootTabIndexProvider, (prev, next) {
+      if (_pageController.hasClients && _pageController.page?.round() != next) {
+        _pageController.animateToPage(
+          next,
+          duration: const Duration(milliseconds: 280),
+          curve: Curves.easeInOutCubic,
+        );
+      }
+    });
+
     final chromeVisible = ref.watch(mushafChromeVisibleProvider);
     final showNav = activeIndex != _mushafTabIndex || chromeVisible;
 
     return Scaffold(
       extendBody: true,
+      resizeToAvoidBottomInset: false,
       body: Stack(
         children: [
-          IndexedStack(
-            index: activeIndex,
-            children: List.generate(
-              _tabs.length,
-              (i) => _built[i] ?? const SizedBox.shrink(),
-            ),
+          PageView.builder(
+            controller: _pageController,
+            physics: activeIndex == _mushafTabIndex
+                ? const NeverScrollableScrollPhysics()
+                : const BouncingScrollPhysics(),
+            onPageChanged: (index) {
+              if (ref.read(rootTabIndexProvider) != index) {
+                ref.read(rootTabIndexProvider.notifier).select(index);
+              }
+            },
+            itemCount: _tabs.length,
+            itemBuilder: (context, i) {
+              return _KeepAliveTab(child: _tabAt(i, context));
+            },
           ),
           if (isTourActive)
             OnboardingTourOverlay(
@@ -205,10 +230,10 @@ class _RootShellState extends ConsumerState<RootShell> with WidgetsBindingObserv
                   margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
                   decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF1B232E) : Colors.white,
+                    color: AppCard.surface(context),
                     borderRadius: BorderRadius.circular(32),
                     border: Border.all(
-                      color: (isDark ? AppColors.lineDark : AppColors.line).withValues(alpha: 0.8),
+                      color: AppCard.border(context).withValues(alpha: 0.85),
                     ),
                     boxShadow: [
                       BoxShadow(
@@ -288,14 +313,18 @@ class _FloatingDockItem extends StatelessWidget {
             ),
             if (isSelected) ...[
               const SizedBox(width: 6),
-              Text(
-                tab.label,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: isSelected
-                      ? (isDark ? Colors.white : const Color(0xFF2A2824))
-                      : unselectedColor,
+              Flexible(
+                child: Text(
+                  tab.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: isSelected
+                        ? (isDark ? AppColors.inkOnDark : AppColors.ink)
+                        : unselectedColor,
+                  ),
                 ),
               ),
             ],
@@ -304,5 +333,25 @@ class _FloatingDockItem extends StatelessWidget {
       ),
     ),
     );
+  }
+}
+
+class _KeepAliveTab extends StatefulWidget {
+  const _KeepAliveTab({required this.child});
+  final Widget child;
+
+  @override
+  State<_KeepAliveTab> createState() => _KeepAliveTabState();
+}
+
+class _KeepAliveTabState extends State<_KeepAliveTab>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return widget.child;
   }
 }

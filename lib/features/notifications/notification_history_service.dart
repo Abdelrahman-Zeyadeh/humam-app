@@ -1,6 +1,8 @@
+import 'dart:async' show unawaited;
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/data/user/user_prefs.dart' show sharedPreferencesProvider;
 
@@ -103,101 +105,124 @@ class AppNotificationItem {
 
 const _kNotificationHistoryStorageKey = 'app_notification_history_log_v1';
 
-/// قائمة الإشعارات النموذجية الأولية مطابقة لصور التطبيق والتصميم الفعلي
-List<AppNotificationItem> _defaultSampleNotifications() {
-  final now = DateTime.now();
-  return [
-    AppNotificationItem(
-      id: 'notif_sample_1',
-      title: 'أذكار المساء',
-      body: 'اختم يومك بذكر الله — حرز ليلتك ومنامك',
-      category: 'azkar',
-      timestamp: DateTime(now.year, now.month, now.day, 17, 30),
-      isRead: false,
-    ),
-    AppNotificationItem(
-      id: 'notif_sample_2',
-      title: 'أذكار الصباح',
-      body: 'ابدأ يومك بذكر الله — حصنك ونورك',
-      category: 'azkar',
-      timestamp: DateTime(now.year, now.month, now.day, 6, 15),
-      isRead: false,
-    ),
-    AppNotificationItem(
-      id: 'notif_sample_3',
-      title: 'أذكار المساء',
-      body: 'اختم يومك بذكر الله — حرز ليلتك ومنامك',
-      category: 'azkar',
-      timestamp: now.subtract(const Duration(days: 1)),
-      isRead: false,
-    ),
-    AppNotificationItem(
-      id: 'notif_sample_4',
-      title: 'تذكير ختمتك الأسبوعي',
-      body: 'لم تبدأ ختمتك بعد — كل صفحة تُقرّبك من الله',
-      category: 'quran',
-      timestamp: now.subtract(const Duration(days: 1, hours: 4)),
-      isRead: false,
-    ),
-    AppNotificationItem(
-      id: 'notif_sample_5',
-      title: 'أذكار الصباح',
-      body: 'ابدأ يومك بذكر الله — حصنك ونورك',
-      category: 'azkar',
-      timestamp: now.subtract(const Duration(days: 1, hours: 10)),
-      isRead: true,
-    ),
-    AppNotificationItem(
-      id: 'notif_sample_6',
-      title: 'أذكار المساء',
-      body: 'اختم يومك بذكر الله — حرز ليلتك ومنامك',
-      category: 'azkar',
-      timestamp: now.subtract(const Duration(days: 2)),
-      isRead: true,
-    ),
-    AppNotificationItem(
-      id: 'notif_sample_7',
-      title: 'صلاة العصر',
-      body: 'حان الآن موعد صلاة العصر حسب توقيتك المحلي',
-      category: 'prayer',
-      timestamp: now.subtract(const Duration(days: 2, hours: 3)),
-      isRead: true,
-    ),
-    AppNotificationItem(
-      id: 'notif_sample_8',
-      title: 'حديث اليوم',
-      body: 'قال رسول الله ﷺ: «من سلك طريقاً يلتمس فيه علماً سهّل الله له به طريقاً إلى الجنة»',
-      category: 'occasions',
-      timestamp: now.subtract(const Duration(days: 3)),
-      isRead: true,
-    ),
-  ];
+/// يقرأ السجل المخزَّن ويرجع عناصره مع علم `changed` إذا احتاج تنظيفاً
+/// دائمياً (إشعارات وهمية من نسخ سابقة، أو بيانات فاسدة) — بند ٤-١.
+({List<AppNotificationItem> items, bool changed}) _parseStoredHistory(
+  String? raw,
+) {
+  if (raw == null || raw.isEmpty) {
+    return (items: const <AppNotificationItem>[], changed: false);
+  }
+  try {
+    final list = jsonDecode(raw) as List<dynamic>;
+    final parsed = list
+        .map((e) => AppNotificationItem.fromJson(e as Map<String, dynamic>))
+        .toList();
+    // حذف ما زُرع وهمياً في النسخ السابقة بدل عرضه كماضٍ لم يحدث (بند ٤-١)
+    final cleaned = parsed.where((e) => !e.id.startsWith('notif_sample_'));
+    final items = cleaned.toList()
+      ..sort((a, b) => b.timestamp.compareTo(a.timestamp));
+    return (items: items, changed: items.length != parsed.length);
+  } catch (e) {
+    debugPrint('Error loading notification history: $e');
+    // بيانات فاسدة لا تُعرض أبداً — نبدأ من سجل نظيف ونستبدلها بالكامل
+    return (items: const <AppNotificationItem>[], changed: true);
+  }
+}
+
+/// مخزن سجل الإشعارات الفعلي — يعمل مباشرة مع `SharedPreferences` بلا حاجة
+/// لحاوية Riverpod كي تستطيع خدمات الخلفية (جدولة الأذان، رسائل FCM
+/// الواردة بالتطبيق مغلقاً) تسجيل إشعارات حقيقية بأي سياق (بند ٤-١).
+/// `notificationHistoryProvider` يقرأ الحقل نفسه.
+class NotificationHistoryStore {
+  NotificationHistoryStore._();
+
+  /// خطّاف يُوصله `main.dart` لإبطال مزوّد السجل كي تنعكس الإشعارات
+  /// المسجَّلة أثناء تشغيل التطبيق على الواجهة (السجل + نقطة غير المقروء) فوراً.
+  static VoidCallback? onChanged;
+
+  static void _persist(SharedPreferences prefs, List<AppNotificationItem> items) {
+    unawaited(
+      prefs.setString(
+        _kNotificationHistoryStorageKey,
+        jsonEncode(items.map((e) => e.toJson()).toList()),
+      ),
+    );
+  }
+
+  /// يسجّل إشعاراً حقيقياً بمعرّف حتمي — إعادة تسجيل نفس المعرّف (إعادة
+  /// جدولة الأذان مثلاً) تحدّث العنصر ولا تُنشئ تكراراً، وتحافظ على حالة
+  /// "مقروء/غير مقروء" القائمة.
+  static Future<void> record({
+    required String id,
+    required String title,
+    required String body,
+    required String category,
+    DateTime? timestamp,
+    String? payload,
+    SharedPreferences? prefs,
+  }) async {
+    prefs ??= await SharedPreferences.getInstance();
+    final items = List<AppNotificationItem>.from(
+      _parseStoredHistory(prefs.getString(_kNotificationHistoryStorageKey)).items,
+    );
+    final index = items.indexWhere((e) => e.id == id);
+    final item = AppNotificationItem(
+      id: id,
+      title: title,
+      body: body,
+      category: category,
+      timestamp: timestamp ?? DateTime.now(),
+      isRead: index >= 0 ? items[index].isRead : false,
+      payload: payload,
+    );
+    if (index >= 0) {
+      items[index] = item;
+    } else {
+      items.insert(0, item);
+    }
+    items.sort((a, b) => b.timestamp.compareTo(a.timestamp));
+    // سقف بسيط كي لا يتضخم الملف مع الاستخدام الطويل
+    const maxItems = 200;
+    final trimmed = items.length > maxItems
+        ? items.sublist(0, maxItems)
+        : items;
+    _persist(prefs, trimmed);
+    onChanged?.call();
+  }
+
+  /// يحذف من السجل كل إشعار أذان **لم يحن وقته بعد** — يُستدعى عند
+  /// `cancelAll` (تعطيل الإشعارات أو قبل إعادة الجدولة) كي لا تبقى عناصر
+  /// مستقبلية ستُجدَّل من جديد أصلاً، أو لن تصل بعد التعطيل.
+  static Future<void> removeFutureScheduledAdhans(
+    DateTime now, {
+    SharedPreferences? prefs,
+  }) async {
+    prefs ??= await SharedPreferences.getInstance();
+    final stored = _parseStoredHistory(
+      prefs.getString(_kNotificationHistoryStorageKey),
+    );
+    final kept = stored.items
+        .where((e) => !(e.id.startsWith('adhan_') && e.timestamp.isAfter(now)))
+        .toList();
+    if (kept.length == stored.items.length) return;
+    _persist(prefs, kept);
+    onChanged?.call();
+  }
 }
 
 class NotificationHistoryNotifier extends Notifier<List<AppNotificationItem>> {
   @override
   List<AppNotificationItem> build() {
     final prefs = ref.watch(sharedPreferencesProvider);
-    final raw = prefs.getString(_kNotificationHistoryStorageKey);
-    if (raw == null || raw.isEmpty) {
-      final initial = _defaultSampleNotifications();
-      prefs.setString(
-        _kNotificationHistoryStorageKey,
-        jsonEncode(initial.map((e) => e.toJson()).toList()),
-      );
-      return initial;
+    final result = _parseStoredHistory(
+      prefs.getString(_kNotificationHistoryStorageKey),
+    );
+    if (result.changed) {
+      // تنظيف دائم: لا إشعارات وهمية تُعرض مجدداً بأي تشغيل قادم (بند ٤-١)
+      NotificationHistoryStore._persist(prefs, result.items);
     }
-
-    try {
-      final list = jsonDecode(raw) as List<dynamic>;
-      return list
-          .map((e) => AppNotificationItem.fromJson(e as Map<String, dynamic>))
-          .toList()
-        ..sort((a, b) => b.timestamp.compareTo(a.timestamp));
-    } catch (e) {
-      debugPrint('Error loading notification history: $e');
-      return _defaultSampleNotifications();
-    }
+    return result.items;
   }
 
   Future<void> _save(List<AppNotificationItem> items) async {
@@ -206,26 +231,30 @@ class NotificationHistoryNotifier extends Notifier<List<AppNotificationItem>> {
     await prefs.setString(_kNotificationHistoryStorageKey, raw);
   }
 
-  /// تسجيل إشعار جديد مرسل
+  /// تسجيل إشعار جديد مرسل — `id` اختياري حتمي لمنع التكرار، وإلا يُولَّد
+  /// تلقائياً لكل إشعار لحظي فريد.
   Future<void> recordNotification({
     required String title,
     required String body,
     required String category,
     DateTime? timestamp,
     String? payload,
+    String? id,
   }) async {
-    final item = AppNotificationItem(
-      id: 'notif_${DateTime.now().millisecondsSinceEpoch}',
+    final prefs = ref.read(sharedPreferencesProvider);
+    await NotificationHistoryStore.record(
+      id: id ?? 'notif_${DateTime.now().microsecondsSinceEpoch}',
       title: title,
       body: body,
       category: category,
-      timestamp: timestamp ?? DateTime.now(),
-      isRead: false,
+      timestamp: timestamp,
       payload: payload,
+      prefs: prefs,
     );
-    final updated = [item, ...state];
-    state = updated;
-    await _save(updated);
+    final result = _parseStoredHistory(
+      prefs.getString(_kNotificationHistoryStorageKey),
+    );
+    state = result.items;
   }
 
   /// تمييز الكل كمقروء
@@ -266,6 +295,9 @@ final notificationHistoryProvider =
     );
 
 final unreadNotificationsCountProvider = Provider<int>((ref) {
+  final now = DateTime.now();
   final items = ref.watch(notificationHistoryProvider);
-  return items.where((e) => !e.isRead).length;
+  // الإشعارات المجدولة المستقبلية (أذان اليوم/الغد) لا تُحتسب قبل حلول
+  // وقتها كأنها وصلت فعلاً (بند ٤-١).
+  return items.where((e) => !e.isRead && !e.timestamp.isAfter(now)).length;
 });

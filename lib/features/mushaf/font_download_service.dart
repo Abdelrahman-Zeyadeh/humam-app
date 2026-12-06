@@ -216,7 +216,7 @@ class FontDownloadController extends Notifier<FontDownloadState> {
 
     try {
       final result = await downloadAndExtractZip(
-        dio: Dio(),
+        dio: createDownloadDio(),
         url: fontZipDownloadUrl(edition),
         zipDestination: zipFile,
         targetDir: dir,

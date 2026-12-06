@@ -7,19 +7,12 @@ import '../../../core/theme/app_colors.dart';
 import '../daily_challenge.dart';
 import '../home_style_helpers.dart';
 
-/// بطاقة "تحدي اليوم" — مهمة صغيرة عشوائية يومياً (راجع `daily_challenge.
-/// dart`)، منفصلة عمداً عن "أهدافي اليوم" (`GoalsGroupCard`، ورد ثابت
-/// مرتبط بخطط فعلية) — هاي بلا خطة، مجرّد اقتراح إضافي اختياري يتجدّد كل
-/// يوم بلا حاجة لإعداد مسبق من المستخدم.
+/// بطاقة "تحدي اليوم" — مهمة صغيرة عشوائية يومياً (راجع `daily_challenge.dart`)
 class DailyChallengeCard extends ConsumerWidget {
   const DailyChallengeCard({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // `userPrefsProvider` عادي (`Provider` لا `ChangeNotifierProvider`) —
-    // مراقبة `categoryStreakVersionProvider` ضرورية لإعادة البناء بعد
-    // `markDailyChallengeCompletedToday`، بنفس نمط بقية بطاقات/صفوف
-    // الإعدادات المشابهة (راجع `EveningSummaryReminderRow` مثلاً).
     ref.watch(categoryStreakVersionProvider);
     final userPrefs = ref.watch(userPrefsProvider);
     final done = userPrefs.dailyChallengeCompletedToday;

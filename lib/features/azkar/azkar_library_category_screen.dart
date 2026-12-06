@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/data/user/user_prefs.dart';
+import '../../core/data/user/user_repository.dart' show UserCategories;
 import '../../core/theme/app_card.dart';
 import '../../core/theme/app_colors.dart';
 import 'azkar_dhikr_frame.dart';
@@ -16,6 +19,26 @@ class AzkarLibraryCategoryScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final onSurface = Theme.of(context).colorScheme.onSurface;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final progress = ref.watch(azkarLibraryProgressProvider);
+    final total = category.items.length;
+    final doneCount = category.items.asMap().entries.where((entry) {
+      final key = AzkarLibraryProgressNotifier.keyFor(category.id, entry.key);
+      return (progress[key] ?? entry.value.count) <= 0;
+    }).length;
+    final isAllDone = total > 0 && doneCount >= total;
+    final isSleep = category.id == 28 || category.title.contains('النوم');
+
+    if (isAllDone && isSleep) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final prefs = ref.read(userPrefsProvider);
+        if (prefs.daysSinceLastCompletionFor(UserCategories.nightAzkar) != 0) {
+          prefs.bumpCategoryStreakIfNewDay(UserCategories.nightAzkar).then((_) {
+            ref.read(categoryStreakVersionProvider.notifier).bump();
+          });
+        }
+      });
+    }
 
     return Scaffold(
       // هيدر بتدرّج أخضر زمردي فاخر موحّد مع هوية التطبيق
@@ -31,15 +54,57 @@ class AzkarLibraryCategoryScreen extends ConsumerWidget {
           ),
         ],
       ),
-      body: ListView.builder(
-        padding: const EdgeInsets.fromLTRB(12, 12, 12, 20),
-        itemCount: category.items.length,
-        itemBuilder: (context, i) => _LibraryItemCard(
-          categoryId: category.id,
-          itemIndex: i,
-          item: category.items[i],
-          onSurface: onSurface,
-        ),
+      body: Column(
+        children: [
+          if (isAllDone)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 10, 14, 2),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                decoration: BoxDecoration(
+                  color: isDark ? const Color(0xFF13362E) : const Color(0xFFE8F5E9),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: AppColors.teal.withValues(alpha: 0.4),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.check_circle_rounded,
+                      color: AppColors.teal,
+                      size: 20,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        isSleep
+                            ? 'تمت قراءة أذكار النوم بحمد الله ✓'
+                            : 'تمت قراءة أذكار هذا القسم بحمد الله ✓',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w800,
+                          color: isDark ? Colors.white : const Color(0xFF1B5E20),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          Expanded(
+            child: ListView.builder(
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 20),
+              itemCount: category.items.length,
+              itemBuilder: (context, i) => _LibraryItemCard(
+                categoryId: category.id,
+                itemIndex: i,
+                item: category.items[i],
+                onSurface: onSurface,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -70,8 +135,12 @@ class _LibraryItemCard extends ConsumerWidget {
     return AppCard(
       margin: const EdgeInsets.symmetric(vertical: 6),
       padding: const EdgeInsets.all(16),
-      onTap: () =>
-          ref.read(azkarLibraryProgressProvider.notifier).tap(key, item.count),
+      onTap: () {
+        if (remaining <= 1) {
+          HapticFeedback.lightImpact();
+        }
+        ref.read(azkarLibraryProgressProvider.notifier).tap(key, item.count);
+      },
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

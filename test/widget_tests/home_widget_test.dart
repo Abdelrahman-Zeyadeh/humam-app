@@ -89,7 +89,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // التحقق من ظهور بطاقة مواقيت الصلاة وبداية العداد
+    // التحقق من ظهور بطاقة الصلاة والعد التنازلي المباشر
     expect(find.byType(PrayerCountdownCard), findsOneWidget);
 
     // التحقق من ظهور تبويب آية اليوم

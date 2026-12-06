@@ -3,11 +3,13 @@ package com.humam.humam_app
 import android.app.NotificationManager
 import android.content.ContentValues
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import android.provider.Settings
 import android.util.Log
+import androidx.core.content.FileProvider
 import com.ryanheise.audioservice.AudioServiceActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -139,12 +141,14 @@ class MainActivity : AudioServiceActivity() {
                     val dhikrText = call.argument<String>("dhikrText")
                     val count = call.argument<Int>("count") ?: 0
                     val totalCount = call.argument<Int>("totalCount") ?: 0
+                    val target = call.argument<Int>("target") ?: 0
                     val intent = Intent(this, FloatingDhikrService::class.java).apply {
                         if (!dhikrText.isNullOrEmpty()) {
                             putExtra("dhikr_text", dhikrText)
                         }
                         putExtra("count", count)
                         putExtra("total_count", totalCount)
+                        putExtra("target", target)
                     }
                     try {
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -178,6 +182,7 @@ class MainActivity : AudioServiceActivity() {
                             "isActive" to FloatingDhikrService.isRunning,
                             "count" to FloatingDhikrService.currentCount,
                             "totalCount" to FloatingDhikrService.currentTotalCount,
+                            "target" to FloatingDhikrService.currentTarget,
                             "dhikrText" to FloatingDhikrService.currentDhikrText
                         )
                     )
@@ -190,7 +195,8 @@ class MainActivity : AudioServiceActivity() {
                 "updateFloatingCounts" -> {
                     val count = call.argument<Int>("count") ?: 0
                     val totalCount = call.argument<Int>("totalCount") ?: 0
-                    FloatingDhikrService.updateCounts(count, totalCount)
+                    val target = call.argument<Int>("target") ?: 0
+                    FloatingDhikrService.updateCounts(count, totalCount, target)
                     result.success(true)
                 }
                 else -> result.notImplemented()
@@ -217,6 +223,79 @@ class MainActivity : AudioServiceActivity() {
                     } catch (e: Exception) {
                         Log.e(TAG, "ضبط إبقاء الشاشة فشل", e)
                         result.success(false)
+                    }
+                }
+                else -> result.notImplemented()
+            }
+        }
+
+        // قناة التحقق من التحديث وتثبيت ملف APK محلياً داخل التطبيق
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "com.humam.humam_app/updater",
+        ).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "getAppVersion" -> {
+                    try {
+                        val pkgInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            packageManager.getPackageInfo(
+                                packageName,
+                                android.content.pm.PackageManager.PackageInfoFlags.of(0),
+                            )
+                        } else {
+                            @Suppress("DEPRECATION")
+                            packageManager.getPackageInfo(packageName, 0)
+                        }
+                        result.success(pkgInfo.versionName ?: "1.0.4")
+                    } catch (e: Exception) {
+                        result.success("1.0.4")
+                    }
+                }
+                "getAppCacheDir" -> {
+                    result.success(cacheDir.absolutePath)
+                }
+                "installApk" -> {
+                    val path = call.argument<String>("path")
+                    if (path.isNullOrEmpty()) {
+                        result.success(mapOf("status" to "error", "message" to "مسار الحزمة فارغ"))
+                        return@setMethodCallHandler
+                    }
+                    val apkFile = File(path)
+                    if (!apkFile.exists()) {
+                        result.success(mapOf("status" to "error", "message" to "ملف التحديث غير موجود"))
+                        return@setMethodCallHandler
+                    }
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+                        !packageManager.canRequestPackageInstalls()
+                    ) {
+                        try {
+                            val permIntent = Intent(
+                                Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                Uri.parse("package:$packageName"),
+                            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            startActivity(permIntent)
+                            result.success(mapOf("status" to "needs_permission"))
+                        } catch (e: Exception) {
+                            Log.e(TAG, "تعذر فتح إذن تثبيت الحزم", e)
+                            result.success(mapOf("status" to "error", "message" to e.localizedMessage))
+                        }
+                        return@setMethodCallHandler
+                    }
+                    try {
+                        val apkUri = FileProvider.getUriForFile(
+                            this,
+                            "$packageName.fileprovider",
+                            apkFile,
+                        )
+                        val installIntent = Intent(Intent.ACTION_VIEW).apply {
+                            setDataAndType(apkUri, "application/vnd.android.package-archive")
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        }
+                        startActivity(installIntent)
+                        result.success(mapOf("status" to "launched"))
+                    } catch (e: Exception) {
+                        Log.e(TAG, "فشل تشغيل مثبت APK", e)
+                        result.success(mapOf("status" to "error", "message" to (e.localizedMessage ?: "فشل التثبيت")))
                     }
                 }
                 else -> result.notImplemented()

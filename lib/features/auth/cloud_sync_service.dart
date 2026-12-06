@@ -15,6 +15,8 @@ import '../../core/data/user/audio_prefs.dart';
 import '../../core/data/user/hifz_prefs.dart';
 import '../../core/data/user/khatma_prefs.dart';
 import '../../core/data/user/user_prefs.dart';
+import '../../core/data/user/user_providers.dart';
+import '../groups/providers/groups_providers.dart' show myGroupIdsProvider;
 import '../groups/services/groups_service.dart';
 
 /// حد أقصى احترازي لحجم صورة الملف الشخصي قبل التحويل لـ Base64 وتخزينها
@@ -137,14 +139,21 @@ class CloudSyncController extends Notifier<CloudSyncState> {
     }
 
     try {
-      state = state.copyWith(status: CloudSyncStatus.syncing, errorMessage: null);
+      state = state.copyWith(
+        status: CloudSyncStatus.syncing,
+        errorMessage: null,
+      );
 
       final googleSignIn = GoogleSignIn.instance;
       if (!_googleSignInInitialized) {
-        await googleSignIn.initialize(serverClientId: _kGoogleSignInServerClientId);
+        await googleSignIn
+            .initialize(serverClientId: _kGoogleSignInServerClientId)
+            .timeout(const Duration(seconds: 15));
         _googleSignInInitialized = true;
       }
-      final googleUser = await googleSignIn.authenticate();
+      final googleUser = await googleSignIn.authenticate().timeout(
+        const Duration(seconds: 35),
+      );
       final idToken = googleUser.authentication.idToken;
       if (idToken == null) {
         throw Exception('تعذّر الحصول على رمز مصادقة Google صالح');
@@ -157,33 +166,55 @@ class CloudSyncController extends Notifier<CloudSyncState> {
       UserCredential cred;
       if (current != null && current.isAnonymous) {
         try {
-          cred = await current.linkWithCredential(credential);
+          cred = await current
+              .linkWithCredential(credential)
+              .timeout(const Duration(seconds: 20));
         } on FirebaseAuthException catch (e) {
           if (e.code == 'credential-already-in-use' ||
               e.code == 'email-already-in-use') {
-            cred = await auth.signInWithCredential(credential);
+            cred = await auth
+                .signInWithCredential(credential)
+                .timeout(const Duration(seconds: 20));
           } else {
             rethrow;
           }
         }
       } else {
-        cred = await auth.signInWithCredential(credential);
+        cred = await auth
+            .signInWithCredential(credential)
+            .timeout(const Duration(seconds: 20));
       }
-      if (cred.user?.displayName != null && cred.user!.displayName!.isNotEmpty) {
+      if (cred.user?.displayName != null &&
+          cred.user!.displayName!.isNotEmpty) {
         await ref.read(userPrefsProvider).setUserName(cred.user!.displayName!);
       }
       state = state.copyWith(user: cred.user, status: CloudSyncStatus.idle);
-      await pullFromCloud();
+      await pullFromCloud().timeout(
+        const Duration(seconds: 15),
+        onTimeout: () => false,
+      );
       return true;
+    } on TimeoutException {
+      state = state.copyWith(
+        status: CloudSyncStatus.error,
+        errorMessage:
+            'انتهت مهلة الاتصال بخدمات Google. تأكد من اتصالك بالإنترنت أو حدّث خدمات Google Play وحاول مجدداً.',
+      );
+      return false;
     } catch (e) {
       debugPrint('Google Sign-In error: $e');
-      // إلغاء المستخدم للحوار نفسه (لا خطأ حقيقي) يرمي `GoogleSignInException`
-      // بكود `canceled` بإصدار ٧.x — لا نعرض رسالة خطأ حمراء لمجرد إلغاء
-      // مقصود.
-      final isCancel = e is GoogleSignInException && e.code == GoogleSignInExceptionCode.canceled;
+      final isCancel =
+          e is GoogleSignInException &&
+          e.code == GoogleSignInExceptionCode.canceled;
+      final errStr = e.toString().toLowerCase();
+      final friendly = isCancel
+          ? null
+          : (errStr.contains('10') || errStr.contains('developer_error'))
+          ? 'فشل التحقق من توقيع التطبيق (SHA-1) في Firebase. أضف بصمة التوقيع في وحدة تحكم Firebase ثم أعد المحاولة.'
+          : 'تعذّر تسجيل الدخول بحساب Google. تأكد من اتصالك بالإنترنت وحاول مجدداً.';
       state = state.copyWith(
         status: isCancel ? CloudSyncStatus.idle : CloudSyncStatus.error,
-        errorMessage: isCancel ? null : 'تعذّر تسجيل الدخول بحساب Google: $e',
+        errorMessage: friendly,
       );
       return false;
     }
@@ -227,7 +258,11 @@ class CloudSyncController extends Notifier<CloudSyncState> {
   }
 
   /// إنشاء حساب جديد بالبريد الإلكتروني
-  Future<bool> registerWithEmail(String email, String password, String displayName) async {
+  Future<bool> registerWithEmail(
+    String email,
+    String password,
+    String displayName,
+  ) async {
     final auth = _auth;
     if (auth == null) {
       state = state.copyWith(errorMessage: 'خدمة التسجيل غير متوفرة');
@@ -248,7 +283,10 @@ class CloudSyncController extends Notifier<CloudSyncState> {
       if (current != null && current.isAnonymous) {
         try {
           cred = await current.linkWithCredential(
-            EmailAuthProvider.credential(email: email.trim(), password: password),
+            EmailAuthProvider.credential(
+              email: email.trim(),
+              password: password,
+            ),
           );
         } on FirebaseAuthException catch (e) {
           if (e.code == 'credential-already-in-use' ||
@@ -311,6 +349,35 @@ class CloudSyncController extends Notifier<CloudSyncState> {
       final hifzPrefs = ref.read(hifzPrefsProvider);
       final audioPrefs = ref.read(audioPrefsProvider);
 
+      // **بند ٥-٦**: قبل بناء اللقطة ندمج خطط السحابة (إن وُجدت) محلياً —
+      // كي لا يمسح رفعُ هذا الجهاز خططاً أضافها جهاز آخر (كان LWW على
+      // المصفوفة كاملة)، ولتصل خطط الأجهزة الأخرى لهذا الجهاز فوراً.
+      // (سباق نادر بين جهازين يرفعان بنفس اللحظة يبقى آخر-كتابة-تفوز —
+      // مزامنة "أفضل جهد" لبيانات خفيفة، لا ضمان معاملات موزّعة.)
+      try {
+        final existing = await firestore
+            .collection('users')
+            .doc(user.uid)
+            .get();
+        final existingData = existing.data();
+        final cloudKhatmaPlans = existingData?['khatmaPlans'];
+        if (cloudKhatmaPlans is List && cloudKhatmaPlans.isNotEmpty) {
+          await userPrefs.mergeKhatmaPlansFromCloud([
+            for (final p in cloudKhatmaPlans)
+              if (p is Map) Map<String, dynamic>.from(p),
+          ]);
+        }
+        final cloudHifzPlans = existingData?['hifzPlans'];
+        if (cloudHifzPlans is List && cloudHifzPlans.isNotEmpty) {
+          await userPrefs.mergeHifzPlansFromCloud([
+            for (final p in cloudHifzPlans)
+              if (p is Map) Map<String, dynamic>.from(p),
+          ]);
+        }
+      } catch (e) {
+        debugPrint('تعذّر دمج خطط السحابة قبل الرفع (نُكمل بالمحلي كما هو): $e');
+      }
+
       final payload = <String, dynamic>{
         'lastSyncedAt': FieldValue.serverTimestamp(),
         'email': user.email,
@@ -341,7 +408,8 @@ class CloudSyncController extends Notifier<CloudSyncState> {
           for (final k in _kPrayerKeys) k: userPrefs.iqamahMinutesFor(k),
         },
         'iqamahEnabledPerPrayer': {
-          for (final k in _kPrayerKeys) k: userPrefs.iqamahNotificationEnabledFor(k),
+          for (final k in _kPrayerKeys)
+            k: userPrefs.iqamahNotificationEnabledFor(k),
         },
         'prayerOffsets': {
           for (final k in _kPrayerKeys) k: userPrefs.prayerOffsetFor(k),
@@ -358,7 +426,8 @@ class CloudSyncController extends Notifier<CloudSyncState> {
         'qiyamHour': userPrefs.qiyamHour,
         'qiyamMinute': userPrefs.qiyamMinute,
         'prayerCheckinEnabled': userPrefs.prayerCheckinEnabled,
-        'prayerCheckinFirstDelayMinutes': userPrefs.prayerCheckinFirstDelayMinutes,
+        'prayerCheckinFirstDelayMinutes':
+            userPrefs.prayerCheckinFirstDelayMinutes,
         'hourlyDhikrEnabled': userPrefs.hourlyDhikrEnabled,
         'hourlyDhikrStartHour': userPrefs.hourlyDhikrStartHour,
         'hourlyDhikrEndHour': userPrefs.hourlyDhikrEndHour,
@@ -371,8 +440,10 @@ class CloudSyncController extends Notifier<CloudSyncState> {
         'joinedGroupCodes': await GroupsService.instance.getMyGroupCodes(),
         'version': 3,
         // لقطة كاملة (ختمة/حفظ/علامات/أذكار) — راجع توثيق [syncNow] لآلية
-        // last-write-wins، و[UserRepository.restoreKhatmaPlansIfEmpty]
-        // وأخواتها لآلية الاستعادة/الدمج عند السحب.
+        // last-write-wins للحقول المفردة، وتوثيق [UserRepository.
+        // mergeKhatmaPlansFromCloud]/[mergeHifzPlansFromCloud] لدمج الخطط
+        // الاتحادي عند السحب **وعند الرفع** (بند ٥-٦ — لا فقدان خطة عند
+        // تعدد الأجهزة).
         'khatmaPlans': [
           for (final plan in khatmaPrefs.activePlans)
             {
@@ -380,6 +451,11 @@ class CloudSyncController extends Notifier<CloudSyncState> {
               'targetDays': plan.targetDays,
               'startPage': plan.startPage,
               'currentPage': plan.currentPage,
+              'lastPositionPage': plan.lastPositionPage,
+              'baselinePage': plan.baselinePage,
+              'compensationPagesPerDay': plan.compensationPagesPerDay,
+              'compensationStartDate': plan.compensationStartDate
+                  ?.toIso8601String(),
             },
         ],
         'hifzPlans': [
@@ -410,15 +486,22 @@ class CloudSyncController extends Notifier<CloudSyncState> {
           } else {
             // أكبر من الحد المسموح — لا نُضيف المفتاح إطلاقاً حتى لا نمحو
             // (بالدمج) صورة سابقة صالحة كانت مخزَّنة بالسحابة.
-            debugPrint('صورة الملف الشخصي كبيرة جداً للمزامنة السحابية (${bytes.length} بايت)');
+            debugPrint(
+              'صورة الملف الشخصي كبيرة جداً للمزامنة السحابية (${bytes.length} بايت)',
+            );
           }
         }
       }
 
-      await firestore.collection('users').doc(user.uid).set(payload, SetOptions(merge: true));
+      await firestore
+          .collection('users')
+          .doc(user.uid)
+          .set(payload, SetOptions(merge: true));
+      final now = DateTime.now();
+      await _writeLocalSyncCheckpoint(now);
       state = state.copyWith(
         status: CloudSyncStatus.success,
-        lastSyncedAt: DateTime.now(),
+        lastSyncedAt: now,
       );
       return true;
     } catch (e) {
@@ -455,7 +538,12 @@ class CloudSyncController extends Notifier<CloudSyncState> {
         // لا بيانات سحابية بعد لهذا الحساب — ابدأ بالحالة المحلية الحالية.
         return await syncToCloud();
       }
-      state = state.copyWith(status: CloudSyncStatus.success, lastSyncedAt: DateTime.now());
+      final now = DateTime.now();
+      await _writeLocalSyncCheckpoint(now);
+      state = state.copyWith(
+        status: CloudSyncStatus.success,
+        lastSyncedAt: now,
+      );
       return true;
     } catch (e) {
       debugPrint('CloudSync pull error: $e');
@@ -468,10 +556,10 @@ class CloudSyncController extends Notifier<CloudSyncState> {
   }
 
   /// يطبّق لقطة السحابة الكاملة (اسم/صورة/لون لوحة + ختمة/حفظ/علامات/أذكار)
-  /// على تخزين الجهاز المحلي. خطط الختمة/الحفظ تُستعاد **فقط لو الجهاز
-  /// بلا أي خطة محلية أصلاً** (راجع توثيق `UserRepository.
-  /// restoreKhatmaPlansIfEmpty`)، والعلامات/الأذكار المفضَّلة تُدمَج
-  /// اتحادياً (لا حذف لأي شيء محلي).
+  /// على تخزين الجهاز المحلي. خطط الختمة/الحفظ تُدمَج **اتحادياً بالهوية**
+  /// (بند ٥-٦): خطة موجودة بنفس تاريخ البدء/الإنشاء لا تُكرَّر وتأخذ الأبعد
+  /// تقدّماً، والخطط الغائبة محلياً تُضاف — لا فقدان أي خطة من أي جهاز،
+  /// والعلامات/الأذكار المفضَّلة تُدمَج اتحادياً (لا حذف لأي شيء محلي).
   Future<void> _applyCloudProfile(Map<String, dynamic> data) async {
     final userPrefs = ref.read(userPrefsProvider);
 
@@ -496,26 +584,32 @@ class CloudSyncController extends Notifier<CloudSyncState> {
 
     final khatmaPlans = data['khatmaPlans'];
     if (khatmaPlans is List && khatmaPlans.isNotEmpty) {
-      await userPrefs.restoreKhatmaPlansIfEmpty([
-        for (final p in khatmaPlans) Map<String, dynamic>.from(p as Map),
+      await userPrefs.mergeKhatmaPlansFromCloud([
+        for (final p in khatmaPlans)
+          if (p is Map) Map<String, dynamic>.from(p),
       ]);
     }
 
     final hifzPlans = data['hifzPlans'];
     if (hifzPlans is List && hifzPlans.isNotEmpty) {
-      await userPrefs.restoreHifzPlansIfEmpty([
-        for (final p in hifzPlans) Map<String, dynamic>.from(p as Map),
+      await userPrefs.mergeHifzPlansFromCloud([
+        for (final p in hifzPlans)
+          if (p is Map) Map<String, dynamic>.from(p),
       ]);
     }
 
     final bookmarkIds = data['bookmarkedAyahIds'];
     if (bookmarkIds is List && bookmarkIds.isNotEmpty) {
-      await userPrefs.mergeBookmarksFromCloud(bookmarkIds.cast<int>());
+      await userPrefs.mergeBookmarksFromCloud(
+        bookmarkIds.whereType<num>().map((e) => e.toInt()).toList(),
+      );
     }
 
     final azkarIds = data['azkarFavoriteCategoryIds'];
     if (azkarIds is List && azkarIds.isNotEmpty) {
-      await userPrefs.mergeAzkarFavoritesFromCloud(azkarIds.cast<int>());
+      await userPrefs.mergeAzkarFavoritesFromCloud(
+        azkarIds.whereType<num>().map((e) => e.toInt()).toList(),
+      );
     }
 
     if (data.containsKey('photoBase64')) {
@@ -533,8 +627,8 @@ class CloudSyncController extends Notifier<CloudSyncState> {
         } catch (e) {
           debugPrint('تعذّر تطبيق صورة الملف الشخصي من السحابة: $e');
         }
-      } else {
-        // مفتاح موجود لكنه فارغ = المستخدم حذف صورته من جهاز آخر صراحة.
+      } else if (userPrefs.userAvatar.isEmpty) {
+        // مفتاح موجود وفارغ والبيانات المحلية أصلاً فارغة
         await userPrefs.setUserAvatar('');
       }
     }
@@ -555,12 +649,30 @@ class CloudSyncController extends Notifier<CloudSyncState> {
       ref.read(adhanVoiceVersionProvider.notifier).bump();
     }
 
-    await _applyStringMap(data['adhanVoicePerPrayer'], (k, v) => userPrefs.setAdhanVoiceFor(k, v));
-    await _applyStringMap(data['adhanModePerPrayer'], (k, v) => userPrefs.setAdhanModeFor(k, v));
-    await _applyIntMap(data['preAdhanMinutesPerPrayer'], (k, v) => userPrefs.setPreAdhanMinutesFor(k, v));
-    await _applyIntMap(data['iqamahMinutesPerPrayer'], (k, v) => userPrefs.setIqamahMinutesFor(k, v));
-    await _applyBoolMap(data['iqamahEnabledPerPrayer'], (k, v) => userPrefs.setIqamahNotificationEnabledFor(k, v));
-    await _applyIntMap(data['prayerOffsets'], (k, v) => userPrefs.setPrayerOffsetFor(k, v));
+    await _applyStringMap(
+      data['adhanVoicePerPrayer'],
+      (k, v) => userPrefs.setAdhanVoiceFor(k, v),
+    );
+    await _applyStringMap(
+      data['adhanModePerPrayer'],
+      (k, v) => userPrefs.setAdhanModeFor(k, v),
+    );
+    await _applyIntMap(
+      data['preAdhanMinutesPerPrayer'],
+      (k, v) => userPrefs.setPreAdhanMinutesFor(k, v),
+    );
+    await _applyIntMap(
+      data['iqamahMinutesPerPrayer'],
+      (k, v) => userPrefs.setIqamahMinutesFor(k, v),
+    );
+    await _applyBoolMap(
+      data['iqamahEnabledPerPrayer'],
+      (k, v) => userPrefs.setIqamahNotificationEnabledFor(k, v),
+    );
+    await _applyIntMap(
+      data['prayerOffsets'],
+      (k, v) => userPrefs.setPrayerOffsetFor(k, v),
+    );
 
     final preAdhanMinutes = data['preAdhanMinutes'];
     if (preAdhanMinutes is num) {
@@ -580,12 +692,16 @@ class CloudSyncController extends Notifier<CloudSyncState> {
 
     // تذكيرات السنن والأنشطة
     final rawatibEnabled = data['rawatibEnabled'];
-    if (rawatibEnabled is bool) await userPrefs.setRawatibEnabled(rawatibEnabled);
+    if (rawatibEnabled is bool) {
+      await userPrefs.setRawatibEnabled(rawatibEnabled);
+    }
 
     if (data['postPrayerAzkarEnabled'] is bool ||
         data['postPrayerAzkarDelayMinutes'] is num) {
       await userPrefs.setPostPrayerAzkarSettings(
-        enabled: data['postPrayerAzkarEnabled'] as bool? ?? userPrefs.postPrayerAzkarEnabled,
+        enabled:
+            data['postPrayerAzkarEnabled'] as bool? ??
+            userPrefs.postPrayerAzkarEnabled,
         delayMinutes: (data['postPrayerAzkarDelayMinutes'] as num?)?.toInt(),
       );
     }
@@ -601,14 +717,19 @@ class CloudSyncController extends Notifier<CloudSyncState> {
     if (data['prayerCheckinEnabled'] is bool ||
         data['prayerCheckinFirstDelayMinutes'] is num) {
       await userPrefs.setPrayerCheckinSettings(
-        enabled: data['prayerCheckinEnabled'] as bool? ?? userPrefs.prayerCheckinEnabled,
-        firstDelayMinutes: (data['prayerCheckinFirstDelayMinutes'] as num?)?.toInt(),
+        enabled:
+            data['prayerCheckinEnabled'] as bool? ??
+            userPrefs.prayerCheckinEnabled,
+        firstDelayMinutes: (data['prayerCheckinFirstDelayMinutes'] as num?)
+            ?.toInt(),
       );
     }
 
-    if (data['hourlyDhikrEnabled'] is bool || data['hourlyDhikrStartHour'] is num) {
+    if (data['hourlyDhikrEnabled'] is bool ||
+        data['hourlyDhikrStartHour'] is num) {
       await userPrefs.setHourlyDhikr(
-        enabled: data['hourlyDhikrEnabled'] as bool? ?? userPrefs.hourlyDhikrEnabled,
+        enabled:
+            data['hourlyDhikrEnabled'] as bool? ?? userPrefs.hourlyDhikrEnabled,
         startHour: (data['hourlyDhikrStartHour'] as num?)?.toInt(),
         endHour: (data['hourlyDhikrEndHour'] as num?)?.toInt(),
         intervalHours: (data['hourlyDhikrIntervalHours'] as num?)?.toInt(),
@@ -618,7 +739,9 @@ class CloudSyncController extends Notifier<CloudSyncState> {
     }
 
     final dndReading = data['dndWhileReadingEnabled'];
-    if (dndReading is bool) await userPrefs.setDndWhileReadingEnabled(dndReading);
+    if (dndReading is bool) {
+      await userPrefs.setDndWhileReadingEnabled(dndReading);
+    }
     final dndPrayer = data['dndDuringPrayerEnabled'];
     if (dndPrayer is bool) await userPrefs.setDndDuringPrayerEnabled(dndPrayer);
 
@@ -681,7 +804,7 @@ class CloudSyncController extends Notifier<CloudSyncState> {
   /// تزامن معروفة لهذا الجهاز (راجع [shouldPullInsteadOfPush]) بدل رفع كل
   /// شيء دائماً — لو السحابة أحدث (جهاز آخر عدَّل بعد آخر تزامن هون) تُسحَب
   /// نسخته بدل الكتابة فوقها.
-  Future<bool> syncNow() async {
+  Future<bool> syncNow({bool forcePush = true}) async {
     final auth = _auth;
     final firestore = _firestore;
     final user = auth?.currentUser;
@@ -691,26 +814,31 @@ class CloudSyncController extends Notifier<CloudSyncState> {
 
     try {
       state = state.copyWith(status: CloudSyncStatus.syncing);
-      final docRef = firestore.collection('users').doc(user.uid);
-      final snap = await docRef.get();
-      final data = snap.data();
-      final remoteLastSyncedAt = (data?['lastSyncedAt'] as Timestamp?)?.toDate();
-      final localCheckpoint = await _readLocalSyncCheckpoint();
 
-      if (shouldPullInsteadOfPush(
-        remoteLastSyncedAt: remoteLastSyncedAt,
-        localSyncCheckpoint: localCheckpoint,
-      )) {
-        if (data != null) await _applyCloudProfile(data);
-        await _writeLocalSyncCheckpoint(remoteLastSyncedAt ?? DateTime.now());
-        state = state.copyWith(status: CloudSyncStatus.success, lastSyncedAt: DateTime.now());
-        return true;
+      if (!forcePush) {
+        final docRef = firestore.collection('users').doc(user.uid);
+        final snap = await docRef.get();
+        final data = snap.data();
+        final remoteLastSyncedAt = (data?['lastSyncedAt'] as Timestamp?)
+            ?.toDate();
+        final localCheckpoint = await _readLocalSyncCheckpoint();
+
+        if (shouldPullInsteadOfPush(
+          remoteLastSyncedAt: remoteLastSyncedAt,
+          localSyncCheckpoint: localCheckpoint,
+        )) {
+          if (data != null) await _applyCloudProfile(data);
+          final now = remoteLastSyncedAt ?? DateTime.now();
+          await _writeLocalSyncCheckpoint(now);
+          state = state.copyWith(
+            status: CloudSyncStatus.success,
+            lastSyncedAt: now,
+          );
+          return true;
+        }
       }
 
       final pushed = await syncToCloud();
-      if (pushed) {
-        await _writeLocalSyncCheckpoint(DateTime.now());
-      }
       return pushed;
     } catch (e) {
       debugPrint('CloudSync syncNow error: $e');
@@ -739,10 +867,11 @@ class CloudSyncController extends Notifier<CloudSyncState> {
     try {
       if (!ref.read(userPrefsProvider).autoCloudBackupEnabled) return;
       final checkpoint = await _readLocalSyncCheckpoint();
-      if (checkpoint != null && DateTime.now().difference(checkpoint) < interval) {
+      if (checkpoint != null &&
+          DateTime.now().difference(checkpoint) < interval) {
         return;
       }
-      await syncNow();
+      await syncNow(forcePush: false);
     } catch (e) {
       debugPrint('CloudSync maybeAutoSync error: $e');
     }
@@ -793,7 +922,10 @@ class CloudSyncController extends Notifier<CloudSyncState> {
     if (auth == null || firestore == null || user == null) return false;
 
     try {
-      state = state.copyWith(status: CloudSyncStatus.syncing, errorMessage: null);
+      state = state.copyWith(
+        status: CloudSyncStatus.syncing,
+        errorMessage: null,
+      );
 
       try {
         await GroupsService.instance.purgeMyGroupData();
@@ -836,10 +968,32 @@ class CloudSyncController extends Notifier<CloudSyncState> {
     } catch (_) {}
   }
 
-  /// تسجيل الخروج
+  /// تسجيل الخروج — **بند ٥-١**: قبل الخروج نرفع نسخة سحابية أخيرة (أفضل
+  /// جهد) كي تبقى أكواد عضويات المجموعات محفوظة بحساب المستخدم، ثم بعد
+  /// الخروج نُفرغ كاش معرّفات العضويات المحلي ونبطل المزوّد فوراً — الجلسة
+  /// المجهولة الجديدة (uid مختلف) ما لازم تعرض مجموعات المعرّف القديم
+  /// كأنها عضويات حية. عند الدخول من جديد تُستعاد العضويات من الأكواد
+  /// تلقائياً (`_applyCloudData` → `rejoinGroupsByCodes`).
   Future<void> signOut() async {
     _debounce?.cancel();
+    try {
+      await syncToCloud();
+    } catch (e) {
+      debugPrint('signOut: final syncToCloud failed: $e');
+    }
     await _auth?.signOut();
+    try {
+      await GroupsService.instance.clearLocalMembershipCache();
+    } catch (e) {
+      debugPrint('signOut: clearing local group cache failed: $e');
+    }
+    try {
+      await ref.read(userRepositoryProvider).clearAllUserDataOnSignOut();
+      ref.read(userNameVersionProvider.notifier).bump();
+    } catch (e) {
+      debugPrint('signOut: clearing local user repository failed: $e');
+    }
+    ref.invalidate(myGroupIdsProvider);
     state = const CloudSyncState();
   }
 }

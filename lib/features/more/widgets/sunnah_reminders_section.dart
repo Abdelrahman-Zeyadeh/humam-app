@@ -63,8 +63,10 @@ class SunnahRemindersSection extends ConsumerWidget {
         userPrefs.reminderMinuteFor(_kSunnahWhiteDaysHourKey);
 
     Future<void> applyKahf({int? hour, int? minute, bool? enabled}) async {
-      final h = hour ?? kahfHour;
-      final m = minute ?? kahfMinute;
+      final freshUserPrefs = ref.read(userPrefsProvider);
+      final h = hour ?? freshUserPrefs.reminderHourFor(_kSunnahKahfHourKey) ?? 9;
+      final m = minute ?? freshUserPrefs.reminderMinuteFor(_kSunnahKahfHourKey);
+      final interval = freshUserPrefs.reminderIntervalMinutesFor('sunnah_kahf');
       final en = enabled ?? prefs.sunnahKahfEnabled;
       await notifService.requestPermissions();
       if (!en) {
@@ -72,14 +74,14 @@ class SunnahRemindersSection extends ConsumerWidget {
         await notifService.cancelRepeatingReminder('sunnah_kahf');
         return;
       }
-      if (kahfInterval != null) {
+      if (interval != null) {
         await notifService.scheduleFridayKahfReminder(enabled: false);
         await notifService.scheduleRepeatingReminder(
           category: 'sunnah_kahf',
           body: 'نورٌ ما بين الجمعتين — لا تنسَ قراءة سورة الكهف اليوم',
           startHour: h,
           startMinute: m,
-          intervalMinutes: kahfInterval,
+          intervalMinutes: interval,
           onlyWeekday: DateTime.friday,
         );
       } else {
@@ -92,12 +94,20 @@ class SunnahRemindersSection extends ConsumerWidget {
       }
     }
 
-    // الصلاة على النبي: وقتان مستقلّان (ليلة الجمعة/صباح الجمعة)، كل
-    // واحد قد يكون "مرة واحدة" أو تكراراً مستقلاً — `scheduleEve`/
-    // `scheduleFriday` بـ`scheduleFridaySalawatReminder` يسمحان بتفعيل
-    // الجدولة القديمة لأحد الوقتين فقط بينما الآخر يُدار عبر
-    // [scheduleRepeatingReminder] بمعزل تام.
     Future<void> applySalawat({bool? enabled}) async {
+      final freshUserPrefs = ref.read(userPrefsProvider);
+      final eveH =
+          freshUserPrefs.reminderHourFor(_kSunnahSalawatEveHourKey) ?? 20;
+      final eveM =
+          freshUserPrefs.reminderMinuteFor(_kSunnahSalawatEveHourKey);
+      final eveInt =
+          freshUserPrefs.reminderIntervalMinutesFor('sunnah_salawat_eve');
+      final friH =
+          freshUserPrefs.reminderHourFor(_kSunnahSalawatFridayHourKey) ?? 10;
+      final friM =
+          freshUserPrefs.reminderMinuteFor(_kSunnahSalawatFridayHourKey);
+      final friInt =
+          freshUserPrefs.reminderIntervalMinutesFor('sunnah_salawat_friday');
       final en = enabled ?? prefs.sunnahSalawatEnabled;
       await notifService.requestPermissions();
       if (!en) {
@@ -108,36 +118,36 @@ class SunnahRemindersSection extends ConsumerWidget {
       }
       await notifService.scheduleFridaySalawatReminder(
         enabled: true,
-        fridayHour: salawatFridayHour,
-        fridayMinute: salawatFridayMinute,
-        eveHour: salawatEveHour,
-        eveMinute: salawatEveMinute,
-        scheduleEve: salawatEveInterval == null,
-        scheduleFriday: salawatFridayInterval == null,
+        fridayHour: friH,
+        fridayMinute: friM,
+        eveHour: eveH,
+        eveMinute: eveM,
+        scheduleEve: eveInt == null,
+        scheduleFriday: friInt == null,
       );
       const eveBody =
           'إن من أفضل أيامكم يوم الجمعة، فأكثروا عليّ من الصلاة فيه فإن صلاتكم معروضة عليّ';
       const fridayBody =
           'أكثروا من الصلاة والسلام على نبينا محمد ﷺ في هذا اليوم المبارك';
-      if (salawatEveInterval != null) {
+      if (eveInt != null) {
         await notifService.scheduleRepeatingReminder(
           category: 'sunnah_salawat_eve',
           body: eveBody,
-          startHour: salawatEveHour,
-          startMinute: salawatEveMinute,
-          intervalMinutes: salawatEveInterval,
+          startHour: eveH,
+          startMinute: eveM,
+          intervalMinutes: eveInt,
           onlyWeekday: DateTime.thursday,
         );
       } else {
         await notifService.cancelRepeatingReminder('sunnah_salawat_eve');
       }
-      if (salawatFridayInterval != null) {
+      if (friInt != null) {
         await notifService.scheduleRepeatingReminder(
           category: 'sunnah_salawat_friday',
           body: fridayBody,
-          startHour: salawatFridayHour,
-          startMinute: salawatFridayMinute,
-          intervalMinutes: salawatFridayInterval,
+          startHour: friH,
+          startMinute: friM,
+          intervalMinutes: friInt,
           onlyWeekday: DateTime.friday,
         );
       } else {
