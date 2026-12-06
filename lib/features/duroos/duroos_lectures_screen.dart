@@ -192,13 +192,32 @@ class _DuroosLecturesScreenState extends ConsumerState<DuroosLecturesScreen> {
         final lectures = await _repository.fetchRss(widget.source.feedUrl!);
         return DuroosPage(categories: const [], lectures: lectures);
       case DuroosSourceKind.midad:
+        if (widget.lg == -9901 && widget.source.feedUrl != null) {
+          final lectures = await _repository.fetchRss(widget.source.feedUrl!);
+          return DuroosPage(categories: const [], lectures: lectures);
+        }
         if (widget.lg != null && widget.lg != 0) {
           return _repository.fetchMidadCollection(widget.lg!, page: page);
         } else if (widget.source.midadScholarId != null) {
-          return _repository.fetchMidadScholar(
+          final midadPage = await _repository.fetchMidadScholar(
             widget.source.midadScholarId!,
             isRecitation: widget.source.midadIsRecitation,
           );
+          if (widget.source.feedUrl != null) {
+            return DuroosPage(
+              categories: [
+                const DuroosCategory(
+                  lg: -9901,
+                  title: 'شرح الإقناع (فقه حنبلي) — بودكاست رسمي',
+                ),
+                ...midadPage.categories,
+              ],
+              lectures: midadPage.lectures,
+              page: midadPage.page,
+              lastPage: midadPage.lastPage,
+            );
+          }
+          return midadPage;
         } else {
           return _repository.fetchMidadSearch(
             widget.source.midadQuery!,
@@ -212,7 +231,8 @@ class _DuroosLecturesScreenState extends ConsumerState<DuroosLecturesScreen> {
       widget.source.kind == DuroosSourceKind.islamweb ||
       (widget.source.kind == DuroosSourceKind.midad &&
           widget.lg != null &&
-          widget.lg != 0);
+          widget.lg != 0 &&
+          widget.lg != -9901);
 
   void _onScroll() {
     if (!_scrollCtrl.hasClients) return;

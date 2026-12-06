@@ -10,7 +10,7 @@ class IslamicPatternBackground extends StatelessWidget {
     super.key,
     required this.child,
     this.opacity,
-    this.tileSize = 72,
+    this.tileSize = 96,
     this.color,
     this.showTopArchGlow = true,
   });
@@ -27,7 +27,7 @@ class IslamicPatternBackground extends StatelessWidget {
     final accent = themeAccent(context);
     final patternColor =
         color ?? (isDark ? AppColors.goldOnDark : AppColors.goldDeep);
-    final effectiveOpacity = opacity ?? (isDark ? 0.042 : 0.055);
+    final effectiveOpacity = opacity ?? (isDark ? 0.030 : 0.038);
 
     return Stack(
       fit: StackFit.passthrough,
@@ -71,12 +71,13 @@ class IslamicPatternBackground extends StatelessWidget {
   }
 }
 
-/// رسّام النمط الهندسي الأندلسي الخفيف (خاتم سليمان / نجمة ثمانية + معينات ربط).
+/// رسّام النمط الهندسي الإسلامي الهادئ (شبيكة معينات متداخلة وخطوط أندلسية رفيعة
+/// خالية من التكدّس البصري).
 class AndalusiPatternPainter extends CustomPainter {
   const AndalusiPatternPainter({
     required this.color,
-    this.tileSize = 72,
-    this.strokeWidth = 0.85,
+    this.tileSize = 96,
+    this.strokeWidth = 0.75,
   });
 
   final Color color;
@@ -90,45 +91,36 @@ class AndalusiPatternPainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = strokeWidth;
 
-    final cols = (size.width / tileSize).ceil() + 1;
-    final rows = (size.height / tileSize).ceil() + 1;
-    final rOuter = tileSize * 0.34;
-    final rInner = tileSize * 0.16;
+    final cols = (size.width / tileSize).ceil() + 2;
+    final rows = (size.height / tileSize).ceil() + 2;
+    final half = tileSize * 0.5;
+    final inner = tileSize * 0.24;
 
-    for (var row = 0; row < rows; row++) {
-      for (var col = 0; col < cols; col++) {
-        final cx = (col + (row.isOdd ? 0.5 : 0.0)) * tileSize;
-        final cy = row * tileSize * 0.86;
-        _drawEightPointStar(canvas, Offset(cx, cy), rOuter, rInner, paint);
+    for (var row = -1; row < rows; row++) {
+      for (var col = -1; col < cols; col++) {
+        final cx = col * tileSize + (row.isOdd ? half : 0.0);
+        final cy = row * tileSize * 0.5;
+        // معيّن خارجي رشيق يشكّل شبيكة أندلسية متصلة
+        final outer = Path()
+          ..moveTo(cx, cy - half)
+          ..lineTo(cx + half, cy)
+          ..lineTo(cx, cy + half)
+          ..lineTo(cx - half, cy)
+          ..close();
+        canvas.drawPath(outer, paint);
+
+        // معيّن داخلي مائل بـ 45 درجة (مربّع صغير متقاطع)
+        final mid = Path()
+          ..addRect(
+            Rect.fromCenter(
+              center: Offset(cx, cy),
+              width: inner * 1.4,
+              height: inner * 1.4,
+            ),
+          );
+        canvas.drawPath(mid, paint);
       }
     }
-  }
-
-  void _drawEightPointStar(
-    Canvas canvas,
-    Offset center,
-    double outerR,
-    double innerR,
-    Paint paint,
-  ) {
-    final path = Path();
-    const points = 16;
-    for (var i = 0; i < points; i++) {
-      final angle = (i * math.pi) / 8.0 - math.pi / 2.0;
-      final r = i.isEven ? outerR : innerR;
-      final x = center.dx + r * math.cos(angle);
-      final y = center.dy + r * math.sin(angle);
-      if (i == 0) {
-        path.moveTo(x, y);
-      } else {
-        path.lineTo(x, y);
-      }
-    }
-    path.close();
-    canvas.drawPath(path, paint);
-
-    // مثمن داخلي ناعم يربط الرؤوس
-    canvas.drawCircle(center, innerR * 0.52, paint);
   }
 
   @override

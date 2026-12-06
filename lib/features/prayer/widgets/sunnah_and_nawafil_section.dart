@@ -244,7 +244,7 @@ class _SunnahAndNawafilSectionState
                   SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'هنيئاً لك 🏠 — أتممت الـ ١٢ ركعة من السنن الرواتب! «بُنِيَ لَهُ بَيْتٌ فِي الْجَنَّةِ»',
+                      'هنيئاً لك — أتممت الـ ١٢ ركعة من السنن الرواتب! «بُنِيَ لَهُ بَيْتٌ فِي الْجَنَّةِ»',
                       style: TextStyle(fontWeight: FontWeight.w700),
                     ),
                   ),
@@ -262,7 +262,7 @@ class _SunnahAndNawafilSectionState
                 children: [
                   const Icon(Icons.check_circle_rounded, color: Color(0xFFD4AF67), size: 18),
                   const SizedBox(width: 8),
-                  Text('تقبّل الله طاعتك 🤲 — تم تسجيل ${def.name} (${def.rakatText})'),
+                  Text('تقبّل الله طاعتك — تم تسجيل ${def.name} (${def.rakatText})'),
                 ],
               ),
               duration: const Duration(seconds: 2),
@@ -277,9 +277,33 @@ class _SunnahAndNawafilSectionState
     required String key,
     required String title,
     required String category,
+    required bool isWindowOpen,
+    required String closedMessage,
   }) async {
-    HapticFeedback.lightImpact();
     final current = key == 'duha' ? _duhaDone : _witrDone;
+    if (!current && !isWindowOpen) {
+      HapticFeedback.lightImpact();
+      if (mounted) {
+        ScaffoldMessenger.of(context).hideCurrentSnackBar();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            content: Row(
+              children: [
+                const Icon(Icons.lock_clock_outlined, color: Color(0xFFD4AF67), size: 18),
+                const SizedBox(width: 8),
+                Expanded(child: Text(closedMessage)),
+              ],
+            ),
+            duration: const Duration(seconds: 3),
+          ),
+        );
+      }
+      return;
+    }
+
+    HapticFeedback.lightImpact();
     final next = !current;
     final sp = await SharedPreferences.getInstance();
     final dateKey = _todayKey();
@@ -308,7 +332,7 @@ class _SunnahAndNawafilSectionState
               children: [
                 const Icon(Icons.check_circle_rounded, color: Color(0xFFD4AF67), size: 18),
                 const SizedBox(width: 8),
-                Text('تقبّل الله طاعتك 🤲 — تم تسجيل $title'),
+                Text('تقبّل الله طاعتك — تم تسجيل $title'),
               ],
             ),
             duration: const Duration(seconds: 2),
@@ -534,6 +558,9 @@ class _SunnahAndNawafilSectionState
                     key: 'duha',
                     title: 'صلاة الضحى',
                     category: UserCategories.sunnahDuha,
+                    isWindowOpen: isDuhaNow,
+                    closedMessage:
+                        'لم يحن وقت صلاة الضحى — يبدأ بعد الشروق بـ ١٥ دقيقة حتى قبيل الظهر',
                   ),
                 ),
               ),
@@ -552,6 +579,9 @@ class _SunnahAndNawafilSectionState
                     key: 'witr',
                     title: 'صلاة الوتر',
                     category: UserCategories.qiyam,
+                    isWindowOpen: isWitrNow,
+                    closedMessage:
+                        'لم يحن وقت صلاة الوتر — يبدأ بعد أذان العشاء وحتى الفجر',
                   ),
                 ),
               ),

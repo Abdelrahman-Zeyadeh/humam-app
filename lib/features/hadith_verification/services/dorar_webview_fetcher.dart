@@ -115,9 +115,13 @@ class _DorarWebViewFetcherState extends State<DorarWebViewFetcher> {
     _pageLoadCompleter = completer;
     try {
       // `loadRequest` نفسها قد تعلّق لو لم يبدأ التحميل أصلاً، فلا يكفي
-      // الانتظار على `completer` وحده.
+      // الانتظار على `completer` وحده. نجمع أيضاً فحصاً سريعاً كل 150ms
+      // لاقتناص ظهور عناصر نتائج الدرر دون انتظار اكتمال الموارد الثانوية.
       await controller.loadRequest(Uri.parse(url)).timeout(timeout);
-      await completer.future.timeout(timeout);
+      await Future.any([
+        completer.future.timeout(timeout),
+        _waitForDorarContent(controller, timeout),
+      ]);
 
       final raw = await controller.runJavaScriptReturningResult(
         'document.documentElement.outerHTML',
@@ -135,6 +139,30 @@ class _DorarWebViewFetcherState extends State<DorarWebViewFetcher> {
         _pageLoadCompleter = null;
       }
       _fetchInProgress = false;
+    }
+  }
+
+  /// استطلاع سريع لجاهزية DOM صفحة الدرر السنية (يتوقف تلقائياً إذا اكتمل التحميل)
+  Future<void> _waitForDorarContent(
+    WebViewController controller,
+    Duration timeout,
+  ) async {
+    final deadline = DateTime.now().add(timeout);
+    await Future<void>.delayed(const Duration(milliseconds: 450));
+    while (DateTime.now().isBefore(deadline) && _fetchInProgress) {
+      try {
+        final ready = await controller.runJavaScriptReturningResult(
+          '''(() => {
+            const hasList = document.querySelectorAll('.border-bottom, .hadith-info, #v-pills-home').length > 0;
+            const bodyLen = document.body ? document.body.innerText.length : 0;
+            return hasList && bodyLen > 120;
+          })()''',
+        );
+        if (ready == true || ready == 'true') {
+          return;
+        }
+      } catch (_) {}
+      await Future<void>.delayed(const Duration(milliseconds: 160));
     }
   }
 

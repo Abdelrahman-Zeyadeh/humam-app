@@ -369,8 +369,8 @@ class PrayerCountdownCard extends ConsumerWidget {
                         SnackBar(
                           content: Text(
                             !current
-                                ? 'تم تفعيل إشعارات الأذان لكافة الصلوات 🔔'
-                                : 'تم كتم إشعارات الأذان مؤقتاً 🔕',
+                                ? 'تم تفعيل إشعارات الأذان لكافة الصلوات'
+                                : 'تم كتم إشعارات الأذان مؤقتاً',
                             style: const TextStyle(fontWeight: FontWeight.w700),
                           ),
                           duration: const Duration(seconds: 2),

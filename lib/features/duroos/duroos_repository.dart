@@ -104,13 +104,20 @@ class DuroosRepository {
       final seen = <int>{};
       for (final tag in _aTagRe.allMatches(html)) {
         final tagHtml = tag.group(0)!;
-        // نفس شروط التصنيف السابقة (`lg=N&kh=0`) بلا افتراض ترتيب
-        // المعاملات داخل الرابط.
-        if (!tagHtml.contains('lg=') || !tagHtml.contains('kh=0')) continue;
+        // تصنيفات إسلام ويب قد تأتي بصيغة (?lg=N&kh=0) أو الصيغة الحديثة
+        // (/audio/lectures/<sid>/...?lg=N) بلا kh=0 — نستبعد فقط روابط
+        // صفحات المعلومات الفردية (tab=lecture).
+        if (!tagHtml.contains('lg=') || tagHtml.contains('tab=lecture')) {
+          continue;
+        }
+        if (!tagHtml.contains('kh=0') && !tagHtml.contains('/lectures/')) {
+          continue;
+        }
         final lgMatch = _lgAttrRe.firstMatch(tagHtml);
         final id = lgMatch == null ? 0 : int.parse(lgMatch.group(1)!);
         if (id == 0 || !seen.add(id)) continue;
-        // اسم التصنيف: سمة `title_data` أولاً، وإلا النص داخل `<label>`.
+        // اسم التصنيف: سمة `title_data` أولاً، وإلا النص داخل `<label>`
+        // محصوراً داخل الوسم الحالي حتى إغلاق `</a>` حتى لا يلتقط وسماً تالياً.
         final catTitleMatch = _titleAttrRe.firstMatch(tagHtml);
         var title =
             (catTitleMatch == null
@@ -118,7 +125,11 @@ class DuroosRepository {
                     : (catTitleMatch.group(1) ?? catTitleMatch.group(2) ?? ''))
                 .trim();
         if (title.isEmpty) {
-          final label = _labelRe.firstMatch(html.substring(tag.end));
+          final closeIdx = html.indexOf('</a>', tag.end);
+          final inner = closeIdx == -1
+              ? html.substring(tag.end, (tag.end + 220).clamp(0, html.length))
+              : html.substring(tag.end, closeIdx);
+          final label = _labelRe.firstMatch(inner);
           title = label?.group(1)?.trim() ?? '';
         }
         if (title.isNotEmpty) {

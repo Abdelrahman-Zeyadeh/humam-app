@@ -14,6 +14,14 @@
       },
       "oauth_client": [
         {
+          "client_id": "312827165247-j06otvd0ermpjmvn7ejtu6hamr3ukrop.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.humam.humam_app",
+            "certificate_hash": "15e7f015d6e75f3dcd4ca50bbd8cc2f8fead3106"
+          }
+        },
+        {
           "client_id": "312827165247-n1fu9f164c2784v384nkbcun95vd5eq3.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {

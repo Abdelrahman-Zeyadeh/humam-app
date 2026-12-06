@@ -119,7 +119,9 @@ class _AyahActionsSheetState extends ConsumerState<AyahActionsSheet> {
     final noteAsync = ref.watch(_noteProvider(_currentAyahId));
     final hasNote = (noteAsync.value ?? '').isNotEmpty;
 
-    final cardBg = AppCard.surface(context);
+    final cardBg = isDark
+        ? const Color(0xFF171B22)
+        : const Color(0xFFFDFBF6);
 
     return PopScope(
       canPop: _activeView == _AyahSheetView.main,
@@ -156,12 +158,18 @@ class _AyahActionsSheetState extends ConsumerState<AyahActionsSheet> {
 
             return Container(
               constraints: BoxConstraints(
-                maxHeight: MediaQuery.of(context).size.height * 0.82,
+                maxHeight: MediaQuery.of(context).size.height * 0.54,
               ),
               decoration: BoxDecoration(
                 color: cardBg,
                 borderRadius: const BorderRadius.vertical(
-                  top: Radius.circular(28),
+                  top: Radius.circular(24),
+                ),
+                border: Border(
+                  top: BorderSide(
+                    color: AppColors.gold.withValues(alpha: isDark ? 0.25 : 0.3),
+                    width: 1,
+                  ),
                 ),
               ),
               child: SafeArea(
@@ -258,17 +266,17 @@ class _AyahActionsSheetState extends ConsumerState<AyahActionsSheet> {
                                   children: [
                                     // بطاقة الآية المميزة بالأعلى ومفصولة عن الإجراءات
                                     Container(
-                                      padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+                                      padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
                                       decoration: BoxDecoration(
                                         color: isDark
-                                            ? AppColors.surface2Dark
-                                            : AppColors.paper2,
-                                        borderRadius: BorderRadius.circular(18),
+                                            ? const Color(0xFF20252E)
+                                            : const Color(0xFFF7F2E6),
+                                        borderRadius: BorderRadius.circular(14),
                                         border: Border.all(
                                           color: AppColors.gold.withValues(
-                                            alpha: isDark ? 0.45 : 0.38,
+                                            alpha: isDark ? 0.35 : 0.32,
                                           ),
-                                          width: 1.2,
+                                          width: 1,
                                         ),
                                       ),
                                       child: Column(
@@ -278,14 +286,14 @@ class _AyahActionsSheetState extends ConsumerState<AyahActionsSheet> {
                                             children: [
                                               Container(
                                                 padding: const EdgeInsets.symmetric(
-                                                  horizontal: 12,
-                                                  vertical: 5,
+                                                  horizontal: 10,
+                                                  vertical: 3,
                                                 ),
                                                 decoration: BoxDecoration(
                                                   color: isDark
-                                                      ? const Color(0xFF28251C)
-                                                      : AppColors.goldPale,
-                                                  borderRadius: BorderRadius.circular(12),
+                                                      ? const Color(0xFF2B271C)
+                                                      : const Color(0xFFEFE4C8),
+                                                  borderRadius: BorderRadius.circular(10),
                                                 ),
                                                 child: Text(
                                                   surah != null
@@ -293,7 +301,7 @@ class _AyahActionsSheetState extends ConsumerState<AyahActionsSheet> {
                                                       : 'الآية ${ayah.ayah}',
                                                   style: TextStyle(
                                                     fontFamily: 'Amiri',
-                                                    fontSize: 15,
+                                                    fontSize: 13.5,
                                                     fontWeight: FontWeight.w700,
                                                     color: isDark
                                                         ? AppColors.goldOnDark
@@ -313,14 +321,14 @@ class _AyahActionsSheetState extends ConsumerState<AyahActionsSheet> {
                                                     );
                                                   }
                                                 },
-                                                borderRadius: BorderRadius.circular(20),
+                                                borderRadius: BorderRadius.circular(18),
                                                 child: Container(
-                                                  width: 38,
-                                                  height: 38,
+                                                  width: 32,
+                                                  height: 32,
                                                   decoration: BoxDecoration(
                                                     color: isDark
-                                                        ? const Color(0xFF28251C)
-                                                        : AppColors.goldPale,
+                                                        ? const Color(0xFF2B271C)
+                                                        : const Color(0xFFEFE4C8),
                                                     shape: BoxShape.circle,
                                                   ),
                                                   child: Icon(
@@ -328,31 +336,31 @@ class _AyahActionsSheetState extends ConsumerState<AyahActionsSheet> {
                                                     color: isDark
                                                         ? AppColors.goldOnDark
                                                         : AppColors.goldDeep,
-                                                    size: 24,
+                                                    size: 20,
                                                   ),
                                                 ),
                                               ),
                                             ],
                                           ),
-                                          const SizedBox(height: 10),
+                                          const SizedBox(height: 6),
                                           Text(
                                             ayah.textUthmani,
                                             textAlign: TextAlign.center,
-                                            maxLines: 3,
+                                            maxLines: 2,
                                             overflow: TextOverflow.ellipsis,
                                             textDirection: TextDirection.rtl,
                                             style: TextStyle(
                                               fontFamily: 'AmiriQuran',
-                                              fontSize: 21,
+                                              fontSize: 18,
                                               fontWeight: FontWeight.w500,
                                               color: onSurface,
-                                              height: 1.65,
+                                              height: 1.55,
                                             ),
                                           ),
                                         ],
                                       ),
                                     ),
-                                    const SizedBox(height: 16),
+                                    const SizedBox(height: 12),
 
                                     // 2. الصف الأول من الأزرار: [ استماع | التفسير | نسخ | مشاركة ]
                                     Row(
@@ -577,8 +585,8 @@ class _CircularActionButton extends StatelessWidget {
     final onSurface = Theme.of(context).colorScheme.onSurface;
 
     final bg = isActive
-        ? (isDark ? const Color(0xFF383220) : const Color(0xFFF3E7CA))
-        : (isDark ? const Color(0xFF28251C) : const Color(0xFFFAF3E5));
+        ? (isDark ? const Color(0xFF332D1F) : const Color(0xFFF0E4C8))
+        : (isDark ? const Color(0xFF242932) : const Color(0xFFF5EFE2));
 
     final iconColor = isActive
         ? (isDark ? const Color(0xFFFFD573) : const Color(0xFF7A540D))
@@ -586,9 +594,9 @@ class _CircularActionButton extends StatelessWidget {
 
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: BorderRadius.circular(16),
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
+        padding: const EdgeInsets.symmetric(vertical: 3, horizontal: 2),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -596,21 +604,21 @@ class _CircularActionButton extends StatelessWidget {
               clipBehavior: Clip.none,
               children: [
                 Container(
-                  width: 62,
-                  height: 62,
+                  width: 48,
+                  height: 48,
                   decoration: BoxDecoration(
                     color: bg,
                     shape: BoxShape.circle,
                     border: Border.all(
                       color: isActive
                           ? iconColor
-                          : (isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.04)),
-                      width: isActive ? 1.5 : 0.8,
+                          : (isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.05)),
+                      width: isActive ? 1.4 : 0.8,
                     ),
                   ),
                   child: Icon(
                     icon,
-                    size: 27,
+                    size: 21,
                     color: iconColor,
                   ),
                 ),
@@ -620,8 +628,8 @@ class _CircularActionButton extends StatelessWidget {
                     right: -2,
                     child: Container(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 2,
+                        horizontal: 5,
+                        vertical: 1.5,
                       ),
                       decoration: BoxDecoration(
                         color: const Color(0xFFC0392B),
@@ -630,7 +638,7 @@ class _CircularActionButton extends StatelessWidget {
                       child: Text(
                         badgeText!,
                         style: const TextStyle(
-                          fontSize: 10,
+                          fontSize: 9.5,
                           fontWeight: FontWeight.w800,
                           color: Colors.white,
                         ),
@@ -639,16 +647,16 @@ class _CircularActionButton extends StatelessWidget {
                   ),
               ],
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 5),
             Text(
               label,
               textAlign: TextAlign.center,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                fontSize: 13,
+                fontSize: 11.5,
                 fontWeight: FontWeight.w700,
-                color: onSurface.withValues(alpha: 0.9),
+                color: onSurface.withValues(alpha: 0.88),
                 fontFamily: 'Cairo',
               ),
             ),

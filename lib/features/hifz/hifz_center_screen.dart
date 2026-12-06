@@ -588,7 +588,7 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
     return Scaffold(
       appBar: PreferredSize(
         preferredSize: Size.fromHeight(
-          MediaQuery.textScalerOf(context).scale(116).clamp(116.0, 146.0),
+          MediaQuery.textScalerOf(context).scale(126).clamp(126.0, 156.0),
         ),
         child: Container(
           decoration: const BoxDecoration(
@@ -634,17 +634,21 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
                   ),
                 ),
                 Container(
-                  margin: const EdgeInsets.fromLTRB(14, 0, 14, 6),
-                  constraints: const BoxConstraints(minHeight: 40),
+                  margin: const EdgeInsets.fromLTRB(12, 2, 12, 8),
+                  constraints: const BoxConstraints(minHeight: 46),
+                  padding: const EdgeInsets.all(3),
                   decoration: BoxDecoration(
-                    color: Colors.black.withValues(alpha: 0.22),
-                    borderRadius: BorderRadius.circular(20),
+                    color: Colors.black.withValues(alpha: 0.24),
+                    borderRadius: BorderRadius.circular(24),
                   ),
                   child: TabBar(
                     controller: _tabController,
+                    isScrollable: true,
+                    tabAlignment: TabAlignment.center,
+                    labelPadding: const EdgeInsets.symmetric(horizontal: 16),
                     indicator: BoxDecoration(
                       color: AppColors.goldDeep,
-                      borderRadius: BorderRadius.circular(18),
+                      borderRadius: BorderRadius.circular(20),
                       boxShadow: [
                         BoxShadow(
                           color: Colors.black.withValues(alpha: 0.2),
@@ -659,7 +663,13 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
                     unselectedLabelColor: Colors.white70,
                     labelStyle: const TextStyle(
                       fontWeight: FontWeight.w800,
-                      fontSize: 12,
+                      fontSize: 13.5,
+                      fontFamily: 'Cairo',
+                    ),
+                    unselectedLabelStyle: const TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 13,
+                      fontFamily: 'Cairo',
                     ),
                     tabs: const [
                       Tab(text: 'خطط الحفظ'),

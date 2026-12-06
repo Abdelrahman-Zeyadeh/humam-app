@@ -759,21 +759,21 @@ class _HadithVerificationScreenState
             _filterChip('الكل (${_results.length})', 'all', accent, isDark),
             const SizedBox(width: 8),
             _filterChip(
-              '🟢 صحيح وحسن ($sahihCount)',
+              'صحيح وحسن ($sahihCount)',
               'sahih',
               const Color(0xFF2E7D32),
               isDark,
             ),
             const SizedBox(width: 8),
             _filterChip(
-              '🔴 ضعيف ومتروك ($daeefCount)',
+              'ضعيف ومتروك ($daeefCount)',
               'daeef',
               const Color(0xFFE65100),
               isDark,
             ),
             const SizedBox(width: 8),
             _filterChip(
-              '⚠️ موضوع ومكذوب ($mawdooCount)',
+              'موضوع ومكذوب ($mawdooCount)',
               'mawdoo',
               const Color(0xFFC62828),
               isDark,
@@ -787,6 +787,14 @@ class _HadithVerificationScreenState
   Widget _filterChip(String label, String value, Color color, bool isDark) {
     final isSelected = _filterGrade == value;
     return ChoiceChip(
+      avatar: Container(
+        width: 8,
+        height: 8,
+        decoration: BoxDecoration(
+          color: isSelected ? Colors.white : color,
+          shape: BoxShape.circle,
+        ),
+      ),
       label: Text(
         label,
         style: TextStyle(

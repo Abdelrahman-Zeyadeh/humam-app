@@ -102,9 +102,11 @@ class _AuthDialogState extends ConsumerState<AuthDialog> {
       );
     } else {
       final state = ref.read(cloudSyncControllerProvider);
-      if (state.errorMessage != null) {
-        setState(() => _error = state.errorMessage);
-      }
+      setState(
+        () => _error =
+            state.errorMessage ??
+            'لم يكتمل تسجيل الدخول بحساب Google، يرجى المحاولة مرة أخرى.',
+      );
     }
   }
 

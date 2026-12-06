@@ -45,40 +45,13 @@ class _InspiringPreset {
 
 const List<_InspiringPreset> _kPresets = [
   _InspiringPreset(
-    title: 'آية الكرسي',
-    badge: 'سورة البقرة — آية ٢٥٥',
-    mainText:
-        'اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ الْحَيُّ الْقَيُّومُ ۚ لَا تَأْخُذُهُ سِنَةٌ وَلَا نَوْمٌ ۚ لَهُ مَا فِي السَّمَاوَاتِ وَمَا فِي الْأَرْضِ',
-  ),
-  _InspiringPreset(
-    title: 'فاذكروني',
-    badge: 'سورة البقرة — آية ١٥٢',
-    mainText: 'فَاذْكُرُونِي أَذْكُرْكُمْ وَاشْكُرُوا لِي وَلَا تَكْفُرُونِ',
-  ),
-  _InspiringPreset(
-    title: 'مع العسر يسراً',
-    badge: 'سورة الشرح — آية ٦',
-    mainText: 'إِنَّ مَعَ الْعُسْرِ يُسْرًا',
-  ),
-  _InspiringPreset(
-    title: 'وتوكل على الحي',
-    badge: 'سورة الفرقان — آية ٥٨',
-    mainText:
-        'وَتَوَكَّلْ عَلَى الْحَيِّ الَّذِي لَا يَمُوتُ وَسَبِّحْ بِحَمْدِهِ',
-  ),
-  _InspiringPreset(
-    title: 'ألا بذكر الله',
-    badge: 'سورة الرعد — آية ٢٨',
-    mainText: 'أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ',
-  ),
-  _InspiringPreset(
     title: 'الصلاة على النبي',
     badge: 'كرر تؤجر',
     mainText: 'اللَّهُمَّ صَلِّ وَسَلِّمْ وَبَارِكْ عَلَى نَبِيِّنَا مُحَمَّدٍ',
   ),
   _InspiringPreset(
     title: 'سيد الاستغفار',
-    badge: 'دعاء مأثور',
+    badge: 'صحيح البخاري',
     mainText:
         'اللَّهُمَّ أَنْتَ رَبِّي لَا إِلَهَ إِلَّا أَنْتَ، خَلَقْتَنِي وَأَنَا عَبْدُكَ، وَأَنَا عَلَى عَهْدِكَ وَوَعْدِكَ مَا اسْتَطَعْتُ',
   ),
@@ -87,16 +60,38 @@ const List<_InspiringPreset> _kPresets = [
     badge: 'الباقيات الصالحات',
     mainText: 'لَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللَّهِ الْعَلِيِّ الْعَظِيمِ',
   ),
+  _InspiringPreset(
+    title: 'التسبيح والتحميد',
+    badge: 'متفق عليه',
+    mainText: 'سُبْحَانَ اللَّهِ وَبِحَمْدِهِ، سُبْحَانَ اللَّهِ الْعَظِيمِ',
+  ),
+  _InspiringPreset(
+    title: 'دعاء الهداية والثبات',
+    badge: 'دعاء نبوي مأثور',
+    mainText: 'يَا مُقَلِّبَ الْقُلُوبِ ثَبِّتْ قَلْبِي عَلَى دِينِكَ',
+  ),
+  _InspiringPreset(
+    title: 'دعاء الجوامع',
+    badge: 'حصن المسلم',
+    mainText:
+        'اللَّهُمَّ إِنِّي أَسْأَلُكَ الْهُدَى وَالتُّقَى وَالْعَفَافَ وَالْغِنَى',
+  ),
+  _InspiringPreset(
+    title: 'توحيد الله',
+    badge: 'خير الدعاء',
+    mainText:
+        'لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ',
+  ),
 ];
 
-/// صانع بطاقات «هُمَام» الإسلامية الفاخرة بتصميم مينيمالي ناعم ومريح
+/// صانع بطاقات «هُمَام» الإسلامية الفاخرة بتصميم مينيمالي ناعم ومريح (للأدعية والأذكار والحديث)
 class AyahStoryMakerScreen extends ConsumerStatefulWidget {
-  final int initialAyahId;
+  final int? initialAyahId;
   final StoryContent? initialContent;
 
   const AyahStoryMakerScreen({
     super.key,
-    this.initialAyahId = 255,
+    this.initialAyahId,
     this.initialContent,
   });
 
@@ -108,7 +103,7 @@ class AyahStoryMakerScreen extends ConsumerStatefulWidget {
 class _AyahStoryMakerScreenState extends ConsumerState<AyahStoryMakerScreen> {
   final GlobalKey _previewKey = GlobalKey();
 
-  late int _selectedAyahId;
+  int? _selectedAyahId;
   StoryRatio _ratio = StoryRatio.story;
   String _fontFamily = 'AmiriQuran';
   double _fontSize = 24.0;
@@ -168,6 +163,12 @@ class _AyahStoryMakerScreenState extends ConsumerState<AyahStoryMakerScreen> {
       _customBadgeText = c.sourceReference.isNotEmpty
           ? c.sourceReference
           : 'كرر تؤجر';
+    } else if (_selectedAyahId == null) {
+      final fallback = _kPresets.first;
+      _customMainText = fallback.mainText;
+      _customBadgeText = fallback.badge;
+      _topTitle = fallback.topTitle;
+      _footerText = fallback.footer;
     }
   }
 
@@ -179,7 +180,7 @@ class _AyahStoryMakerScreenState extends ConsumerState<AyahStoryMakerScreen> {
         setState(() => _customBgPath = path);
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('تم تطبيق صورتك كخلفية للبطاقة 🖼️✨'),
+            content: Text('تم تطبيق صورتك كخلفية للبطاقة'),
             backgroundColor: Color(0xFF2E7D32),
           ),
         );
@@ -310,7 +311,7 @@ class _AyahStoryMakerScreenState extends ConsumerState<AyahStoryMakerScreen> {
                 maxLines: 4,
                 style: const TextStyle(color: Colors.white, height: 1.5),
                 decoration: InputDecoration(
-                  labelText: 'النص القرآني أو الدعاء الرئيسي',
+                  labelText: 'نص الذكر أو الدعاء أو الفائدة',
                   labelStyle: const TextStyle(color: Colors.white60),
                   filled: true,
                   fillColor: Colors.white.withValues(alpha: 0.06),
@@ -324,7 +325,7 @@ class _AyahStoryMakerScreenState extends ConsumerState<AyahStoryMakerScreen> {
                 controller: badgeCtrl,
                 style: const TextStyle(color: Colors.white),
                 decoration: InputDecoration(
-                  labelText: 'الشارة أو المرجع (مثل: سورة الكهف أو كرر تؤجر)',
+                  labelText: 'المرجع أو المصدر (مثل: صحيح البخاري أو كرر تؤجر)',
                   labelStyle: const TextStyle(color: Colors.white60),
                   filled: true,
                   fillColor: Colors.white.withValues(alpha: 0.06),
@@ -484,7 +485,15 @@ class _AyahStoryMakerScreenState extends ConsumerState<AyahStoryMakerScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final ayahAsync = ref.watch(_ayahByIdProvider(_selectedAyahId));
+    if (_selectedAyahId == null) {
+      return _buildEditorScaffold(
+        context,
+        defaultMainText: _kPresets.first.mainText,
+        defaultBadgeText: _kPresets.first.badge,
+      );
+    }
+
+    final ayahAsync = ref.watch(_ayahByIdProvider(_selectedAyahId!));
 
     return ayahAsync.when(
       loading: () => const Scaffold(
@@ -505,12 +514,23 @@ class _AyahStoryMakerScreenState extends ConsumerState<AyahStoryMakerScreen> {
       data: (ayah) {
         final surahAsync = ref.watch(_surahByIdProvider(ayah.surah));
         final surahName = surahAsync.value?.nameAr ?? '';
+        return _buildEditorScaffold(
+          context,
+          defaultMainText: ayah.textUthmani,
+          defaultBadgeText: 'سورة $surahName — آية ${ayah.ayah}',
+        );
+      },
+    );
+  }
 
-        final defaultMainText = ayah.textUthmani;
-        final defaultBadgeText = 'سورة $surahName — آية ${ayah.ayah}';
-        final mainText = _customMainText ?? defaultMainText;
-        final badgeText = _customBadgeText ?? defaultBadgeText;
-        final subText = _customSubText;
+  Widget _buildEditorScaffold(
+    BuildContext context, {
+    required String defaultMainText,
+    required String defaultBadgeText,
+  }) {
+    final mainText = _customMainText ?? defaultMainText;
+    final badgeText = _customBadgeText ?? defaultBadgeText;
+    final subText = _customSubText;
 
         final isStory = _ratio == StoryRatio.story;
         final cardWidth = isStory ? 290.0 : 310.0;
@@ -636,8 +656,6 @@ class _AyahStoryMakerScreenState extends ConsumerState<AyahStoryMakerScreen> {
             ),
           ),
         );
-      },
-    );
   }
 
   Widget _ratioToggleItem(StoryRatio ratio, IconData icon, String label) {

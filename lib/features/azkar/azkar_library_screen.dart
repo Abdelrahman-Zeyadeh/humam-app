@@ -7,6 +7,7 @@ import '../../core/data/user/user_prefs.dart';
 import '../../core/data/user/user_repository.dart' show UserCategories;
 import '../../core/navigation/bottom_dock_padding_provider.dart';
 import '../../core/text/arabic_normalizer.dart' show normalizeArabicSearch;
+import '../../core/text/time_format.dart';
 import '../../core/theme/app_card.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/widgets/search_highlight_text.dart';
@@ -15,6 +16,7 @@ import 'azkar_full_repository.dart';
 import 'azkar_library_category_screen.dart';
 import 'azkar_repository.dart' show AzkarPeriod;
 import 'azkar_screen.dart';
+import 'custom_azkar_screen.dart';
 import '../habits/custom_habits_screen.dart';
 import 'tasbih_screen.dart';
 
@@ -92,181 +94,96 @@ class AzkarLibraryScreen extends ConsumerStatefulWidget {
 }
 
 class _AzkarLibraryScreenState extends ConsumerState<AzkarLibraryScreen> {
-  static const String _kCustomAzkarKey = 'user_custom_azkar_v1';
+  static const String _kCustomAzkarKey = CustomAzkarScreen.storageKey;
   String _query = '';
   bool _favoritesOnly = false;
-  List<({String title, String text, int count})> _customAzkar = [];
+  int _customAzkarCount = 0;
+  final Set<String> _expandedGroups = {'daily'};
 
   @override
   void initState() {
     super.initState();
-    _loadCustomAzkar();
+    _loadCustomAzkarCount();
   }
 
-  Future<void> _loadCustomAzkar() async {
+  Future<void> _loadCustomAzkarCount() async {
     final sp = await SharedPreferences.getInstance();
     final raw = sp.getString(_kCustomAzkarKey);
-    if (raw == null || raw.isEmpty) return;
+    if (raw == null || raw.isEmpty) {
+      if (mounted && _customAzkarCount != 0) {
+        setState(() => _customAzkarCount = 0);
+      }
+      return;
+    }
     try {
-      final list = (jsonDecode(raw) as List)
-          .cast<Map<String, dynamic>>()
-          .map(
-            (m) => (
-              title: m['title'] as String? ?? 'ذكر خاص',
-              text: m['text'] as String? ?? '',
-              count: (m['count'] as num?)?.toInt() ?? 1,
-            ),
-          )
-          .where((e) => e.text.isNotEmpty)
-          .toList();
-      if (mounted) setState(() => _customAzkar = list);
+      final list = (jsonDecode(raw) as List).cast<Map<String, dynamic>>();
+      final count = list
+          .where((e) => ((e['text'] as String?) ?? '').trim().isNotEmpty)
+          .length;
+      if (mounted) setState(() => _customAzkarCount = count);
     } catch (_) {}
   }
 
-  Future<void> _saveCustomAzkar() async {
-    final sp = await SharedPreferences.getInstance();
-    await sp.setString(
-      _kCustomAzkarKey,
-      jsonEncode([
-        for (final z in _customAzkar)
-          {'title': z.title, 'text': z.text, 'count': z.count},
-      ]),
+  Future<void> _openCustomAzkarScreen() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => const CustomAzkarScreen()),
     );
+    await _loadCustomAzkarCount();
   }
 
-  Future<void> _showCustomAzkarSheet() async {
-    final titleCtrl = TextEditingController();
-    final textCtrl = TextEditingController();
-    final countCtrl = TextEditingController(text: '1');
-
-    await showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setSheetState) {
-          final onSurface = Theme.of(ctx).colorScheme.onSurface;
-          return SafeArea(
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(
-                16,
-                14,
-                16,
-                MediaQuery.of(ctx).viewInsets.bottom + 16,
-              ),
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Center(
-                      child: Container(
-                        width: 40,
-                        height: 4,
-                        decoration: BoxDecoration(
-                          color: onSurface.withValues(alpha: 0.2),
-                          borderRadius: BorderRadius.circular(2),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    const Text(
-                      'أذكاري الخاصة',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: titleCtrl,
-                      decoration: const InputDecoration(
-                        labelText: 'عنوان الذكر (اختياري)',
-                        border: OutlineInputBorder(),
-                        isDense: true,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    TextField(
-                      controller: textCtrl,
-                      maxLines: 3,
-                      decoration: const InputDecoration(
-                        labelText: 'نص الذكر أو الدعاء',
-                        border: OutlineInputBorder(),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    TextField(
-                      controller: countCtrl,
-                      keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(
-                        labelText: 'عدد التكرار',
-                        border: OutlineInputBorder(),
-                        isDense: true,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    FilledButton.icon(
-                      icon: const Icon(Icons.add_rounded),
-                      label: const Text('حفظ وإضافة الذكر'),
-                      onPressed: () async {
-                        final txt = textCtrl.text.trim();
-                        if (txt.isEmpty) return;
-                        final ttl = titleCtrl.text.trim().isEmpty
-                            ? 'ذكر خاص'
-                            : titleCtrl.text.trim();
-                        final cnt = (int.tryParse(countCtrl.text.trim()) ?? 1)
-                            .clamp(1, 1000);
-                        setState(() {
-                          _customAzkar.insert(
-                            0,
-                            (title: ttl, text: txt, count: cnt),
-                          );
-                        });
-                        setSheetState(() {});
-                        await _saveCustomAzkar();
-                        titleCtrl.clear();
-                        textCtrl.clear();
-                        countCtrl.text = '1';
-                      },
-                    ),
-                    if (_customAzkar.isNotEmpty) ...[
-                      const SizedBox(height: 14),
-                      const Divider(),
-                      for (var i = 0; i < _customAzkar.length; i++)
-                        ListTile(
-                          dense: true,
-                          title: Text(
-                            _customAzkar[i].title,
-                            style: const TextStyle(fontWeight: FontWeight.w700),
-                          ),
-                          subtitle: Text(
-                            '${_customAzkar[i].text} (${_customAzkar[i].count}×)',
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          trailing: IconButton(
-                            icon: const Icon(Icons.delete_outline_rounded, size: 19),
-                            onPressed: () async {
-                              setState(() => _customAzkar.removeAt(i));
-                              setSheetState(() {});
-                              await _saveCustomAzkar();
-                            },
-                          ),
-                        ),
-                    ],
-                  ],
-                ),
-              ),
-            ),
-          );
-        },
-      ),
-    );
-    titleCtrl.dispose();
-    textCtrl.dispose();
-    countCtrl.dispose();
+  String _groupKeyForItem(_AzkarListItem item) {
+    if (item.isSpecial) return 'daily';
+    final t = normalizeArabicSearch(item.title);
+    if (t.contains('استيقاظ') ||
+        t.contains('نوم') ||
+        t.contains('رويا') ||
+        t.contains('حلم') ||
+        t.contains('تقلب') ||
+        t.contains('فزع') ||
+        t.contains('لبس') ||
+        t.contains('ثوب')) {
+      return 'daily';
+    }
+    if (t.contains('وضوء') ||
+        t.contains('اذان') ||
+        t.contains('مسجد') ||
+        t.contains('صلا') ||
+        t.contains('ركوع') ||
+        t.contains('سجود') ||
+        t.contains('تشهد') ||
+        t.contains('وتر') ||
+        t.contains('استخاره') ||
+        t.contains('قنوت') ||
+        t.contains('حج') ||
+        t.contains('عمره') ||
+        t.contains('جناز') ||
+        t.contains('ميت') ||
+        t.contains('تعزيه') ||
+        t.contains('صيام') ||
+        t.contains('عيد') ||
+        t.contains('هلال') ||
+        t.contains('مطر') ||
+        t.contains('رعد') ||
+        t.contains('ريح')) {
+      return 'worship';
+    }
+    if (t.contains('منزل') ||
+        t.contains('خلاء') ||
+        t.contains('طعام') ||
+        t.contains('شراب') ||
+        t.contains('افطار') ||
+        t.contains('ضيف') ||
+        t.contains('سفر') ||
+        t.contains('ركوب') ||
+        t.contains('قريه') ||
+        t.contains('سوق') ||
+        t.contains('عطاس') ||
+        t.contains('نكاح') ||
+        t.contains('مولود') ||
+        t.contains('متزوج')) {
+      return 'home_travel';
+    }
+    return 'general';
   }
 
   bool _matches(String haystack, String needle) =>
@@ -327,10 +244,10 @@ class _AzkarLibraryScreenState extends ConsumerState<AzkarLibraryScreen> {
                       ),
                       const Spacer(),
                       Tooltip(
-                        message: 'إضافة وعرض أذكاري الخاصة',
+                        message: 'أذكاري الخاصة',
                         child: InkWell(
                           borderRadius: BorderRadius.circular(17),
-                          onTap: _showCustomAzkarSheet,
+                          onTap: _openCustomAzkarScreen,
                           child: Container(
                             width: 34,
                             height: 34,
@@ -340,9 +257,9 @@ class _AzkarLibraryScreenState extends ConsumerState<AzkarLibraryScreen> {
                             ),
                             alignment: Alignment.center,
                             child: const Icon(
-                              Icons.add_rounded,
+                              Icons.bookmark_add_outlined,
                               color: Colors.white,
-                              size: 20,
+                              size: 19,
                             ),
                           ),
                         ),
@@ -570,8 +487,15 @@ class _AzkarLibraryScreenState extends ConsumerState<AzkarLibraryScreen> {
                   }
                 }
 
-                // عناصر سريعة مكملة: المسبحة وزر تصفية المفضلة
+                // عناصر سريعة مكملة: أذكاري الخاصة والمسبحة وزر تصفية المفضلة
                 final utilityItems = [
+                  _QuickChip(
+                    label: _customAzkarCount > 0
+                        ? 'أذكاري (${toArabicDigits(_customAzkarCount)})'
+                        : 'أذكاري الخاصة',
+                    icon: Icons.bookmark_add_outlined,
+                    onTap: _openCustomAzkarScreen,
+                  ),
                   _QuickChip(
                     label: 'المسبحة',
                     icon: Icons.fingerprint,
@@ -709,6 +633,60 @@ class _AzkarLibraryScreenState extends ConsumerState<AzkarLibraryScreen> {
                   );
                 }
 
+                if (_query.isNotEmpty || _favoritesOnly || filtered.length <= 8) {
+                  return ListView.separated(
+                    padding: EdgeInsets.fromLTRB(
+                      16,
+                      4,
+                      16,
+                      ref.watch(bottomDockPaddingProvider),
+                    ),
+                    itemCount: filtered.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 8),
+                    itemBuilder: (context, i) =>
+                        _buildCategoryCard(context, userPrefs, filtered[i]),
+                  );
+                }
+
+                // تقسيم المكتبة إلى ٤ أقسام مرتبة وقابلة للطي لتخفيف الطول
+                final groups = <({
+                  String key,
+                  String title,
+                  IconData icon,
+                  List<_AzkarListItem> items,
+                })>[
+                  (
+                    key: 'daily',
+                    title: 'أذكار اليوم والليلة',
+                    icon: Icons.wb_sunny_outlined,
+                    items: [],
+                  ),
+                  (
+                    key: 'worship',
+                    title: 'العبادات والصلاة والمسجد',
+                    icon: Icons.mosque_outlined,
+                    items: [],
+                  ),
+                  (
+                    key: 'home_travel',
+                    title: 'البيت والسفر والطعام والأهل',
+                    icon: Icons.home_outlined,
+                    items: [],
+                  ),
+                  (
+                    key: 'general',
+                    title: 'الأدعية الجامعة والرقية والمناسبات',
+                    icon: Icons.menu_book_outlined,
+                    items: [],
+                  ),
+                ];
+                final groupMap = {for (final g in groups) g.key: g.items};
+                for (final item in filtered) {
+                  groupMap[_groupKeyForItem(item)]?.add(item);
+                }
+                final nonEmptyGroups =
+                    groups.where((g) => g.items.isNotEmpty).toList();
+
                 return ListView.separated(
                   padding: EdgeInsets.fromLTRB(
                     16,
@@ -716,139 +694,226 @@ class _AzkarLibraryScreenState extends ConsumerState<AzkarLibraryScreen> {
                     16,
                     ref.watch(bottomDockPaddingProvider),
                   ),
-                  itemCount: filtered.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 8),
-                  itemBuilder: (context, i) {
-                    final item = filtered[i];
-                    final isFav = userPrefs.isAzkarFavorite(item.id);
-                    final snippet = _matchingSnippet(item.category);
-
-                    return AppCard(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 4,
-                      ),
-                      onTap: () {
-                        ref
-                            .read(azkarUsageProvider.notifier)
-                            .recordUsage(item.id);
-
-                        if (item.period != null) {
-                          Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) => AzkarScreen(period: item.period!),
-                            ),
-                          );
-                        } else if (item.category != null) {
-                          Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) => AzkarLibraryCategoryScreen(
-                                category: item.category!,
-                              ),
-                            ),
-                          );
-                        }
-                      },
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 12),
-                              child: Row(
-                                children: [
-                                  if (item.isSpecial) ...[
-                                    Icon(
-                                      item.icon,
-                                      size: 16,
-                                      color: const Color(0xFFC5A059),
-                                    ),
-                                    const SizedBox(width: 6),
-                                  ],
-                                  Flexible(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        if (_query.isEmpty)
-                                          Text(
-                                            item.title,
-                                            textAlign: TextAlign.right,
-                                            textDirection: TextDirection.rtl,
-                                            style: TextStyle(
-                                              color: _strong(context),
-                                              fontWeight: item.isSpecial
-                                                  ? FontWeight.w700
-                                                  : FontWeight.w600,
-                                              fontSize: 14.5,
-                                            ),
-                                          )
-                                        else
-                                          SearchHighlightText(
-                                            text: item.title,
-                                            query: _query,
-                                            maxLines: 1,
-                                            textAlign: TextAlign.right,
-                                            highlightColor: const Color(
-                                              0xFFC5A059,
-                                            ),
-                                            style: TextStyle(
-                                              color: _strong(context),
-                                              fontWeight: item.isSpecial
-                                                  ? FontWeight.w700
-                                                  : FontWeight.w600,
-                                              fontSize: 14.5,
-                                              height: 1.4,
-                                            ),
-                                          ),
-                                        if (snippet != null) ...[
-                                          const SizedBox(height: 5),
-                                          SearchHighlightText(
-                                            text: snippet,
-                                            query: _query,
-                                            maxLines: 2,
-                                            textAlign: TextAlign.right,
-                                            highlightColor: const Color(
-                                              0xFFC5A059,
-                                            ),
-                                            style: TextStyle(
-                                              color: _soft(context),
-                                              fontSize: 11.5,
-                                              height: 1.6,
-                                            ),
-                                          ),
-                                        ],
-                                      ],
-                                    ),
+                  itemCount: nonEmptyGroups.length,
+                  separatorBuilder: (_, _) => const SizedBox(height: 10),
+                  itemBuilder: (context, gIdx) {
+                    final grp = nonEmptyGroups[gIdx];
+                    final isOpen = _expandedGroups.contains(grp.key);
+                    final isDark =
+                        Theme.of(context).brightness == Brightness.dark;
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        AppCard(
+                          onTap: () {
+                            setState(() {
+                              if (isOpen) {
+                                _expandedGroups.remove(grp.key);
+                              } else {
+                                _expandedGroups.add(grp.key);
+                              }
+                            });
+                          },
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 12,
+                          ),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 34,
+                                height: 34,
+                                decoration: BoxDecoration(
+                                  color: AppColors.goldDeep.withValues(
+                                    alpha: isDark ? 0.2 : 0.12,
                                   ),
-                                ],
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: Icon(
+                                  grp.icon,
+                                  size: 18,
+                                  color: isDark
+                                      ? AppColors.goldOnDark
+                                      : const Color(0xFF135B4C),
+                                ),
                               ),
-                            ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  grp.title,
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w800,
+                                    color: _strong(context),
+                                  ),
+                                ),
+                              ),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 3,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: AppColors.goldDeep.withValues(
+                                    alpha: 0.12,
+                                  ),
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: Text(
+                                  '${toArabicDigits(grp.items.length)} قسم',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                    color: _soft(context),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              Icon(
+                                isOpen
+                                    ? Icons.keyboard_arrow_up_rounded
+                                    : Icons.keyboard_arrow_down_rounded,
+                                color: _soft(context),
+                              ),
+                            ],
                           ),
-                          const Icon(Icons.chevron_left),
-                          IconButton(
-                            icon: Icon(
-                              isFav ? Icons.favorite : Icons.favorite_border,
-                              color: isFav
-                                  ? themeAccent(context)
-                                  : _soft(context),
+                        ),
+                        if (isOpen) ...[
+                          const SizedBox(height: 8),
+                          for (var i = 0; i < grp.items.length; i++) ...[
+                            if (i > 0) const SizedBox(height: 6),
+                            _buildCategoryCard(
+                              context,
+                              userPrefs,
+                              grp.items[i],
                             ),
-                            tooltip: isFav
-                                ? 'إزالة من المفضّلة'
-                                : 'إضافة للمفضّلة',
-                            onPressed: () async {
-                              await userPrefs.toggleAzkarFavorite(item.id);
-                              ref
-                                  .read(azkarFavoriteVersionProvider.notifier)
-                                  .bump();
-                            },
-                          ),
+                          ],
                         ],
-                      ),
+                      ],
                     );
                   },
                 );
               },
             ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCategoryCard(
+    BuildContext context,
+    UserPrefs userPrefs,
+    _AzkarListItem item,
+  ) {
+    final isFav = userPrefs.isAzkarFavorite(item.id);
+    final snippet = _matchingSnippet(item.category);
+
+    return AppCard(
+      padding: const EdgeInsets.symmetric(
+        horizontal: 8,
+        vertical: 4,
+      ),
+      onTap: () {
+        ref.read(azkarUsageProvider.notifier).recordUsage(item.id);
+
+        if (item.period != null) {
+          Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => AzkarScreen(period: item.period!),
+            ),
+          );
+        } else if (item.category != null) {
+          Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => AzkarLibraryCategoryScreen(
+                category: item.category!,
+              ),
+            ),
+          );
+        }
+      },
+      child: Row(
+        children: [
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: Row(
+                children: [
+                  if (item.isSpecial) ...[
+                    Icon(
+                      item.icon,
+                      size: 16,
+                      color: const Color(0xFFC5A059),
+                    ),
+                    const SizedBox(width: 6),
+                  ],
+                  Flexible(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (_query.isEmpty)
+                          Text(
+                            item.title,
+                            textAlign: TextAlign.right,
+                            textDirection: TextDirection.rtl,
+                            style: TextStyle(
+                              color: _strong(context),
+                              fontWeight: item.isSpecial
+                                  ? FontWeight.w700
+                                  : FontWeight.w600,
+                              fontSize: 14.5,
+                            ),
+                          )
+                        else
+                          SearchHighlightText(
+                            text: item.title,
+                            query: _query,
+                            maxLines: 1,
+                            textAlign: TextAlign.right,
+                            highlightColor: const Color(0xFFC5A059),
+                            style: TextStyle(
+                              color: _strong(context),
+                              fontWeight: item.isSpecial
+                                  ? FontWeight.w700
+                                  : FontWeight.w600,
+                              fontSize: 14.5,
+                              height: 1.4,
+                            ),
+                          ),
+                        if (snippet != null) ...[
+                          const SizedBox(height: 5),
+                          SearchHighlightText(
+                            text: snippet,
+                            query: _query,
+                            maxLines: 2,
+                            textAlign: TextAlign.right,
+                            highlightColor: const Color(0xFFC5A059),
+                            style: TextStyle(
+                              color: _soft(context),
+                              fontSize: 11.5,
+                              height: 1.6,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const Icon(Icons.chevron_left),
+          IconButton(
+            icon: Icon(
+              isFav ? Icons.favorite : Icons.favorite_border,
+              color: isFav ? themeAccent(context) : _soft(context),
+            ),
+            tooltip: isFav ? 'إزالة من المفضّلة' : 'إضافة للمفضّلة',
+            onPressed: () async {
+              await userPrefs.toggleAzkarFavorite(item.id);
+              ref.read(azkarFavoriteVersionProvider.notifier).bump();
+            },
           ),
         ],
       ),

@@ -377,16 +377,41 @@ class _MutashabihatScreenState extends ConsumerState<MutashabihatScreen> {
                             filterQuery: _searchFilter,
                             onGoToAyah: _goToAyah,
                           )
-                        : _MutashabihatDiscoveryLanding(
-                            onSelectSurah: (id) =>
-                                setState(() => _selectedSurahId = id),
-                            onSelectTopic: (topic) {
-                              setState(() {
-                                _searchCtrl.text = topic;
-                                _searchFilter = topic;
-                                _searchAllQuran = true;
-                              });
-                            },
+                        : Center(
+                            child: Padding(
+                              padding: const EdgeInsets.all(28),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.compare_arrows_rounded,
+                                    size: 46,
+                                    color: AppColors.teal.withValues(alpha: 0.7),
+                                  ),
+                                  const SizedBox(height: 12),
+                                  const Text(
+                                    'اختر سورة من الأعلى أو ابحث عن كلمة',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    'لاستعراض الآيات المتشابهة في القرآن الكريم مباشرة.',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .onSurface
+                                          .withValues(alpha: 0.6),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
                           )),
             ),
           ],
@@ -513,168 +538,6 @@ class _SurahPickerField extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-class _MutashabihatDiscoveryLanding extends StatelessWidget {
-  final void Function(int surahId) onSelectSurah;
-  final void Function(String topic) onSelectTopic;
-
-  const _MutashabihatDiscoveryLanding({
-    required this.onSelectSurah,
-    required this.onSelectTopic,
-  });
-
-  static const _popularSurahs = [
-    (id: 2, name: 'البقرة', ayat: 286),
-    (id: 3, name: 'آل عمران', ayat: 200),
-    (id: 4, name: 'النساء', ayat: 176),
-    (id: 5, name: 'المائدة', ayat: 120),
-    (id: 6, name: 'الأنعام', ayat: 165),
-    (id: 7, name: 'الأعراف', ayat: 206),
-    (id: 11, name: 'هود', ayat: 123),
-    (id: 26, name: 'الشعراء', ayat: 227),
-    (id: 37, name: 'الصافات', ayat: 182),
-    (id: 40, name: 'غافر', ayat: 85),
-    (id: 55, name: 'الرحمن', ayat: 78),
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final onSurface = Theme.of(context).colorScheme.onSurface;
-
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 6, 16, 28),
-      children: [
-        // بطاقة توجيهية هادئة ومركزة
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF132822) : const Color(0xFFEAF5F0),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: AppColors.tealDeep.withValues(alpha: isDark ? 0.35 : 0.2),
-            ),
-          ),
-          child: Row(
-            children: [
-              const Icon(
-                Icons.compare_arrows_rounded,
-                color: AppColors.tealDeep,
-                size: 22,
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  'اختر سورة أو ابحث بالكلمات للمقارنة الدقيقة وضبط المواضع المتشابهة بالقرآن الكريم.',
-                  style: TextStyle(
-                    fontSize: 12,
-                    height: 1.45,
-                    fontWeight: FontWeight.w600,
-                    color: isDark ? Colors.white70 : const Color(0xFF0F4E3D),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-
-        const SizedBox(height: 16),
-
-        // السور الأبرز
-        Row(
-          children: [
-            const Icon(
-              Icons.menu_book_rounded,
-              size: 16,
-              color: AppColors.tealDeep,
-            ),
-            const SizedBox(width: 6),
-            Text(
-              'أبرز السور احتواءً على المتشابهات',
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w800,
-                color: onSurface,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 10),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final s in _popularSurahs)
-              ActionChip(
-                avatar: CircleAvatar(
-                  radius: 11,
-                  backgroundColor: AppColors.teal.withValues(alpha: 0.15),
-                  child: Text(
-                    toArabicDigits(s.id),
-                    style: const TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.teal,
-                    ),
-                  ),
-                ),
-                label: Text(
-                  'سورة ${s.name} (${toArabicDigits(s.ayat)} آية)',
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w600,
-                    color: onSurface.withValues(alpha: 0.88),
-                  ),
-                ),
-                backgroundColor: isDark ? AppColors.surfaceDark : Colors.white,
-                side: BorderSide(
-                  color: isDark ? AppColors.lineDark : AppColors.line,
-                ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                onPressed: () => onSelectSurah(s.id),
-              ),
-          ],
-        ),
-
-        const SizedBox(height: 18),
-
-        // إضاءة الحفاظ
-        Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF1E1C12) : const Color(0xFFFFFBEB),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(
-              color: AppColors.goldDeep.withValues(alpha: 0.25),
-            ),
-          ),
-          child: Row(
-            children: [
-              const Icon(
-                Icons.lightbulb_outline_rounded,
-                color: AppColors.goldDeep,
-                size: 18,
-              ),
-              const SizedBox(width: 9),
-              Expanded(
-                child: Text(
-                  'قاعدة الحفّاظ: اضبط موضع التشابه بربطه باسم السورة وسياق الآيات لثبات الحفظ.',
-                  style: TextStyle(
-                    fontSize: 11,
-                    height: 1.45,
-                    color: isDark ? Colors.white70 : const Color(0xFF785600),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
     );
   }
 }

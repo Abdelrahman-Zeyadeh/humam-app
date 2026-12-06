@@ -249,78 +249,34 @@ class _FastingAssistantScreenState extends ConsumerState<FastingAssistantScreen>
       ),
       body: IslamicPatternBackground(
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 36),
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
           children: [
-            // 1. حديث فضل صيام التطوع في الأعلى
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: isDark
-                      ? const [Color(0xFF162721), Color(0xFF101D18)]
-                      : const [Color(0xFFFFFBF0), Color(0xFFF7EED8)],
-                ),
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(
-                  color: goldColor.withValues(alpha: 0.35),
-                  width: 1,
-                ),
-              ),
-              child: Column(
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(Icons.format_quote_rounded, size: 18, color: goldColor),
-                      const SizedBox(width: 6),
-                      Text(
-                        'فضل صيام التطوع',
-                        style: TextStyle(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w800,
-                          color: goldColor,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 6),
-                  const Text(
-                    'قال رسول الله ﷺ: «مَنْ صَامَ يَوْمًا فِي سَبِيلِ اللَّهِ، بَاعَدَ اللَّهُ وَجْهَهُ عَنِ النَّارِ سَبْعِينَ خَرِيفًا»\n[متفق عليه]',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 12.5, height: 1.6, fontWeight: FontWeight.w600),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
+            // 1. بطاقة الهيرو الفلكية ومنازل القمر وتسجيل صيام اليوم في الصدارة
+            _buildCelestialHeroCard(context, todayHijri, nextFastingDay, now, isDark, goldColor),
+            const SizedBox(height: 14),
 
-            // 2. جدول صيام السنن للأيام القادمة بالأعلى
+            // 2. جدول صيام السنن للأيام القادمة
             Row(
               children: [
                 Icon(Icons.calendar_month_rounded, size: 18, color: goldColor),
                 const SizedBox(width: 8),
                 Text(
-                  'جدول صيام السنن للأيام القادمة',
+                  'أقرب أيام الصيام القادمة',
                   style: TextStyle(
-                    fontSize: 14.5,
+                    fontSize: 14,
                     fontWeight: FontWeight.w800,
                     color: Theme.of(context).colorScheme.onSurface,
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 8),
             for (final day in _showAllUpcoming ? _upcomingDays : _upcomingDays.take(3))
               _buildFastingDayCard(context, day, isDark, goldColor),
             if (_upcomingDays.length > 3) ...[
-              const SizedBox(height: 4),
+              const SizedBox(height: 2),
               Center(
-                child: OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    side: BorderSide(color: goldColor.withValues(alpha: 0.5)),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                  ),
+                child: TextButton.icon(
                   onPressed: () => setState(() => _showAllUpcoming = !_showAllUpcoming),
                   icon: Icon(
                     _showAllUpcoming ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded,
@@ -330,7 +286,7 @@ class _FastingAssistantScreenState extends ConsumerState<FastingAssistantScreen>
                   label: Text(
                     _showAllUpcoming
                         ? 'عرض أيام أقل'
-                        : 'عرض بقية الأيام القادمة (${_upcomingDays.length - 3} أيام أخرى)',
+                        : 'عرض المزيد (${_upcomingDays.length - 3} أيام)',
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
@@ -340,15 +296,13 @@ class _FastingAssistantScreenState extends ConsumerState<FastingAssistantScreen>
                 ),
               ),
             ],
-            const SizedBox(height: 16),
+            const SizedBox(height: 12),
 
-            // 3. بطاقة الهيرو الفلكية ومنازل القمر والأيام البيض
-            _buildCelestialHeroCard(context, todayHijri, nextFastingDay, now, isDark, goldColor),
-            const SizedBox(height: 16),
+            // 3. الأيام البيض
             _buildWhiteDaysStrip(context, todayHijri, isDark, goldColor),
-            const SizedBox(height: 16),
+            const SizedBox(height: 12),
 
-            // 4. إعدادات التنبيهات الذكية المتعددة (قابلة للطي)
+            // 4. إعدادات التنبيهات الذكية (قابلة للطي)
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               decoration: BoxDecoration(
@@ -595,7 +549,7 @@ class _FastingAssistantScreenState extends ConsumerState<FastingAssistantScreen>
                       width: 1,
                     ),
                   ),
-                  child: const Text('🌙', style: TextStyle(fontSize: 22)),
+                  child: Icon(Icons.nights_stay_rounded, color: goldColor, size: 22),
                 ),
                 const SizedBox(width: 14),
                 Expanded(
@@ -707,8 +661,8 @@ class _FastingAssistantScreenState extends ConsumerState<FastingAssistantScreen>
         children: [
           Row(
             children: [
-              Text('🌕', style: TextStyle(fontSize: 16)),
-              const SizedBox(width: 6),
+              Icon(Icons.brightness_4_rounded, size: 17, color: goldColor),
+              const SizedBox(width: 7),
               Text(
                 'الأيام البيض لشهر ${todayHijri.longMonthName}',
                 style: TextStyle(

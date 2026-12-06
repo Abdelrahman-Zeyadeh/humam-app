@@ -91,100 +91,188 @@ class _DorarResultCardState extends State<DorarResultCard> {
         result.takhrij != null ||
         result.categories.isNotEmpty;
 
-    return AppCard(
-      padding: const EdgeInsets.all(14),
-      onTap: () => setState(() => _expanded = !_expanded),
-      child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    return Container(
+      decoration: BoxDecoration(
+        color: AppCard.surface(context),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: AppCard.border(context),
+          width: 1,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: isDark ? 0.22 : 0.04),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: () => setState(() => _expanded = !_expanded),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  if (result.grade != null)
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                      decoration: BoxDecoration(
-                        color: gradeColor.withValues(alpha: 0.14),
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: gradeColor.withValues(alpha: 0.4)),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(_gradeIcon(result.grade), size: 14, color: gradeColor),
-                          const SizedBox(width: 5),
-                          Text(
-                            result.grade!,
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w800,
-                              color: gradeColor,
+              // شريط علوي رفيع بلون الدرجة مطابق لتصميم موسوعة الحديث
+              Container(
+                height: 3.5,
+                color: gradeColor.withValues(alpha: 0.85),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        if (result.grade != null)
+                          Flexible(
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: gradeColor.withValues(alpha: 0.13),
+                                borderRadius: BorderRadius.circular(9),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    _gradeIcon(result.grade),
+                                    size: 13.5,
+                                    color: gradeColor,
+                                  ),
+                                  const SizedBox(width: 5),
+                                  Flexible(
+                                    child: Text(
+                                      result.grade!,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w800,
+                                        color: gradeColor,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        if (result.muhaddith != null) ...[
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Text(
+                              result.muhaddith!,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w700,
+                                color: isDark
+                                    ? Colors.white60
+                                    : AppColors.inkSoft,
+                              ),
                             ),
                           ),
                         ],
-                      ),
-                    )
-                  else
-                    const SizedBox.shrink(),
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      IconButton(
-                        visualDensity: VisualDensity.compact,
-                        constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-                        padding: EdgeInsets.zero,
-                        iconSize: 18,
-                        tooltip: 'نسخ الحديث',
-                        icon: Icon(
-                          Icons.copy_rounded,
-                          color: isDark ? Colors.white54 : AppColors.inkSoft,
-                        ),
-                        onPressed: () async {
-                          await Clipboard.setData(
-                            ClipboardData(
-                              text: '${result.matn}\n\n[الراوي: ${result.narrator ?? 'غير محدد'} | المحدث: ${result.muhaddith ?? 'غير محدد'} | الدرجة: ${result.grade ?? 'غير محدد'}]',
-                            ),
-                          );
-                          if (context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text('تم نسخ الحديث بنجاح'),
-                                duration: Duration(seconds: 2),
-                                behavior: SnackBarBehavior.floating,
+                        const Spacer(),
+                        IconButton(
+                          visualDensity: VisualDensity.compact,
+                          constraints: const BoxConstraints(
+                            minWidth: 30,
+                            minHeight: 30,
+                          ),
+                          padding: EdgeInsets.zero,
+                          iconSize: 18,
+                          tooltip: 'نسخ الحديث',
+                          icon: Icon(
+                            Icons.copy_rounded,
+                            color: isDark ? Colors.white54 : AppColors.inkSoft,
+                          ),
+                          onPressed: () async {
+                            await Clipboard.setData(
+                              ClipboardData(
+                                text:
+                                    '${result.matn}\n\n[الراوي: ${result.narrator ?? 'غير محدد'} | المحدث: ${result.muhaddith ?? 'غير محدد'} | الدرجة: ${result.grade ?? 'غير محدد'}]',
                               ),
                             );
-                          }
-                        },
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text('تم نسخ الحديث بنجاح'),
+                                  duration: Duration(seconds: 2),
+                                  behavior: SnackBarBehavior.floating,
+                                ),
+                              );
+                            }
+                          },
+                        ),
+                        IconButton(
+                          visualDensity: VisualDensity.compact,
+                          constraints: const BoxConstraints(
+                            minWidth: 30,
+                            minHeight: 30,
+                          ),
+                          padding: EdgeInsets.zero,
+                          iconSize: 18,
+                          tooltip: 'مشاركة',
+                          icon: Icon(
+                            Icons.ios_share_rounded,
+                            color: isDark ? Colors.white54 : AppColors.inkSoft,
+                          ),
+                          onPressed: widget.onShare,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    SearchHighlightText(
+                      text: result.matn,
+                      query: widget.query,
+                      maxLines: _expanded ? null : 5,
+                      overflow: _expanded
+                          ? TextOverflow.visible
+                          : TextOverflow.ellipsis,
+                      highlightColor: widget.accent,
+                      style: TextStyle(
+                        fontFamily: 'AmiriQuran',
+                        fontSize: 17.5,
+                        height: 1.85,
+                        fontWeight: FontWeight.w500,
+                        color: isDark
+                            ? const Color(0xFFE8EEF5)
+                            : const Color(0xFF1E2835),
                       ),
-                      const SizedBox(width: 4),
-                      Icon(
-                        _expanded
-                            ? Icons.keyboard_arrow_up_rounded
-                            : Icons.keyboard_arrow_down_rounded,
-                        color: isDark ? Colors.white54 : AppColors.inkSoft,
-                        size: 20,
+                    ),
+                    if (result.narrator != null) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        'الراوي: ${result.narrator!}',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: isDark ? Colors.white60 : AppColors.inkSoft,
+                        ),
                       ),
                     ],
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              SearchHighlightText(
-                text: result.matn,
-                query: widget.query,
-                maxLines: _expanded ? null : 4,
-                overflow: _expanded
-                    ? TextOverflow.visible
-                    : TextOverflow.ellipsis,
-                highlightColor: widget.accent,
-                style: TextStyle(
-                  fontFamily: 'AmiriQuran',
-                  fontSize: 17,
-                  height: 1.9,
-                  fontWeight: FontWeight.w500,
-                  color: isDark ? const Color(0xFFE8EEF5) : const Color(0xFF1E2835),
-                ),
-              ),
+                    if (result.source != null || result.pageOrNumber != null) ...[
+                      const SizedBox(height: 8),
+                      Divider(
+                        height: 1,
+                        color: (isDark ? Colors.white : Colors.black)
+                            .withValues(alpha: 0.06),
+                      ),
+                      const SizedBox(height: 8),
+                      if (result.source != null)
+                        _metaLine('المصدر:', result.source!, isDark),
+                      if (result.pageOrNumber != null)
+                        _metaLine('الصفحة أو الرقم:', result.pageOrNumber!, isDark),
+                    ],
               AnimatedSize(
                 duration: const Duration(milliseconds: 220),
                 curve: Curves.easeInOut,
@@ -334,6 +422,41 @@ class _DorarResultCardState extends State<DorarResultCard> {
               ],
             ],
           ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _metaLine(String label, String value, bool isDark) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 3),
+      child: RichText(
+        text: TextSpan(
+          children: [
+            TextSpan(
+              text: '$label ',
+              style: TextStyle(
+                fontFamily: 'Cairo',
+                fontSize: 11.5,
+                fontWeight: FontWeight.w800,
+                color: isDark ? Colors.white70 : AppColors.ink,
+              ),
+            ),
+            TextSpan(
+              text: value,
+              style: TextStyle(
+                fontFamily: 'Cairo',
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+                color: isDark ? Colors.white60 : AppColors.inkSoft,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 

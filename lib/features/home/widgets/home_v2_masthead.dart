@@ -65,60 +65,42 @@ class HomeV2Masthead extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // ١. الصف العلوي: كلمة همام وشعار صحيفة اليوم + الأزرار
+          // ١. الصف العلوي: شارة صحيفة اليوم + الأزرار (دون شعار التطبيق أو كلمة همام)
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Container(
-                    width: 34,
-                    height: 34,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(
-                        color: AppColors.gold.withValues(alpha: 0.35),
-                      ),
-                    ),
-                    clipBehavior: Clip.antiAlias,
-                    child: Image.asset(
-                      'assets/icon/icon.png',
-                      fit: BoxFit.cover,
-                    ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+                decoration: BoxDecoration(
+                  color: isDark
+                      ? const Color(0xFF282418)
+                      : AppColors.goldPale,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: AppColors.goldDeep.withValues(alpha: isDark ? 0.35 : 0.25),
                   ),
-                  const SizedBox(width: 9),
-                  Text(
-                    'همام',
-                    style: TextStyle(
-                      fontFamily: 'Amiri',
-                      fontSize: 28,
-                      fontWeight: FontWeight.w700,
-                      color: isDark ? AppColors.greenOnDark : AppColors.green,
-                      height: 1.0,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.auto_awesome_outlined,
+                      size: 13.5,
+                      color: isDark ? AppColors.goldOnDark : AppColors.goldDeep,
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: isDark
-                          ? const Color(0xFF282418)
-                          : AppColors.goldPale,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: const Text(
+                    const SizedBox(width: 6),
+                    Text(
                       'صحيفة اليوم',
                       style: TextStyle(
                         fontFamily: 'Cairo',
-                        fontSize: 11,
+                        fontSize: 12,
                         fontWeight: FontWeight.w800,
-                        color: AppColors.goldDeep,
+                        color: isDark ? AppColors.goldOnDark : AppColors.goldDeep,
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
               Row(
                 mainAxisSize: MainAxisSize.min,

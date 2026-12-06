@@ -1179,25 +1179,54 @@ class _CategoryChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ChoiceChip(
-      avatar: icon != null
-          ? Icon(
-              icon,
-              size: 14,
-              color: isSelected ? Colors.white : color,
-            )
-          : (isSelected
-              ? null
-              : CircleAvatar(backgroundColor: color, radius: 4)),
-      label: Text(label, style: const TextStyle(fontSize: 12)),
-      selected: isSelected,
-      selectedColor: color,
-      labelStyle: TextStyle(
-        fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-        color: isSelected ? Colors.white : null,
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Material(
+      color: isSelected
+          ? color
+          : (isDark ? const Color(0xFF1A2330) : Colors.white),
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: isSelected
+                  ? color
+                  : (isDark
+                        ? Colors.white12
+                        : color.withValues(alpha: 0.28)),
+              width: isSelected ? 1.4 : 1,
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (icon != null) ...[
+                Icon(
+                  icon,
+                  size: 15,
+                  color: isSelected ? Colors.white : color,
+                ),
+                const SizedBox(width: 6),
+              ],
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                  color: isSelected
+                      ? Colors.white
+                      : (isDark ? Colors.white70 : AppColors.ink),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
-      side: BorderSide(color: color.withValues(alpha: isSelected ? 1 : 0.4)),
-      onSelected: (_) => onTap(),
     );
   }
 }

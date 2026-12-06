@@ -151,11 +151,19 @@ class CloudSyncController extends Notifier<CloudSyncState> {
             .timeout(const Duration(seconds: 15));
         _googleSignInInitialized = true;
       }
+      if (!googleSignIn.supportsAuthenticate()) {
+        state = state.copyWith(
+          status: CloudSyncStatus.error,
+          errorMessage:
+              'تسجيل الدخول عبر Google غير مدعوم على هذا الجهاز. استخدم البريد الإلكتروني وكلمة المرور.',
+        );
+        return false;
+      }
       final googleUser = await googleSignIn.authenticate().timeout(
         const Duration(seconds: 35),
       );
       final idToken = googleUser.authentication.idToken;
-      if (idToken == null) {
+      if (idToken == null || idToken.isEmpty) {
         throw Exception('تعذّر الحصول على رمز مصادقة Google صالح');
       }
       final credential = GoogleAuthProvider.credential(idToken: idToken);
@@ -207,11 +215,24 @@ class CloudSyncController extends Notifier<CloudSyncState> {
           e is GoogleSignInException &&
           e.code == GoogleSignInExceptionCode.canceled;
       final errStr = e.toString().toLowerCase();
-      final friendly = isCancel
-          ? null
-          : (errStr.contains('10') || errStr.contains('developer_error'))
-          ? 'فشل التحقق من توقيع التطبيق (SHA-1) في Firebase. أضف بصمة التوقيع في وحدة تحكم Firebase ثم أعد المحاولة.'
-          : 'تعذّر تسجيل الدخول بحساب Google. تأكد من اتصالك بالإنترنت وحاول مجدداً.';
+      final String friendly;
+      if (isCancel) {
+        friendly = 'تم إلغاء نافذة اختيار حساب Google.';
+      } else if (e is GoogleSignInException &&
+          (e.code == GoogleSignInExceptionCode.clientConfigurationError ||
+              e.code == GoogleSignInExceptionCode.providerConfigurationError)) {
+        friendly =
+            'إعدادات Google/Firebase غير مكتملة لهذا الإصدار (تأكد من SHA-1 في Firebase).';
+      } else if (errStr.contains('10') || errStr.contains('developer_error')) {
+        friendly =
+            'فشل التحقق من توقيع التطبيق (SHA-1) في Firebase. تأكد من تطابق البصمة ثم أعد المحاولة.';
+      } else if (errStr.contains('network') || errStr.contains('socket')) {
+        friendly =
+            'تعذّر الاتصال بخوادم Google. تحقق من اتصال الإنترنت وحاول مجدداً.';
+      } else {
+        friendly =
+            'تعذّر تسجيل الدخول بحساب Google. تأكد من تحديث خدمات Google Play أو جرّب البريد الإلكتروني.';
+      }
       state = state.copyWith(
         status: isCancel ? CloudSyncStatus.idle : CloudSyncStatus.error,
         errorMessage: friendly,

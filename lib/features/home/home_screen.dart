@@ -92,7 +92,7 @@ class HomeScreen extends ConsumerWidget {
                               lat: locationPrefs.lat!,
                               lon: locationPrefs.lon!,
                               methodKey: locationPrefs.calculationMethod,
-                              compactHorizontal: true,
+                              compactHorizontal: false,
                               onTap: () => ref
                                   .read(rootTabIndexProvider.notifier)
                                   .select(2),
