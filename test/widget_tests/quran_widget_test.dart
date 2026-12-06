@@ -18,6 +18,7 @@ import 'package:humam_app/core/data/user/user_repository.dart';
 import 'package:humam_app/features/mushaf/ayah_actions_sheet.dart';
 import 'package:humam_app/features/mushaf/ayah_share_sheet.dart';
 import 'package:humam_app/features/mushaf/ayah_text_view_screen.dart';
+import 'package:humam_app/features/mushaf/mushaf_font_service.dart';
 import 'package:humam_app/features/mushaf/widgets/mushaf_chrome_bars.dart';
 
 void main() {
@@ -77,14 +78,6 @@ void main() {
         ),
       ),
     );
-    await tester.pump();
-    for (var i = 0; i < 6; i++) {
-      if (find.text('مشاركة القرآن الكريم').evaluate().isNotEmpty) break;
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 100)),
-      );
-      await tester.pump();
-    }
     await tester.pumpAndSettle();
 
     // التحقق من أزرار وأدوات شريط التحكم
@@ -116,14 +109,6 @@ void main() {
         ),
       ),
     );
-    await tester.pump();
-    for (var i = 0; i < 6; i++) {
-      if (find.text('مشاركة القرآن الكريم').evaluate().isNotEmpty) break;
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 100)),
-      );
-      await tester.pump();
-    }
     await tester.pumpAndSettle();
 
     // التحقق من وجود شريط التنقل
@@ -157,8 +142,11 @@ void main() {
       ),
     );
     await tester.pump();
-    for (var i = 0; i < 6; i++) {
-      if (find.text('مشاركة القرآن الكريم').evaluate().isNotEmpty) break;
+    for (var i = 0; i < 15; i++) {
+      if (find.text('مشاركة').evaluate().isNotEmpty &&
+          find.byType(CircularProgressIndicator).evaluate().isEmpty) {
+        break;
+      }
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 100)),
       );
@@ -198,6 +186,7 @@ void main() {
           userRepositoryProvider.overrideWithValue(userRepo),
           userPrefsProvider.overrideWithValue(UserPrefs(userRepo)),
           quranRepositoryProvider.overrideWithValue(quranRepo),
+          pageFontFamilyProvider(1).overrideWith((ref) async => 'AmiriQuran'),
         ],
         child: const MaterialApp(
           home: Scaffold(
@@ -207,8 +196,11 @@ void main() {
       ),
     );
     await tester.pump();
-    for (var i = 0; i < 6; i++) {
-      if (find.text('مشاركة القرآن الكريم').evaluate().isNotEmpty) break;
+    for (var i = 0; i < 25; i++) {
+      if (find.text('مشاركة القرآن الكريم').evaluate().isNotEmpty &&
+          find.byType(CircularProgressIndicator).evaluate().isEmpty) {
+        break;
+      }
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 100)),
       );

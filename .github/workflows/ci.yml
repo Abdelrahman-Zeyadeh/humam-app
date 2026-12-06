@@ -31,7 +31,7 @@ jobs:
           code=$?
           cat test_out.log
           if [ $code -ne 0 ]; then
-            grep -E -B 1 -A 5 "EXCEPTION CAUGHT|RenderFlex|MissingPlugin|SqliteException|Expected:|Timed out|Failed assertion|Bad state:|Null check|PlatformException" test_out.log | head -n 50 | while IFS= read -r line; do
+            grep -E -B 1 -A 10 "EXCEPTION CAUGHT|── callback|RenderFlex|MissingPlugin|SqliteException|Expected:|Timed out|Failed assertion|Bad state:|Null check|PlatformException" test_out.log | head -n 55 | while IFS= read -r line; do
               echo "::error::$line"
             done
           fi
