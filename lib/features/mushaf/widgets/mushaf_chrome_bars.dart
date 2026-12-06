@@ -214,8 +214,8 @@ class TopChromeBar extends ConsumerWidget {
                     tooltip: 'قراءة مع التفسير',
                     onPressed: onReadWithTafsir,
                   ),
-                  // 4-ب. أحكام التجويد الملوّن (يُعرض مباشرة في الشاشات الأوسع)
-                  if (!isNarrow && onReadWithTajweed != null)
+                  // 4-ب. أحكام التجويد الملوّن (مباشر دائماً)
+                  if (onReadWithTajweed != null)
                     IconButton(
                       visualDensity: VisualDensity.compact,
                       constraints: const BoxConstraints(minWidth: 32, minHeight: 34),
@@ -230,6 +230,24 @@ class TopChromeBar extends ConsumerWidget {
                           : 'أحكام التجويد الملوّن',
                       onPressed: onReadWithTajweed,
                     ),
+                  // 4-ج. التمرير التلقائي المستمر (زر ظاهر ومباشر)
+                  if (onAutoScroll != null)
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      constraints: const BoxConstraints(minWidth: 32, minHeight: 34),
+                      padding: const EdgeInsets.all(4),
+                      iconSize: 19,
+                      icon: Icon(
+                        isAutoScrollActive
+                            ? Icons.pause_circle_filled_rounded
+                            : Icons.swap_vertical_circle_outlined,
+                        color: isAutoScrollActive ? accent : fg,
+                      ),
+                      tooltip: isAutoScrollActive
+                          ? 'إيقاف التمرير التلقائي'
+                          : 'التمرير التلقائي',
+                      onPressed: onAutoScroll,
+                    ),
                   // 5. الإعدادات
                   if (onSettings != null)
                     IconButton(
@@ -241,7 +259,7 @@ class TopChromeBar extends ConsumerWidget {
                       tooltip: 'الإعدادات',
                       onPressed: onSettings,
                     ),
-                  // 6. قائمة الأدوات الإضافية (حفظ العلامة، وضع الحفظ، التمرير التلقائي، التجويد على الضيقة)
+                  // 6. قائمة الأدوات الإضافية
                   PopupMenuButton<String>(
                     tooltip: 'المزيد من خيارات القراءة',
                     padding: EdgeInsets.zero,
@@ -305,27 +323,6 @@ class TopChromeBar extends ConsumerWidget {
                                 isTajweedMode
                                     ? 'دليل وإيقاف التجويد الملوّن'
                                     : 'أحكام التجويد الملوّن',
-                              ),
-                            ],
-                          ),
-                        ),
-                      if (onAutoScroll != null)
-                        PopupMenuItem<String>(
-                          value: 'autoscroll',
-                          child: Row(
-                            children: [
-                              Icon(
-                                isAutoScrollActive
-                                    ? Icons.motion_photos_paused_rounded
-                                    : Icons.motion_photos_auto_rounded,
-                                size: 18,
-                                color: isAutoScrollActive ? accent : null,
-                              ),
-                              const SizedBox(width: 8),
-                              Text(
-                                isAutoScrollActive
-                                    ? 'إيقاف التمرير التلقائي'
-                                    : 'التمرير التلقائي المستمر',
                               ),
                             ],
                           ),
@@ -788,9 +785,9 @@ class _PageNavStripState extends ConsumerState<PageNavStrip> {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       color: fg,
-                      fontSize: 12.5,
+                      fontSize: 14,
                       fontWeight: FontWeight.w700,
-                      fontFamily: 'AmiriQuran',
+                      fontFamily: 'Amiri',
                     ),
                   ),
                 ),

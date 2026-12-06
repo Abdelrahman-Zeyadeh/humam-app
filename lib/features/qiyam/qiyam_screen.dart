@@ -22,7 +22,8 @@ import 'widgets/qiyam_section_card.dart';
 import 'widgets/qiyam_virtue_card.dart';
 import 'widgets/qiyam_week_tracker.dart';
 
-/// شاشة قيام الليل: محراب العبادة وساعة السحر وتسجيل تفاعلي للركعات بسلسلة استمرار متصلة
+/// شاشة قيام الليل: مرتبة بهدوء — الفضل في الصدارة، ثم مواقيت الليل،
+/// ثم المتابعة والركعات وخطط الآيات دون تكديس.
 class QiyamScreen extends ConsumerStatefulWidget {
   const QiyamScreen({super.key});
 
@@ -35,7 +36,9 @@ class _QiyamScreenState extends ConsumerState<QiyamScreen> {
   Widget build(BuildContext context) {
     ref.watch(categoryStreakVersionProvider);
     final prefs = ref.watch(userPrefsProvider);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final onSurface = Theme.of(context).colorScheme.onSurface;
+    final goldColor = isDark ? AppColors.goldOnDark : AppColors.goldDeep;
 
     final loc = ref.watch(locationPrefsProvider);
     final qiyamDay = qiyamLogicalDay(
@@ -49,131 +52,125 @@ class _QiyamScreenState extends ConsumerState<QiyamScreen> {
       appBar: const GradientAppBar(
         title: 'قيام الليل وساعة السحر',
         centerTitle: true,
-        colors: [AppColors.tealDeep, AppColors.greenDeep],
+        colors: [AppColors.green, AppColors.greenDeep],
       ),
       body: IslamicPatternBackground(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(0, 12, 0, 28),
           children: [
-            // 1. بطاقة الفلك الليلي وساعة الثلث الأخير في الصدارة
+            // 1. فضل قيام الليل وساعة السحر في الصدارة بطلب المستخدم
             const StaggeredEntrance(
               index: 0,
               child: Padding(
-                padding: EdgeInsets.fromLTRB(16, 0, 16, 10),
+                padding: EdgeInsets.fromLTRB(16, 0, 16, 12),
+                child: QiyamVirtueCard(),
+              ),
+            ),
+
+            // 2. مواقيت الليل والثلث الأخير
+            const StaggeredEntrance(
+              index: 1,
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(16, 0, 16, 12),
                 child: QiyamCelestialCard(),
               ),
             ),
 
-            // 2. سجل الأسبوع وسلسلة الاستمرار
+            // 3. بطاقة موحّدة للاستمرار الأسبوعي والتذكير الليلي اليومي
             StaggeredEntrance(
-              index: 1,
-              child: StreakStatusRow(
-                category: UserCategories.qiyam,
-                dateKey: qiyamDayKey,
-              ),
-            ),
-            const StaggeredEntrance(
               index: 2,
               child: Padding(
-                padding: EdgeInsets.fromLTRB(16, 8, 16, 10),
-                child: QiyamWeekTracker(category: UserCategories.qiyam),
-              ),
-            ),
-
-            // 3. تسجيل الركعات وبطاقة ساعة السحر
-            const StaggeredEntrance(
-              index: 3,
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(16, 0, 16, 10),
-                child: QiyamRakatTracker(),
-              ),
-            ),
-            const Padding(
-              padding: EdgeInsets.fromLTRB(16, 0, 16, 10),
-              child: QiyamSaharCard(),
-            ),
-
-            // 4. شريط مدمج ورشيق للتذكير الليلي (بدلاً من البطاقة الطويلة)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-              child: AppCard(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 10,
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: AppColors.green.withValues(alpha: 0.13),
-                        borderRadius: BorderRadius.circular(10),
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                child: AppCard(
+                  padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      StreakStatusRow(
+                        category: UserCategories.qiyam,
+                        dateKey: qiyamDayKey,
                       ),
-                      child: Icon(
-                        Icons.notifications_active_outlined,
-                        size: 18,
-                        color: themeAccent(context),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                      const SizedBox(height: 10),
+                      const QiyamWeekTracker(category: UserCategories.qiyam),
+                      Divider(height: 20, color: AppCard.border(context)),
+                      Row(
                         children: [
-                          Text(
-                            'التذكير الليلي اليومي',
-                            style: TextStyle(
-                              color: onSurface,
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w800,
+                          Container(
+                            padding: const EdgeInsets.all(7),
+                            decoration: BoxDecoration(
+                              color: AppColors.green.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Icon(
+                              Icons.notifications_active_outlined,
+                              size: 17,
+                              color: themeAccent(context),
                             ),
                           ),
-                          const SizedBox(height: 2),
-                          InkWell(
-                            borderRadius: BorderRadius.circular(8),
-                            onTap: () => _pickTime(context, ref),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Icon(
-                                  Icons.access_time_rounded,
-                                  size: 13,
-                                  color: themeAccent(context),
-                                ),
-                                const SizedBox(width: 4),
                                 Text(
-                                  prefs.qiyamHour != null
-                                      ? formatTimeOfDayArabic(
-                                          prefs.qiyamHour!,
-                                          prefs.qiyamMinute,
-                                        )
-                                      : 'اضغط لاختيار الساعة',
+                                  'التذكير الليلي اليومي',
                                   style: TextStyle(
-                                    color: themeAccent(context),
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w700,
+                                    color: onSurface,
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                                InkWell(
+                                  borderRadius: BorderRadius.circular(8),
+                                  onTap: () => _pickTime(context, ref),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(vertical: 2),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          Icons.access_time_rounded,
+                                          size: 13,
+                                          color: themeAccent(context),
+                                        ),
+                                        const SizedBox(width: 4),
+                                        Text(
+                                          prefs.qiyamHour != null
+                                              ? formatTimeOfDayArabic(
+                                                  prefs.qiyamHour!,
+                                                  prefs.qiyamMinute,
+                                                )
+                                              : 'اضغط لاختيار الساعة',
+                                          style: TextStyle(
+                                            color: themeAccent(context),
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
                                   ),
                                 ),
                               ],
                             ),
                           ),
+                          Switch.adaptive(
+                            value: prefs.qiyamEnabled,
+                            onChanged: (v) => _toggleEnabled(context, ref, v),
+                          ),
                         ],
                       ),
-                    ),
-                    Switch.adaptive(
-                      value: prefs.qiyamEnabled,
-                      onChanged: (v) => _toggleEnabled(context, ref, v),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
 
-            // 5. مراتب القيام بعدد الآيات
+            // 4. مراتب القيام بعدد الآيات (١٠ / ١٠٠ / ١٠٠٠)
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
               child: QiyamSectionCard(
-                accent: AppColors.goldDeep,
+                accent: goldColor,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -182,13 +179,13 @@ class _QiyamScreenState extends ConsumerState<QiyamScreen> {
                         Container(
                           padding: const EdgeInsets.all(7),
                           decoration: BoxDecoration(
-                            color: AppColors.goldDeep.withValues(alpha: 0.15),
+                            color: goldColor.withValues(alpha: 0.14),
                             borderRadius: BorderRadius.circular(10),
                           ),
-                          child: const Icon(
+                          child: Icon(
                             Icons.menu_book_rounded,
                             size: 18,
-                            color: AppColors.goldDeep,
+                            color: goldColor,
                           ),
                         ),
                         const SizedBox(width: 10),
@@ -216,20 +213,26 @@ class _QiyamScreenState extends ConsumerState<QiyamScreen> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 12),
                     const AyahGoalButtons(),
                   ],
                 ),
               ),
             ),
 
-            // 6. فضل قيام الليل
+            // 5. تسجيل ركعات قيام الليل والوتر
             const Padding(
-              padding: EdgeInsets.fromLTRB(16, 0, 16, 10),
-              child: QiyamVirtueCard(),
+              padding: EdgeInsets.fromLTRB(16, 0, 16, 12),
+              child: QiyamRakatTracker(),
             ),
 
-            // 8. بطاقة دعاء القنوت وسنن الوتر
+            // 6. ساعة السحر والاستغفار
+            const Padding(
+              padding: EdgeInsets.fromLTRB(16, 0, 16, 12),
+              child: QiyamSaharCard(),
+            ),
+
+            // 7. دعاء القنوت وسنن صلاة الوتر
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
               child: AppCard(
@@ -239,12 +242,12 @@ class _QiyamScreenState extends ConsumerState<QiyamScreen> {
                   leading: Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: AppColors.green.withValues(alpha: 0.14),
+                      color: AppColors.green.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.front_hand_rounded,
-                      color: AppColors.green,
+                      color: isDark ? AppColors.greenOnDark : AppColors.green,
                       size: 20,
                     ),
                   ),
@@ -253,7 +256,7 @@ class _QiyamScreenState extends ConsumerState<QiyamScreen> {
                     style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold),
                   ),
                   subtitle: const Text(
-                    'نص دعاء القنوت كاملاً بخط كبير مع صفة صلاة الوتر المسنونة',
+                    'نص دعاء القنوت كاملاً مع صفة صلاة الوتر المسنونة',
                     style: TextStyle(fontSize: 11),
                   ),
                   trailing: const Icon(Icons.chevron_left_rounded),
@@ -294,8 +297,6 @@ class _QiyamScreenState extends ConsumerState<QiyamScreen> {
   ) async {
     final prefs = ref.read(userPrefsProvider);
     if (value && prefs.qiyamHour == null) {
-      // ما في ساعة مختارة بعد — نفتح منتقي الوقت مباشرة، وهو يفعّل ضمنياً
-      // (`setQiyamReminder(enabled: true, ...)`) عند الاختيار.
       await _pickTime(context, ref);
       return;
     }
@@ -305,9 +306,6 @@ class _QiyamScreenState extends ConsumerState<QiyamScreen> {
     await _applyReminderState(context, ref);
   }
 
-  /// **لا يجب أن يرمي هون أي استثناء غير مُمسَك** — نفس قيد
-  /// `prayer_screen.dart._toggleNotifications` (الخدمة آمنة على أندرويد/
-  /// iOS فقط، ترمي على منصّات أخرى بلا إعدادات مخصَّصة).
   Future<void> _applyReminderState(BuildContext context, WidgetRef ref) async {
     final prefs = ref.read(userPrefsProvider);
     try {
@@ -338,6 +336,8 @@ class _QiyamScreenState extends ConsumerState<QiyamScreen> {
 void _showQunootSheet(BuildContext context) {
   final isDark = Theme.of(context).brightness == Brightness.dark;
   final onSurface = Theme.of(context).colorScheme.onSurface;
+  final accent = isDark ? AppColors.greenOnDark : AppColors.green;
+  final goldColor = isDark ? AppColors.goldOnDark : AppColors.goldDeep;
 
   showModalBottomSheet(
     context: context,
@@ -351,7 +351,7 @@ void _showQunootSheet(BuildContext context) {
         builder: (ctx, scrollCtrl) {
           return Container(
             decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF13201D) : Colors.white,
+              color: AppCard.surface(context),
               borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
             ),
             child: Column(
@@ -362,53 +362,69 @@ void _showQunootSheet(BuildContext context) {
                     width: 44,
                     height: 4,
                     decoration: BoxDecoration(
-                      color: isDark ? Colors.white24 : Colors.black12,
+                      color: AppCard.border(context),
                       borderRadius: BorderRadius.circular(2),
                     ),
                   ),
                 ),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
                   child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       IconButton(
                         tooltip: 'إغلاق',
                         icon: const Icon(Icons.close_rounded),
                         onPressed: () => Navigator.of(ctx).pop(),
                       ),
-                      const Text(
-                        'دعاء القنوت وصفة صلاة الوتر',
-                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                      const Expanded(
+                        child: Text(
+                          'دعاء القنوت وصفة صلاة الوتر',
+                          textAlign: TextAlign.center,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
                       ),
                       const SizedBox(width: 48),
                     ],
                   ),
                 ),
-                const Divider(height: 1),
+                Divider(height: 1, color: AppCard.border(context)),
                 Expanded(
                   child: ListView(
                     controller: scrollCtrl,
                     padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
                     children: [
-                      // صفة صلاة الوتر
                       Container(
                         padding: const EdgeInsets.all(14),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF1B8A72).withValues(alpha: isDark ? 0.15 : 0.08),
+                          color: accent.withValues(alpha: isDark ? 0.14 : 0.08),
                           borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: const Color(0xFF1B8A72).withValues(alpha: 0.25)),
+                          border: Border.all(
+                            color: accent.withValues(alpha: 0.25),
+                          ),
                         ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Row(
+                            Row(
                               children: [
-                                Icon(Icons.info_outline_rounded, color: Color(0xFF1B8A72), size: 18),
-                                SizedBox(width: 6),
+                                Icon(
+                                  Icons.info_outline_rounded,
+                                  color: accent,
+                                  size: 18,
+                                ),
+                                const SizedBox(width: 6),
                                 Text(
                                   'صفة صلاة الوتر المسنونة',
-                                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF1B8A72)),
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.bold,
+                                    color: accent,
+                                  ),
                                 ),
                               ],
                             ),
@@ -427,28 +443,28 @@ void _showQunootSheet(BuildContext context) {
                         ),
                       ),
                       const SizedBox(height: 20),
-
-                      // نص دعاء القنوت كاملاً
-                      const Center(
+                      Center(
                         child: Text(
-                          '— دُعَاءُ الْقُنُوتِ الْمَأْثُورُ —',
+                          'دعاء القنوت المأثور',
                           style: TextStyle(
                             fontFamily: 'Cairo',
-                            fontSize: 12,
+                            fontSize: 13,
                             fontWeight: FontWeight.w800,
-                            color: Color(0xFFD4AF37),
-                            letterSpacing: 1,
+                            color: goldColor,
                           ),
                         ),
                       ),
-                      const SizedBox(height: 14),
+                      const SizedBox(height: 12),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 20),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 18,
+                          vertical: 20,
+                        ),
                         decoration: BoxDecoration(
-                          color: isDark ? const Color(0xFF0F2620) : const Color(0xFFFFFDF7),
+                          color: isDark ? AppColors.bgDark : AppColors.paper2,
                           borderRadius: BorderRadius.circular(20),
                           border: Border.all(
-                            color: const Color(0xFFD4AF37).withValues(alpha: 0.35),
+                            color: goldColor.withValues(alpha: 0.35),
                             width: 1.2,
                           ),
                         ),
@@ -462,7 +478,7 @@ void _showQunootSheet(BuildContext context) {
                             fontSize: 20,
                             height: 2.1,
                             fontWeight: FontWeight.w600,
-                            color: isDark ? const Color(0xFFF1ECE4) : const Color(0xFF132E27),
+                            color: onSurface,
                           ),
                         ),
                       ),

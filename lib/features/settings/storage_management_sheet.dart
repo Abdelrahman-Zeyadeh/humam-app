@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as p;
 
+import '../../core/theme/app_card.dart';
 import '../../core/theme/app_colors.dart';
 import '../audio/audio_downloads_screen.dart';
 
@@ -132,21 +133,22 @@ class _StorageManagementSheetState
 
     return Container(
       decoration: BoxDecoration(
-        color: theme.scaffoldBackgroundColor,
+        color: AppCard.surface(context),
         borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
       ),
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
           // مقبض السحب
           Center(
             child: Container(
               width: 40,
               height: 4,
               decoration: BoxDecoration(
-                color: theme.dividerColor,
+                color: AppCard.border(context),
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
@@ -203,12 +205,10 @@ class _StorageManagementSheetState
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: isDark
-                    ? Colors.white.withValues(alpha: 0.05)
-                    : const Color(0xFFF7F5F0),
+                color: isDark ? AppColors.surface2Dark : AppColors.paper2,
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(
-                  color: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.06),
+                  color: AppCard.border(context),
                 ),
               ),
               child: Row(
@@ -245,11 +245,11 @@ class _StorageManagementSheetState
                 ],
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 14),
 
             // بند الذاكرة المؤقتة (الكاش)
-            Card(
-              margin: EdgeInsets.zero,
+            AppCard(
+              padding: EdgeInsets.zero,
               child: ListTile(
                 leading: const Icon(Icons.cached_rounded, color: AppColors.goldDeep),
                 title: const Text('الذاكرة المؤقتة (الكاش)'),
@@ -273,8 +273,8 @@ class _StorageManagementSheetState
             const SizedBox(height: 10),
 
             // بند التلاوات الصوتية المحملة
-            Card(
-              margin: EdgeInsets.zero,
+            AppCard(
+              padding: EdgeInsets.zero,
               child: ListTile(
                 leading: const Icon(Icons.audiotrack_rounded, color: AppColors.tealDeep),
                 title: const Text('التلاوات الصوتية المحمّلة'),
@@ -294,6 +294,7 @@ class _StorageManagementSheetState
           ],
           const SizedBox(height: 12),
         ],
+        ),
       ),
     );
   }

@@ -14,49 +14,51 @@ import '../../auth/cloud_sync_service.dart';
 
 /// حوار تعديل الاسم/الصورة الشخصية — يُفتح من رأس شاشة الملف الشخصي
 /// والإحصائيات.
-void showEditProfileDialog(
+Future<void> showEditProfileDialog(
   BuildContext context,
   WidgetRef ref,
   String currentName,
   String currentAvatar, {
   required VoidCallback onSaved,
-}) {
+}) async {
   final nameCtrl = TextEditingController(
     text: currentName == 'مستخدم هُمَام' ? '' : currentName,
   );
   var avatarPath = currentAvatar;
 
-  showDialog(
-    context: context,
-    builder: (ctx) => StatefulBuilder(
-      builder: (ctx, setDlgState) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        title: const Row(
-          children: [
-            Icon(Icons.edit_note_rounded, size: 24, color: AppColors.goldDeep),
-            SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                'تعديل الملف الشخصي',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-              ),
-            ),
-          ],
-        ),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+  try {
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlgState) => AlertDialog(
+          backgroundColor: AppCard.surface(ctx),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+          title: const Row(
             children: [
-              Center(
-                child: Stack(
-                  alignment: Alignment.bottomRight,
-                  children: [
-                    CircleAvatar(
-                      radius: 40,
-                      backgroundColor: AppColors.navy,
+              Icon(Icons.edit_note_rounded, size: 24, color: AppColors.goldDeep),
+              SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'تعديل الملف الشخصي',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                ),
+              ),
+            ],
+          ),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: Stack(
+                    alignment: Alignment.bottomRight,
+                    children: [
+                      CircleAvatar(
+                        radius: 40,
+                        backgroundColor: AppColors.green,
                       backgroundImage:
                           avatarPath.isNotEmpty && File(avatarPath).existsSync()
                           ? FileImage(File(avatarPath))
@@ -202,4 +204,7 @@ void showEditProfileDialog(
       ),
     ),
   );
+  } finally {
+    nameCtrl.dispose();
+  }
 }

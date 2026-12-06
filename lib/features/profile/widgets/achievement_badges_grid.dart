@@ -21,17 +21,20 @@ class AchievementBadgesGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
+    final ratio = (0.95 / textScale.clamp(1.0, 1.4)).clamp(0.68, 0.95);
+
     return Column(
       children: [
         const SectionHeader(title: 'شارات الإنجاز'),
         const SizedBox(height: 12),
         GridView.count(
-          crossAxisCount: 4,
+          crossAxisCount: 3,
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
           mainAxisSpacing: 12,
           crossAxisSpacing: 8,
-          childAspectRatio: 0.82,
+          childAspectRatio: ratio,
           children: [
             BadgeItem(
               icon: Icons.local_fire_department,
@@ -60,7 +63,7 @@ class AchievementBadgesGrid extends StatelessWidget {
             ),
             BadgeItem(
               icon: Icons.auto_awesome,
-              label: '${toArabicDigits(10)}K تسبيح',
+              label: '١٠ آلاف تسبيح',
               isUnlocked: totalTasbih >= 10000,
             ),
             BadgeItem(
@@ -84,10 +87,10 @@ class AchievementBadgesGrid extends StatelessWidget {
         Text(
           'تُفتح الشارات تلقائياً عند وصول نشاطك للهدف المذكور.',
           style: TextStyle(
-            fontSize: 10,
+            fontSize: 10.5,
             color: Theme.of(
               context,
-            ).colorScheme.onSurface.withValues(alpha: 0.42),
+            ).colorScheme.onSurface.withValues(alpha: 0.48),
           ),
         ),
       ],

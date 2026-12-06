@@ -549,6 +549,11 @@ class PrayerCountdownCard extends ConsumerWidget {
         : 'موقعي';
     final goldColor = isDark ? const Color(0xFFD8B96A) : const Color(0xFF9B7842);
     final greenColor = isDark ? const Color(0xFF55CBAA) : const Color(0xFF135B4C);
+    final totalSpan = target.difference(recentPrayer.time).inSeconds;
+    final elapsedSpan = now.difference(recentPrayer.time).inSeconds;
+    final progressRatio = totalSpan > 0
+        ? (elapsedSpan / totalSpan).clamp(0.0, 1.0)
+        : 0.0;
 
     String fmtShort(DateTime t) {
       final h12 = t.hour % 12 == 0 ? 12 : t.hour % 12;
@@ -556,43 +561,56 @@ class PrayerCountdownCard extends ConsumerWidget {
       return '${toArabicDigits(h12)}:${toArabicDigits(min)}';
     }
 
-    return Card(
-      color: Colors.transparent,
-      clipBehavior: Clip.antiAlias,
-      elevation: isDark ? 0 : 1.5,
-      shadowColor: const Color(0xFF135B4C).withValues(alpha: 0.10),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-        side: BorderSide(
-          color: isDark ? const Color(0xFF233A34) : const Color(0xFFDCC8A6),
-          width: 1.1,
+    return Container(
+      decoration: BoxDecoration(
+        gradient: isDark
+            ? const LinearGradient(
+                begin: Alignment.topRight,
+                end: Alignment.bottomLeft,
+                colors: [Color(0xFF132923), Color(0xFF0E1F1B)],
+              )
+            : const LinearGradient(
+                begin: Alignment.topRight,
+                end: Alignment.bottomLeft,
+                colors: [Color(0xFFFFFCF4), Color(0xFFF6EFE0)],
+              ),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: isDark
+              ? const Color(0xFF28423B)
+              : const Color(0xFFE0D1B4),
+          width: 1.0,
         ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.045),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
       ),
-      child: Ink(
-        decoration: BoxDecoration(
-          gradient: _buildPrayerAtmosphereGradient(activeMoment, isDark),
-        ),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(18),
         child: InkWell(
+          borderRadius: BorderRadius.circular(18),
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 11, 12, 11),
+            padding: const EdgeInsets.fromLTRB(12, 9, 12, 9),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                // الصف العلوي الأفقي: الصلاة القادمة + العداد + الموقع + كتم الأذان
+                // الصف العلوي المدمج: الصلاة القادمة + العدّاد الحي + المدينة + زر الكتم
                 Row(
                   children: [
                     Container(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 9,
-                        vertical: 4,
+                        horizontal: 8,
+                        vertical: 3,
                       ),
                       decoration: BoxDecoration(
-                        color: greenColor.withValues(alpha: isDark ? 0.2 : 0.12),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: greenColor.withValues(alpha: 0.35),
-                        ),
+                        color: greenColor.withValues(alpha: isDark ? 0.22 : 0.12),
+                        borderRadius: BorderRadius.circular(10),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
@@ -601,16 +619,16 @@ class PrayerCountdownCard extends ConsumerWidget {
                             inIqamahWindow
                                 ? Icons.mosque_rounded
                                 : Icons.schedule_rounded,
-                            size: 13,
+                            size: 12,
                             color: greenColor,
                           ),
-                          const SizedBox(width: 5),
+                          const SizedBox(width: 4),
                           Text(
                             inIqamahWindow
                                 ? 'إقامة ${recentPrayer.moment.nameAr}'
                                 : next.moment.nameAr,
                             style: TextStyle(
-                              fontSize: 12.5,
+                              fontSize: 12,
                               fontWeight: FontWeight.w800,
                               color: greenColor,
                             ),
@@ -621,13 +639,17 @@ class PrayerCountdownCard extends ConsumerWidget {
                     const SizedBox(width: 8),
                     Expanded(
                       child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.baseline,
+                        textBaseline: TextBaseline.alphabetic,
                         children: [
                           Text(
                             countdownStr,
                             style: TextStyle(
-                              fontSize: 17,
+                              fontSize: 16,
                               fontWeight: FontWeight.w900,
-                              color: isDark ? Colors.white : const Color(0xFF122B24),
+                              color: isDark
+                                  ? Colors.white
+                                  : const Color(0xFF122B24),
                               fontFeatures: const [FontFeature.tabularFigures()],
                             ),
                           ),
@@ -638,7 +660,7 @@ class PrayerCountdownCard extends ConsumerWidget {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
-                                fontSize: 11,
+                                fontSize: 10.5,
                                 fontWeight: FontWeight.w600,
                                 color: goldColor,
                               ),
@@ -647,56 +669,63 @@ class PrayerCountdownCard extends ConsumerWidget {
                         ],
                       ),
                     ),
-                    Material(
-                      color: (adhanPrefs.masterEnabled ? goldColor : Colors.grey)
-                          .withValues(alpha: 0.14),
-                      shape: const CircleBorder(),
-                      child: InkWell(
-                        customBorder: const CircleBorder(),
-                        onTap: () async {
-                          HapticFeedback.mediumImpact();
-                          final current = adhanPrefs.masterEnabled;
-                          await adhanPrefs.setMasterEnabled(!current);
-                          if (locPrefs.hasLocation) {
-                            await rescheduleAdhanNotifications(ref, locPrefs);
-                          }
-                          if (context.mounted) {
-                            ScaffoldMessenger.of(context).hideCurrentSnackBar();
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  !current
-                                      ? 'تم تفعيل إشعارات الأذان لكافة الصلوات'
-                                      : 'تم كتم إشعارات الأذان مؤقتاً',
-                                ),
-                                duration: const Duration(seconds: 2),
-                                behavior: SnackBarBehavior.floating,
+                    InkWell(
+                      borderRadius: BorderRadius.circular(16),
+                      onTap: () async {
+                        HapticFeedback.mediumImpact();
+                        final current = adhanPrefs.masterEnabled;
+                        await adhanPrefs.setMasterEnabled(!current);
+                        if (locPrefs.hasLocation) {
+                          await rescheduleAdhanNotifications(ref, locPrefs);
+                        }
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).hideCurrentSnackBar();
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                !current
+                                    ? 'تم تفعيل إشعارات الأذان لكافة الصلوات'
+                                    : 'تم كتم إشعارات الأذان مؤقتاً',
                               ),
-                            );
-                          }
-                        },
-                        child: Padding(
-                          padding: const EdgeInsets.all(6),
-                          child: Icon(
-                            adhanPrefs.masterEnabled
-                                ? Icons.notifications_active_rounded
-                                : Icons.notifications_off_rounded,
-                            size: 16,
-                            color: adhanPrefs.masterEnabled
-                                ? goldColor
-                                : (isDark ? Colors.white38 : Colors.black38),
-                          ),
+                              duration: const Duration(seconds: 2),
+                              behavior: SnackBarBehavior.floating,
+                            ),
+                          );
+                        }
+                      },
+                      child: Padding(
+                        padding: const EdgeInsets.all(5),
+                        child: Icon(
+                          adhanPrefs.masterEnabled
+                              ? Icons.notifications_active_rounded
+                              : Icons.notifications_off_rounded,
+                          size: 16,
+                          color: adhanPrefs.masterEnabled
+                              ? goldColor
+                              : (isDark ? Colors.white38 : Colors.black38),
                         ),
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 10),
-                // الشريط الأفقي للصلوات الخمس
+                const SizedBox(height: 6),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(4),
+                  child: LinearProgressIndicator(
+                    value: progressRatio,
+                    minHeight: 2.5,
+                    backgroundColor: isDark
+                        ? Colors.white.withValues(alpha: 0.08)
+                        : const Color(0xFFE7DECB),
+                    valueColor: AlwaysStoppedAnimation(greenColor),
+                  ),
+                ),
+                const SizedBox(height: 7),
+                // الشريط الأفقي الرشيق للصلوات الخمس
                 Row(
                   children: [
                     for (var i = 0; i < fivePrayers.length; i++) ...[
-                      if (i > 0) const SizedBox(width: 5),
+                      if (i > 0) const SizedBox(width: 4),
                       Expanded(
                         child: Builder(
                           builder: (_) {
@@ -704,25 +733,27 @@ class PrayerCountdownCard extends ConsumerWidget {
                             final isNext = item.moment == next.moment;
                             final isPassed = !isNext && item.time.isBefore(now);
                             return AnimatedContainer(
-                              duration: const Duration(milliseconds: 240),
+                              duration: const Duration(milliseconds: 220),
                               padding: const EdgeInsets.symmetric(
-                                vertical: 6,
-                                horizontal: 3,
+                                vertical: 4.5,
+                                horizontal: 2,
                               ),
                               decoration: BoxDecoration(
                                 color: isNext
-                                    ? greenColor.withValues(alpha: isDark ? 0.25 : 0.16)
+                                    ? greenColor.withValues(
+                                        alpha: isDark ? 0.24 : 0.14,
+                                      )
                                     : (isDark
-                                          ? Colors.white.withValues(alpha: 0.04)
-                                          : Colors.white.withValues(alpha: 0.55)),
-                                borderRadius: BorderRadius.circular(12),
+                                          ? Colors.white.withValues(alpha: 0.035)
+                                          : Colors.white.withValues(alpha: 0.6)),
+                                borderRadius: BorderRadius.circular(10),
                                 border: Border.all(
                                   color: isNext
                                       ? greenColor.withValues(alpha: 0.65)
                                       : (isDark
-                                            ? Colors.white.withValues(alpha: 0.08)
-                                            : const Color(0xFFE4D8BE)),
-                                  width: isNext ? 1.2 : 0.8,
+                                            ? Colors.white.withValues(alpha: 0.07)
+                                            : const Color(0xFFE7DECB)),
+                                  width: isNext ? 1.1 : 0.7,
                                 ),
                               ),
                               child: Column(
@@ -733,7 +764,7 @@ class PrayerCountdownCard extends ConsumerWidget {
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
-                                      fontSize: 10.5,
+                                      fontSize: 10,
                                       fontWeight: isNext
                                           ? FontWeight.w800
                                           : FontWeight.w700,
@@ -748,13 +779,13 @@ class PrayerCountdownCard extends ConsumerWidget {
                                                       : const Color(0xFF33424E))),
                                     ),
                                   ),
-                                  const SizedBox(height: 2),
+                                  const SizedBox(height: 1),
                                   FittedBox(
                                     fit: BoxFit.scaleDown,
                                     child: Text(
                                       fmtShort(item.time),
                                       style: TextStyle(
-                                        fontSize: 11,
+                                        fontSize: 10.5,
                                         fontWeight: isNext
                                             ? FontWeight.w900
                                             : FontWeight.w700,

@@ -1,4 +1,4 @@
-import 'dart:async' show unawaited;
+import 'dart:async' show StreamSubscription, unawaited;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,6 +6,7 @@ import 'package:just_audio/just_audio.dart';
 
 import '../../../core/data/user/location_prefs.dart';
 import '../../../core/data/user/user_prefs.dart';
+import '../../../core/theme/app_card.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../notifications/adhan_notification_prefs.dart';
 import '../adhan_voices.dart';
@@ -13,8 +14,7 @@ import '../prayer_location_controller.dart' show rescheduleAdhanNotifications;
 import '../prayer_times_service.dart';
 
 /// ورقة سفلية لاختيار مؤذن مخصَّص لصلاة واحدة بعينها — تُفتح من ورقة
-/// تفاصيل الصلاة (`prayer_detail_sheet.dart`)، مستقلة عن بطاقة "صوت الأذان
-/// والمؤذن" العامة (`AdhanVoiceCard`) اللي تضبط مؤذناً افتراضياً لكل الصلوات.
+/// تفاصيل الصلاة (`prayer_detail_sheet.dart`).
 void showVoicePickerForMoment(
   BuildContext context,
   WidgetRef ref,
@@ -24,9 +24,9 @@ void showVoicePickerForMoment(
   showModalBottomSheet(
     context: context,
     isScrollControlled: true,
-    backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+    backgroundColor: AppCard.surface(context),
     shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
     ),
     builder: (sheetCtx) {
       return _VoicePickerContent(
@@ -56,6 +56,7 @@ class _VoicePickerContent extends ConsumerStatefulWidget {
 
 class _VoicePickerContentState extends ConsumerState<_VoicePickerContent> {
   AudioPlayer? _player;
+  StreamSubscription<PlayerState>? _playerSub;
   String? _playingVoiceId;
 
   @override
@@ -66,13 +67,14 @@ class _VoicePickerContentState extends ConsumerState<_VoicePickerContent> {
 
   @override
   void dispose() {
+    _playerSub?.cancel();
     _player?.stop();
     _player?.dispose();
     super.dispose();
   }
 
   Future<void> _togglePlay(AdhanVoice voice) async {
-    if (voice.assetPath == null) return;
+    if (voice.assetPath == null && voice.remoteUrl == null) return;
     if (_playingVoiceId == voice.id) {
       await _player?.stop();
       if (mounted) setState(() => _playingVoiceId = null);
@@ -80,25 +82,30 @@ class _VoicePickerContentState extends ConsumerState<_VoicePickerContent> {
     }
 
     try {
+      await _playerSub?.cancel();
       await _player?.stop();
       if (mounted) setState(() => _playingVoiceId = voice.id);
-      await _player?.setAsset(voice.assetPath!);
-      await _player?.play();
-      _player?.playerStateStream.listen((state) {
+      if (voice.assetPath != null) {
+        await _player?.setAsset(voice.assetPath!);
+      } else if (voice.remoteUrl != null) {
+        await _player?.setUrl(voice.remoteUrl!);
+      }
+      _playerSub = _player?.playerStateStream.listen((state) {
         if (state.processingState == ProcessingState.completed) {
           if (mounted) setState(() => _playingVoiceId = null);
         }
       });
-    } catch (e) {
+      await _player?.play();
+    } catch (_) {
       if (mounted) setState(() => _playingVoiceId = null);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final currentVoiceId = ref
-        .watch(userPrefsProvider)
-        .adhanVoiceFor(widget.moment.name);
+    ref.watch(adhanVoiceVersionProvider);
+    final currentVoiceId =
+        ref.read(userPrefsProvider).adhanVoiceFor(widget.moment.name);
     final onSurface = Theme.of(context).colorScheme.onSurface;
     final accent = themeAccent(context);
 
@@ -110,16 +117,25 @@ class _VoicePickerContentState extends ConsumerState<_VoicePickerContent> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            const SizedBox(height: 10),
+            Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: AppCard.border(context),
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
             const SizedBox(height: 12),
             Text(
               'مؤذن صلاة ${widget.moment.nameAr}',
               style: TextStyle(
                 fontSize: 16,
-                fontWeight: FontWeight.w700,
+                fontWeight: FontWeight.w800,
                 color: onSurface,
               ),
             ),
-            const Divider(height: 16),
+            Divider(height: 18, color: AppCard.border(context)),
             Expanded(
               child: ListView.builder(
                 shrinkWrap: true,
@@ -144,7 +160,7 @@ class _VoicePickerContentState extends ConsumerState<_VoicePickerContent> {
                             style: const TextStyle(fontSize: 11),
                           )
                         : null,
-                    leading: voice.assetPath != null
+                    leading: (voice.assetPath != null || voice.remoteUrl != null)
                         ? IconButton(
                             icon: Icon(
                               isPlaying
@@ -179,6 +195,7 @@ class _VoicePickerContentState extends ConsumerState<_VoicePickerContent> {
                               }
                             }
                             await userPrefs.setAdhanVoiceId(voice.id);
+                            ref.read(adhanVoiceVersionProvider.notifier).bump();
                             ref
                                 .read(adhanNotificationVersionProvider.notifier)
                                 .bump();
@@ -197,7 +214,7 @@ class _VoicePickerContentState extends ConsumerState<_VoicePickerContent> {
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(
                                   content: Text(
-                                    'تم اعتماد مؤذن "${voice.label}" لجميع الصلوات الخمس 🕌',
+                                    'تم اعتماد مؤذن "${voice.label}" لجميع الصلوات الخمس',
                                   ),
                                 ),
                               );
@@ -211,6 +228,7 @@ class _VoicePickerContentState extends ConsumerState<_VoicePickerContent> {
                       await ref
                           .read(userPrefsProvider)
                           .setAdhanVoiceFor(widget.moment.name, voice.id);
+                      ref.read(adhanVoiceVersionProvider.notifier).bump();
                       ref
                           .read(adhanNotificationVersionProvider.notifier)
                           .bump();

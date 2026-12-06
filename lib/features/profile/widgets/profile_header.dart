@@ -36,8 +36,8 @@ class ProfileHeader extends StatelessWidget {
                 CircleAvatar(
                   radius: 44,
                   backgroundColor: isDark
-                      ? const Color(0xFF34495E)
-                      : const Color(0xFF8D6E63),
+                      ? AppColors.surface2Dark
+                      : AppColors.green,
                   backgroundImage: hasAvatarImage
                       ? FileImage(File(avatar))
                       : null,

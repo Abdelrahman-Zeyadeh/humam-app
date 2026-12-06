@@ -9,6 +9,7 @@ import '../../../core/data/quran/quran_repository.dart';
 import '../../../core/data/tajweed/tajweed_word_analyzer.dart';
 import '../../../core/text/arabic_normalizer.dart' show stripQuranicMarksForDisplay;
 import '../../../core/theme/app_colors.dart';
+import '../../mushaf/font_download_service.dart';
 import '../../mushaf/mushaf_font_service.dart';
 import '../../mushaf/mushaf_settings.dart' show MushafFontEdition;
 import 'ayah_tajweed_reader_screen.dart';
@@ -38,9 +39,18 @@ final _tajweedFontProvider = FutureProvider.family<String, int>((
   } catch (_) {
     // ليست من الصفحات المضمّنة — ننتقل إلى خط V4 المنزَّل/القابل للتنزيل.
   }
-  return ref
-      .watch(mushafFontServiceProvider)
-      .ensureLoaded(page, MushafFontEdition.v4Tajweed);
+  final fontService = ref.watch(mushafFontServiceProvider);
+  try {
+    return await fontService.ensureLoaded(page, MushafFontEdition.v4Tajweed);
+  } catch (_) {
+    final downloaded = await ref
+        .read(fontDownloadControllerProvider.notifier)
+        .downloadPage(page, MushafFontEdition.v4Tajweed);
+    if (downloaded) {
+      return fontService.ensureLoaded(page, MushafFontEdition.v4Tajweed);
+    }
+    rethrow;
+  }
 });
 
 final _tajweedSurahNameProvider = FutureProvider.family<String, int>((

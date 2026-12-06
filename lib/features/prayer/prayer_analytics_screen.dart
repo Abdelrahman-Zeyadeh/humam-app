@@ -2,10 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../core/text/time_format.dart';
 import '../../../core/theme/app_card.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/islamic_pattern.dart';
 
-/// اختصارات أيام الأسبوع العربية المطابقة للتقويم في التصميم
 String _dayAbbr(int weekday) {
   return switch (weekday) {
     DateTime.thursday => 'خم',
@@ -33,17 +34,15 @@ const _kPrayersList = [
   _PrayerItemDef(key: 'isha', label: 'العشاء'),
 ];
 
-/// ألوان حالات الصلاة المطابقة للتصميم في الصورة
 class PrayerStatusColors {
-  static const Color masjid = Color(0xFF2A9D8F); // مسجد - أخضر
-  static const Color jamaah = Color(0xFF48CAE4); // جماعة - سماوي
-  static const Color onTime = Color(0xFFD48B38); // في الوقت - برتقالي دافئ
-  static const Color qadaa = Color(0xFFE9C46A); // قضاء - أصفر ذهبي
-  static const Color missed = Color(0xFFE63946); // فائتة - أحمر
+  static const Color masjid = AppColors.green;
+  static const Color jamaah = Color(0xFF2B8C82);
+  static const Color onTime = AppColors.goldDeep;
+  static const Color qadaa = Color(0xFFC9A24B);
+  static const Color missed = Color(0xFFD64545);
 }
 
-/// شاشة إحصائيات وتقارير الصلاة (اليوم / الأسبوع / الشهر)
-/// مطابقة تماماً للتصميم المرفق بالصور
+/// شاشة إحصائيات وتقارير الصلاة (اليوم / الأسبوع / الشهر) بهوية v2 الأندلسية
 class PrayerAnalyticsScreen extends ConsumerStatefulWidget {
   const PrayerAnalyticsScreen({super.key});
 
@@ -53,8 +52,7 @@ class PrayerAnalyticsScreen extends ConsumerStatefulWidget {
 }
 
 class _PrayerAnalyticsScreenState extends ConsumerState<PrayerAnalyticsScreen> {
-  // 0: اليوم, 1: الأسبوع, 2: الشهر
-  int _selectedTab = 1; // الافتراضي هو "الأسبوع" كما بالصورة
+  int _selectedTab = 1; // 0: اليوم, 1: الأسبوع, 2: الشهر
   int _reloadKey = 0;
 
   String _formatDateKey(DateTime dt) {
@@ -88,7 +86,6 @@ class _PrayerAnalyticsScreenState extends ConsumerState<PrayerAnalyticsScreen> {
   int _calculateStreak(Map<String, Map<String, String>> history) {
     final now = DateTime.now();
     int streak = 0;
-    // ابدأ من اليوم، إذا صليت فيه صلاة واحدة على الأقل احسبه، وإلا افحص من الأمس
     for (int i = 0; i < 60; i++) {
       final dt = now.subtract(Duration(days: i));
       final key = _formatDateKey(dt);
@@ -96,23 +93,31 @@ class _PrayerAnalyticsScreenState extends ConsumerState<PrayerAnalyticsScreen> {
       if (dayMap != null && dayMap.isNotEmpty) {
         streak++;
       } else {
-        if (i == 0) {
-          // اليوم لم يسجل بعد، ربما لم يحن الوقت
-          continue;
-        }
+        if (i == 0) continue;
         break;
       }
     }
     return streak;
   }
 
+  String _encouragementForRate(int rate, int totalPerformed) {
+    if (totalPerformed == 0) {
+      return 'ابدأ بتسجيل صلواتك لتظهر مؤشرات المواظبة والانتظام هنا.';
+    }
+    if (rate >= 90) {
+      return 'ثبات مبارك! محافظتك على الصلوات سبب للبركة والطمأنينة.';
+    }
+    if (rate >= 60) {
+      return 'أداء طيب ومستمر؛ داوم على الفرائض في أول وقتها.';
+    }
+    return 'بداية طيبة؛ كل صلاة تحافظ عليها تقرّبك وتثبّت خطاك.';
+  }
+
   @override
   Widget build(BuildContext context) {
     final onSurface = Theme.of(context).colorScheme.onSurface;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final accent = themeAccent(context);
-    final cardBg = isDark ? const Color(0xFF1E2420) : Colors.white;
-    final cardBorder = isDark ? Colors.white12 : const Color(0xFFEDE8E1);
+    final cardBorder = AppCard.border(context);
 
     final daysCount = switch (_selectedTab) {
       0 => 1,
@@ -121,12 +126,12 @@ class _PrayerAnalyticsScreenState extends ConsumerState<PrayerAnalyticsScreen> {
     };
 
     return Scaffold(
-      backgroundColor: isDark
-          ? const Color(0xFF141916)
-          : const Color(0xFFF9F7F2),
       appBar: GradientAppBar(
-        title: 'الإحصاءات',
-        colors: const [Color(0xFF0F3B32), Color(0xFF08221D)],
+        title: 'إحصاءات الصلوات',
+        centerTitle: true,
+        colors: isDark
+            ? const [Color(0xFF132E27), AppColors.bgDark]
+            : const [AppColors.green, AppColors.greenDeep],
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh_rounded, color: Colors.white),
@@ -135,272 +140,263 @@ class _PrayerAnalyticsScreenState extends ConsumerState<PrayerAnalyticsScreen> {
           ),
         ],
       ),
-      body: FutureBuilder<Map<String, Map<String, String>>>(
-        key: ValueKey('analytics_history_${_selectedTab}_$_reloadKey'),
-        future: _loadHistory(daysCount > 7 ? 60 : 14),
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const LoadingState(label: 'جارٍ تحميل سجل الصلوات…');
-          }
+      body: IslamicPatternBackground(
+        child: FutureBuilder<Map<String, Map<String, String>>>(
+          key: ValueKey('analytics_history_${_selectedTab}_$_reloadKey'),
+          future: _loadHistory(daysCount > 7 ? 60 : 14),
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const LoadingState(label: 'جارٍ تحميل سجل الصلوات…');
+            }
 
-          final history = snapshot.data ?? {};
-          final now = DateTime.now();
+            final history = snapshot.data ?? {};
+            final now = DateTime.now();
 
-          // حساب الإحصائيات للفترة المختارة
-          int totalPerformed = 0;
-          int onTimeCount = 0;
+            int totalPerformed = 0;
+            int onTimeOrMosqueCount = 0;
 
-          // إحصائيات كل صلاة على حدة
-          final Map<String, Map<String, int>> prayerStats = {
-            for (final p in _kPrayersList)
-              p.key: {
-                'masjid': 0,
-                'jamaah': 0,
-                'on_time': 0,
-                'qadaa': 0,
-                'missed': 0,
-                'total': 0,
-              },
-          };
+            final Map<String, Map<String, int>> prayerStats = {
+              for (final p in _kPrayersList)
+                p.key: {
+                  'masjid': 0,
+                  'jamaah': 0,
+                  'on_time': 0,
+                  'qadaa': 0,
+                  'missed': 0,
+                  'total': 0,
+                },
+            };
 
-          for (int i = 0; i < daysCount; i++) {
-            final dt = now.subtract(Duration(days: i));
-            final dateKey = _formatDateKey(dt);
-            final dayData = history[dateKey] ?? {};
+            for (int i = 0; i < daysCount; i++) {
+              final dt = now.subtract(Duration(days: i));
+              final dateKey = _formatDateKey(dt);
+              final dayData = history[dateKey] ?? {};
 
-            for (final p in _kPrayersList) {
-              final status = dayData[p.key];
-              if (status == 'missed') {
-                prayerStats[p.key]!['missed'] =
-                    (prayerStats[p.key]!['missed'] ?? 0) + 1;
-              } else if (status != null) {
-                totalPerformed++;
-                prayerStats[p.key]!['total'] =
-                    (prayerStats[p.key]!['total'] ?? 0) + 1;
+              for (final p in _kPrayersList) {
+                final status = dayData[p.key];
+                if (status == 'missed') {
+                  prayerStats[p.key]!['missed'] =
+                      (prayerStats[p.key]!['missed'] ?? 0) + 1;
+                } else if (status != null) {
+                  totalPerformed++;
+                  prayerStats[p.key]!['total'] =
+                      (prayerStats[p.key]!['total'] ?? 0) + 1;
 
-                if (status == 'masjid') {
-                  prayerStats[p.key]!['masjid'] =
-                      (prayerStats[p.key]!['masjid'] ?? 0) + 1;
-                } else if (status == 'jamaah') {
-                  prayerStats[p.key]!['jamaah'] =
-                      (prayerStats[p.key]!['jamaah'] ?? 0) + 1;
-                } else if (status == 'on_time') {
-                  onTimeCount++;
-                  prayerStats[p.key]!['on_time'] =
-                      (prayerStats[p.key]!['on_time'] ?? 0) + 1;
-                } else if (status == 'qadaa') {
-                  prayerStats[p.key]!['qadaa'] =
-                      (prayerStats[p.key]!['qadaa'] ?? 0) + 1;
-                }
-              } else {
-                // صلاة غير مسجلة للأيام السابقة تُحسب فائتة
-                if (i > 0) {
+                  if (status == 'masjid') {
+                    onTimeOrMosqueCount++;
+                    prayerStats[p.key]!['masjid'] =
+                        (prayerStats[p.key]!['masjid'] ?? 0) + 1;
+                  } else if (status == 'jamaah') {
+                    onTimeOrMosqueCount++;
+                    prayerStats[p.key]!['jamaah'] =
+                        (prayerStats[p.key]!['jamaah'] ?? 0) + 1;
+                  } else if (status == 'on_time') {
+                    onTimeOrMosqueCount++;
+                    prayerStats[p.key]!['on_time'] =
+                        (prayerStats[p.key]!['on_time'] ?? 0) + 1;
+                  } else if (status == 'qadaa') {
+                    prayerStats[p.key]!['qadaa'] =
+                        (prayerStats[p.key]!['qadaa'] ?? 0) + 1;
+                  }
+                } else if (i > 0) {
                   prayerStats[p.key]!['missed'] =
                       (prayerStats[p.key]!['missed'] ?? 0) + 1;
                 }
               }
             }
-          }
 
-          final totalTargetPrayers = daysCount * 5;
-          final performanceRate = totalTargetPrayers > 0
-              ? ((totalPerformed / totalTargetPrayers) * 100).round()
-              : 0;
-          final streakDays = _calculateStreak(history);
+            final totalTargetPrayers = daysCount * 5;
+            final performanceRate = totalTargetPrayers > 0
+                ? ((totalPerformed / totalTargetPrayers) * 100).round()
+                : 0;
+            final streakDays = _calculateStreak(history);
 
-          // تحديد عناوين كارت اللمحة
-          final glanceTitle = switch (_selectedTab) {
-            0 => 'يومك في لمحة',
-            1 => 'أسبوعك في لمحة',
-            _ => 'شهرك في لمحة',
-          };
+            final glanceTitle = switch (_selectedTab) {
+              0 => 'يومك في لمحة',
+              1 => 'أسبوعك في لمحة',
+              _ => 'شهرك في لمحة',
+            };
 
-          return SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // 1. شريط التبويبات الثلاثي (اليوم | الأسبوع | الشهر)
-                _buildSegmentedTab(context, isDark, accent),
-                const SizedBox(height: 16),
-
-                // 2. كارت ملخص اللمحة (ذهبي/تان كالتصميم)
-                _buildGlanceCard(
-                  glanceTitle: glanceTitle,
-                  totalPerformed: totalPerformed,
-                ),
-                const SizedBox(height: 22),
-
-                // 3. قسم أداء الصلوات
-                Text(
-                  'أداء الصلوات',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: onSurface,
+            return SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _buildSegmentedTab(context, isDark),
+                  const SizedBox(height: 14),
+                  _buildGlanceCard(
+                    glanceTitle: glanceTitle,
+                    totalPerformed: totalPerformed,
+                    totalTarget: totalTargetPrayers,
+                    performanceRate: performanceRate,
+                    isDark: isDark,
                   ),
-                ),
-                const SizedBox(height: 10),
-                _buildPerformanceMetricsCard(
-                  performanceRate: performanceRate,
-                  streakDays: streakDays,
-                  onTimeCount: onTimeCount,
-                  cardBg: cardBg,
-                  cardBorder: cardBorder,
-                  onSurface: onSurface,
-                ),
-                const SizedBox(height: 22),
-
-                // 4. قسم تقويم الصلوات
-                Text(
-                  'تقويم الصلوات',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: onSurface,
+                  const SizedBox(height: 18),
+                  Text(
+                    'أداء الصلوات',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                      color: onSurface,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 10),
-                _buildCalendarCard(
-                  history: history,
-                  cardBg: cardBg,
-                  cardBorder: cardBorder,
-                  onSurface: onSurface,
-                  isDark: isDark,
-                ),
-                const SizedBox(height: 22),
-
-                // 5. قسم تفاصيل الصلوات
-                Text(
-                  'تفاصيل الصلوات',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: onSurface,
+                  const SizedBox(height: 8),
+                  _buildPerformanceMetricsCard(
+                    performanceRate: performanceRate,
+                    streakDays: streakDays,
+                    onTimeCount: onTimeOrMosqueCount,
+                    cardBorder: cardBorder,
+                    onSurface: onSurface,
+                    isDark: isDark,
                   ),
-                ),
-                const SizedBox(height: 10),
-                _buildDetailsCard(
-                  prayerStats: prayerStats,
-                  daysCount: daysCount,
-                  cardBg: cardBg,
-                  cardBorder: cardBorder,
-                  onSurface: onSurface,
-                  isDark: isDark,
-                ),
-                const SizedBox(height: 32),
-              ],
-            ),
-          );
-        },
+                  const SizedBox(height: 18),
+                  Text(
+                    _selectedTab == 2
+                        ? 'تقويم الصلوات (آخر ٣٠ يوماً)'
+                        : 'تقويم الصلوات (آخر ٧ أيام)',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                      color: onSurface,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  _buildCalendarCard(
+                    history: history,
+                    calendarDaysCount: _selectedTab == 2 ? 30 : 7,
+                    cardBorder: cardBorder,
+                    onSurface: onSurface,
+                    isDark: isDark,
+                  ),
+                  const SizedBox(height: 18),
+                  Text(
+                    'تفاصيل الصلوات الخمس',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                      color: onSurface,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  _buildDetailsCard(
+                    prayerStats: prayerStats,
+                    daysCount: daysCount,
+                    cardBorder: cardBorder,
+                    onSurface: onSurface,
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
       ),
     );
   }
 
-  /// شريط التبويبات الثلاثي
-  Widget _buildSegmentedTab(BuildContext context, bool isDark, Color accent) {
+  Widget _buildSegmentedTab(BuildContext context, bool isDark) {
     final onSurface = Theme.of(context).colorScheme.onSurface;
-    final pillBg = isDark ? const Color(0xFF1E2420) : const Color(0xFFF0EAE1);
-    final activeColor = const Color(0xFFBA934B);
-
-    return Container(
+    return AppCard(
       padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: pillBg,
-        borderRadius: BorderRadius.circular(30),
-      ),
+      borderRadius: 24,
       child: Row(
         children: [
-          _tabItem(
-            label: 'اليوم',
-            index: 0,
-            activeColor: activeColor,
-            onSurface: onSurface,
-          ),
-          _tabItem(
-            label: 'الأسبوع',
-            index: 1,
-            activeColor: activeColor,
-            onSurface: onSurface,
-          ),
-          _tabItem(
-            label: 'الشهر',
-            index: 2,
-            activeColor: activeColor,
-            onSurface: onSurface,
-          ),
+          for (final item in [(0, 'اليوم'), (1, 'الأسبوع'), (2, 'الشهر')])
+            Expanded(
+              child: InkWell(
+                onTap: () => setState(() => _selectedTab = item.$1),
+                borderRadius: BorderRadius.circular(20),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 180),
+                  padding: const EdgeInsets.symmetric(vertical: 9),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: _selectedTab == item.$1
+                        ? AppColors.green
+                        : Colors.transparent,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    item.$2,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: _selectedTab == item.$1
+                          ? FontWeight.w800
+                          : FontWeight.w600,
+                      color: _selectedTab == item.$1
+                          ? Colors.white
+                          : onSurface.withValues(alpha: 0.7),
+                    ),
+                  ),
+                ),
+              ),
+            ),
         ],
       ),
     );
   }
 
-  Widget _tabItem({
-    required String label,
-    required int index,
-    required Color activeColor,
-    required Color onSurface,
-  }) {
-    final isSelected = _selectedTab == index;
-    return Expanded(
-      child: InkWell(
-        onTap: () => setState(() => _selectedTab = index),
-        borderRadius: BorderRadius.circular(26),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          padding: const EdgeInsets.symmetric(vertical: 9),
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: isSelected ? activeColor : Colors.transparent,
-            borderRadius: BorderRadius.circular(26),
-          ),
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 13.5,
-              fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
-              color: isSelected
-                  ? Colors.white
-                  : onSurface.withValues(alpha: 0.7),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  /// كارت اللمحة الذهبي
   Widget _buildGlanceCard({
     required String glanceTitle,
     required int totalPerformed,
+    required int totalTarget,
+    required int performanceRate,
+    required bool isDark,
   }) {
+    const goldColor = AppColors.goldOnDark;
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(20, 22, 20, 22),
+      padding: const EdgeInsets.fromLTRB(18, 18, 18, 18),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFF8F6C22), Color(0xFF6B4F19)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
+        gradient: LinearGradient(
+          colors: isDark
+              ? const [Color(0xFF132E27), AppColors.bgDark]
+              : const [AppColors.green, AppColors.greenDeep],
+          begin: Alignment.topRight,
+          end: Alignment.bottomLeft,
         ),
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: goldColor.withValues(alpha: 0.4),
+          width: 1.2,
+        ),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF6B4F19).withValues(alpha: 0.28),
+            color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.12),
             blurRadius: 14,
-            offset: const Offset(0, 6),
+            offset: const Offset(0, 5),
           ),
         ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            glanceTitle,
-            style: TextStyle(
-              fontSize: 13.5,
-              color: Colors.white.withValues(alpha: 0.88),
-              fontWeight: FontWeight.w600,
-            ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                glanceTitle,
+                style: TextStyle(
+                  fontSize: 13,
+                  color: Colors.white.withValues(alpha: 0.88),
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                decoration: BoxDecoration(
+                  color: goldColor.withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  '${toArabicDigits(totalPerformed)} / ${toArabicDigits(totalTarget)}',
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w800,
+                    color: goldColor,
+                  ),
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 8),
           Row(
@@ -408,10 +404,10 @@ class _PrayerAnalyticsScreenState extends ConsumerState<PrayerAnalyticsScreen> {
             textBaseline: TextBaseline.alphabetic,
             children: [
               Text(
-                '$totalPerformed',
+                toArabicDigits(totalPerformed),
                 style: const TextStyle(
-                  fontSize: 44,
-                  fontWeight: FontWeight.bold,
+                  fontSize: 38,
+                  fontWeight: FontWeight.w900,
                   color: Colors.white,
                   height: 1.0,
                 ),
@@ -420,19 +416,19 @@ class _PrayerAnalyticsScreenState extends ConsumerState<PrayerAnalyticsScreen> {
               Text(
                 'صلاة مؤدّاة',
                 style: TextStyle(
-                  fontSize: 15,
+                  fontSize: 14.5,
                   fontWeight: FontWeight.w600,
-                  color: Colors.white.withValues(alpha: 0.95),
+                  color: Colors.white.withValues(alpha: 0.92),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
           Text(
-            'ثبات جميل. الاتساق أهم من الكمال.',
+            _encouragementForRate(performanceRate, totalPerformed),
             style: TextStyle(
-              fontSize: 13,
-              color: Colors.white.withValues(alpha: 0.88),
+              fontSize: 12.5,
+              color: Colors.white.withValues(alpha: 0.86),
             ),
           ),
         ],
@@ -440,44 +436,42 @@ class _PrayerAnalyticsScreenState extends ConsumerState<PrayerAnalyticsScreen> {
     );
   }
 
-  /// كارت أداء الصلوات
   Widget _buildPerformanceMetricsCard({
     required int performanceRate,
     required int streakDays,
     required int onTimeCount,
-    required Color cardBg,
     required Color cardBorder,
     required Color onSurface,
+    required bool isDark,
   }) {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 16),
-      decoration: BoxDecoration(
-        color: cardBg,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: cardBorder),
-      ),
+    final green = isDark ? AppColors.greenOnDark : AppColors.green;
+    return AppCard(
+      padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 14),
       child: Row(
         children: [
           Expanded(
             child: _metricColumn(
-              value: '$performanceRate%',
+              value: '${toArabicDigits(performanceRate)}٪',
               label: 'معدّل الأداء',
+              color: green,
               onSurface: onSurface,
             ),
           ),
           Container(width: 1, height: 32, color: cardBorder),
           Expanded(
             child: _metricColumn(
-              value: '$streakDays',
+              value: toArabicDigits(streakDays),
               label: 'أيام متتالية',
+              color: isDark ? AppColors.goldOnDark : AppColors.goldDeep,
               onSurface: onSurface,
             ),
           ),
           Container(width: 1, height: 32, color: cardBorder),
           Expanded(
             child: _metricColumn(
-              value: '$onTimeCount',
-              label: 'في الوقت',
+              value: toArabicDigits(onTimeCount),
+              label: 'في وقتها / جماعة',
+              color: onSurface,
               onSurface: onSurface,
             ),
           ),
@@ -489,146 +483,169 @@ class _PrayerAnalyticsScreenState extends ConsumerState<PrayerAnalyticsScreen> {
   Widget _metricColumn({
     required String value,
     required String label,
+    required Color color,
     required Color onSurface,
   }) {
     return Column(
       children: [
-        Text(
-          value,
-          style: TextStyle(
-            fontSize: 22,
-            fontWeight: FontWeight.bold,
-            color: onSurface,
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            value,
+            style: TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.w800,
+              color: color,
+            ),
           ),
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: 4),
         Text(
           label,
+          textAlign: TextAlign.center,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w500,
-            color: onSurface.withValues(alpha: 0.6),
+            fontSize: 11.5,
+            fontWeight: FontWeight.w600,
+            color: onSurface.withValues(alpha: 0.62),
           ),
         ),
       ],
     );
   }
 
-  /// كارت تقويم الصلوات وجدول الأيام
   Widget _buildCalendarCard({
     required Map<String, Map<String, String>> history,
-    required Color cardBg,
+    required int calendarDaysCount,
     required Color cardBorder,
     required Color onSurface,
     required bool isDark,
   }) {
     final now = DateTime.now();
+    final List<DateTime> calendarDays = [
+      for (int i = calendarDaysCount - 1; i >= 0; i--)
+        now.subtract(Duration(days: i)),
+    ];
+    final isMonthly = calendarDaysCount > 7;
 
-    // 7 أيام لعرضها بالتقويم: من قبل 6 أيام حتى اليوم
-    final List<DateTime> calendarDays = [];
-    for (int i = 6; i >= 0; i--) {
-      calendarDays.add(now.subtract(Duration(days: i)));
-    }
+    Widget buildDayHeaders() => Row(
+      children: [
+        for (final day in calendarDays)
+          SizedBox(
+            width: isMonthly ? 26 : 34,
+            child: Center(
+              child: Text(
+                isMonthly ? toArabicDigits(day.day) : _dayAbbr(day.weekday),
+                style: TextStyle(
+                  fontSize: isMonthly ? 10 : 11.5,
+                  fontWeight: FontWeight.w600,
+                  color: onSurface.withValues(alpha: 0.65),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
 
-    return Container(
-      padding: const EdgeInsets.fromLTRB(14, 16, 14, 14),
-      decoration: BoxDecoration(
-        color: cardBg,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: cardBorder),
+    Widget buildPrayerRow(_PrayerItemDef prayer) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        children: [
+          for (final day in calendarDays)
+            SizedBox(
+              width: isMonthly ? 26 : 34,
+              child: Center(
+                child: _buildCalendarDot(
+                  status: history[_formatDateKey(day)]?[prayer.key],
+                  isDark: isDark,
+                  size: isMonthly ? 16 : 20,
+                ),
+              ),
+            ),
+        ],
       ),
+    );
+
+    return AppCard(
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
       child: Column(
         children: [
-          // رأس الجدول: أسماء الأيام السبعة
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              for (final day in calendarDays)
-                Expanded(
-                  child: Center(
-                    child: Text(
-                      _dayAbbr(day.weekday),
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: onSurface.withValues(alpha: 0.65),
-                      ),
-                    ),
-                  ),
-                ),
-              const SizedBox(width: 48), // مساحة لعمود اسم الصلاة
-            ],
-          ),
-          const SizedBox(height: 12),
-
-          // صفوف الصلوات الخمس
-          for (final prayer in _kPrayersList) ...[
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Row(
+              // عمود أسماء الصلوات ثابت
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  for (final day in calendarDays)
-                    Expanded(
-                      child: Center(
-                        child: _buildCalendarDot(
-                          status: history[_formatDateKey(day)]?[prayer.key],
-                          isDark: isDark,
+                  const SizedBox(height: 20),
+                  const SizedBox(height: 8),
+                  for (final p in _kPrayersList)
+                    Container(
+                      height: (isMonthly ? 16 : 20) + 8,
+                      alignment: Alignment.centerRight,
+                      padding: const EdgeInsets.only(left: 10),
+                      child: Text(
+                        p.label,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: onSurface.withValues(alpha: 0.85),
                         ),
                       ),
                     ),
-                  SizedBox(
-                    width: 48,
-                    child: Text(
-                      prayer.label,
-                      textAlign: TextAlign.end,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: onSurface.withValues(alpha: 0.8),
-                      ),
-                    ),
-                  ),
                 ],
               ),
-            ),
-          ],
-
-          const SizedBox(height: 14),
-          Divider(height: 1, color: cardBorder),
+              Expanded(
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  reverse: true,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SizedBox(height: 20, child: buildDayHeaders()),
+                      const SizedBox(height: 8),
+                      for (final p in _kPrayersList) buildPrayerRow(p),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
           const SizedBox(height: 12),
-
-          // دليل الألوان (الأسطورة) كما في الصورة تماماً
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                _legendItem('مسجد', PrayerStatusColors.masjid),
-                const SizedBox(width: 12),
-                _legendItem('جماعة', PrayerStatusColors.jamaah),
-                const SizedBox(width: 12),
-                _legendItem('في الوقت', PrayerStatusColors.onTime),
-                const SizedBox(width: 12),
-                _legendItem('قضاء', PrayerStatusColors.qadaa),
-                const SizedBox(width: 12),
-                _legendItem('فائتة', PrayerStatusColors.missed),
-              ],
-            ),
+          Divider(height: 1, color: cardBorder),
+          const SizedBox(height: 10),
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 12,
+            runSpacing: 6,
+            children: [
+              _legendItem('مسجد', PrayerStatusColors.masjid),
+              _legendItem('جماعة', PrayerStatusColors.jamaah),
+              _legendItem('في الوقت', PrayerStatusColors.onTime),
+              _legendItem('قضاء', PrayerStatusColors.qadaa),
+              _legendItem('فائتة', PrayerStatusColors.missed),
+            ],
           ),
         ],
       ),
     );
   }
 
-  Widget _buildCalendarDot({required String? status, required bool isDark}) {
+  Widget _buildCalendarDot({
+    required String? status,
+    required bool isDark,
+    double size = 20,
+  }) {
     if (status == null) {
       return Container(
-        width: 22,
-        height: 22,
+        width: size,
+        height: size,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
           border: Border.all(
-            color: isDark ? Colors.white24 : const Color(0xFFE8DFC8),
-            width: 1.5,
+            color: AppCard.border(context),
+            width: 1.4,
           ),
         ),
       );
@@ -643,8 +660,8 @@ class _PrayerAnalyticsScreenState extends ConsumerState<PrayerAnalyticsScreen> {
     };
 
     return Container(
-      width: 22,
-      height: 22,
+      width: size,
+      height: size,
       decoration: BoxDecoration(shape: BoxShape.circle, color: color),
     );
   }
@@ -667,22 +684,14 @@ class _PrayerAnalyticsScreenState extends ConsumerState<PrayerAnalyticsScreen> {
     );
   }
 
-  /// كارت تفاصيل الصلوات (نسب وأعداد كل صلاة)
   Widget _buildDetailsCard({
     required Map<String, Map<String, int>> prayerStats,
     required int daysCount,
-    required Color cardBg,
     required Color cardBorder,
     required Color onSurface,
-    required bool isDark,
   }) {
-    return Container(
+    return AppCard(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      decoration: BoxDecoration(
-        color: cardBg,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: cardBorder),
-      ),
       child: Column(
         children: [
           for (int i = 0; i < _kPrayersList.length; i++) ...[
@@ -696,64 +705,57 @@ class _PrayerAnalyticsScreenState extends ConsumerState<PrayerAnalyticsScreen> {
                     : 0;
 
                 return Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  padding: const EdgeInsets.symmetric(vertical: 10),
                   child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Text(
-                            '$pct%',
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.bold,
-                              color: onSurface.withValues(alpha: 0.65),
-                            ),
-                          ),
-                          Text(
                             p.label,
                             style: TextStyle(
-                              fontSize: 14.5,
+                              fontSize: 14,
                               fontWeight: FontWeight.bold,
                               color: onSurface,
                             ),
                           ),
+                          Text(
+                            '${toArabicDigits(pct)}٪',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.bold,
+                              color: onSurface.withValues(alpha: 0.7),
+                            ),
+                          ),
                         ],
                       ),
-                      const SizedBox(height: 8),
-                      // أعداد الحالات الخمس بنقاطها الملونة
-                      SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        reverse: true,
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.end,
-                          children: [
-                            _detailStatItem(
-                              '${stats['on_time'] ?? 0} وقت',
-                              PrayerStatusColors.onTime,
-                            ),
-                            const SizedBox(width: 10),
-                            _detailStatItem(
-                              '${stats['jamaah'] ?? 0} جماعة',
-                              PrayerStatusColors.jamaah,
-                            ),
-                            const SizedBox(width: 10),
-                            _detailStatItem(
-                              '${stats['masjid'] ?? 0} مسجد',
-                              PrayerStatusColors.masjid,
-                            ),
-                            const SizedBox(width: 10),
-                            _detailStatItem(
-                              '${stats['qadaa'] ?? 0} قضاء',
-                              PrayerStatusColors.qadaa,
-                            ),
-                            const SizedBox(width: 10),
-                            _detailStatItem(
-                              '${stats['missed'] ?? 0} فائتة',
-                              PrayerStatusColors.missed,
-                            ),
-                          ],
-                        ),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 10,
+                        runSpacing: 4,
+                        children: [
+                          _detailStatItem(
+                            '${toArabicDigits(stats['masjid'] ?? 0)} مسجد',
+                            PrayerStatusColors.masjid,
+                          ),
+                          _detailStatItem(
+                            '${toArabicDigits(stats['jamaah'] ?? 0)} جماعة',
+                            PrayerStatusColors.jamaah,
+                          ),
+                          _detailStatItem(
+                            '${toArabicDigits(stats['on_time'] ?? 0)} وقت',
+                            PrayerStatusColors.onTime,
+                          ),
+                          _detailStatItem(
+                            '${toArabicDigits(stats['qadaa'] ?? 0)} قضاء',
+                            PrayerStatusColors.qadaa,
+                          ),
+                          _detailStatItem(
+                            '${toArabicDigits(stats['missed'] ?? 0)} فائتة',
+                            PrayerStatusColors.missed,
+                          ),
+                        ],
                       ),
                     ],
                   ),
@@ -772,15 +774,15 @@ class _PrayerAnalyticsScreenState extends ConsumerState<PrayerAnalyticsScreen> {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(
-          text,
-          style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w500),
-        ),
-        const SizedBox(width: 4),
         Container(
           width: 7,
           height: 7,
           decoration: BoxDecoration(shape: BoxShape.circle, color: color),
+        ),
+        const SizedBox(width: 4),
+        Text(
+          text,
+          style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600),
         ),
       ],
     );

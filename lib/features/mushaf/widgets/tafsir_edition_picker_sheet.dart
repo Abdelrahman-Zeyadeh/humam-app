@@ -192,12 +192,12 @@ class _TafsirEditionPickerSheetState
                         selected: _selectedCategory == cat,
                         selectedColor: AppColors.green,
                         backgroundColor: isDark
-                            ? const Color(0xFF1B2838)
-                            : const Color(0xFFF0EBE1),
+                            ? AppCard.surface(context)
+                            : AppColors.paper2,
                         side: BorderSide(
                           color: _selectedCategory == cat
                               ? AppColors.green
-                              : (isDark ? AppColors.lineDark : AppColors.line),
+                              : AppCard.border(context),
                         ),
                         visualDensity: VisualDensity.compact,
                         onSelected: (selected) {
@@ -213,6 +213,34 @@ class _TafsirEditionPickerSheetState
 
             const SizedBox(height: 8),
             const Divider(height: 1),
+
+            // شريط خطأ التحميل إن حدث
+            if (downloadState.errorMessage != null)
+              Container(
+                margin: const EdgeInsets.fromLTRB(14, 6, 14, 0),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.error.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.error_outline_rounded,
+                        size: 16, color: Theme.of(context).colorScheme.error),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        downloadState.errorMessage!,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: Theme.of(context).colorScheme.error,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
 
             // قائمة كتب التفسير
             Flexible(
@@ -272,8 +300,8 @@ class _TafsirEditionPickerSheetState
                               color: isCurrent
                                   ? AppColors.green
                                   : (isDark
-                                      ? const Color(0xFF223246)
-                                      : const Color(0xFFF3ECE0)),
+                                      ? AppColors.surface2Dark
+                                      : AppColors.goldPale),
                               shape: BoxShape.circle,
                             ),
                             child: Icon(

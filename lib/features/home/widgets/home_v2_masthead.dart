@@ -61,51 +61,58 @@ class HomeV2Masthead extends ConsumerWidget {
     }
 
     return Padding(
-      padding: EdgeInsets.fromLTRB(16, MediaQuery.of(context).padding.top + 6, 16, 4),
+      padding: EdgeInsets.fromLTRB(
+        16,
+        MediaQuery.of(context).padding.top + 8,
+        16,
+        6,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // ١. الصف العلوي: شارة صحيفة اليوم + الأزرار (دون شعار التطبيق أو كلمة همام)
+          // ١. الصف العلوي: التاريخ الهجري + أزرار الأدوات بأسلوب هادئ
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
-                decoration: BoxDecoration(
-                  color: isDark
-                      ? const Color(0xFF282418)
-                      : AppColors.goldPale,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(
-                    color: AppColors.goldDeep.withValues(alpha: isDark ? 0.35 : 0.25),
+              Flexible(
+                child: InkWell(
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const HijriCalendarScreen()),
+                  ),
+                  borderRadius: BorderRadius.circular(8),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.calendar_today_rounded,
+                          size: 13.5,
+                          color: isDark ? AppColors.goldOnDark : AppColors.goldDeep,
+                        ),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            hijriStr,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w800,
+                              color: isDark ? AppColors.goldOnDark : AppColors.goldDeep,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.auto_awesome_outlined,
-                      size: 13.5,
-                      color: isDark ? AppColors.goldOnDark : AppColors.goldDeep,
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      'صحيفة اليوم',
-                      style: TextStyle(
-                        fontFamily: 'Cairo',
-                        fontSize: 12,
-                        fontWeight: FontWeight.w800,
-                        color: isDark ? AppColors.goldOnDark : AppColors.goldDeep,
-                      ),
-                    ),
-                  ],
-                ),
               ),
+              const SizedBox(width: 8),
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  // زر البحث
                   _HeaderCircleButton(
                     icon: Icons.search_rounded,
                     tooltip: 'البحث الشامل',
@@ -114,7 +121,6 @@ class HomeV2Masthead extends ConsumerWidget {
                     ),
                   ),
                   const SizedBox(width: 6),
-                  // زر الإشعارات
                   Consumer(
                     builder: (context, ref, _) {
                       final unreadCount = ref.watch(unreadNotificationsCountProvider);
@@ -146,7 +152,6 @@ class HomeV2Masthead extends ConsumerWidget {
                     },
                   ),
                   const SizedBox(width: 6),
-                  // زر الإعدادات
                   _HeaderCircleButton(
                     icon: Icons.settings_outlined,
                     tooltip: 'الإعدادات',
@@ -158,42 +163,14 @@ class HomeV2Masthead extends ConsumerWidget {
               ),
             ],
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 4),
 
-          // ٢. سطر التاريخ الهجري
-          InkWell(
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const HijriCalendarScreen()),
-            ),
-            borderRadius: BorderRadius.circular(8),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(
-                  Icons.calendar_today_rounded,
-                  size: 13,
-                  color: AppColors.goldDeep,
-                ),
-                const SizedBox(width: 6),
-                Text(
-                  hijriStr,
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w700,
-                    color: isDark ? AppColors.goldOnDark : AppColors.goldDeep,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 6),
-
-          // ٣. الأثر المأثور بوقت اليوم بهدوء ووقار
+          // ٢. الأثر المأثور بوقت اليوم بهدوء ووقار
           Text(
             atharGreeting,
             style: TextStyle(
               fontFamily: 'Amiri',
-              fontSize: 16.5,
+              fontSize: 17.5,
               fontWeight: FontWeight.w700,
               color: isDark ? AppColors.greenOnDark : AppColors.green,
               height: 1.4,

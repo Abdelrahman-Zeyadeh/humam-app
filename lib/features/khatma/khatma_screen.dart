@@ -289,9 +289,9 @@ class _StartPlanViewState extends State<_StartPlanView> {
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(24),
+      child: Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -544,6 +544,8 @@ class _ActivePlanView extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Row(
+                          crossAxisAlignment: CrossAxisAlignment.baseline,
+                          textBaseline: TextBaseline.alphabetic,
                           children: [
                             Text(
                               toArabicDigits(plan.displayPage),
@@ -551,30 +553,31 @@ class _ActivePlanView extends StatelessWidget {
                                 fontSize: 32,
                                 fontWeight: FontWeight.w900,
                                 color: Colors.white,
-                                height: 1,
+                                height: 1.0,
                               ),
                             ),
                             const SizedBox(width: 6),
                             Text(
                               'من ٦٠٤',
                               style: TextStyle(
-                                fontSize: 13,
+                                fontSize: 13.5,
                                 fontWeight: FontWeight.w700,
-                                color: Colors.white.withValues(alpha: 0.6),
+                                color: Colors.white.withValues(alpha: 0.72),
+                                height: 1.0,
                               ),
                             ),
-                            const SizedBox(width: 4),
-                            IconButton(
-                              padding: EdgeInsets.zero,
-                              constraints: const BoxConstraints(),
-                              visualDensity: VisualDensity.compact,
-                              icon: const Icon(
-                                Icons.edit_outlined,
-                                size: 16,
-                                color: AppColors.goldSoft,
+                            const SizedBox(width: 8),
+                            InkWell(
+                              borderRadius: BorderRadius.circular(14),
+                              onTap: () => _showEditPageDialog(context, plan),
+                              child: Padding(
+                                padding: const EdgeInsets.all(4),
+                                child: const Icon(
+                                  Icons.edit_outlined,
+                                  size: 16,
+                                  color: AppColors.goldSoft,
+                                ),
                               ),
-                              tooltip: 'تعديل صفحة الختمة يدوياً',
-                              onPressed: () => _showEditPageDialog(context, plan),
                             ),
                           ],
                         ),
@@ -846,6 +849,7 @@ class _ActivePlanView extends StatelessWidget {
         ),
       ),
     );
+    controller.dispose();
   }
 }
 
@@ -862,18 +866,18 @@ class _HeroStat extends StatelessWidget {
           Text(
             value,
             style: const TextStyle(
-              fontSize: 13,
+              fontSize: 14,
               fontWeight: FontWeight.w900,
               color: Colors.white,
             ),
           ),
-          const SizedBox(height: 1),
+          const SizedBox(height: 2),
           Text(
             label,
             style: TextStyle(
-              fontSize: 8.5,
+              fontSize: 10.5,
               fontWeight: FontWeight.w700,
-              color: Colors.white.withValues(alpha: 0.55),
+              color: Colors.white.withValues(alpha: 0.68),
             ),
           ),
         ],
@@ -942,9 +946,9 @@ class _WeeklyChart extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           SizedBox(
-            height: 72,
+            height: 92,
             child: Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 for (var i = 0; i < 7; i++) ...[
                   Expanded(
@@ -1022,36 +1026,58 @@ class _DayBarCol extends StatelessWidget {
     return Column(
       mainAxisAlignment: MainAxisAlignment.end,
       children: [
-        Text(
-          valueText,
-          style: TextStyle(
-            fontSize: 8,
-            fontWeight: FontWeight.w800,
-            color: isToday
-                ? AppColors.goldDeep
-                : isDone
-                    ? AppColors.green
-                    : (isDark ? AppColors.inkSoftOnDark : AppColors.inkFaint),
-          ),
-        ),
-        const SizedBox(height: 3),
-        Container(
-          height: barHeight,
-          width: double.infinity,
-          decoration: BoxDecoration(
-            gradient: barColor,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(5)),
+        SizedBox(
+          height: 18,
+          child: Center(
+            child: Text(
+              valueText,
+              maxLines: 1,
+              style: TextStyle(
+                fontSize: 10.5,
+                height: 1.0,
+                fontWeight: FontWeight.w800,
+                color: isToday
+                    ? AppColors.goldDeep
+                    : isDone
+                        ? AppColors.green
+                        : (isDark ? AppColors.inkSoftOnDark : AppColors.inkFaint),
+              ),
+            ),
           ),
         ),
         const SizedBox(height: 4),
-        Text(
-          isToday ? 'اليوم' : dayName,
-          style: TextStyle(
-            fontSize: 8,
-            fontWeight: isToday ? FontWeight.w900 : FontWeight.w700,
-            color: isToday
-                ? AppColors.goldDeep
-                : (isDark ? AppColors.inkSoftOnDark : AppColors.inkFaint),
+        Expanded(
+          child: Align(
+            alignment: Alignment.bottomCenter,
+            child: Container(
+              height: barHeight,
+              width: double.infinity,
+              decoration: BoxDecoration(
+                gradient: barColor,
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(5)),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 5),
+        SizedBox(
+          height: 18,
+          child: Center(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                isToday ? 'اليوم' : dayName,
+                maxLines: 1,
+                style: TextStyle(
+                  fontSize: 10.5,
+                  height: 1.0,
+                  fontWeight: isToday ? FontWeight.w900 : FontWeight.w700,
+                  color: isToday
+                      ? AppColors.goldDeep
+                      : (isDark ? AppColors.inkSoftOnDark : AppColors.inkFaint),
+                ),
+              ),
+            ),
           ),
         ),
       ],
@@ -1121,12 +1147,15 @@ class _CompensationPromptCard extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    const Text(
-                      'متأخّر عن الخطة',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w900,
-                        color: AppColors.goldDeep,
+                    const Flexible(
+                      child: Text(
+                        'إعادة توزيع الورد',
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w900,
+                          color: AppColors.goldDeep,
+                        ),
                       ),
                     ),
                     const SizedBox(width: 6),

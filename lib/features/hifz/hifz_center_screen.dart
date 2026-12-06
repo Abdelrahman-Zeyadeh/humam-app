@@ -9,6 +9,7 @@ import '../../core/data/quran/quran_providers.dart';
 import '../../core/data/user/hifz_prefs.dart';
 import '../../core/text/arabic_normalizer.dart'
     show stripQuranicMarksForDisplay;
+import '../../core/text/time_format.dart';
 import '../../core/theme/app_card.dart';
 import '../../core/theme/app_colors.dart';
 import '../notifications/smart_reminder_sync.dart';
@@ -57,12 +58,14 @@ class HifzCenterScreen extends ConsumerStatefulWidget {
   const HifzCenterScreen({
     super.key,
     this.initialTab = 0,
+    this.initialSubTab,
     this.planId,
     this.initialPage,
     this.initialSurahId,
   });
 
   final int initialTab;
+  final int? initialSubTab;
   final int? planId;
   final int? initialPage;
   final int? initialSurahId;
@@ -74,6 +77,8 @@ class HifzCenterScreen extends ConsumerStatefulWidget {
 class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
+  int _planOrReviewMode = 0; // 0: خطط الحفظ، 1: مراجعة وتثبيت الصفحة
+  int _quizOrHeatmapMode = 0; // 0: اختبر حفظك، 1: خريطة الإتقان
 
   // --- حالة التبويب ١: تثبيت ومراجعة الحفظ ---
   int _currentPage = 1;
@@ -115,14 +120,39 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
   String _heatmapSearchQuery = '';
   int? _heatmapExpandedSurahId;
 
+  void _applyInitialRouteTabs() {
+    int mainTab = 0;
+    if (widget.initialSubTab != null) {
+      mainTab = widget.initialTab.clamp(0, 1);
+      if (mainTab == 0) {
+        _planOrReviewMode = widget.initialSubTab!.clamp(0, 1);
+      } else {
+        _quizOrHeatmapMode = widget.initialSubTab!.clamp(0, 1);
+      }
+    } else if (widget.initialTab == 1) {
+      mainTab = 0;
+      _planOrReviewMode = 1;
+    } else if (widget.initialTab == 2) {
+      mainTab = 1;
+      _quizOrHeatmapMode = 0;
+    } else if (widget.initialTab >= 3) {
+      mainTab = 1;
+      _quizOrHeatmapMode = 1;
+    } else {
+      mainTab = 0;
+      _planOrReviewMode = 0;
+    }
+    _tabController.index = mainTab;
+  }
+
   @override
   void initState() {
     super.initState();
     _tabController = TabController(
-      length: 4,
+      length: 2,
       vsync: this,
-      initialIndex: widget.initialTab.clamp(0, 3),
     );
+    _applyInitialRouteTabs();
     _tabController.addListener(() {
       if (mounted) setState(() {});
     });
@@ -142,11 +172,9 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
   @override
   void didUpdateWidget(HifzCenterScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.initialTab != oldWidget.initialTab) {
-      final target = widget.initialTab.clamp(0, 3);
-      if (_tabController.index != target) {
-        _tabController.animateTo(target);
-      }
+    if (widget.initialTab != oldWidget.initialTab ||
+        widget.initialSubTab != oldWidget.initialSubTab) {
+      _applyInitialRouteTabs();
     }
   }
 
@@ -232,16 +260,20 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('تم تثبيت وإتقان صفحة $_currentPage بالكامل بنجاح ⭐'),
-        backgroundColor: const Color(0xFF1B8A72),
+        content: Text('تم تثبيت وإتقان صفحة ${toArabicDigits(_currentPage)} بالكامل بنجاح'),
+        backgroundColor: AppColors.green,
         duration: const Duration(seconds: 2),
       ),
     );
   }
 
   void _startQuizForCurrentPage() {
-    _startQuizWithAyahs(ayahs: _pageAyahs, title: 'صفحة $_currentPage');
-    _tabController.animateTo(2);
+    _startQuizWithAyahs(
+      ayahs: _pageAyahs,
+      title: 'صفحة ${toArabicDigits(_currentPage)}',
+    );
+    setState(() => _quizOrHeatmapMode = 0);
+    _tabController.animateTo(1);
   }
 
   // ==========================================
@@ -256,7 +288,7 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
       _quizUsedAyahIds.clear();
       _quizEffectiveCount = _quizQuestionCount <= 0
           ? _quizScopeAyahs.length
-          : _quizQuestionCount.clamp(1, _quizScopeAyahs.length * 2);
+          : min(_quizQuestionCount, _quizScopeAyahs.length);
       _quizActive = true;
       _quizCurrentIndex = 0;
       _quizScore = 0;
@@ -555,8 +587,8 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('تم تحديث إتقان الجزء $juzNumber بالكامل بنجاح ⭐'),
-        backgroundColor: const Color(0xFF2E7D32),
+        content: Text('تم تحديث إتقان الجزء ${toArabicDigits(juzNumber)} بالكامل'),
+        backgroundColor: AppColors.green,
         duration: const Duration(seconds: 2),
       ),
     );
@@ -634,8 +666,8 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
                   ),
                 ),
                 Container(
-                  margin: const EdgeInsets.fromLTRB(12, 2, 12, 8),
-                  constraints: const BoxConstraints(minHeight: 46),
+                  margin: const EdgeInsets.fromLTRB(16, 2, 16, 10),
+                  constraints: const BoxConstraints(minHeight: 44),
                   padding: const EdgeInsets.all(3),
                   decoration: BoxDecoration(
                     color: Colors.black.withValues(alpha: 0.24),
@@ -643,9 +675,7 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
                   ),
                   child: TabBar(
                     controller: _tabController,
-                    isScrollable: true,
-                    tabAlignment: TabAlignment.center,
-                    labelPadding: const EdgeInsets.symmetric(horizontal: 16),
+                    isScrollable: false,
                     indicator: BoxDecoration(
                       color: AppColors.goldDeep,
                       borderRadius: BorderRadius.circular(20),
@@ -672,10 +702,8 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
                       fontFamily: 'Cairo',
                     ),
                     tabs: const [
-                      Tab(text: 'خطط الحفظ'),
-                      Tab(text: 'المراجعة'),
-                      Tab(text: 'اختبر حفظك'),
-                      Tab(text: 'خريطة الإتقان'),
+                      Tab(text: 'الحفظ والمراجعة'),
+                      Tab(text: 'الاختبار والإتقان'),
                     ],
                   ),
                 ),
@@ -687,12 +715,50 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
       body: TabBarView(
         controller: _tabController,
         children: [
-          HifzPlansOverview(
-            onNavigateTab: (tabIndex) => _tabController.animateTo(tabIndex),
+          Column(
+            children: [
+              _SubSectionSwitcher(
+                firstLabel: 'خطط الحفظ',
+                secondLabel: 'تثبيت الصفحات',
+                selectedIndex: _planOrReviewMode,
+                onChanged: (idx) => setState(() => _planOrReviewMode = idx),
+              ),
+              Expanded(
+                child: _planOrReviewMode == 0
+                    ? HifzPlansOverview(
+                        onNavigateTab: (legacyTab) {
+                          setState(() {
+                            if (legacyTab == 1) {
+                              _planOrReviewMode = 1;
+                            } else if (legacyTab == 2) {
+                              _quizOrHeatmapMode = 0;
+                              _tabController.animateTo(1);
+                            } else if (legacyTab == 3) {
+                              _quizOrHeatmapMode = 1;
+                              _tabController.animateTo(1);
+                            }
+                          });
+                        },
+                      )
+                    : _buildReviewTab(accent, isDark),
+              ),
+            ],
           ),
-          _buildReviewTab(accent, isDark),
-          _buildQuizTab(accent, isDark),
-          _buildHeatmapTab(accent, isDark),
+          Column(
+            children: [
+              _SubSectionSwitcher(
+                firstLabel: 'اختبر حفظك',
+                secondLabel: 'خريطة الإتقان',
+                selectedIndex: _quizOrHeatmapMode,
+                onChanged: (idx) => setState(() => _quizOrHeatmapMode = idx),
+              ),
+              Expanded(
+                child: _quizOrHeatmapMode == 0
+                    ? _buildQuizTab(accent, isDark)
+                    : _buildHeatmapTab(accent, isDark),
+              ),
+            ],
+          ),
         ],
       ),
     );
@@ -715,10 +781,10 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
           decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF1B232E) : Colors.white,
+            color: AppCard.surface(context),
             border: Border(
               bottom: BorderSide(
-                color: (isDark ? Colors.white12 : Colors.black12),
+                color: AppCard.border(context),
               ),
             ),
           ),
@@ -986,10 +1052,10 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
           decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF1B232E) : Colors.white,
+            color: AppCard.surface(context),
             border: Border(
               top: BorderSide(
-                color: (isDark ? Colors.white12 : Colors.black12),
+                color: AppCard.border(context),
               ),
             ),
           ),
@@ -1000,10 +1066,10 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
                   icon: const Icon(Icons.check_circle_rounded, size: 18),
                   label: const FittedBox(
                     fit: BoxFit.scaleDown,
-                    child: Text('تثبيت وإتقان الصفحة كاملة ⭐'),
+                    child: Text('تثبيت وإتقان الصفحة كاملة'),
                   ),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF1B8A72),
+                    backgroundColor: AppColors.green,
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 11),
                     shape: RoundedRectangleBorder(
@@ -1290,59 +1356,63 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
 
   Future<void> _showPageJumpModal() async {
     final pageCtrl = TextEditingController(text: '$_currentPage');
-    await showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) {
-        return Padding(
-          padding: EdgeInsets.fromLTRB(
-            20,
-            20,
-            20,
-            MediaQuery.of(ctx).viewInsets.bottom + 20,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Text(
-                'الانتقال إلى صفحة في المصحف',
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 16),
-              TextField(
-                controller: pageCtrl,
-                keyboardType: TextInputType.number,
-                autofocus: true,
-                textAlign: TextAlign.center,
-                decoration: InputDecoration(
-                  hintText: 'أدخل رقم الصفحة (1 - 604)',
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
+    try {
+      await showModalBottomSheet(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: AppCard.surface(context),
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        builder: (ctx) {
+          return Padding(
+            padding: EdgeInsets.fromLTRB(
+              20,
+              20,
+              20,
+              MediaQuery.of(ctx).viewInsets.bottom + 20,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text(
+                  'الانتقال إلى صفحة في المصحف',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 16),
+                TextField(
+                  controller: pageCtrl,
+                  keyboardType: TextInputType.number,
+                  autofocus: true,
+                  textAlign: TextAlign.center,
+                  decoration: InputDecoration(
+                    hintText: 'أدخل رقم الصفحة (١ - ٦٠٤)',
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 14),
-              ElevatedButton(
-                onPressed: () {
-                  final p = int.tryParse(pageCtrl.text.trim());
-                  if (p != null && p >= 1 && p <= 604) {
-                    Navigator.of(ctx).pop();
-                    _loadPage(p);
-                  }
-                },
-                child: const Text('انتقال'),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-    pageCtrl.dispose();
+                const SizedBox(height: 14),
+                AppPrimaryButton(
+                  onPressed: () {
+                    final p = int.tryParse(pageCtrl.text.trim());
+                    if (p != null && p >= 1 && p <= 604) {
+                      Navigator.of(ctx).pop();
+                      _loadPage(p);
+                    }
+                  },
+                  label: 'انتقال',
+                ),
+              ],
+            ),
+          );
+        },
+      );
+    } finally {
+      pageCtrl.dispose();
+    }
   }
 
   void _showQuizSurahPickerSheet() {
@@ -1707,7 +1777,7 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
                   vertical: 13,
                 ),
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF1B232E) : Colors.white,
+                  color: AppCard.surface(context),
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(color: accent.withValues(alpha: 0.3)),
                 ),
@@ -1773,7 +1843,7 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
                   vertical: 13,
                 ),
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF1B232E) : Colors.white,
+                  color: AppCard.surface(context),
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(color: accent.withValues(alpha: 0.3)),
                 ),
@@ -1930,10 +2000,10 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
                   vertical: 16,
                 ),
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF1B232E) : Colors.white,
+                  color: AppCard.surface(context),
                   borderRadius: BorderRadius.circular(18),
                   border: Border.all(
-                    color: isDark ? Colors.white12 : Colors.black12,
+                    color: AppCard.border(context),
                   ),
                 ),
                 child: Row(
@@ -2283,10 +2353,10 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
                   margin: const EdgeInsets.fromLTRB(16, 12, 16, 6),
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF1B232E) : Colors.white,
+                    color: AppCard.surface(context),
                     borderRadius: BorderRadius.circular(18),
                     border: Border.all(
-                      color: (isDark ? Colors.white12 : Colors.black12),
+                      color: AppCard.border(context),
                     ),
                   ),
                   child: Row(
@@ -2499,12 +2569,13 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
         return Container(
           margin: const EdgeInsets.only(bottom: 8),
           decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF1B232E) : Colors.white,
+            color: AppCard.surface(context),
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
               color: ratio == 1.0
-                  ? const Color(0xFF2E7D32).withValues(alpha: 0.6)
-                  : (isDark ? Colors.white12 : Colors.black12),
+                  ? (isDark ? AppColors.greenOnDark : AppColors.green)
+                      .withValues(alpha: 0.6)
+                  : AppCard.border(context),
             ),
           ),
           child: Column(
@@ -2693,28 +2764,20 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
                           return InkWell(
                             borderRadius: BorderRadius.circular(6),
                             onTap: () => _setAyahQuickToggle(a.id, st),
-                            child: Tooltip(
-                              message:
-                                  'الآية ${a.ayah}: ${st == 'mastered'
-                                      ? 'متقن'
-                                      : st == 'needsReview'
-                                      ? 'مراجعة'
-                                      : 'غير محفوظ'}',
-                              child: Container(
-                                width: 34,
-                                height: 34,
-                                decoration: BoxDecoration(
-                                  color: blockColor,
-                                  borderRadius: BorderRadius.circular(6),
-                                ),
-                                child: Center(
-                                  child: Text(
-                                    '${a.ayah}',
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.bold,
-                                      color: textColor,
-                                    ),
+                            child: Container(
+                              width: 34,
+                              height: 34,
+                              decoration: BoxDecoration(
+                                color: blockColor,
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Center(
+                                child: Text(
+                                  toArabicDigits(a.ayah),
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.bold,
+                                    color: textColor,
                                   ),
                                 ),
                               ),
@@ -2760,16 +2823,16 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
           margin: const EdgeInsets.only(bottom: 8),
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF1B232E) : Colors.white,
+            color: AppCard.surface(context),
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
-              color: (isDark ? Colors.white12 : Colors.black12),
+              color: AppCard.border(context),
             ),
           ),
           child: Row(
             children: [
               Text(
-                'الجزء $juzNumber',
+                'الجزء ${toArabicDigits(juzNumber)}',
                 style: const TextStyle(
                   fontWeight: FontWeight.bold,
                   fontSize: 13.5,
@@ -2778,7 +2841,7 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  '(${ayahs.length} آية · $mastered متقن · $percent٪)',
+                  '(${toArabicDigits(ayahs.length)} آية · ${toArabicDigits(mastered)} متقن · ${toArabicDigits(percent)}٪)',
                   style: const TextStyle(fontSize: 11, color: Colors.grey),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -2787,12 +2850,12 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
               const SizedBox(width: 8),
               ElevatedButton.icon(
                 icon: const Icon(Icons.star_rounded, size: 14),
-                label: const Text('إتقان ⭐', style: TextStyle(fontSize: 11)),
+                label: const Text('إتقان', style: TextStyle(fontSize: 11)),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF2E7D32),
+                  backgroundColor: AppColors.green,
                   foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
+                    horizontal: 10,
                     vertical: 6,
                   ),
                   shape: RoundedRectangleBorder(
@@ -2819,3 +2882,65 @@ final _surahAyahsProvider = FutureProvider.family<List<Ayah>, int>((
 final _juzAyahsProvider = FutureProvider.family<List<Ayah>, int>((ref, juz) {
   return ref.watch(quranRepositoryProvider).ayahsForJuz(juz);
 });
+
+class _SubSectionSwitcher extends StatelessWidget {
+  const _SubSectionSwitcher({
+    required this.firstLabel,
+    required this.secondLabel,
+    required this.selectedIndex,
+    required this.onChanged,
+  });
+
+  final String firstLabel;
+  final String secondLabel;
+  final int selectedIndex;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final onSurface = Theme.of(context).colorScheme.onSurface;
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 10, 16, 2),
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: isDark ? AppColors.surface2Dark : AppColors.paper2,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppCard.border(context)),
+      ),
+      child: Row(
+        children: [
+          for (final item in [(0, firstLabel), (1, secondLabel)])
+            Expanded(
+              child: GestureDetector(
+                onTap: () => onChanged(item.$1),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 160),
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: selectedIndex == item.$1
+                        ? AppColors.green
+                        : Colors.transparent,
+                    borderRadius: BorderRadius.circular(11),
+                  ),
+                  child: Text(
+                    item.$2,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: selectedIndex == item.$1
+                          ? FontWeight.w800
+                          : FontWeight.w600,
+                      color: selectedIndex == item.$1
+                          ? Colors.white
+                          : onSurface.withValues(alpha: 0.7),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}

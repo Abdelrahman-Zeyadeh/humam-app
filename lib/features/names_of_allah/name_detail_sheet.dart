@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../core/data/names_of_allah/names_of_allah_model.dart';
+import '../../core/text/time_format.dart';
 import '../../core/theme/app_card.dart';
 import '../../core/theme/app_colors.dart';
 import '../story_maker/models/story_content.dart';
@@ -28,6 +29,8 @@ class NameDetailSheet extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final onSurface = Theme.of(context).colorScheme.onSurface;
     final accent = themeAccent(context);
+    final greenColor = isDark ? AppColors.greenOnDark : AppColors.green;
+    final goldColor = isDark ? AppColors.goldOnDark : AppColors.goldDeep;
 
     return DraggableScrollableSheet(
       initialChildSize: 0.82,
@@ -36,7 +39,7 @@ class NameDetailSheet extends StatelessWidget {
       builder: (context, scrollController) {
         return Container(
           decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF141C26) : Colors.white,
+            color: AppCard.surface(context),
             borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
             boxShadow: [
               BoxShadow(
@@ -56,7 +59,7 @@ class NameDetailSheet extends StatelessWidget {
                     width: 40,
                     height: 4,
                     decoration: BoxDecoration(
-                      color: (isDark ? Colors.white : Colors.black).withValues(alpha: 0.2),
+                      color: AppCard.border(context),
                       borderRadius: BorderRadius.circular(2),
                     ),
                   ),
@@ -71,19 +74,19 @@ class NameDetailSheet extends StatelessWidget {
                   children: [
                     // بطاقة الاسم البارزة
                     Container(
-                      padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
+                      padding: const EdgeInsets.symmetric(vertical: 22, horizontal: 16),
                       decoration: BoxDecoration(
                         gradient: LinearGradient(
                           begin: Alignment.topRight,
                           end: Alignment.bottomLeft,
                           colors: isDark
-                              ? [const Color(0xFF1E2836), const Color(0xFF16202C)]
-                              : [const Color(0xFFFAF5E8), const Color(0xFFF3E8D0)],
+                              ? [AppColors.surface2Dark, AppColors.bgDark]
+                              : [AppColors.paper, AppColors.paper2],
                         ),
                         borderRadius: BorderRadius.circular(20),
                         border: Border.all(
-                          color: AppColors.gold.withValues(alpha: 0.4),
-                          width: 1.5,
+                          color: goldColor.withValues(alpha: 0.4),
+                          width: 1.4,
                         ),
                       ),
                       child: Column(
@@ -91,45 +94,43 @@ class NameDetailSheet extends StatelessWidget {
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
                             decoration: BoxDecoration(
-                              color: AppColors.gold.withValues(alpha: 0.15),
+                              color: goldColor.withValues(alpha: 0.14),
                               borderRadius: BorderRadius.circular(20),
                             ),
                             child: Text(
-                              'الاسم رقم ${name.id} · ${name.category}',
-                              style: const TextStyle(
+                              'الاسم رقم ${toArabicDigits(name.id)} · ${name.category}',
+                              style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.bold,
-                                color: AppColors.goldDeep,
+                                color: goldColor,
                               ),
                             ),
                           ),
-                          const SizedBox(height: 14),
+                          const SizedBox(height: 12),
                           Text(
                             name.name,
                             textAlign: TextAlign.center,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontFamily: 'AmiriQuran',
                               fontSize: 36,
                               fontWeight: FontWeight.bold,
-                              color: AppColors.goldDeep,
+                              color: isDark ? goldColor : AppColors.green,
                             ),
                           ),
                         ],
                       ),
                     ),
-                    const SizedBox(height: 20),
+                    const SizedBox(height: 18),
 
                     // المعنى والبيان
                     _SectionHeader(title: 'المعنى والدلالة', icon: Icons.menu_book_rounded, color: accent),
                     const SizedBox(height: 8),
                     Container(
-                      padding: const EdgeInsets.all(16),
+                      padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
-                        color: (isDark ? Colors.white : Colors.black).withValues(alpha: 0.03),
+                        color: isDark ? AppColors.bgDark : AppColors.paper2,
                         borderRadius: BorderRadius.circular(14),
-                        border: Border.all(
-                          color: (isDark ? AppColors.lineDark : AppColors.line).withValues(alpha: 0.6),
-                        ),
+                        border: Border.all(color: AppCard.border(context)),
                       ),
                       child: Text(
                         name.meaning,
@@ -140,22 +141,22 @@ class NameDetailSheet extends StatelessWidget {
                         ),
                       ),
                     ),
-                    const SizedBox(height: 20),
+                    const SizedBox(height: 18),
 
                     // كيف تعيش وتتدبر هذا الاسم
                     _SectionHeader(
                       title: 'كيف تعيش بهذا الاسم؟',
                       icon: Icons.favorite_outline_rounded,
-                      color: const Color(0xFF2E8071),
+                      color: greenColor,
                     ),
                     const SizedBox(height: 8),
                     Container(
-                      padding: const EdgeInsets.all(16),
+                      padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF2E8071).withValues(alpha: 0.06),
+                        color: greenColor.withValues(alpha: 0.08),
                         borderRadius: BorderRadius.circular(14),
                         border: Border.all(
-                          color: const Color(0xFF2E8071).withValues(alpha: 0.25),
+                          color: greenColor.withValues(alpha: 0.25),
                         ),
                       ),
                       child: Text(
@@ -167,14 +168,14 @@ class NameDetailSheet extends StatelessWidget {
                         ),
                       ),
                     ),
-                    const SizedBox(height: 20),
+                    const SizedBox(height: 18),
 
                     // الشواهد القرآنية
                     if (name.quranReferences.isNotEmpty) ...[
                       _SectionHeader(
                         title: 'من شواهد القرآن الكريم',
                         icon: Icons.auto_stories_rounded,
-                        color: const Color(0xFF685197),
+                        color: goldColor,
                       ),
                       const SizedBox(height: 8),
                       for (final ayah in name.quranReferences) ...[
@@ -183,13 +184,14 @@ class NameDetailSheet extends StatelessWidget {
                           child: Container(
                             padding: const EdgeInsets.all(14),
                             decoration: BoxDecoration(
-                              color: (isDark ? Colors.white : Colors.black).withValues(alpha: 0.03),
+                              color: isDark ? AppColors.bgDark : AppColors.paper2,
                               borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: AppCard.border(context)),
                             ),
                             child: Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Text('﴿ ', style: TextStyle(color: Color(0xFF685197), fontSize: 16)),
+                                Text('﴿ ', style: TextStyle(color: goldColor, fontSize: 16)),
                                 Expanded(
                                   child: Text(
                                     ayah,
@@ -206,23 +208,23 @@ class NameDetailSheet extends StatelessWidget {
                           ),
                         ),
                       ],
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 10),
                     ],
 
                     // الدعاء المأثور
                     _SectionHeader(
                       title: 'الدعاء بهذا الاسم الشريف',
                       icon: Icons.volunteer_activism_rounded,
-                      color: AppColors.goldDeep,
+                      color: goldColor,
                     ),
                     const SizedBox(height: 8),
                     Container(
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
-                        color: AppColors.gold.withValues(alpha: 0.08),
+                        color: goldColor.withValues(alpha: 0.08),
                         borderRadius: BorderRadius.circular(14),
                         border: Border.all(
-                          color: AppColors.gold.withValues(alpha: 0.3),
+                          color: goldColor.withValues(alpha: 0.3),
                         ),
                       ),
                       child: Column(
@@ -248,7 +250,7 @@ class NameDetailSheet extends StatelessWidget {
                                 onPressed: () {
                                   Clipboard.setData(ClipboardData(text: name.dua));
                                   ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(content: Text('تم نسخ الدعاء بنجاح 📋')),
+                                    const SnackBar(content: Text('تم نسخ الدعاء')),
                                   );
                                 },
                               ),
@@ -257,16 +259,16 @@ class NameDetailSheet extends StatelessWidget {
                         ],
                       ),
                     ),
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 22),
 
-                    // زر تصميم بطاقة / ستوري ومشاركة
+                    // زر تصميم بطاقة ومشاركة
                     Row(
                       children: [
                         Expanded(
                           child: AppPrimaryButton(
-                            label: 'تصميم بطاقة ستوري 🎨',
+                            label: 'تصميم بطاقة للمشاركة',
                             icon: Icons.palette_outlined,
-                            color: AppColors.goldDeep,
+                            color: AppColors.green,
                             onPressed: () {
                               Navigator.pop(context);
                               Navigator.of(context).push(

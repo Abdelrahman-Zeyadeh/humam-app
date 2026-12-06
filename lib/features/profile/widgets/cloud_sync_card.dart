@@ -19,16 +19,8 @@ class CloudSyncCard extends ConsumerWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final onSurface = Theme.of(context).colorScheme.onSurface;
 
-    return Container(
+    return AppCard(
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E2836) : const Color(0xFFF9F7F2),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: (isDark ? AppColors.lineDark : AppColors.line)
-              .withValues(alpha: 0.7),
-        ),
-      ),
       child: Row(
         children: [
           Expanded(
@@ -75,7 +67,10 @@ class CloudSyncCard extends ConsumerWidget {
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.cloud_done, color: Color(0xFF1B8A72)),
+                Icon(
+                  Icons.cloud_done,
+                  color: isDark ? AppColors.greenOnDark : AppColors.green,
+                ),
                 const SizedBox(width: 4),
                 IconButton(
                   icon: const Icon(Icons.logout, size: 18),

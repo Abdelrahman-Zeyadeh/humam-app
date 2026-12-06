@@ -197,7 +197,7 @@ void main() {
     );
     await tester.pump();
     for (var i = 0; i < 25; i++) {
-      if (find.text('مشاركة القرآن الكريم').evaluate().isNotEmpty &&
+      if (find.text('مشاركة').evaluate().isNotEmpty &&
           find.byType(CircularProgressIndicator).evaluate().isEmpty) {
         break;
       }
@@ -208,9 +208,8 @@ void main() {
     }
     await tester.pumpAndSettle();
 
-    // التحقق من الترويسة الملكية
-    expect(find.text('مشاركة القرآن الكريم'), findsOneWidget);
-    expect(find.text('صفحة كاملة'), findsOneWidget);
-    expect(find.text('آيات محددة'), findsOneWidget);
+    // التحقق من الترويسة الملكية وعناصر التبديل
+    expect(find.text('مشاركة'), findsWidgets);
+    expect(find.text('كصفحة'), findsOneWidget);
   });
 }

@@ -2,10 +2,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/data/tajweed/tajweed_data.dart';
+import '../../../core/data/user/user_prefs.dart';
+import '../../../core/text/time_format.dart';
 import '../../../core/theme/app_card.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/islamic_pattern.dart';
+import '../../../core/theme/soft_ui.dart';
 import '../../learning/learning_tracks_screen.dart';
+import '../../mushaf/mushaf_screen.dart';
+import '../../mushaf/mushaf_settings.dart'
+    show MushafFontEdition, mushafFontEditionProvider;
 import 'tajweed_color_legend_sheet.dart';
+import 'tajweed_page_preview.dart';
 
 /// تحويل سلسلة لون hex إلى [Color] — مقاومة لبيانات فاسدة: أي سلسلة غير
 /// قابلة للتحليل السداسي عشر (فارغة/رموز غريبة) ترجع لِلون ذهبي افتراضي
@@ -33,7 +41,7 @@ class _TajweedScreenState extends ConsumerState<TajweedScreen>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 3, vsync: this);
+    _tabController = TabController(length: 4, vsync: this);
   }
 
   @override
@@ -72,6 +80,8 @@ class _TajweedScreenState extends ConsumerState<TajweedScreen>
         ],
         bottom: TabBar(
           controller: _tabController,
+          isScrollable: true,
+          tabAlignment: TabAlignment.center,
           indicatorColor: AppColors.gold,
           labelColor: Colors.white,
           unselectedLabelColor: Colors.white70,
@@ -81,23 +91,29 @@ class _TajweedScreenState extends ConsumerState<TajweedScreen>
           ),
           tabs: const [
             Tab(text: 'أحكام التجويد'),
+            Tab(text: 'قراءة بالتجويد'),
             Tab(text: 'علامات الوقف'),
             Tab(text: 'تدرّب'),
           ],
         ),
       ),
-      body: TabBarView(
-        controller: _tabController,
-        children: [
-          // 1. قائمة أحكام التجويد الموضحة
-          _buildRulesTab(context, isDark),
+      body: IslamicPatternBackground(
+        child: TabBarView(
+          controller: _tabController,
+          children: [
+            // 1. قائمة أحكام التجويد الموضحة + بطاقة دخول القراءة بالتجويد
+            _buildRulesTab(context, isDark),
 
-          // 2. علامات الوقف والضبط
-          _buildStopMarksTab(context, isDark),
+            // 2. قراءة المصحف بالتجويد التفاعلي الملوّن (مع فتح المصحف الكامل)
+            const _TajweedInteractiveMushafTab(),
 
-          // 3. وضع تدرّب على قواعد التجويد
-          const _TajweedPracticeTab(),
-        ],
+            // 3. علامات الوقف والضبط
+            _buildStopMarksTab(context, isDark),
+
+            // 4. وضع تدرّب على قواعد التجويد
+            const _TajweedPracticeTab(),
+          ],
+        ),
       ),
     );
   }
@@ -114,37 +130,30 @@ class _TajweedScreenState extends ConsumerState<TajweedScreen>
 
     return Column(
       children: [
-        // شريط البحث
+        // بطاقة اختصار بارزة لفتح القراءة بأحكام التجويد الملوّنة مباشرة
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-          child: TextField(
-            controller: _searchCtrl,
-            onChanged: (val) => setState(() => _searchQuery = val.trim()),
-            decoration: InputDecoration(
-              hintText: 'ابحث عن حكم، حرف، أو قاعدة تجويدية...',
-              prefixIcon: const Icon(Icons.search, size: 20),
-              suffixIcon: _searchQuery.isNotEmpty
-                  ? IconButton(
-                      tooltip: 'مسح البحث',
-                      icon: const Icon(Icons.clear, size: 18),
-                      onPressed: () {
-                        _searchCtrl.clear();
-                        setState(() => _searchQuery = '');
-                      },
-                    )
-                  : null,
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 16,
-                vertical: 10,
-              ),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
-                borderSide: BorderSide(
-                  color: isDark ? AppColors.lineDark : AppColors.line,
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+          child: _OpenTajweedMushafBanner(
+            onOpenPreview: () => _tabController.animateTo(1),
+            onOpenFullMushaf: () {
+              ref
+                  .read(mushafFontEditionProvider.notifier)
+                  .set(MushafFontEdition.v4Tajweed);
+              final lastPage = ref.read(userPrefsProvider).lastReadPage;
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => MushafScreen(initialPage: lastPage),
                 ),
-              ),
-            ),
+              );
+            },
           ),
+        ),
+        // شريط البحث
+        SoftSearchField(
+          controller: _searchCtrl,
+          hint: 'ابحث عن حكم، حرف، أو قاعدة تجويدية…',
+          margin: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+          onChanged: (val) => setState(() => _searchQuery = val.trim()),
         ),
 
         // قائمة الأحكام
@@ -170,132 +179,132 @@ class _TajweedScreenState extends ConsumerState<TajweedScreen>
   Widget _buildRuleCard(BuildContext context, TajweedRule rule, bool isDark) {
     final ruleColor = _hexToColor(rule.colorHex);
 
-    return Card(
-      margin: const EdgeInsets.only(bottom: 14),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
-        side: BorderSide(color: isDark ? AppColors.lineDark : AppColors.line),
-      ),
-      child: Theme(
-        data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
-        child: ExpansionTile(
-          tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-          leading: Container(
-            width: 14,
-            height: 14,
-            decoration: BoxDecoration(
-              color: ruleColor,
-              shape: BoxShape.circle,
-              boxShadow: [
-                BoxShadow(
-                  color: ruleColor.withValues(alpha: 0.4),
-                  blurRadius: 4,
-                ),
-              ],
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: AppCard(
+        padding: EdgeInsets.zero,
+        child: Theme(
+          data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+          child: ExpansionTile(
+            tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+            leading: Container(
+              width: 14,
+              height: 14,
+              decoration: BoxDecoration(
+                color: ruleColor,
+                shape: BoxShape.circle,
+                boxShadow: [
+                  BoxShadow(
+                    color: ruleColor.withValues(alpha: 0.4),
+                    blurRadius: 4,
+                  ),
+                ],
+              ),
             ),
-          ),
-          title: Text(
-            rule.title,
-            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-          ),
-          subtitle: Text(
-            rule.category,
-            style: TextStyle(
-              fontSize: 12,
-              color: isDark ? Colors.white60 : Colors.black54,
+            title: Text(
+              rule.title,
+              style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.bold),
             ),
-          ),
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const Divider(height: 1),
-                  const SizedBox(height: 12),
+            subtitle: Text(
+              rule.category,
+              style: TextStyle(
+                fontSize: 12,
+                color: isDark ? AppColors.inkSoftOnDark : AppColors.inkSoft,
+              ),
+            ),
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Divider(height: 1),
+                    const SizedBox(height: 12),
 
-                  // التعريف
-                  _buildSectionBox(
-                    title: '📖 التعريف والحكم:',
-                    content: rule.definition,
-                    isDark: isDark,
-                  ),
-                  const SizedBox(height: 10),
-
-                  // الحروف
-                  _buildSectionBox(
-                    title: '🔤 الحروف والضابط:',
-                    content: rule.letters,
-                    isDark: isDark,
-                    highlightColor: ruleColor.withValues(alpha: 0.12),
-                  ),
-                  const SizedBox(height: 10),
-
-                  // الشرح والتوضيح
-                  _buildSectionBox(
-                    title: '💡 الشرح والتطبيق:',
-                    content: rule.explanation,
-                    isDark: isDark,
-                  ),
-
-                  // الشاهد الشعري إن وجد
-                  if (rule.poetryProof != null) ...[
+                    // التعريف
+                    _buildSectionBox(
+                      title: 'التعريف والحكم:',
+                      content: rule.definition,
+                      isDark: isDark,
+                    ),
                     const SizedBox(height: 10),
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: AppColors.gold.withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: AppColors.gold.withValues(alpha: 0.3),
+
+                    // الحروف
+                    _buildSectionBox(
+                      title: 'الحروف والضابط:',
+                      content: rule.letters,
+                      isDark: isDark,
+                      highlightColor: ruleColor.withValues(alpha: 0.12),
+                    ),
+                    const SizedBox(height: 10),
+
+                    // الشرح والتوضيح
+                    _buildSectionBox(
+                      title: 'الشرح والتطبيق:',
+                      content: rule.explanation,
+                      isDark: isDark,
+                    ),
+
+                    // الشاهد الشعري إن وجد
+                    if (rule.poetryProof != null) ...[
+                      const SizedBox(height: 10),
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: AppColors.gold.withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: AppColors.gold.withValues(alpha: 0.3),
+                          ),
                         ),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Row(
-                            children: [
-                              Icon(
-                                Icons.format_quote,
-                                size: 16,
-                                color: AppColors.goldDeep,
-                              ),
-                              SizedBox(width: 4),
-                              Text(
-                                'الشاهد من المتن (تحفة الأطفال / الجزرية):',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.bold,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Row(
+                              children: [
+                                Icon(
+                                  Icons.format_quote,
+                                  size: 16,
                                   color: AppColors.goldDeep,
                                 ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            rule.poetryProof!,
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              height: 1.6,
-                              fontFamily: 'Amiri',
+                                SizedBox(width: 4),
+                                Expanded(
+                                  child: Text(
+                                    'الشاهد من المتن (تحفة الأطفال / الجزرية):',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.bold,
+                                      color: AppColors.goldDeep,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
-                          ),
-                        ],
+                            const SizedBox(height: 6),
+                            Text(
+                              rule.poetryProof!,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w600,
+                                height: 1.6,
+                                fontFamily: 'Amiri',
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+
+                    // الأمثلة القرآنية التطبيقية
+                    const SizedBox(height: 14),
+                    const Text(
+                      'أمثلة قرآنية تطبيقية:',
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.bold,
                       ),
                     ),
-                  ],
-
-                  // الأمثلة القرآنية التطبيقية
-                  const SizedBox(height: 14),
-                  const Text(
-                    '✨ أمثلة قرآنية تطبيقية:',
-                    style: TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
                   const SizedBox(height: 8),
 
                   for (final ex in rule.examples) ...[
@@ -333,15 +342,17 @@ class _TajweedScreenState extends ConsumerState<TajweedScreen>
                                   ),
                                 ),
                               ),
-                              const Spacer(),
-                              Text(
-                                'الشاهد: ${ex.highlightedWord}',
-                                style: TextStyle(
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.bold,
-                                  color: ruleColor,
+                                Expanded(
+                                  child: Text(
+                                    'الشاهد: ${ex.highlightedWord}',
+                                    textAlign: TextAlign.end,
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.bold,
+                                      color: ruleColor,
+                                    ),
+                                  ),
                                 ),
-                              ),
                             ],
                           ),
                           const SizedBox(height: 8),
@@ -369,6 +380,7 @@ class _TajweedScreenState extends ConsumerState<TajweedScreen>
               ),
             ),
           ],
+          ),
         ),
       ),
     );
@@ -419,15 +431,9 @@ class _TajweedScreenState extends ConsumerState<TajweedScreen>
       itemCount: TajweedData.stopMarks.length,
       itemBuilder: (ctx, index) {
         final mark = TajweedData.stopMarks[index];
-        return Card(
-          margin: const EdgeInsets.only(bottom: 14),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(18),
-            side: BorderSide(
-              color: isDark ? AppColors.lineDark : AppColors.line,
-            ),
-          ),
-          child: Padding(
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: AppCard(
             padding: const EdgeInsets.all(16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1059,6 +1065,225 @@ class _PracticeOptionButton extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _OpenTajweedMushafBanner extends StatelessWidget {
+  const _OpenTajweedMushafBanner({
+    required this.onOpenPreview,
+    required this.onOpenFullMushaf,
+  });
+
+  final VoidCallback onOpenPreview;
+  final VoidCallback onOpenFullMushaf;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: AlignmentDirectional.topStart,
+          end: AlignmentDirectional.bottomEnd,
+          colors: isDark
+              ? const [Color(0xFF132E27), Color(0xFF0E221D)]
+              : const [Color(0xFF135B4C), Color(0xFF0B3D32)],
+        ),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: AppColors.gold.withValues(alpha: 0.45),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(
+                  Icons.palette_rounded,
+                  color: AppColors.goldSoft,
+                  size: 20,
+                ),
+              ),
+              const SizedBox(width: 10),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'قراءة القرآن بأحكام التجويد الملوّنة',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    SizedBox(height: 2),
+                    Text(
+                      'تصفّح أي صفحة مباشرة بتنزيل فوري للصفحة الحالية أو افتح المصحف الكامل',
+                      style: TextStyle(
+                        color: Colors.white70,
+                        fontSize: 11,
+                        height: 1.4,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: onOpenPreview,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppColors.goldSoft,
+                    side: BorderSide(
+                      color: AppColors.goldSoft.withValues(alpha: 0.6),
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  icon: const Icon(Icons.touch_app_outlined, size: 16),
+                  label: const Text('صفحة تفاعلية', style: TextStyle(fontSize: 12)),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: FilledButton.icon(
+                  onPressed: onOpenFullMushaf,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.gold,
+                    foregroundColor: const Color(0xFF14241E),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  icon: const Icon(Icons.menu_book_rounded, size: 16),
+                  label: const Text(
+                    'المصحف بالتجويد',
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TajweedInteractiveMushafTab extends ConsumerStatefulWidget {
+  const _TajweedInteractiveMushafTab();
+
+  @override
+  ConsumerState<_TajweedInteractiveMushafTab> createState() =>
+      _TajweedInteractiveMushafTabState();
+}
+
+class _TajweedInteractiveMushafTabState
+    extends ConsumerState<_TajweedInteractiveMushafTab> {
+  int _page = 596;
+
+  void _openFullMushaf() {
+    ref
+        .read(mushafFontEditionProvider.notifier)
+        .set(MushafFontEdition.v4Tajweed);
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => MushafScreen(initialPage: _page)),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final onSurface = Theme.of(context).colorScheme.onSurface;
+    final accent = isDark ? AppColors.greenOnDark : AppColors.green;
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+      children: [
+        AppCard(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          child: Row(
+            children: [
+              IconButton(
+                tooltip: 'الصفحة السابقة',
+                onPressed: _page > 1 ? () => setState(() => _page--) : null,
+                icon: const Icon(Icons.chevron_right_rounded),
+              ),
+              Expanded(
+                child: Column(
+                  children: [
+                    Text(
+                      'المصحف الملوّن · صفحة ${toArabicDigits(_page)}',
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w800,
+                        color: onSurface,
+                      ),
+                    ),
+                    Text(
+                      'المس أي كلمة ملوّنة لشرح الحكم مع مثال من الصفحة',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: onSurface.withValues(alpha: 0.65),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              IconButton(
+                tooltip: 'الصفحة التالية',
+                onPressed: _page < 604 ? () => setState(() => _page++) : null,
+                icon: const Icon(Icons.chevron_left_rounded),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
+        TajweedPagePreview(page: _page, showColors: true),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: () => TajweedColorLegendSheet.show(context),
+                icon: Icon(Icons.palette_outlined, size: 18, color: accent),
+                label: Text(
+                  'مفتاح ألوان التجويد',
+                  style: TextStyle(color: accent, fontWeight: FontWeight.w700),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: FilledButton.icon(
+                onPressed: _openFullMushaf,
+                icon: const Icon(Icons.open_in_new_rounded, size: 18),
+                label: const Text(
+                  'فتح في المصحف',
+                  style: TextStyle(fontWeight: FontWeight.w800),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }

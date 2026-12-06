@@ -5,17 +5,20 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/data/user/location_prefs.dart';
 import '../../../core/data/user/user_prefs.dart';
+import '../../../core/text/time_format.dart';
+import '../../../core/theme/app_card.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../home/home_dashboard_data.dart' show homeDashboardDataProvider;
+import '../../home/home_widget_sync.dart' show dispatchHomeWidgetSync;
 import '../../notifications/adhan_notification_prefs.dart';
 import '../adhan_voices.dart' show adhanVoiceById;
 import '../prayer_location_controller.dart' show rescheduleAdhanNotifications;
 import '../prayer_times_service.dart';
-import '../../home/home_dashboard_data.dart' show homeDashboardDataProvider;
-import '../../home/home_widget_sync.dart' show dispatchHomeWidgetSync;
 import 'prayer_display_helpers.dart';
 import 'prayer_voice_picker_sheet.dart';
 
-/// ورقة إعدادات الصلاة المستوحاة والمطابقة لتصميم تطبيق «منار» و«فذكر»
-/// (تعديل وقت الصلاة، الأذان والتذكير، إشعار الإقامة، والتطبيق على بقية الصلوات).
+/// ورقة ضبط إعدادات الصلاة المفردة بتصميم هُمَام الأندلسي (تعديل الوقت،
+/// صوت المؤذن، التذكير قبل الأذان، والإقامة).
 void showPrayerDetailBottomSheet(
   BuildContext context,
   WidgetRef ref,
@@ -177,21 +180,19 @@ class _PrayerDetailSheetContentState
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final sheetBg = isDark ? const Color(0xFF1B1E22) : const Color(0xFFFAF7F2);
-    final cardBg = isDark ? const Color(0xFF24282D) : Colors.white;
-    final cardBorder = isDark ? const Color(0xFF33383F) : const Color(0xFFEDE6DA);
-    const bronzePrimary = Color(0xFF8C6B45);
-    final titleColor = isDark ? Colors.white : const Color(0xFF3E2D1E);
-    final softTextColor = isDark ? Colors.white70 : const Color(0xFF8D7C68);
-    final chipUnselectedBg = isDark ? const Color(0xFF2A2F35) : const Color(0xFFFAF7F2);
-    final chipUnselectedBorder = isDark ? const Color(0xFF3D444D) : const Color(0xFFE8DFCE);
+    ref.watch(adhanNotificationVersionProvider);
+    ref.watch(adhanVoiceVersionProvider);
+
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final onSurface = theme.colorScheme.onSurface;
+    final green = isDark ? AppColors.greenOnDark : AppColors.green;
+    final gold = isDark ? AppColors.goldOnDark : AppColors.goldDeep;
 
     final currentVoiceId =
-        ref.watch(userPrefsProvider).adhanVoiceFor(widget.moment.name);
+        ref.read(userPrefsProvider).adhanVoiceFor(widget.moment.name);
     final currentVoice = adhanVoiceById(currentVoiceId);
 
-    // حساب الأوقات التفاعلية
     final adjustedAdhanTime =
         widget.originalTime.add(Duration(minutes: _offset));
     final reminderTime = _preAdhanMins > 0
@@ -201,530 +202,505 @@ class _PrayerDetailSheetContentState
         ? adjustedAdhanTime.add(Duration(minutes: _iqamahMins))
         : null;
 
+    final offsetLabel = _offset == 0
+        ? 'بلا تعديل'
+        : (_offset > 0
+            ? '+${toArabicDigits(_offset)} دقيقة'
+            : '${toArabicDigits(_offset)} دقيقة');
+
     return Container(
       decoration: BoxDecoration(
-        color: sheetBg,
+        color: theme.scaffoldBackgroundColor,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
       ),
+      clipBehavior: Clip.antiAlias,
       child: SafeArea(
         top: false,
         child: SingleChildScrollView(
-          padding: EdgeInsets.fromLTRB(
-            16,
-            12,
-            16,
-            MediaQuery.of(context).viewInsets.bottom + 20,
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.of(context).viewInsets.bottom + 20,
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // 1. مقبض السحب العلوي
-              Center(
-                child: Container(
-                  width: 44,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: isDark
-                        ? Colors.white24
-                        : const Color(0xFFDCD2C1),
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 12),
-
-              // 2. ترويسة الصفحة (زر إعادة التعيين + العنوان + أيقونة الصلاة)
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  IconButton(
-                    icon: const Icon(Icons.refresh_rounded, size: 22),
-                    color: softTextColor,
-                    tooltip: 'استعادة الإعدادات الافتراضية',
-                    onPressed: _resetToDefault,
-                  ),
-                  Expanded(
-                    child: Column(
-                      children: [
-                        Text(
-                          'إعدادات ${widget.moment.nameAr}',
-                          style: TextStyle(
-                            fontSize: 19,
-                            fontWeight: FontWeight.w800,
-                            color: titleColor,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          'الوقت الأصلي ${formatPrayerTime12h(widget.originalTime)} · تنطبق على هذا الجهاز',
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            color: softTextColor,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Container(
-                    width: 42,
-                    height: 42,
-                    decoration: BoxDecoration(
-                      color: isDark
-                          ? const Color(0xFF2C3238)
-                          : const Color(0xFFF3ECE0),
-                      shape: BoxShape.circle,
-                    ),
-                    alignment: Alignment.center,
-                    child: Icon(
-                      prayerMomentIcon(widget.moment),
-                      color: bronzePrimary,
-                      size: 22,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-
-              // 3. بطاقة ملخص الأوقات (التذكير، الأذان، الإقامة)
+              // ترويسة أندلسية بهوية هُمَام
               Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
                 decoration: BoxDecoration(
-                  color: cardBg,
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: cardBorder),
+                  gradient: LinearGradient(
+                    begin: Alignment.topRight,
+                    end: Alignment.bottomLeft,
+                    colors: isDark
+                        ? const [Color(0xFF132E27), AppColors.bgDark]
+                        : const [AppColors.green, AppColors.greenDeep],
+                  ),
                 ),
                 child: Column(
                   children: [
-                    _TimeSummaryRow(
-                      icon: Icons.access_time_rounded,
-                      label: 'التذكير',
-                      timeText: reminderTime != null
-                          ? formatPrayerTime12h(reminderTime)
-                          : 'بلا تذكير',
-                      softTextColor: softTextColor,
-                      titleColor: titleColor,
-                    ),
-                    const SizedBox(height: 10),
-                    _TimeSummaryRow(
-                      icon: Icons.campaign_rounded,
-                      label: 'الأذان',
-                      timeText: formatPrayerTime12h(adjustedAdhanTime),
-                      softTextColor: softTextColor,
-                      titleColor: titleColor,
-                      isBold: true,
-                    ),
-                    const SizedBox(height: 10),
-                    _TimeSummaryRow(
-                      icon: Icons.groups_rounded,
-                      label: 'الإقامة',
-                      timeText: iqamahTime != null
-                          ? formatPrayerTime12h(iqamahTime)
-                          : 'معطّلة',
-                      softTextColor: softTextColor,
-                      titleColor: titleColor,
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 12),
-
-              // 4. بطاقة تعديل وقت الصلاة
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: cardBg,
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: cardBorder),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'تعديل وقت الصلاة',
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w800,
-                        color: titleColor,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      'لمطابقة توقيت المسجد القريب منك بالدقائق',
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: softTextColor,
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        // زر الزيادة (+)
-                        GestureDetector(
-                          onTap: () => _changeOffset(1),
-                          onLongPressStart: (_) => _startContinuousChange(1),
-                          onLongPressEnd: (_) => _stopContinuousChange(),
-                          child: Container(
-                            width: 48,
-                            height: 48,
-                            decoration: BoxDecoration(
-                              color: isDark
-                                  ? const Color(0xFF2E343B)
-                                  : const Color(0xFFF7F3EB),
-                              borderRadius: BorderRadius.circular(24),
-                            ),
-                            alignment: Alignment.center,
-                            child: const Icon(
-                              Icons.add_rounded,
-                              size: 24,
-                              color: bronzePrimary,
-                            ),
-                          ),
+                    Center(
+                      child: Container(
+                        width: 42,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.3),
+                          borderRadius: BorderRadius.circular(2),
                         ),
-                        // عرض الفارق
-                        Text(
-                          _offset == 0
-                              ? 'بلا تعديل'
-                              : (_offset > 0
-                                  ? '+$_offset دقيقة'
-                                  : '$_offset دقيقة'),
-                          style: const TextStyle(
-                            fontSize: 17,
-                            fontWeight: FontWeight.w800,
-                            color: bronzePrimary,
-                          ),
-                        ),
-                        // زر النقصان (-)
-                        GestureDetector(
-                          onTap: () => _changeOffset(-1),
-                          onLongPressStart: (_) => _startContinuousChange(-1),
-                          onLongPressEnd: (_) => _stopContinuousChange(),
-                          child: Container(
-                            width: 48,
-                            height: 48,
-                            decoration: BoxDecoration(
-                              color: isDark
-                                  ? const Color(0xFF2E343B)
-                                  : const Color(0xFFF7F3EB),
-                              borderRadius: BorderRadius.circular(24),
-                            ),
-                            alignment: Alignment.center,
-                            child: const Icon(
-                              Icons.remove_rounded,
-                              size: 24,
-                              color: bronzePrimary,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 12),
-
-              // 5. بطاقة الأذان والتذكير
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: cardBg,
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: cardBorder),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'الأذان والتذكير',
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w800,
-                        color: titleColor,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      'إشعار وقت الصلاة، وتذكير قبله بمدّة تختارها',
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: softTextColor,
                       ),
                     ),
                     const SizedBox(height: 12),
                     Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(
-                          'إشعار الأذان',
-                          style: TextStyle(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w700,
-                            color: titleColor,
+                        Container(
+                          width: 42,
+                          height: 42,
+                          decoration: BoxDecoration(
+                            color: AppColors.goldOnDark.withValues(alpha: 0.16),
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: AppColors.goldOnDark.withValues(alpha: 0.45),
+                            ),
+                          ),
+                          child: Icon(
+                            prayerMomentIcon(widget.moment),
+                            color: AppColors.goldOnDark,
+                            size: 21,
                           ),
                         ),
-                        Switch(
-                          value: _adhanEnabled,
-                          activeThumbColor: bronzePrimary,
-                          activeTrackColor: bronzePrimary.withValues(alpha: 0.35),
-                          onChanged: (val) {
-                            setState(() {
-                              _adhanEnabled = val;
-                            });
-                          },
-                        ),
-                      ],
-                    ),
-                    if (_adhanEnabled) ...[
-                      // اختيار المؤذن
-                      InkWell(
-                        borderRadius: BorderRadius.circular(10),
-                        onTap: () {
-                          showVoicePickerForMoment(
-                            context,
-                            ref,
-                            widget.prefs,
-                            widget.moment,
-                          );
-                        },
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 4),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'صوت المؤذن:',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: softTextColor,
+                                'ضبط صلاة ${widget.moment.nameAr}',
+                                style: const TextStyle(
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.w800,
+                                  color: Colors.white,
                                 ),
                               ),
-                              Row(
-                                children: [
-                                  Text(
-                                    currentVoice.label,
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w700,
-                                      color: bronzePrimary,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 4),
-                                  const Icon(
-                                    Icons.chevron_left_rounded,
-                                    size: 18,
-                                    color: bronzePrimary,
-                                  ),
-                                ],
+                              Text(
+                                'الوقت الفلكي الأصلي ${formatPrayerTime12h(widget.originalTime)}',
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  color: Colors.white.withValues(alpha: 0.78),
+                                ),
                               ),
                             ],
                           ),
                         ),
-                      ),
-                      const SizedBox(height: 6),
-                      // نمط التنبيه (صامت أو أذان)
-                      Row(
-                        children: [
-                          _AlertModePill(
-                            label: '🔊 أذان',
-                            selected: _adhanMode == 'adhan',
-                            onTap: () => setState(() => _adhanMode = 'adhan'),
+                        IconButton(
+                          tooltip: 'استعادة الافتراضي',
+                          icon: const Icon(
+                            Icons.refresh_rounded,
+                            color: AppColors.goldOnDark,
+                            size: 21,
                           ),
-                          const SizedBox(width: 8),
-                          _AlertModePill(
-                            label: '🔕 صامت',
-                            selected: _adhanMode == 'silent',
-                            onTap: () => setState(() => _adhanMode = 'silent'),
-                          ),
-                        ],
-                      ),
-                    ],
-                    const Divider(height: 20),
-                    Text(
-                      'التذكير قبل الصلاة',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: softTextColor,
-                      ),
+                          onPressed: _resetToDefault,
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
+                    const SizedBox(height: 14),
+                    // شريط الأوقات الأفقي السريع (التذكير · الأذان · الإقامة)
+                    Row(
                       children: [
-                        for (final m in [0, 5, 10, 15, 20, 30])
-                          _SelectionChip(
-                            label: m == 0 ? 'بلا' : 'قبل $m د',
-                            selected: _preAdhanMins == m,
-                            selectedColor: bronzePrimary,
-                            unselectedBg: chipUnselectedBg,
-                            unselectedBorder: chipUnselectedBorder,
-                            textColor: titleColor,
-                            onTap: () => setState(() => _preAdhanMins = m),
-                          ),
+                        _MiniTimePill(
+                          label: 'التذكير',
+                          time: reminderTime != null
+                              ? formatPrayerTime12h(reminderTime)
+                              : 'معطّل',
+                          highlight: false,
+                        ),
+                        const SizedBox(width: 8),
+                        _MiniTimePill(
+                          label: 'الأذان',
+                          time: formatPrayerTime12h(adjustedAdhanTime),
+                          highlight: true,
+                        ),
+                        const SizedBox(width: 8),
+                        _MiniTimePill(
+                          label: 'الإقامة',
+                          time: iqamahTime != null
+                              ? formatPrayerTime12h(iqamahTime)
+                              : 'معطّلة',
+                          highlight: false,
+                        ),
                       ],
                     ),
                   ],
                 ),
               ),
-              const SizedBox(height: 12),
 
-              // 6. بطاقة إشعار الإقامة
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: cardBg,
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: cardBorder),
-                ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text(
-                      'إشعار الإقامة',
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w800,
-                        color: titleColor,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      'بعد الأذان بالمدّة التي تناسب مسجدك',
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: softTextColor,
+                    // 1. بطاقة تعديل وقت الصلاة
+                    AppCard(
+                      padding: const EdgeInsets.all(14),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                'تقديم أو تأخير الأذان',
+                                style: TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: onSurface,
+                                ),
+                              ),
+                              Text(
+                                offsetLabel,
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w800,
+                                  color: _offset == 0 ? onSurface.withValues(alpha: 0.6) : green,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              _StepCircleButton(
+                                icon: Icons.add_rounded,
+                                color: green,
+                                onTap: () => _changeOffset(1),
+                                onLongPressStart: (_) => _startContinuousChange(1),
+                                onLongPressEnd: (_) => _stopContinuousChange(),
+                              ),
+                              Wrap(
+                                spacing: 6,
+                                children: [
+                                  for (final d in [-5, 0, 5])
+                                    InkWell(
+                                      borderRadius: BorderRadius.circular(10),
+                                      onTap: () => d == 0
+                                          ? setState(() => _offset = 0)
+                                          : _changeOffset(d),
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 10,
+                                          vertical: 6,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: isDark
+                                              ? AppColors.surface2Dark
+                                              : AppColors.paper2,
+                                          borderRadius: BorderRadius.circular(10),
+                                          border: Border.all(
+                                            color: AppCard.border(context),
+                                          ),
+                                        ),
+                                        child: Text(
+                                          d == 0
+                                              ? 'أصلي'
+                                              : (d > 0
+                                                  ? '+${toArabicDigits(d)} د'
+                                                  : '${toArabicDigits(d)} د'),
+                                          style: TextStyle(
+                                            fontSize: 11.5,
+                                            fontWeight: FontWeight.w700,
+                                            color: onSurface.withValues(alpha: 0.8),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                              _StepCircleButton(
+                                icon: Icons.remove_rounded,
+                                color: green,
+                                onTap: () => _changeOffset(-1),
+                                onLongPressStart: (_) => _startContinuousChange(-1),
+                                onLongPressEnd: (_) => _stopContinuousChange(),
+                              ),
+                            ],
+                          ),
+                        ],
                       ),
                     ),
                     const SizedBox(height: 12),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          'تفعيل الإقامة',
-                          style: TextStyle(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w700,
-                            color: titleColor,
-                          ),
-                        ),
-                        Switch(
-                          value: _iqamahEnabled,
-                          activeThumbColor: bronzePrimary,
-                          activeTrackColor: bronzePrimary.withValues(alpha: 0.35),
-                          onChanged: (val) {
-                            setState(() {
-                              _iqamahEnabled = val;
-                            });
-                          },
-                        ),
-                      ],
-                    ),
-                    if (_iqamahEnabled) ...[
-                      const SizedBox(height: 8),
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
+
+                    // 2. بطاقة تنبيه الأذان والتذكير قبله
+                    AppCard(
+                      padding: const EdgeInsets.all(14),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          for (final m in [5, 10, 15, 20, 25, 30, 45])
-                            _SelectionChip(
-                              label: '$m د',
-                              selected: _iqamahMins == m,
-                              selectedColor: bronzePrimary,
-                              unselectedBg: chipUnselectedBg,
-                              unselectedBorder: chipUnselectedBorder,
-                              textColor: titleColor,
-                              onTap: () => setState(() => _iqamahMins = m),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'تنبيه الأذان',
+                                      style: TextStyle(
+                                        fontSize: 13.5,
+                                        fontWeight: FontWeight.w800,
+                                        color: onSurface,
+                                      ),
+                                    ),
+                                    Text(
+                                      'إشعار دخول وقت الصلاة والتذكير قبله',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        color: onSurface.withValues(alpha: 0.6),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Switch.adaptive(
+                                value: _adhanEnabled,
+                                onChanged: (v) =>
+                                    setState(() => _adhanEnabled = v),
+                              ),
+                            ],
+                          ),
+                          if (_adhanEnabled) ...[
+                            Divider(height: 18, color: AppCard.border(context)),
+                            InkWell(
+                              borderRadius: BorderRadius.circular(10),
+                              onTap: () => showVoicePickerForMoment(
+                                context,
+                                ref,
+                                widget.prefs,
+                                widget.moment,
+                              ),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(vertical: 4),
+                                child: Row(
+                                  children: [
+                                    Icon(
+                                      Icons.record_voice_over_outlined,
+                                      size: 18,
+                                      color: green,
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      'المؤذن:',
+                                      style: TextStyle(
+                                        fontSize: 12.5,
+                                        color: onSurface.withValues(alpha: 0.7),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Expanded(
+                                      child: Text(
+                                        currentVoice.label,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        textAlign: TextAlign.end,
+                                        style: TextStyle(
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: green,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Icon(
+                                      Icons.chevron_left_rounded,
+                                      size: 18,
+                                      color: green,
+                                    ),
+                                  ],
+                                ),
+                              ),
                             ),
+                            const SizedBox(height: 10),
+                            Row(
+                              children: [
+                                _AlertModePill(
+                                  icon: Icons.volume_up_rounded,
+                                  label: 'أذان بصوت',
+                                  selected: _adhanMode == 'adhan',
+                                  accent: green,
+                                  onTap: () =>
+                                      setState(() => _adhanMode = 'adhan'),
+                                ),
+                                const SizedBox(width: 8),
+                                _AlertModePill(
+                                  icon: Icons.notifications_off_outlined,
+                                  label: 'إشعار صامت',
+                                  selected: _adhanMode == 'silent',
+                                  accent: green,
+                                  onTap: () =>
+                                      setState(() => _adhanMode = 'silent'),
+                                ),
+                              ],
+                            ),
+                          ],
+                          Divider(height: 20, color: AppCard.border(context)),
+                          Text(
+                            'التذكير قبل الأذان',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: onSurface.withValues(alpha: 0.7),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: [
+                              for (final m in [0, 5, 10, 15, 20, 30])
+                                _SelectionChip(
+                                  label: m == 0
+                                      ? 'بلا'
+                                      : 'قبل ${toArabicDigits(m)} د',
+                                  selected: _preAdhanMins == m,
+                                  accent: green,
+                                  onTap: () => setState(() => _preAdhanMins = m),
+                                ),
+                            ],
+                          ),
                         ],
                       ),
-                    ],
-                  ],
-                ),
-              ),
-              const SizedBox(height: 14),
+                    ),
+                    const SizedBox(height: 12),
 
-              // 7. خيار التطبيق على بقية الصلوات
-              InkWell(
-                borderRadius: BorderRadius.circular(8),
-                onTap: () => setState(() => _applyToAllPrayers = !_applyToAllPrayers),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-                  child: Row(
-                    children: [
-                      Checkbox(
-                        value: _applyToAllPrayers,
-                        activeColor: bronzePrimary,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        onChanged: (val) => setState(() => _applyToAllPrayers = val ?? false),
+                    // 3. بطاقة إشعار الإقامة
+                    AppCard(
+                      padding: const EdgeInsets.all(14),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'إشعار الإقامة',
+                                      style: TextStyle(
+                                        fontSize: 13.5,
+                                        fontWeight: FontWeight.w800,
+                                        color: onSurface,
+                                      ),
+                                    ),
+                                    Text(
+                                      'بعد الأذان بمدة تناسب مسجدك',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        color: onSurface.withValues(alpha: 0.6),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Switch.adaptive(
+                                value: _iqamahEnabled,
+                                onChanged: (v) =>
+                                    setState(() => _iqamahEnabled = v),
+                              ),
+                            ],
+                          ),
+                          if (_iqamahEnabled) ...[
+                            const SizedBox(height: 8),
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 6,
+                              children: [
+                                for (final m in [5, 10, 15, 20, 25, 30, 45])
+                                  _SelectionChip(
+                                    label: '${toArabicDigits(m)} د',
+                                    selected: _iqamahMins == m,
+                                    accent: green,
+                                    onTap: () =>
+                                        setState(() => _iqamahMins = m),
+                                  ),
+                              ],
+                            ),
+                          ],
+                        ],
                       ),
-                      const SizedBox(width: 4),
-                      Expanded(
-                        child: Text(
-                          'طبّق الأذان والتذكير والإقامة على بقية الصلوات',
+                    ),
+                    const SizedBox(height: 10),
+
+                    // 4. تطبيق على بقية الصلوات
+                    InkWell(
+                      borderRadius: BorderRadius.circular(10),
+                      onTap: () => setState(
+                        () => _applyToAllPrayers = !_applyToAllPrayers,
+                      ),
+                      child: Row(
+                        children: [
+                          Checkbox(
+                            value: _applyToAllPrayers,
+                            activeColor: green,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            onChanged: (v) =>
+                                setState(() => _applyToAllPrayers = v ?? false),
+                          ),
+                          Expanded(
+                            child: Text(
+                              'تطبيق الأذان والتذكير والإقامة على بقية الصلوات',
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                color: onSurface,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+
+                    // 5. بطاقة إرشاد البطارية
+                    AppCard(
+                      padding: EdgeInsets.zero,
+                      borderColor: gold.withValues(alpha: 0.35),
+                      onTap: () => showBatteryOptimizationDialog(context),
+                      child: ListTile(
+                        dense: true,
+                        leading: Icon(
+                          Icons.battery_alert_rounded,
+                          color: gold,
+                          size: 21,
+                        ),
+                        title: Text(
+                          'ضمان دقة الأذان في الخلفية',
                           style: TextStyle(
                             fontSize: 12.5,
-                            color: titleColor,
-                            fontWeight: FontWeight.w600,
+                            fontWeight: FontWeight.bold,
+                            color: onSurface,
                           ),
                         ),
+                        subtitle: Text(
+                          'إرشادات استثناء التطبيق من قيود توفير الطاقة',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: onSurface.withValues(alpha: 0.6),
+                          ),
+                        ),
+                        trailing: const Icon(Icons.chevron_left_rounded, size: 20),
                       ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 10),
-
-              // بطاقة تحسين البطارية للأذان في الخلفية
-              Container(
-                width: double.infinity,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFD4AF37).withValues(alpha: isDark ? 0.12 : 0.08),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(
-                    color: const Color(0xFFD4AF37).withValues(alpha: 0.35),
-                  ),
-                ),
-                child: ListTile(
-                  dense: true,
-                  leading: const Icon(Icons.battery_alert_rounded, color: Color(0xFFD4AF37), size: 22),
-                  title: Text(
-                    'ضمان دقة الأذان في الخلفية',
-                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: titleColor),
-                  ),
-                  subtitle: Text(
-                    'إرشادات استثناء التطبيق من قيود توفير الطاقة',
-                    style: TextStyle(fontSize: 11, color: softTextColor),
-                  ),
-                  trailing: const Icon(Icons.chevron_left_rounded, size: 20),
-                  onTap: () => showBatteryOptimizationDialog(context),
-                ),
-              ),
-              const SizedBox(height: 16),
-
-              // 8. زر الحفظ الرئيسي
-              SizedBox(
-                width: double.infinity,
-                height: 48,
-                child: ElevatedButton(
-                  onPressed: _saveAndClose,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: bronzePrimary,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
                     ),
-                    elevation: 0,
-                  ),
-                  child: const Text(
-                    'حفظ',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                  ),
+                    const SizedBox(height: 14),
+
+                    AppPrimaryButton(
+                      label: 'حفظ الإعدادات',
+                      icon: Icons.check_rounded,
+                      color: AppColors.green,
+                      onPressed: _saveAndClose,
+                    ),
+                  ],
                 ),
               ),
             ],
@@ -735,51 +711,97 @@ class _PrayerDetailSheetContentState
   }
 }
 
-class _TimeSummaryRow extends StatelessWidget {
-  const _TimeSummaryRow({
-    required this.icon,
+class _MiniTimePill extends StatelessWidget {
+  const _MiniTimePill({
     required this.label,
-    required this.timeText,
-    required this.softTextColor,
-    required this.titleColor,
-    this.isBold = false,
+    required this.time,
+    required this.highlight,
   });
 
-  final IconData icon;
   final String label;
-  final String timeText;
-  final Color softTextColor;
-  final Color titleColor;
-  final bool isBold;
+  final String time;
+  final bool highlight;
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Row(
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
+        decoration: BoxDecoration(
+          color: highlight
+              ? AppColors.goldOnDark.withValues(alpha: 0.2)
+              : Colors.white.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: highlight
+                ? AppColors.goldOnDark.withValues(alpha: 0.55)
+                : Colors.white.withValues(alpha: 0.12),
+          ),
+        ),
+        child: Column(
           children: [
-            Icon(icon, size: 18, color: softTextColor),
-            const SizedBox(width: 8),
             Text(
               label,
               style: TextStyle(
-                fontSize: 13,
-                color: isBold ? titleColor : softTextColor,
-                fontWeight: isBold ? FontWeight.bold : FontWeight.w600,
+                fontSize: 10.5,
+                color: highlight
+                    ? AppColors.goldOnDark
+                    : Colors.white.withValues(alpha: 0.72),
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 2),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                time,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w800,
+                  color: highlight ? AppColors.goldOnDark : Colors.white,
+                ),
               ),
             ),
           ],
         ),
-        Text(
-          timeText,
-          style: TextStyle(
-            fontSize: 14,
-            color: titleColor,
-            fontWeight: isBold ? FontWeight.w800 : FontWeight.w600,
-          ),
+      ),
+    );
+  }
+}
+
+class _StepCircleButton extends StatelessWidget {
+  const _StepCircleButton({
+    required this.icon,
+    required this.color,
+    required this.onTap,
+    required this.onLongPressStart,
+    required this.onLongPressEnd,
+  });
+
+  final IconData icon;
+  final Color color;
+  final VoidCallback onTap;
+  final GestureLongPressStartCallback onLongPressStart;
+  final GestureLongPressEndCallback onLongPressEnd;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return GestureDetector(
+      onTap: onTap,
+      onLongPressStart: onLongPressStart,
+      onLongPressEnd: onLongPressEnd,
+      child: Container(
+        width: 42,
+        height: 42,
+        decoration: BoxDecoration(
+          color: isDark ? AppColors.surface2Dark : AppColors.paper2,
+          shape: BoxShape.circle,
+          border: Border.all(color: color.withValues(alpha: 0.35)),
         ),
-      ],
+        alignment: Alignment.center,
+        child: Icon(icon, size: 22, color: color),
+      ),
     );
   }
 }
@@ -788,33 +810,31 @@ class _SelectionChip extends StatelessWidget {
   const _SelectionChip({
     required this.label,
     required this.selected,
-    required this.selectedColor,
-    required this.unselectedBg,
-    required this.unselectedBorder,
-    required this.textColor,
+    required this.accent,
     required this.onTap,
   });
 
   final String label;
   final bool selected;
-  final Color selectedColor;
-  final Color unselectedBg;
-  final Color unselectedBorder;
-  final Color textColor;
+  final Color accent;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final onSurface = Theme.of(context).colorScheme.onSurface;
     return InkWell(
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(11),
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
         decoration: BoxDecoration(
-          color: selected ? selectedColor : unselectedBg,
-          borderRadius: BorderRadius.circular(12),
+          color: selected
+              ? AppColors.green
+              : (isDark ? AppColors.surface2Dark : AppColors.paper2),
+          borderRadius: BorderRadius.circular(11),
           border: Border.all(
-            color: selected ? selectedColor : unselectedBorder,
+            color: selected ? AppColors.green : AppCard.border(context),
           ),
         ),
         child: Text(
@@ -822,7 +842,7 @@ class _SelectionChip extends StatelessWidget {
           style: TextStyle(
             fontSize: 11.5,
             fontWeight: selected ? FontWeight.bold : FontWeight.w600,
-            color: selected ? Colors.white : textColor,
+            color: selected ? Colors.white : onSurface,
           ),
         ),
       ),
@@ -832,46 +852,59 @@ class _SelectionChip extends StatelessWidget {
 
 class _AlertModePill extends StatelessWidget {
   const _AlertModePill({
+    required this.icon,
     required this.label,
     required this.selected,
+    required this.accent,
     required this.onTap,
   });
 
+  final IconData icon;
   final String label;
   final bool selected;
+  final Color accent;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    const bronzePrimary = Color(0xFF8C6B45);
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final onSurface = Theme.of(context).colorScheme.onSurface;
 
     return Expanded(
       child: InkWell(
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(11),
         onTap: onTap,
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 8),
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: selected
-                ? bronzePrimary.withValues(alpha: 0.15)
-                : (isDark ? const Color(0xFF2A2F35) : const Color(0xFFF7F3EB)),
-            borderRadius: BorderRadius.circular(10),
+                ? accent.withValues(alpha: 0.14)
+                : (isDark ? AppColors.surface2Dark : AppColors.paper2),
+            borderRadius: BorderRadius.circular(11),
             border: Border.all(
-              color: selected ? bronzePrimary : Colors.transparent,
-              width: 1.5,
+              color: selected ? accent : AppCard.border(context),
+              width: selected ? 1.4 : 1,
             ),
           ),
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: selected ? FontWeight.bold : FontWeight.normal,
-              color: selected
-                  ? bronzePrimary
-                  : Theme.of(context).colorScheme.onSurface,
-            ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                icon,
+                size: 16,
+                color: selected ? accent : onSurface.withValues(alpha: 0.7),
+              ),
+              const SizedBox(width: 6),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: selected ? FontWeight.bold : FontWeight.w600,
+                  color: selected ? accent : onSurface,
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -885,14 +918,18 @@ void showBatteryOptimizationDialog(BuildContext context) {
     context: context,
     builder: (ctx) {
       final isDark = Theme.of(ctx).brightness == Brightness.dark;
+      final onSurface = Theme.of(ctx).colorScheme.onSurface;
+      final accent = isDark ? AppColors.greenOnDark : AppColors.green;
+      final gold = isDark ? AppColors.goldOnDark : AppColors.goldDeep;
+
       return AlertDialog(
-        backgroundColor: isDark ? const Color(0xFF1E2836) : Colors.white,
+        backgroundColor: AppCard.surface(ctx),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
         title: Row(
-          children: const [
-            Icon(Icons.battery_alert_rounded, color: Color(0xFFD4AF37), size: 26),
-            SizedBox(width: 10),
-            Expanded(
+          children: [
+            Icon(Icons.battery_alert_rounded, color: gold, size: 24),
+            const SizedBox(width: 10),
+            const Expanded(
               child: Text(
                 'ضمان وصول الأذان في وقته',
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
@@ -906,11 +943,11 @@ void showBatteryOptimizationDialog(BuildContext context) {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'تقوم أنظمة أندرويد (خاصة في أجهزة سامسونج، شاومي، هواوي، وأوبو) بإيقاف عمل التطبيقات في الخلفية لتوفير البطارية، مما قد يؤخر صوت الأذان أو يمنعه.',
+                'تقوم أنظمة أندرويد أحياناً بإيقاف عمل التطبيقات في الخلفية لتوفير البطارية، مما قد يؤخر صوت الأذان أو يمنعه.',
                 style: TextStyle(
                   fontSize: 12.5,
                   height: 1.55,
-                  color: isDark ? Colors.white70 : const Color(0xFF555555),
+                  color: onSurface.withValues(alpha: 0.75),
                 ),
               ),
               const SizedBox(height: 14),
@@ -922,35 +959,36 @@ void showBatteryOptimizationDialog(BuildContext context) {
               _batteryStepItem(
                 number: '١',
                 title: 'إلغاء قيود البطارية',
-                desc: 'من إعدادات الهاتف > التطبيقات > هُمَام > البطارية: اختر "غير مقيّد" (Unrestricted).',
-                isDark: isDark,
+                desc:
+                    'من إعدادات الهاتف > التطبيقات > هُمَام > البطارية: اختر "غير مقيّد" (Unrestricted).',
+                accent: accent,
+                onSurface: onSurface,
               ),
               const SizedBox(height: 8),
               _batteryStepItem(
                 number: '٢',
                 title: 'السماح بالتشغيل التلقائي',
-                desc: 'لهواتف شاومي وهواوي: فعّل "التشغيل التلقائي" (Autostart) لتطبيق هُمَام.',
-                isDark: isDark,
+                desc:
+                    'لهواتف شاومي وهواوي: فعّل "التشغيل التلقائي" (Autostart) لتطبيق هُمَام.',
+                accent: accent,
+                onSurface: onSurface,
               ),
               const SizedBox(height: 8),
               _batteryStepItem(
                 number: '٣',
                 title: 'قفل التطبيق في الخلفية',
-                desc: 'افتح شاشة التطبيقات الأخيرة واسحب بطاقة تطبيق هُمَام لأسفل أو اضغط على أيقونة القفل.',
-                isDark: isDark,
+                desc:
+                    'افتح شاشة التطبيقات الأخيرة وثبّت بطاقة تطبيق هُمَام.',
+                accent: accent,
+                onSurface: onSurface,
               ),
             ],
           ),
         ),
         actions: [
-          ElevatedButton(
+          AppPrimaryButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF1B8A72),
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            ),
-            child: const Text('حسناً، فهمت', style: TextStyle(fontWeight: FontWeight.bold)),
+            label: 'حسناً، فهمت',
           ),
         ],
       );
@@ -962,7 +1000,8 @@ Widget _batteryStepItem({
   required String number,
   required String title,
   required String desc,
-  required bool isDark,
+  required Color accent,
+  required Color onSurface,
 }) {
   return Row(
     crossAxisAlignment: CrossAxisAlignment.start,
@@ -971,16 +1010,16 @@ Widget _batteryStepItem({
         width: 22,
         height: 22,
         decoration: BoxDecoration(
-          color: const Color(0xFF1B8A72).withValues(alpha: 0.15),
+          color: accent.withValues(alpha: 0.14),
           shape: BoxShape.circle,
         ),
         alignment: Alignment.center,
         child: Text(
           number,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 11,
             fontWeight: FontWeight.bold,
-            color: Color(0xFF1B8A72),
+            color: accent,
           ),
         ),
       ),
@@ -999,7 +1038,7 @@ Widget _batteryStepItem({
               style: TextStyle(
                 fontSize: 11,
                 height: 1.4,
-                color: isDark ? Colors.white60 : Colors.black54,
+                color: onSurface.withValues(alpha: 0.65),
               ),
             ),
           ],

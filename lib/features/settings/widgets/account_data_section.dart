@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/data/user/backup_service.dart' show BackupRestoreResult;
 import '../../../core/data/user/user_prefs.dart';
+import '../../../core/theme/app_card.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/widgets/app_confirmation_dialog.dart';
 import '../../audio/services/app_audio_coordinator.dart';
@@ -28,62 +29,60 @@ class AccountDataSection extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const SectionTitle('الحساب والبيانات'),
+        const SectionTitle('الحساب والبيانات', icon: Icons.cloud_outlined),
         const _BackupSection(),
         const SizedBox(height: 10),
-        Card(
-          margin: EdgeInsets.zero,
-          child: ListTile(
-            leading: const Icon(
-              Icons.auto_awesome_rounded,
-              color: AppColors.goldDeep,
-            ),
-            title: const Text('دليل ومزايا تطبيق هُمَام'),
-            subtitle: const Text(
-              'دليل موجز وأنيق يستعرض مميزات وأقسام التطبيق الأساسية',
-              style: TextStyle(fontSize: 12),
-            ),
-            trailing: const Icon(Icons.chevron_left_rounded),
-            onTap: () {
-              Navigator.of(context).pop();
-              ref.read(tourActiveProvider.notifier).start();
-            },
-          ),
-        ),
-        const SizedBox(height: 10),
-        Card(
-          margin: EdgeInsets.zero,
-          child: ListTile(
-            leading: const Icon(
-              Icons.storage_rounded,
-              color: AppColors.tealDeep,
-            ),
-            title: const Text('إدارة مساحة التخزين والذاكرة'),
-            subtitle: const Text(
-              'التحكم بحجم التلاوات المحملة وتنظيف الذاكرة المؤقتة (الكاش)',
-              style: TextStyle(fontSize: 12),
-            ),
-            trailing: const Icon(Icons.chevron_left_rounded),
-            onTap: () => StorageManagementSheet.show(context),
-          ),
-        ),
-        const SizedBox(height: 10),
-        Card(
-          margin: EdgeInsets.zero,
-          child: ListTile(
-            leading: const Icon(
-              Icons.info_outline_rounded,
-              color: AppColors.infoBlue,
-            ),
-            title: const Text('عن هُمَام والمصادر المعتمدة'),
-            subtitle: const Text(
-              'توثيق مصادر المصحف والتفاسير والأحاديث، سياسة الخصوصية، والتراخيص',
-              style: TextStyle(fontSize: 12),
-            ),
-            trailing: const Icon(Icons.chevron_left_rounded),
-            onTap: () => Navigator.of(
-              context,
-            ).push(MaterialPageRoute(builder: (_) => const AboutScreen())),
+        AppCard(
+          padding: EdgeInsets.zero,
+          child: Column(
+            children: [
+              ListTile(
+                leading: const Icon(
+                  Icons.auto_awesome_rounded,
+                  color: AppColors.goldDeep,
+                ),
+                title: const Text('دليل ومزايا تطبيق هُمَام'),
+                subtitle: const Text(
+                  'دليل موجز وأنيق يستعرض مميزات وأقسام التطبيق الأساسية',
+                  style: TextStyle(fontSize: 12),
+                ),
+                trailing: const Icon(Icons.chevron_left_rounded),
+                onTap: () {
+                  Navigator.of(context).pop();
+                  ref.read(tourActiveProvider.notifier).start();
+                },
+              ),
+              Divider(height: 1, color: AppCard.border(context)),
+              ListTile(
+                leading: const Icon(
+                  Icons.storage_rounded,
+                  color: AppColors.tealDeep,
+                ),
+                title: const Text('إدارة مساحة التخزين والذاكرة'),
+                subtitle: const Text(
+                  'التحكم بحجم التلاوات المحملة وتنظيف الذاكرة المؤقتة (الكاش)',
+                  style: TextStyle(fontSize: 12),
+                ),
+                trailing: const Icon(Icons.chevron_left_rounded),
+                onTap: () => StorageManagementSheet.show(context),
+              ),
+              Divider(height: 1, color: AppCard.border(context)),
+              ListTile(
+                leading: const Icon(
+                  Icons.info_outline_rounded,
+                  color: AppColors.infoBlue,
+                ),
+                title: const Text('عن هُمَام والمصادر المعتمدة'),
+                subtitle: const Text(
+                  'توثيق مصادر المصحف والتفاسير والأحاديث، سياسة الخصوصية، والتراخيص',
+                  style: TextStyle(fontSize: 12),
+                ),
+                trailing: const Icon(Icons.chevron_left_rounded),
+                onTap: () => Navigator.of(
+                  context,
+                ).push(MaterialPageRoute(builder: (_) => const AboutScreen())),
+              ),
+            ],
           ),
         ),
       ],
@@ -111,11 +110,9 @@ class _BackupSectionState extends ConsumerState<_BackupSection> {
     final onSurface = Theme.of(context).colorScheme.onSurface;
     final syncState = ref.watch(cloudSyncControllerProvider);
 
-    return Card(
-      margin: EdgeInsets.zero,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
+    return AppCard(
+      padding: const EdgeInsets.all(16),
+      child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Container(
@@ -250,7 +247,6 @@ class _BackupSectionState extends ConsumerState<_BackupSection> {
             ],
           ],
         ),
-      ),
     );
   }
 

@@ -63,26 +63,14 @@ class _QiyamRakatTrackerState extends ConsumerState<QiyamRakatTracker> {
 
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final onSurface = Theme.of(context).colorScheme.onSurface;
+    final accent = isDark ? AppColors.greenOnDark : AppColors.green;
+    final goldColor = isDark ? AppColors.goldOnDark : AppColors.goldDeep;
 
     final totalRakat = _rakatCount + (_includeWitr ? 3 : 0);
 
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF131D28) : Colors.white,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(
-          color: AppColors.gold.withValues(alpha: isDark ? 0.25 : 0.35),
-          width: 1.2,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.04),
-            blurRadius: 14,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+    return AppCard(
+      padding: const EdgeInsets.all(16),
+      borderColor: goldColor.withValues(alpha: isDark ? 0.28 : 0.34),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -92,12 +80,12 @@ class _QiyamRakatTrackerState extends ConsumerState<QiyamRakatTracker> {
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: AppColors.gold.withValues(alpha: 0.15),
+                  color: goldColor.withValues(alpha: 0.14),
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.nights_stay_rounded,
-                  color: AppColors.goldDeep,
+                  color: goldColor,
                   size: 18,
                 ),
               ),
@@ -176,15 +164,15 @@ class _QiyamRakatTrackerState extends ConsumerState<QiyamRakatTracker> {
                           alignment: Alignment.center,
                           decoration: BoxDecoration(
                             color: _rakatCount == count
-                                ? AppColors.tealDeep
+                                ? AppColors.green
                                 : (isDark
-                                    ? const Color(0xFF1B2836)
-                                    : const Color(0xFFF5EFE6)),
+                                    ? AppColors.surface2Dark
+                                    : AppColors.paper2),
                             borderRadius: BorderRadius.circular(12),
                             border: Border.all(
                               color: _rakatCount == count
-                                  ? AppColors.tealDeep
-                                  : AppColors.gold.withValues(alpha: 0.25),
+                                  ? AppColors.green
+                                  : AppCard.border(context),
                             ),
                           ),
                           child: Text(
@@ -216,13 +204,11 @@ class _QiyamRakatTrackerState extends ConsumerState<QiyamRakatTracker> {
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 decoration: BoxDecoration(
                   color: _includeWitr
-                      ? AppColors.gold.withValues(alpha: 0.12)
-                      : (isDark ? const Color(0xFF1B2836) : const Color(0xFFF7F5F0)),
+                      ? goldColor.withValues(alpha: 0.12)
+                      : (isDark ? AppColors.surface2Dark : AppColors.paper2),
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(
-                    color: _includeWitr
-                        ? AppColors.goldDeep
-                        : AppColors.line.withValues(alpha: 0.5),
+                    color: _includeWitr ? goldColor : AppCard.border(context),
                   ),
                 ),
                 child: Row(
@@ -231,7 +217,9 @@ class _QiyamRakatTrackerState extends ConsumerState<QiyamRakatTracker> {
                       _includeWitr
                           ? Icons.check_box_rounded
                           : Icons.check_box_outline_blank_rounded,
-                      color: _includeWitr ? AppColors.goldDeep : onSurface.withValues(alpha: 0.4),
+                      color: _includeWitr
+                          ? goldColor
+                          : onSurface.withValues(alpha: 0.45),
                       size: 20,
                     ),
                     const SizedBox(width: 8),
@@ -241,7 +229,9 @@ class _QiyamRakatTrackerState extends ConsumerState<QiyamRakatTracker> {
                         style: TextStyle(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w700,
-                          color: _includeWitr ? AppColors.goldDeep : onSurface.withValues(alpha: 0.8),
+                          color: _includeWitr
+                              ? goldColor
+                              : onSurface.withValues(alpha: 0.8),
                         ),
                       ),
                     ),
@@ -250,7 +240,9 @@ class _QiyamRakatTrackerState extends ConsumerState<QiyamRakatTracker> {
                       style: TextStyle(
                         fontSize: 11.5,
                         fontWeight: FontWeight.w800,
-                        color: _includeWitr ? AppColors.goldDeep : onSurface.withValues(alpha: 0.6),
+                        color: _includeWitr
+                            ? goldColor
+                            : onSurface.withValues(alpha: 0.6),
                       ),
                     ),
                   ],
@@ -321,10 +313,10 @@ class _QiyamRakatTrackerState extends ConsumerState<QiyamRakatTracker> {
               return Padding(
                 padding: const EdgeInsets.only(bottom: 8),
                 child: Text(
-                  'قرأت ${toArabicDigits(count)} آية بجلسات القيام الليلة المباركة ✨',
+                  'قرأت ${toArabicDigits(count)} آية في جلسات القيام الليلة',
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    color: AppColors.tealDeep,
+                  style: TextStyle(
+                    color: accent,
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
                   ),

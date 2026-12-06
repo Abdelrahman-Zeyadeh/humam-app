@@ -5,9 +5,14 @@ import '../../core/data/quran/quran_database.dart';
 import '../../core/data/quran/quran_providers.dart';
 import '../../core/data/quran/tafsir_edition_catalog.dart';
 import '../../core/text/arabic_normalizer.dart'
-    show stripQuranicMarksForDisplay;
+    show
+        normalizeArabicSearch,
+        sanitizeSurahNameForDisplay,
+        stripQuranicMarksForDisplay,
+        surahShortName;
 import '../../core/theme/app_card.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/soft_ui.dart';
 import 'ayah_actions_sheet.dart';
 import 'mushaf_settings.dart';
 import 'tafsir_download_service.dart';
@@ -143,31 +148,14 @@ class _TafsirReadingScreenState extends ConsumerState<TafsirReadingScreen> {
     final leadSurahAsync = ref.watch(_pageLeadSurahProvider(_currentPage));
 
     return Scaffold(
-      appBar: AppBar(
-        title: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              leadSurahAsync.value?.nameAr ?? 'قراءة مع التفسير',
-              style: const TextStyle(
-                fontFamily: 'Amiri',
-                fontSize: 20,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            Text(
-              'صفحة $_currentPage',
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.normal,
-                color: Theme.of(
-                  context,
-                ).colorScheme.onSurface.withValues(alpha: 0.7),
-              ),
-            ),
-          ],
-        ),
+      appBar: GradientAppBar(
+        title: leadSurahAsync.value != null
+            ? '${sanitizeSurahNameForDisplay(leadSurahAsync.value!.nameAr)} · صفحة $_currentPage'
+            : 'قراءة مع التفسير · صفحة $_currentPage',
         centerTitle: true,
+        colors: isDark
+            ? const [Color(0xFF132E27), Color(0xFF0B1915)]
+            : const [AppColors.tealDeep, AppColors.greenDeep],
         actions: [
           IconButton(
             icon: const Icon(Icons.search_rounded),
@@ -410,10 +398,10 @@ class _SurahHeader extends StatelessWidget {
             child: Column(
               children: [
                 Text(
-                  'سُورَةُ ${surah.nameAr}',
+                  'سُورَةُ ${surahShortName(surah.nameAr)}',
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                    fontFamily: 'AmiriQuran',
+                    fontFamily: 'Amiri',
                     fontSize: 24,
                     fontWeight: FontWeight.bold,
                     color: onSurface,
@@ -658,18 +646,26 @@ class _TafsirSurahPickerSheet extends StatefulWidget {
 }
 
 class _TafsirSurahPickerSheetState extends State<_TafsirSurahPickerSheet> {
+  final TextEditingController _ctrl = TextEditingController();
   String _query = '';
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final onSurface = Theme.of(context).colorScheme.onSurface;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final filtered = _query.isEmpty
+    final normQuery = normalizeArabicSearch(_query);
+    final filtered = normQuery.isEmpty
         ? widget.surahs
         : widget.surahs
               .where(
                 (s) =>
-                    s.nameAr.contains(_query) || s.nameArPlain.contains(_query),
+                    normalizeArabicSearch(s.nameArPlain).contains(normQuery) ||
+                    normalizeArabicSearch(s.nameAr).contains(normQuery),
               )
               .toList();
 
@@ -683,7 +679,7 @@ class _TafsirSurahPickerSheetState extends State<_TafsirSurahPickerSheet> {
               width: 40,
               height: 4,
               decoration: BoxDecoration(
-                color: AppColors.line,
+                color: AppCard.border(context),
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
@@ -697,57 +693,11 @@ class _TafsirSurahPickerSheetState extends State<_TafsirSurahPickerSheet> {
               ),
             ),
             const SizedBox(height: 12),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: TextField(
-                textAlign: TextAlign.right,
-                decoration: InputDecoration(
-                  hintText: 'ابحث باسم السورة...',
-                  hintStyle: TextStyle(
-                    fontSize: 13,
-                    color: onSurface.withValues(alpha: 0.45),
-                  ),
-                  prefixIcon: const Icon(
-                    Icons.search,
-                    size: 20,
-                    color: AppColors.goldDeep,
-                  ),
-                  suffixIcon: _query.isNotEmpty
-                      ? IconButton(
-                          tooltip: 'مسح البحث',
-                          icon: const Icon(Icons.close_rounded, size: 18),
-                          onPressed: () => setState(() => _query = ''),
-                        )
-                      : null,
-                  filled: true,
-                  fillColor: isDark ? const Color(0xFF16202E) : Colors.white,
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 12,
-                  ),
-                  isDense: true,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    borderSide: BorderSide.none,
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    borderSide: BorderSide(
-                      color: AppColors.gold.withValues(
-                        alpha: isDark ? 0.25 : 0.2,
-                      ),
-                    ),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    borderSide: const BorderSide(
-                      color: AppColors.gold,
-                      width: 1.2,
-                    ),
-                  ),
-                ),
-                onChanged: (v) => setState(() => _query = v.trim()),
-              ),
+            SoftSearchField(
+              controller: _ctrl,
+              hint: 'ابحث باسم السورة…',
+              margin: const EdgeInsets.symmetric(horizontal: 16),
+              onChanged: (v) => setState(() => _query = v.trim()),
             ),
             const SizedBox(height: 10),
             Expanded(
@@ -762,11 +712,10 @@ class _TafsirSurahPickerSheetState extends State<_TafsirSurahPickerSheet> {
                   return Container(
                     margin: const EdgeInsets.only(bottom: 7),
                     decoration: BoxDecoration(
-                      color: isDark ? const Color(0xFF16202E) : Colors.white,
+                      color: AppCard.surface(context),
                       borderRadius: BorderRadius.circular(14),
                       border: Border.all(
-                        color: (isDark ? AppColors.lineDark : AppColors.line)
-                            .withValues(alpha: 0.7),
+                        color: AppCard.border(context).withValues(alpha: 0.8),
                       ),
                     ),
                     child: Material(
@@ -804,6 +753,7 @@ class _TafsirSurahPickerSheetState extends State<_TafsirSurahPickerSheet> {
                                     fontSize: 12,
                                     fontWeight: FontWeight.w800,
                                     color: AppColors.goldDeep,
+                                    fontFamily: 'Amiri',
                                   ),
                                 ),
                               ),
@@ -813,10 +763,12 @@ class _TafsirSurahPickerSheetState extends State<_TafsirSurahPickerSheet> {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      s.nameAr,
+                                      sanitizeSurahNameForDisplay(s.nameAr),
                                       style: const TextStyle(
-                                        fontWeight: FontWeight.w800,
-                                        fontSize: 14,
+                                        fontFamily: 'Amiri',
+                                        fontWeight: FontWeight.w700,
+                                        fontSize: 17,
+                                        height: 1.25,
                                       ),
                                     ),
                                     const SizedBox(height: 2),

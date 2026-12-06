@@ -94,6 +94,7 @@ class _AyahShareSheetState extends ConsumerState<AyahShareSheet> {
   String? _customBgPath;
   MushafShareBgTheme _selectedBgTheme = MushafShareBgTheme.parchment;
   double _overlayDarkness = 0.55;
+  bool _showWatermark = true;
 
   String _selectedTafsirKey = 'none';
   String _selectedReciterId = 'alafasy';
@@ -398,15 +399,18 @@ class _AyahShareSheetState extends ConsumerState<AyahShareSheet> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final sheetBg = Theme.of(context).scaffoldBackgroundColor;
+    final onSurface = Theme.of(context).colorScheme.onSurface;
+    final accent = isDark ? AppColors.greenOnDark : AyahShareColors.primaryGreen;
 
     if (!_isLoaded || _surah == null) {
       return Container(
         height: 260,
         decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF161E28) : AyahShareColors.parchmentBg,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+          color: sheetBg,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
         ),
-        child: const Center(child: CircularProgressIndicator(color: AyahShareColors.primaryGreen)),
+        child: Center(child: CircularProgressIndicator(color: accent)),
       );
     }
 
@@ -417,59 +421,89 @@ class _AyahShareSheetState extends ConsumerState<AyahShareSheet> {
       textDirection: TextDirection.rtl,
       child: Container(
         constraints: BoxConstraints(
-          maxHeight: MediaQuery.of(context).size.height * 0.94,
+          maxHeight: MediaQuery.of(context).size.height * 0.92,
         ),
         decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF161E28) : AyahShareColors.parchmentBg,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-          border: Border.all(
-            color: const Color(0xFFC5A059).withValues(alpha: isDark ? 0.35 : 0.45),
-            width: 1.2,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: const Color(0xFFC5A059).withValues(alpha: isDark ? 0.12 : 0.08),
-              blurRadius: 16,
-              offset: const Offset(0, -4),
+          color: sheetBg,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
+          border: Border(
+            top: BorderSide(
+              color: AyahShareColors.goldMushaf.withValues(alpha: 0.45),
+              width: 1.2,
             ),
-          ],
+          ),
         ),
         child: SafeArea(
+          top: false,
           child: Column(
             children: [
-              // 1. الترويسة العلوية الفاخرة
+              // 1. شريط الترويسة السريع المتكامل
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                 decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFF135B4C), Color(0xFF1B7A66)],
+                  gradient: LinearGradient(
+                    colors: isDark
+                        ? const [Color(0xFF132E27), Color(0xFF0D211B)]
+                        : const [Color(0xFF135B4C), Color(0xFF196E5C)],
                   ),
-                  borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
-                  border: Border(
-                    bottom: BorderSide(
-                      color: const Color(0xFFC5A059).withValues(alpha: 0.5),
-                      width: 1.2,
-                    ),
-                  ),
+                  borderRadius: const BorderRadius.vertical(top: Radius.circular(25)),
                 ),
                 child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const SizedBox(width: 32),
-                    const Text(
-                      'مشاركة القرآن الكريم',
-                      style: TextStyle(
-                        fontFamily: 'Cairo',
-                        color: Colors.white,
-                        fontSize: 17,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
                     IconButton(
                       tooltip: 'إغلاق',
-                      icon: const Icon(Icons.close, color: Colors.white),
+                      icon: const Icon(Icons.close_rounded, color: Colors.white, size: 22),
                       onPressed: () => Navigator.pop(context),
                       visualDensity: VisualDensity.compact,
+                    ),
+                    const Expanded(
+                      child: Text(
+                        'مشاركة',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontFamily: 'Cairo',
+                          color: Colors.white,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                    // زر التبديل السريع بين الآيات المحددة وصفحة كاملة
+                    InkWell(
+                      borderRadius: BorderRadius.circular(20),
+                      onTap: () => setState(() {
+                        _scopeMode = isFull
+                            ? ShareScopeMode.ayahs
+                            : ShareScopeMode.fullPage;
+                      }),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: isFull
+                              ? AppColors.gold
+                              : Colors.white.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              isFull ? Icons.menu_book_rounded : Icons.auto_stories_outlined,
+                              size: 14,
+                              color: isFull ? const Color(0xFF132E27) : Colors.white,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              isFull ? 'صفحة كاملة' : 'كصفحة',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w800,
+                                color: isFull ? const Color(0xFF132E27) : Colors.white,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                   ],
                 ),
@@ -477,61 +511,21 @@ class _AyahShareSheetState extends ConsumerState<AyahShareSheet> {
 
               Expanded(
                 child: ListView(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
                   children: [
-                    // 2. محدد النطاق: [ 📖 صفحة كاملة ] | [ 📜 آيات محددة ]
+                    // 2. تبويبات النوع السريعة: [ صورة | نص | صوت ]
                     Container(
                       padding: const EdgeInsets.all(4),
                       decoration: BoxDecoration(
-                        color: isDark ? AppColors.surfaceDark : Colors.white,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(
-                          color: isDark
-                              ? const Color(0xFF334254)
-                              : AyahShareColors.borderTan,
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: _buildPillOption(
-                              label: 'صفحة كاملة',
-                              icon: Icons.menu_book_rounded,
-                              selected: isFull,
-                              onTap: () => setState(() => _scopeMode = ShareScopeMode.fullPage),
-                            ),
-                          ),
-                          const SizedBox(width: 4),
-                          Expanded(
-                            child: _buildPillOption(
-                              label: 'آيات محددة',
-                              icon: Icons.format_quote_rounded,
-                              selected: !isFull,
-                              onTap: () => setState(() => _scopeMode = ShareScopeMode.ayahs),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-
-                    // 3. شريط نوع المشاركة: [ 🖼️ بطاقة المصحف ] | [ 📝 نص ] | [ 🎧 صوت ]
-                    Container(
-                      padding: const EdgeInsets.all(4),
-                      decoration: BoxDecoration(
-                        color: isDark ? AppColors.surfaceDark : Colors.white,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(
-                          color: isDark
-                              ? const Color(0xFF334254)
-                              : AyahShareColors.borderTan,
-                        ),
+                        color: AppCard.surface(context),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: AppCard.border(context)),
                       ),
                       child: Row(
                         children: [
                           Expanded(
                             child: _buildTabButton(
-                              label: 'بطاقة المصحف',
+                              label: 'صورة',
                               icon: Icons.image_outlined,
                               selected: _selectedTab == ShareTab.image,
                               onTap: () => setState(() => _selectedTab = ShareTab.image),
@@ -558,329 +552,290 @@ class _AyahShareSheetState extends ConsumerState<AyahShareSheet> {
                         ],
                       ),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 8),
 
-                    // 4. خيارات التحديد حسب النطاق المختار
-                    if (isFull) ...[
-                      // شريط اختيار الصفحة والتنقل بين الصفحات
+                    // 3. شريط تحديد النطاق المبسط: [ سورة ] [ من ] [ إلى ] أو رقم الصفحة
+                    if (isFull)
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                         decoration: BoxDecoration(
-                          color: isDark ? AppColors.surfaceDark : Colors.white,
+                          color: AppCard.surface(context),
                           borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: AyahShareColors.borderTan),
+                          border: Border.all(color: AppCard.border(context)),
                         ),
                         child: Row(
                           children: [
                             IconButton.filledTonal(
                               visualDensity: VisualDensity.compact,
-                              icon: const Icon(Icons.arrow_forward_ios, size: 14),
+                              icon: const Icon(Icons.chevron_right_rounded, size: 18),
                               tooltip: 'الصفحة السابقة',
-                              onPressed: _currentPageNumber > 1 ? () => _loadPageData(_currentPageNumber - 1) : null,
+                              onPressed: _currentPageNumber > 1
+                                  ? () => _loadPageData(_currentPageNumber - 1)
+                                  : null,
                             ),
-                            const SizedBox(width: 8),
                             Expanded(
                               child: InkWell(
                                 onTap: _showPagePicker,
                                 borderRadius: BorderRadius.circular(10),
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(vertical: 6),
-                                  alignment: Alignment.center,
-                                  decoration: BoxDecoration(
-                                    color: isDark ? Colors.white12 : const Color(0xFFF2ECE1),
-                                    borderRadius: BorderRadius.circular(10),
-                                  ),
-                                  child: Column(
-                                    children: [
-                                      Text(
-                                        'صفحة المصحف رقم ( $_currentPageNumber )',
-                                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                                child: Column(
+                                  children: [
+                                    Text(
+                                      'صفحة ${toArabicDigits(_currentPageNumber)} · سورة $_cleanSurahName',
+                                      style: TextStyle(
+                                        fontFamily: 'Amiri',
+                                        fontWeight: FontWeight.w700,
+                                        fontSize: 15.5,
+                                        color: onSurface,
                                       ),
-                                      if (_juzNumber != null)
-                                        Text(
-                                          'الجزء ${toArabicDigits(_juzNumber!)}${_hizbFraction != null ? ' · $_hizbFraction' : ''}',
-                                          style: const TextStyle(fontSize: 11, color: Colors.grey),
+                                    ),
+                                    if (_juzNumber != null)
+                                      Text(
+                                        'الجزء ${toArabicDigits(_juzNumber!)}${_hizbFraction != null ? ' · $_hizbFraction' : ''}',
+                                        style: TextStyle(
+                                          fontSize: 10.5,
+                                          color: onSurface.withValues(alpha: 0.6),
                                         ),
-                                    ],
-                                  ),
+                                      ),
+                                  ],
                                 ),
                               ),
                             ),
-                            const SizedBox(width: 8),
                             IconButton.filledTonal(
                               visualDensity: VisualDensity.compact,
-                              icon: const Icon(Icons.arrow_back_ios_new, size: 14),
+                              icon: const Icon(Icons.chevron_left_rounded, size: 18),
                               tooltip: 'الصفحة التالية',
-                              onPressed: _currentPageNumber < 604 ? () => _loadPageData(_currentPageNumber + 1) : null,
+                              onPressed: _currentPageNumber < 604
+                                  ? () => _loadPageData(_currentPageNumber + 1)
+                                  : null,
                             ),
                           ],
                         ),
-                      ),
-                    ] else ...[
-                      // صف اختيار السورة ونطاق الآيات
+                      )
+                    else
                       Row(
                         children: [
                           Expanded(
-                            flex: 2,
+                            flex: 5,
                             child: _buildSelectorBox(
-                              label: 'إلى',
-                              value: '$_toAyah',
-                              onTap: () => _showAyahSearchPicker(isFrom: false),
+                              label: 'سورة',
+                              value: '${toArabicDigits(_surah!.id)}. $_cleanSurahName',
+                              useAmiri: true,
+                              onTap: _showSurahPicker,
                               isDark: isDark,
                             ),
                           ),
-                          const SizedBox(width: 8),
+                          const SizedBox(width: 6),
                           Expanded(
                             flex: 2,
                             child: _buildSelectorBox(
                               label: 'من',
-                              value: '$_fromAyah',
+                              value: toArabicDigits(_fromAyah),
                               onTap: () => _showAyahSearchPicker(isFrom: true),
                               isDark: isDark,
                             ),
                           ),
-                          const SizedBox(width: 8),
+                          const SizedBox(width: 6),
                           Expanded(
-                            flex: 4,
+                            flex: 2,
                             child: _buildSelectorBox(
-                              label: 'سورة',
-                              value: '${_surah!.id}. سُورَةُ $_cleanSurahName',
-                              onTap: _showSurahPicker,
+                              label: 'إلى',
+                              value: toArabicDigits(_toAyah),
+                              onTap: () => _showAyahSearchPicker(isFrom: false),
                               isDark: isDark,
                             ),
                           ),
                         ],
                       ),
-                    ],
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 8),
 
-                    // 5. قسم اختيار وتخصيص الخلفية (اختيار صورة من الجهاز أو قوالب فخمة)
-                    if (_selectedTab == ShareTab.image) ...[
-                      Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: isDark ? AppColors.surfaceDark : Colors.white,
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: AyahShareColors.borderTan),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                const Row(
-                                  children: [
-                                    Icon(Icons.palette_outlined, size: 18, color: AyahShareColors.primaryGreen),
-                                    SizedBox(width: 6),
-                                    Text('خلفية البطاقة', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5)),
-                                  ],
-                                ),
-                                // زر اختيار صورة من المعرض
-                                OutlinedButton.icon(
-                                  style: OutlinedButton.styleFrom(
-                                    visualDensity: VisualDensity.compact,
-                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                    side: const BorderSide(color: AyahShareColors.primaryGreen),
-                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                                  ),
-                                  icon: const Icon(Icons.add_photo_alternate_outlined, size: 16, color: AyahShareColors.primaryGreen),
-                                  label: const Text('صورة من جهازي', style: TextStyle(fontSize: 11.5, color: AyahShareColors.primaryGreen, fontWeight: FontWeight.bold)),
-                                  onPressed: _pickCustomBackground,
-                                ),
-                              ],
-                            ),
-
-                            // شارة الصورة المخصصة إن وُجدت مع زر الإلغاء
-                            if (_customBgPath != null) ...[
-                              const SizedBox(height: 8),
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                                decoration: BoxDecoration(
-                                  color: AyahShareColors.primaryGreen.withValues(alpha: 0.12),
-                                  borderRadius: BorderRadius.circular(10),
-                                  border: Border.all(color: AyahShareColors.primaryGreen.withValues(alpha: 0.3)),
-                                ),
-                                child: Row(
-                                  children: [
-                                    const Icon(Icons.check_circle_rounded, color: AyahShareColors.primaryGreen, size: 16),
-                                    const SizedBox(width: 6),
-                                    const Expanded(
-                                      child: Text(
-                                        'تم تطبيق خلفية خاصة من جهازك',
-                                        style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: AyahShareColors.primaryGreen),
-                                      ),
-                                    ),
-                                    InkWell(
-                                      onTap: () => setState(() => _customBgPath = null),
-                                      child: const Icon(Icons.cancel_rounded, color: Colors.redAccent, size: 18),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              // درجات تعتيم الصورة المخصصة
-                              Row(
-                                children: [
-                                  const Text('تعتيم الخلفية:', style: TextStyle(fontSize: 11, color: Colors.grey)),
-                                  const SizedBox(width: 8),
-                                  for (final d in [
-                                    (0.35, 'خفيفة'),
-                                    (0.55, 'متوازنة'),
-                                    (0.75, 'داكنة'),
-                                  ]) ...[
-                                    InkWell(
-                                      onTap: () => setState(() => _overlayDarkness = d.$1),
-                                      child: Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                        margin: const EdgeInsets.only(left: 6),
-                                        decoration: BoxDecoration(
-                                          color: _overlayDarkness == d.$1 ? AyahShareColors.primaryGreen : Colors.transparent,
-                                          borderRadius: BorderRadius.circular(8),
-                                          border: Border.all(color: _overlayDarkness == d.$1 ? AyahShareColors.primaryGreen : Colors.grey.shade400),
-                                        ),
-                                        child: Text(
-                                          d.$2,
-                                          style: TextStyle(
-                                            fontSize: 10.5,
-                                            fontWeight: FontWeight.bold,
-                                            color: _overlayDarkness == d.$1 ? Colors.white : (isDark ? Colors.white70 : Colors.black87),
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ],
-                              ),
-                            ] else ...[
-                              const SizedBox(height: 10),
-                              // شريط النماذج الجاهزة
-                              SingleChildScrollView(
+                    // 4. شريط الأدوات الخفيف فوق المعاينة مباشرة (ألوان، صورة، تفسير، علامة مائية)
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: AppCard.surface(context),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: AppCard.border(context)),
+                      ),
+                      child: Row(
+                        children: [
+                          if (_selectedTab == ShareTab.image) ...[
+                            Expanded(
+                              child: SingleChildScrollView(
                                 scrollDirection: Axis.horizontal,
                                 child: Row(
-                                  children: MushafShareBgTheme.values.map((theme) {
-                                    final isSel = _selectedBgTheme == theme;
-                                    return Padding(
-                                      padding: const EdgeInsets.only(left: 8),
-                                      child: InkWell(
-                                        onTap: () => setState(() => _selectedBgTheme = theme),
-                                        borderRadius: BorderRadius.circular(12),
-                                        child: Container(
-                                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                                          decoration: BoxDecoration(
-                                            color: isSel ? AyahShareColors.primaryGreen.withValues(alpha: 0.15) : (isDark ? Colors.white10 : const Color(0xFFF7F4EE)),
-                                            borderRadius: BorderRadius.circular(12),
-                                            border: Border.all(
-                                              color: isSel ? AyahShareColors.primaryGreen : AyahShareColors.borderTan,
-                                              width: isSel ? 1.8 : 1.0,
+                                  children: [
+                                    for (final theme in MushafShareBgTheme.values)
+                                      Padding(
+                                        padding: const EdgeInsetsDirectional.only(end: 7),
+                                        child: InkWell(
+                                          borderRadius: BorderRadius.circular(20),
+                                          onTap: () => setState(() {
+                                            _customBgPath = null;
+                                            _selectedBgTheme = theme;
+                                          }),
+                                          child: Container(
+                                            width: 26,
+                                            height: 26,
+                                            decoration: BoxDecoration(
+                                              color: theme.iconColor,
+                                              shape: BoxShape.circle,
+                                              border: Border.all(
+                                                color: _customBgPath == null &&
+                                                        _selectedBgTheme == theme
+                                                    ? accent
+                                                    : AppCard.border(context),
+                                                width: _customBgPath == null &&
+                                                        _selectedBgTheme == theme
+                                                    ? 2.4
+                                                    : 1.2,
+                                              ),
                                             ),
-                                          ),
-                                          child: Row(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              Container(
-                                                width: 14,
-                                                height: 14,
-                                                decoration: BoxDecoration(
-                                                  color: theme.iconColor,
-                                                  shape: BoxShape.circle,
-                                                  border: Border.all(color: Colors.black26),
-                                                ),
-                                              ),
-                                              const SizedBox(width: 6),
-                                              Text(
-                                                theme.label,
-                                                style: TextStyle(
-                                                  fontSize: 11.5,
-                                                  fontWeight: isSel ? FontWeight.bold : FontWeight.w600,
-                                                  color: isSel ? AyahShareColors.primaryGreen : (isDark ? Colors.white70 : Colors.black87),
-                                                ),
-                                              ),
-                                            ],
+                                            child: _customBgPath == null &&
+                                                    _selectedBgTheme == theme
+                                                ? Icon(
+                                                    Icons.check,
+                                                    size: 14,
+                                                    color: theme.isDark
+                                                        ? Colors.white
+                                                        : AyahShareColors.primaryGreen,
+                                                  )
+                                                : null,
                                           ),
                                         ),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            IconButton(
+                              visualDensity: VisualDensity.compact,
+                              tooltip: _customBgPath != null
+                                  ? 'إزالة الصورة الخاصة'
+                                  : 'اختيار خلفية من المعرض',
+                              icon: Icon(
+                                _customBgPath != null
+                                    ? Icons.hide_image_outlined
+                                    : Icons.add_photo_alternate_outlined,
+                                size: 20,
+                                color: _customBgPath != null ? accent : onSurface.withValues(alpha: 0.75),
+                              ),
+                              onPressed: () {
+                                if (_customBgPath != null) {
+                                  setState(() => _customBgPath = null);
+                                } else {
+                                  _pickCustomBackground();
+                                }
+                              },
+                            ),
+                            IconButton(
+                              visualDensity: VisualDensity.compact,
+                              tooltip: _showWatermark ? 'إخفاء اسم التطبيق' : 'إظهار اسم التطبيق',
+                              icon: Icon(
+                                _showWatermark
+                                    ? Icons.branding_watermark_rounded
+                                    : Icons.branding_watermark_outlined,
+                                size: 20,
+                                color: _showWatermark ? accent : onSurface.withValues(alpha: 0.55),
+                              ),
+                              onPressed: () =>
+                                  setState(() => _showWatermark = !_showWatermark),
+                            ),
+                          ] else if (_selectedTab == ShareTab.audio) ...[
+                            Expanded(
+                              child: DropdownButtonHideUnderline(
+                                child: DropdownButton<String>(
+                                  value: _selectedReciterId,
+                                  isDense: true,
+                                  isExpanded: true,
+                                  items: kReciters.map((r) {
+                                    return DropdownMenuItem(
+                                      value: r.id,
+                                      child: Row(
+                                        children: [
+                                          ReciterAvatar(reciter: r, radius: 10),
+                                          const SizedBox(width: 8),
+                                          Expanded(
+                                            child: Text(
+                                              r.nameAr,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: const TextStyle(
+                                                fontSize: 12.5,
+                                                fontWeight: FontWeight.w700,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
                                       ),
                                     );
                                   }).toList(),
+                                  onChanged: (val) => setState(
+                                    () => _selectedReciterId = val ?? 'alafasy',
+                                  ),
                                 ),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                    ],
-
-                    // 6. شريط التفسير (أُزيل صانع البطاقات من قسم الآيات للحفاظ على تناسق المصحف)
-                    InkWell(
-                      onTap: _showTafsirDialog,
-                      borderRadius: BorderRadius.circular(12),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                        decoration: BoxDecoration(
-                          color: AppCard.surface(context),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: isDark
-                                ? AppCard.border(context)
-                                : AyahShareColors.borderTan,
-                          ),
-                        ),
-                        child: Row(
-                          children: [
-                            const Icon(Icons.menu_book_rounded, color: AyahShareColors.primaryGreen, size: 20),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                _selectedTafsirKey == 'none' ? 'إضافة تفسير مع الآية' : tafsirDisplayName(_selectedTafsirKey),
-                                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
-                                overflow: TextOverflow.ellipsis,
                               ),
                             ),
-                            const Icon(Icons.arrow_drop_down, color: Colors.grey),
+                          ] else ...[
+                            Expanded(
+                              child: Text(
+                                'تخصيص التفسير المرافق مع الآية:',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: onSurface.withValues(alpha: 0.7),
+                                ),
+                              ),
+                            ),
                           ],
-                        ),
+                          IconButton(
+                            visualDensity: VisualDensity.compact,
+                            tooltip: 'إرفاق تفسير',
+                            icon: Icon(
+                              Icons.menu_book_rounded,
+                              size: 20,
+                              color: _selectedTafsirKey != 'none'
+                                  ? accent
+                                  : onSurface.withValues(alpha: 0.75),
+                            ),
+                            onPressed: _showTafsirDialog,
+                          ),
+                        ],
                       ),
                     ),
-                    const SizedBox(height: 12),
 
-                    // 7. قسم القارئ للصوت
-                    if (_selectedTab == ShareTab.audio) ...[
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: isDark ? AppColors.surfaceDark : Colors.white,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: isDark
-                                ? const Color(0xFF334254)
-                                : AyahShareColors.borderTan,
+                    if (_selectedTab == ShareTab.image && _customBgPath != null) ...[
+                      const SizedBox(height: 6),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            'تعتيم الصورة:',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: onSurface.withValues(alpha: 0.65),
+                            ),
                           ),
-                        ),
-                        child: DropdownButtonHideUnderline(
-                          child: DropdownButton<String>(
-                            value: _selectedReciterId,
-                            isExpanded: true,
-                            items: kReciters.take(20).map((r) {
-                              return DropdownMenuItem(
-                                value: r.id,
-                                child: Row(
-                                  children: [
-                                    ReciterAvatar(reciter: r, radius: 11),
-                                    const SizedBox(width: 8),
-                                    Text(r.nameAr, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold)),
-                                  ],
-                                ),
-                              );
-                            }).toList(),
-                            onChanged: (val) => setState(() => _selectedReciterId = val ?? 'alafasy'),
-                          ),
-                        ),
+                          const SizedBox(width: 8),
+                          for (final d in [
+                            (0.35, 'خفيف'),
+                            (0.55, 'متوازن'),
+                            (0.75, 'داكن'),
+                          ])
+                            Padding(
+                              padding: const EdgeInsetsDirectional.only(end: 6),
+                              child: ChoiceChip(
+                                label: Text(d.$2, style: const TextStyle(fontSize: 10.5)),
+                                visualDensity: VisualDensity.compact,
+                                selected: _overlayDarkness == d.$1,
+                                onSelected: (_) => setState(() => _overlayDarkness = d.$1),
+                              ),
+                            ),
+                        ],
                       ),
-                      const SizedBox(height: 12),
                     ],
 
-                    // 8. المعاينة الحية المباشرة الفاخرة
+                    const SizedBox(height: 10),
+
+                    // 5. المعاينة الحية في قلب النافذة فوراً
                     Center(
                       child: RepaintBoundary(
                         key: _cardPreviewKey,
@@ -912,6 +867,7 @@ class _AyahShareSheetState extends ConsumerState<AyahShareSheet> {
                                 bgTheme: _selectedBgTheme,
                                 overlayDarkness: _overlayDarkness,
                                 surahNamesMap: _surahNamesMap,
+                                showWatermark: _showWatermark,
                               ),
                       ),
                     ),
@@ -919,35 +875,39 @@ class _AyahShareSheetState extends ConsumerState<AyahShareSheet> {
                 ),
               ),
 
-              // 9. الأزرار السفلية: [ حفظ في المعرض ] و [ مشاركة ]
+              // 6. الشريط السفلي السريع: [ حفظ ] [ مشاركة ]
               Container(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                padding: const EdgeInsets.fromLTRB(14, 8, 14, 12),
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF1B232E) : Colors.white,
-                  boxShadow: [
-                    BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 8, offset: const Offset(0, -2)),
-                  ],
+                  color: AppCard.surface(context),
+                  border: Border(
+                    top: BorderSide(color: AppCard.border(context)),
+                  ),
                 ),
                 child: Row(
                   children: [
-                    Expanded(
-                      child: OutlinedButton.icon(
+                    if (_selectedTab == ShareTab.image) ...[
+                      OutlinedButton.icon(
                         style: OutlinedButton.styleFrom(
-                          foregroundColor: AyahShareColors.primaryGreen,
-                          side: const BorderSide(color: AyahShareColors.primaryGreen, width: 1.5),
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                          foregroundColor: accent,
+                          side: BorderSide(color: accent, width: 1.3),
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
                         ),
-                        icon: const Icon(Icons.download_rounded, size: 20),
-                        label: const Text('حفظ في المعرض', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
+                        icon: const Icon(Icons.download_rounded, size: 19),
+                        label: const Text(
+                          'حفظ',
+                          style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800),
+                        ),
                         onPressed: _isProcessing ? null : _saveToGallery,
                       ),
-                    ),
-                    const SizedBox(width: 10),
+                      const SizedBox(width: 10),
+                    ],
                     Expanded(
-                      flex: 2,
                       child: AppPrimaryButton(
-                        label: _isProcessing ? 'جارٍ المعالجة...' : 'مشاركة',
+                        label: _isProcessing ? 'جارٍ التجهيز…' : 'مشاركة',
                         icon: Icons.share_rounded,
                         color: AyahShareColors.primaryGreen,
                         loading: _isProcessing,
@@ -964,73 +924,41 @@ class _AyahShareSheetState extends ConsumerState<AyahShareSheet> {
     );
   }
 
-  Widget _buildPillOption({
-    required String label,
-    required IconData icon,
-    required bool selected,
-    required VoidCallback onTap,
-  }) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: selected ? AyahShareColors.primaryGreen : Colors.transparent,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(icon, size: 18, color: selected ? Colors.white : Colors.grey),
-            const SizedBox(width: 6),
-            Text(
-              label,
-              style: TextStyle(
-                fontFamily: 'Cairo',
-                fontSize: 13,
-                fontWeight: selected ? FontWeight.bold : FontWeight.w600,
-                color: selected ? Colors.white : Colors.grey,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   Widget _buildTabButton({
     required String label,
     required IconData icon,
     required bool selected,
     required VoidCallback onTap,
   }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final accent = isDark ? AppColors.greenOnDark : AyahShareColors.primaryGreen;
+    final onSurface = Theme.of(context).colorScheme.onSurface;
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(11),
       child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 8),
+        padding: const EdgeInsets.symmetric(vertical: 7),
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: selected ? AyahShareColors.primaryGreen.withValues(alpha: 0.15) : Colors.transparent,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: selected ? AyahShareColors.primaryGreen : Colors.transparent,
-          ),
+          color: selected ? AyahShareColors.primaryGreen : Colors.transparent,
+          borderRadius: BorderRadius.circular(11),
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon, size: 17, color: selected ? AyahShareColors.primaryGreen : Colors.grey),
-            const SizedBox(width: 6),
+            Icon(
+              icon,
+              size: 16,
+              color: selected ? Colors.white : onSurface.withValues(alpha: 0.65),
+            ),
+            const SizedBox(width: 5),
             Text(
               label,
               style: TextStyle(
                 fontFamily: 'Cairo',
                 fontSize: 12.5,
-                fontWeight: selected ? FontWeight.bold : FontWeight.w600,
-                color: selected ? AyahShareColors.primaryGreen : Colors.grey,
+                fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                color: selected ? Colors.white : (isDark ? Colors.white70 : accent),
               ),
             ),
           ],
@@ -1044,34 +972,39 @@ class _AyahShareSheetState extends ConsumerState<AyahShareSheet> {
     required String value,
     required VoidCallback onTap,
     required bool isDark,
+    bool useAmiri = false,
   }) {
+    final onSurface = Theme.of(context).colorScheme.onSurface;
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(13),
       child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
+        padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 8),
         decoration: BoxDecoration(
-          color: isDark ? AppColors.surfaceDark : AyahShareColors.parchmentCard,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: AyahShareColors.borderTan),
+          color: AppCard.surface(context),
+          borderRadius: BorderRadius.circular(13),
+          border: Border.all(color: AppCard.border(context)),
         ),
         child: Column(
           children: [
-            Text(label, style: const TextStyle(fontSize: 11.5, color: Color(0xFF8D7344), fontWeight: FontWeight.bold)),
-            const SizedBox(height: 4),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 6),
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: isDark ? Colors.white12 : Colors.white,
-                borderRadius: BorderRadius.circular(8),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 10.5,
+                color: isDark ? AppColors.goldOnDark : AppColors.goldDeep,
+                fontWeight: FontWeight.w700,
               ),
-              child: Text(
-                value,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              value,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontFamily: useAmiri ? 'Amiri' : null,
+                fontSize: useAmiri ? 15 : 13.5,
+                fontWeight: FontWeight.w800,
+                color: onSurface,
               ),
             ),
           ],

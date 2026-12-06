@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/services/github_update_service.dart';
+import '../../../core/theme/app_card.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/widgets/app_confirmation_dialog.dart';
 import '../../auth/cloud_sync_service.dart';
@@ -27,16 +28,16 @@ class PrivacySettingsSection extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const SectionTitle('الخصوصية والشفافية'),
-        Card(
-          margin: EdgeInsets.zero,
+        const SectionTitle('الخصوصية والشفافية', icon: Icons.shield_outlined),
+        AppCard(
+          padding: EdgeInsets.zero,
           child: Column(
             children: [
               // 0. إدارة وتفعيل أذونات التطبيق
               ListTile(
                 leading: const Icon(
                   Icons.security_rounded,
-                  color: Color(0xFF1B8A72),
+                  color: AppColors.green,
                 ),
                 title: const Text('أذونات وصلاحيات التطبيق'),
                 subtitle: const Text(
@@ -50,7 +51,7 @@ class PrivacySettingsSection extends ConsumerWidget {
                   ),
                 ),
               ),
-              const Divider(height: 1),
+              Divider(height: 1, color: AppCard.border(context)),
 
               // 1. سياسة الخصوصية
               ListTile(
@@ -70,7 +71,7 @@ class PrivacySettingsSection extends ConsumerWidget {
                   ),
                 ),
               ),
-              const Divider(height: 1),
+              Divider(height: 1, color: AppCard.border(context)),
 
               // 2. التحقق من تحديثات التطبيق داخل التطبيق
               ListTile(
@@ -90,10 +91,9 @@ class PrivacySettingsSection extends ConsumerWidget {
                 ),
               ),
 
-              // 2. حذف الحساب والبيانات — يظهر فقط لمن سجّل الدخول
-              // (تسجيل الدخول/الخروج نفسهما بقسم "الحساب والبيانات").
+              // 3. حذف الحساب والبيانات — يظهر فقط لمن سجّل الدخول
               if (user != null) ...[
-                const Divider(height: 1),
+                Divider(height: 1, color: AppCard.border(context)),
                 ListTile(
                   leading: const Icon(
                     Icons.delete_outline_rounded,

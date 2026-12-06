@@ -143,6 +143,12 @@ class AyahGoalButtons extends StatelessWidget {
                   onTap: () => showModalBottomSheet(
                     context: context,
                     isScrollControlled: true,
+                    backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+                    shape: const RoundedRectangleBorder(
+                      borderRadius: BorderRadius.vertical(
+                        top: Radius.circular(24),
+                      ),
+                    ),
                     builder: (_) => _QiyamGoalSheet(goal: kAyahGoals[i]),
                   ),
                   child: Container(
@@ -317,7 +323,7 @@ class _QiyamGoalSheetState extends ConsumerState<_QiyamGoalSheet> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF1B2836) : const Color(0xFFF7F5F0),
+                color: isDark ? AppColors.surface2Dark : AppColors.paper2,
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
                   color: widget.goal.color.withValues(alpha: 0.3),
@@ -327,7 +333,7 @@ class _QiyamGoalSheetState extends ConsumerState<_QiyamGoalSheet> {
                 children: [
                   const Icon(
                     Icons.local_fire_department_rounded,
-                    color: Color(0xFFFF9800),
+                    color: AppColors.goldDeep,
                     size: 18,
                   ),
                   const SizedBox(width: 6),
@@ -352,7 +358,7 @@ class _QiyamGoalSheetState extends ConsumerState<_QiyamGoalSheet> {
             Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF162332) : Colors.white,
+                color: isDark ? AppColors.surfaceDark : AppColors.paper,
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(
                   color: widget.goal.color.withValues(alpha: 0.35),

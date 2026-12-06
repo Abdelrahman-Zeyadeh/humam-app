@@ -8,7 +8,8 @@ import 'package:path_provider/path_provider.dart';
 
 import '../../core/config/remote_assets_config.dart';
 import '../../core/data/download_helper.dart';
-import 'mushaf_settings.dart' show MushafFontEdition;
+import '../../core/data/zip_range_extractor.dart';
+import 'mushaf_settings.dart' show MushafFontEdition, mushafFontEditionProvider;
 
 const int kFirstDownloadablePage = 51;
 const int kLastDownloadablePage = 604;
@@ -35,20 +36,13 @@ class FontDownloadState {
     this.errorMessage,
   });
 
-  /// الطبعة يلي [downloadedPages]/[bulkTotal]/[isBulkRunning] بتوصّفها
-  /// حالياً — تتحدَّث بـ[FontDownloadController.switchEdition] أو
-  /// [FontDownloadController.downloadRemaining]. حالة واحدة مشتركة (لا
-  /// خريطة لكل طبعة) بما إنه شاشة تنزيل واحدة تُعرض بمرّة — أبسط بما يكفي.
+  /// الطبعة التي تصفها الحقول الحالية.
   final MushafFontEdition activeEdition;
 
-  /// صفحات [activeEdition] محمَّلة محلياً فعلاً — مصدر الحقيقة ملفات
-  /// فعلية بمجلد التطبيق، لا علامة SharedPreferences منفصلة قد تكذب لو
-  /// حُذف الملف يدوياً.
+  /// صفحات [activeEdition] المحمَّلة محلياً فعلاً على القرص.
   final Set<int> downloadedPages;
 
-  /// صفحات قيد تنزيل تلقائي (أولوية) الآن — تغذّي مؤشر التقدّم الخافت
-  /// بزاوية `_PageDownloadPrompt` بدل شاشة "يحتاج تنزيلاً" الكاملة، راجع
-  /// `mushaf_page_widget.dart`.
+  /// صفحات قيد التنزيل الكسول بالأولوية الآن — تغذّي مؤشر التقدّم أثناء فتح الصفحة.
   final Set<int> inFlightPages;
   final bool isBulkRunning;
   final int bulkCompleted;
@@ -87,27 +81,43 @@ class FontDownloadState {
 
 const _sentinel = Object();
 
-/// مدير تنزيل خطوط صفحات المصحف غير المضمَّنة — **الطبعات الثلاث** (V1/V2/
-/// V4 Tajweed، راجع [downloadableRangeFor]). كل صفحة ملف TTF صغير مستقل
-/// يُنزَّل حسب رابط الطبعة (`remote_assets_config.dart`).
+/// مدير تنزيل خطوط صفحات المصحف للطبعات الثلاث (V1/V2/V4 Tajweed):
 ///
-/// الاستئناف على **مستويين معاً**: كل ملف صفحة نفسه بمستوى البايت
-/// (`downloadResumable` بـ`download_helper.dart` — استئناف HTTP Range
-/// حقيقي، يبقى الجزء المُنزَّل صالحاً حتى لو أُغلق التطبيق أو ضُغط "إيقاف"
-/// منتصف صفحة وحدة)، **و**تنزيل الحزمة الكاملة بمستوى الطابور (يتخطّى أي
-/// صفحة ملفها موجود محلياً أصلاً بالكامل). يعني ضغط "إيقاف" ثم "بدء
-/// التنزيل" لاحقاً **يكمل من حيث توقّف بالضبط** — لا إعادة من الصفر بأي
-/// من المستويين.
+/// يجمع بين مستويين حقيقيين عبر طلبات HTTP `Range` على ملفات الأرشيف في GitHub Releases:
+/// 1. **التنزيل الكسول الفوري للصفحة الواحدة (`downloadPage` / `requestPageWithPriority`):**
+///    عند فتح أي صفحة غير مضمّنة (مثل صفحة ٣٠٠ أو ٥٩٦)، يقرأ فهرس الـ ZIP المركزي مرة واحدة (~٣٠ KB)
+///    ثم يسحب بايتات تلك الصفحة وحدها (~١٥٠ KB) ويفكها فوراً لتُعرض في أقل من ثانية دون انتظار باقي المصحف.
+/// 2. **التنزيل الجماعي التدريجي (`downloadRemaining`):**
+///    يسحب الصفحات الناقصة بدفعات متتالية (~٢.٤ MB للدفعة) ويحفظ كل ملف `.ttf` على القرص فور اكتمال دفعته؛
+///    فلو أوقف المستخدم التنزيل عند ٥٪ مثلاً، تبقى كل صفحات الـ ٥٪ جاهزة ومقروءة فوراً، والاستئناف يكمل ما بقي فقط.
 class FontDownloadController extends Notifier<FontDownloadState> {
   CancelToken? _cancelToken;
+  final Map<String, Future<bool>> _singlePageInFlight = {};
+  bool _disposed = false;
 
   @override
   FontDownloadState build() {
+    _disposed = false;
     unawaited(_scanExisting(MushafFontEdition.v2));
     ref.onDispose(() {
+      _disposed = true;
       _cancelToken?.cancel();
     });
     return const FontDownloadState();
+  }
+
+  String _expectedFilename(int page, MushafFontEdition edition) =>
+      edition == MushafFontEdition.v1
+          ? 'QCF_P${page.toString().padLeft(3, '0')}.TTF'
+          : 'p$page.ttf';
+
+  int? _parsePageFromFilename(String basename, MushafFontEdition edition) {
+    final pattern = edition == MushafFontEdition.v1
+        ? RegExp(r'^QCF_P(\d+)\.TTF$', caseSensitive: false)
+        : RegExp(r'^p(\d+)\.ttf$', caseSensitive: false);
+    final match = pattern.firstMatch(basename);
+    if (match == null) return null;
+    return int.tryParse(match.group(1)!);
   }
 
   Future<Directory> _fontsDir([MushafFontEdition edition = MushafFontEdition.v2]) async {
@@ -122,34 +132,27 @@ class FontDownloadController extends Notifier<FontDownloadState> {
     return fontsDir;
   }
 
-  Future<File> localFontFile(int page, [MushafFontEdition edition = MushafFontEdition.v2]) async {
+  Future<File> _indexCacheFile(MushafFontEdition edition) async {
     final dir = await _fontsDir(edition);
-    final filename = edition == MushafFontEdition.v1
-        ? 'QCF_P${page.toString().padLeft(3, '0')}.TTF'
-        : 'p$page.ttf';
-    return File(p.join(dir.path, filename));
+    return File(p.join(dir.path, '_zip_index_${edition.name}.json'));
   }
 
-  /// مسح ملفات طبعة معيّنة محلياً — **للقراءة فقط، بلا لمس [state]**
-  /// (خلافاً لـ[_scanExisting]/[switchEdition] يلي بيغيّران `activeEdition`
-  /// المشترك). يسمح لأي مستهلك (شريط تنبيه "باقي X صفحة" بـ`mushaf_screen.dart`
-  /// مثلاً) يستعلم عن تقدّم أي طبعة **بغضّ النظر عن الطبعة النشطة حالياً**
-  /// بشاشة تنزيل الحزمة — راجع [fontDownloadedCountProvider].
+  Future<File> localFontFile(int page, [MushafFontEdition edition = MushafFontEdition.v2]) async {
+    final dir = await _fontsDir(edition);
+    return File(p.join(dir.path, _expectedFilename(page, edition)));
+  }
+
+  /// مسح ملفات طبعة معيّنة محلياً — للقراءة فقط بلا تعديل [state].
   Future<Set<int>> scanDownloadedPages(MushafFontEdition edition) async {
     final dir = await _fontsDir(edition);
-    final pattern = edition == MushafFontEdition.v1
-        ? RegExp(r'^QCF_P(\d+)\.TTF$', caseSensitive: false)
-        : RegExp(r'^p(\d+)\.ttf$');
     final found = <int>{};
     await for (final entity in dir.list()) {
       if (entity is File) {
-        final match = pattern.firstMatch(p.basename(entity.path));
-        if (match != null) {
-          final page = int.parse(match.group(1)!);
+        final page = _parsePageFromFilename(p.basename(entity.path), edition);
+        if (page != null) {
           if (await entity.length() > 0) {
             found.add(page);
           } else {
-            // حذف أي ملف تالف متبقٍّ بحجم ٠
             try {
               await entity.delete();
             } catch (_) {}
@@ -162,6 +165,7 @@ class FontDownloadController extends Notifier<FontDownloadState> {
 
   Future<void> _scanExisting(MushafFontEdition edition) async {
     final found = await scanDownloadedPages(edition);
+    if (_disposed) return;
     final (first, last) = downloadableRangeFor(edition);
     state = state.copyWith(
       activeEdition: edition,
@@ -170,50 +174,234 @@ class FontDownloadController extends Notifier<FontDownloadState> {
     );
   }
 
-  /// يُستدعى عند فتح شاشة تنزيل طبعة معيّنة (`FontDownloadScreen`) —
-  /// يُحدِّث [FontDownloadState.activeEdition] ويعيد مسح الملفات المحلية
-  /// لتلك الطبعة تحديداً (لا شي إن كانت أصلاً الطبعة النشطة).
   Future<void> switchEdition(MushafFontEdition edition) async {
     if (state.activeEdition == edition && !state.isBulkRunning) {
       await _scanExisting(edition);
       return;
     }
-    if (state.isBulkRunning) return; // لا تبديل أثناء تنزيل جماعي جارٍ
+    if (state.isBulkRunning) return;
     await _scanExisting(edition);
   }
 
-  Future<void> downloadPage(int page, [MushafFontEdition edition = MushafFontEdition.v2]) async {
-    final file = await localFontFile(page, edition);
-    if (await file.exists() && (await file.length()) > 0) {
-      if (edition == state.activeEdition) {
-        state = state.copyWith(downloadedPages: {...state.downloadedPages, page});
-      }
-      return;
-    }
-    await downloadRemaining(edition);
+  bool _needsDownloadFor(int page, MushafFontEdition edition) {
+    final (first, last) = downloadableRangeFor(edition);
+    return page >= first && page <= last;
   }
 
+  /// تنزيل خط صفحة **منفردة** عبر HTTP Range دون انتظار الحزمة الكاملة.
+  /// يُرجع `true` إذا أصبح الملف متوفراً محلياً بنجاح.
+  Future<bool> downloadPage(
+    int page, [
+    MushafFontEdition edition = MushafFontEdition.v2,
+  ]) async {
+    if (!_needsDownloadFor(page, edition)) return true;
+
+    final file = await localFontFile(page, edition);
+    if (await file.exists() && (await file.length()) > 0) {
+      if (!_disposed && edition == state.activeEdition) {
+        state = state.copyWith(downloadedPages: {...state.downloadedPages, page});
+      }
+      return true;
+    }
+
+    final flightKey = '${edition.name}:$page';
+    final existing = _singlePageInFlight[flightKey];
+    if (existing != null) return existing;
+
+    final future = _fetchSinglePageWithRange(page, edition, file);
+    _singlePageInFlight[flightKey] = future;
+    try {
+      return await future;
+    } finally {
+      _singlePageInFlight.remove(flightKey);
+    }
+  }
+
+  Future<bool> _fetchSinglePageWithRange(
+    int page,
+    MushafFontEdition edition,
+    File targetFile,
+  ) async {
+    if (!_disposed) {
+      state = state.copyWith(
+        inFlightPages: {...state.inFlightPages, page},
+        errorMessage: null,
+      );
+    }
+
+    try {
+      final dio = createDownloadDio();
+      final index = await ZipRangeExtractor.loadIndex(
+        dio: dio,
+        url: fontZipDownloadUrl(edition),
+        cacheFile: await _indexCacheFile(edition),
+      );
+      final entry = index.findByBaseName(_expectedFilename(page, edition));
+      if (entry == null) return false;
+
+      await ZipRangeExtractor.extractSingleEntry(
+        dio: dio,
+        url: fontZipDownloadUrl(edition),
+        entry: entry,
+        destination: targetFile,
+      );
+
+      if (!_disposed) {
+        final nextDownloaded = edition == state.activeEdition
+            ? {...state.downloadedPages, page}
+            : state.downloadedPages;
+        state = state.copyWith(
+          downloadedPages: nextDownloaded,
+          inFlightPages: {...state.inFlightPages}..remove(page),
+        );
+        ref.invalidate(fontDownloadedCountProvider(edition));
+      }
+      return true;
+    } catch (_) {
+      if (!_disposed) {
+        state = state.copyWith(
+          inFlightPages: {...state.inFlightPages}..remove(page),
+        );
+      }
+      return false;
+    }
+  }
+
+  /// تنزيل الحزمة تدريجياً بدفعات Range: كل دفعة (~2.4MB) تُستخرَج صفحاتها مباشرة
+  /// على القرص فتصبح متاحة فوراً حتى لو أوقف المستخدم التنزيل عند 5%.
   Future<void> downloadRemaining([MushafFontEdition edition = MushafFontEdition.v2]) async {
     if (state.isBulkRunning) return;
 
     await _scanExisting(edition);
+    if (_disposed) return;
+
     final (first, last) = downloadableRangeFor(edition);
     final totalPages = last - first + 1;
-    if (state.downloadedPages.length >= totalPages) return;
+    final alreadyFound = {...state.downloadedPages};
+    if (alreadyFound.length >= totalPages) return;
 
     final dir = await _fontsDir(edition);
-    final zipFile = File(p.join(dir.path, 'mushaf_fonts_${edition.name}.zip'));
     _cancelToken = CancelToken();
 
     state = state.copyWith(
       isBulkRunning: true,
+      activeEdition: edition,
       bulkTotal: totalPages,
-      bulkCompleted: state.downloadedPages.length,
-      downloadProgress: 0,
-      statusMessage: null,
+      bulkCompleted: alreadyFound.length,
+      downloadProgress: (alreadyFound.length / totalPages).clamp(0.0, 1.0),
+      statusMessage: 'جارٍ تجهيز فهرس الصفحات…',
       errorMessage: null,
     );
 
+    try {
+      final dio = createDownloadDio();
+      final index = await ZipRangeExtractor.loadIndex(
+        dio: dio,
+        url: fontZipDownloadUrl(edition),
+        cacheFile: await _indexCacheFile(edition),
+        cancelToken: _cancelToken,
+      );
+
+      if (_cancelToken?.isCancelled == true || _disposed) return;
+
+      final missingEntries = <ZipRangeEntry>[];
+      for (final e in index.entries) {
+        final base = p.basename(e.name.replaceAll('\\', '/'));
+        final page = _parsePageFromFilename(base, edition);
+        if (page != null && page >= first && page <= last && !alreadyFound.contains(page)) {
+          missingEntries.add(e);
+        }
+      }
+
+      if (missingEntries.isEmpty) {
+        final scanned = await scanDownloadedPages(edition);
+        if (!_disposed) {
+          state = state.copyWith(
+            downloadedPages: scanned,
+            bulkCompleted: scanned.length,
+            downloadProgress: 1.0,
+            statusMessage: null,
+            errorMessage: null,
+          );
+        }
+        return;
+      }
+
+      state = state.copyWith(statusMessage: 'جارٍ تنزيل الصفحات تدريجياً…');
+
+      var currentFound = {...alreadyFound};
+      await ZipRangeExtractor.extractEntriesInBatches(
+        dio: dio,
+        url: fontZipDownloadUrl(edition),
+        entries: missingEntries,
+        cancelToken: _cancelToken,
+        destinationFor: (entry) {
+          final base = p.basename(entry.name.replaceAll('\\', '/'));
+          final page = _parsePageFromFilename(base, edition);
+          return File(p.join(dir.path, page != null ? _expectedFilename(page, edition) : base));
+        },
+        onEntryWritten: (entry) async {
+          final base = p.basename(entry.name.replaceAll('\\', '/'));
+          final page = _parsePageFromFilename(base, edition);
+          if (page != null) {
+            currentFound.add(page);
+          }
+        },
+        onBatchProgress: (doneEntries, totalMissing, receivedBytes, totalBytes) {
+          if (_disposed) return;
+          final overallDone = (alreadyFound.length + doneEntries).clamp(0, totalPages);
+          final overallRatio = totalPages > 0 ? overallDone / totalPages : 1.0;
+          state = state.copyWith(
+            downloadedPages: {...currentFound},
+            bulkCompleted: overallDone,
+            downloadProgress: overallRatio.clamp(0.0, 1.0),
+            statusMessage: null,
+          );
+        },
+      );
+
+      if (!_disposed) {
+        final scanned = await scanDownloadedPages(edition);
+        state = state.copyWith(
+          downloadedPages: scanned,
+          bulkCompleted: scanned.length,
+          downloadProgress: totalPages > 0 ? (scanned.length / totalPages).clamp(0.0, 1.0) : 1.0,
+          statusMessage: null,
+          errorMessage: null,
+        );
+      }
+    } on DioException catch (e) {
+      if (CancelToken.isCancel(e)) {
+        final scanned = await scanDownloadedPages(edition);
+        if (!_disposed) {
+          state = state.copyWith(
+            downloadedPages: scanned,
+            bulkCompleted: scanned.length,
+            downloadProgress: totalPages > 0 ? (scanned.length / totalPages).clamp(0.0, 1.0) : 0.0,
+            statusMessage: null,
+          );
+        }
+      } else {
+        // محاولة احتياطية بتنزيل الأرشيف كاملاً إذا رفض الوسيط طلبات Range
+        await _fallbackFullZipDownload(edition, dir, totalPages);
+      }
+    } catch (_) {
+      await _fallbackFullZipDownload(edition, dir, totalPages);
+    } finally {
+      if (!_disposed) {
+        state = state.copyWith(isBulkRunning: false, currentPage: null, statusMessage: null);
+        ref.invalidate(fontDownloadedCountProvider(edition));
+      }
+    }
+  }
+
+  Future<void> _fallbackFullZipDownload(
+    MushafFontEdition edition,
+    Directory dir,
+    int totalPages,
+  ) async {
+    if (_cancelToken?.isCancelled == true || _disposed) return;
+    final zipFile = File(p.join(dir.path, 'mushaf_fonts_${edition.name}.zip'));
     try {
       final result = await downloadAndExtractZip(
         dio: createDownloadDio(),
@@ -222,7 +410,7 @@ class FontDownloadController extends Notifier<FontDownloadState> {
         targetDir: dir,
         cancelToken: _cancelToken,
         onProgress: (received, total) {
-          if (total <= 0) return;
+          if (total <= 0 || _disposed) return;
           final progress = (received / total).clamp(0.0, 1.0);
           state = state.copyWith(
             downloadProgress: progress,
@@ -230,47 +418,58 @@ class FontDownloadController extends Notifier<FontDownloadState> {
           );
         },
       );
-
       if (result.success) {
-        state = state.copyWith(statusMessage: 'جاري فحص وتثبيت الخطوط...');
         final scanned = await scanDownloadedPages(edition);
-        state = state.copyWith(
-          downloadedPages: scanned,
-          bulkCompleted: totalPages,
-          downloadProgress: 1.0,
-          statusMessage: null,
-          errorMessage: null,
-        );
-      } else if (result.cancelled) {
-        state = state.copyWith(statusMessage: null);
-      } else {
+        if (!_disposed) {
+          state = state.copyWith(
+            downloadedPages: scanned,
+            bulkCompleted: scanned.length,
+            downloadProgress: 1.0,
+            statusMessage: null,
+            errorMessage: null,
+          );
+        }
+      } else if (!result.cancelled && !_disposed) {
         state = state.copyWith(
           errorMessage: result.errorMessage ?? 'تعذّر تنزيل حزمة الخطوط — تحقّق من الاتصال بالإنترنت',
           statusMessage: null,
         );
       }
     } catch (e) {
-      state = state.copyWith(errorMessage: 'حدث خطأ أثناء تنزيل الخطوط: $e', statusMessage: null);
-    } finally {
-      state = state.copyWith(isBulkRunning: false, currentPage: null);
-      ref.invalidate(fontDownloadedCountProvider(edition));
+      if (!_disposed) {
+        state = state.copyWith(
+          errorMessage: 'حدث خطأ أثناء تنزيل الخطوط: $e',
+          statusMessage: null,
+        );
+      }
     }
   }
 
-  /// **إيقاف مؤقت** لا إلغاء حقيقي — الجزء المُنزَّل (كامل الصفحات
-  /// المكتملة + جزء البايتات من صفحة قيد التنزيل حالياً) يبقى محفوظاً
-  /// بالكامل، و[downloadRemaining] القادم يكمل من حيث توقّف بالضبط
-  /// (راجع توثيق الصنف أعلاه).
   void cancelBulk() => _cancelToken?.cancel();
 
-  /// يُستدعى عند فتح/تصفّح صفحة `currentPage` بالمصحف — يُنزِّل هذه
-  /// الصفحة أولاً ثم جيرانها (`±١` فـ`±٢`) بالخلفية بلا زر يدوي، ويُلغي أي
-  /// طلبات أولوية سابقة صار بعدها عن الصفحة الحالية أكبر من
-  /// [_kPriorityCancelDistance] (تصفّح سريع تجاوزها فلا فائدة إكمالها).
-  /// ينظّف أيضاً صفحات مُنزَّلة بعيدة جداً الآن (LRU، راجع [_cleanupFarPages]).
-  /// تم إلغاء التنزيل الكسول بناءً على الطلب — التصفح لن يقوم بتنزيل تلقائي خلفي للمجاورين أو تنظيف LRU تلقائي.
-  void requestPageWithPriority(int currentPage) {
-    // التنزيل الكسول ملغى
+  /// يُستدعى تلقائياً عند فتح صفحة في المصحف لتنزيل خط الصفحة الحالية كسولاً
+  /// ثم تحضير الصفحتين المجاورتين (±١) في الخلفية بصمت.
+  void requestPageWithPriority(int currentPage, [MushafFontEdition? edition]) {
+    if (state.isBulkRunning || _disposed) return;
+    final targetEdition =
+        edition ?? ref.read(mushafFontEditionProvider) ?? MushafFontEdition.v2;
+    unawaited(_downloadPriorityQueue(currentPage, targetEdition));
+  }
+
+  Future<void> _downloadPriorityQueue(int page, MushafFontEdition edition) async {
+    final candidates = [
+      page,
+      if (page < kLastDownloadablePage) page + 1,
+      if (page > 1) page - 1,
+    ];
+    for (final pNum in candidates) {
+      if (_disposed || state.isBulkRunning) return;
+      if (!_needsDownloadFor(pNum, edition)) continue;
+      if (state.activeEdition == edition && state.downloadedPages.contains(pNum)) {
+        continue;
+      }
+      await downloadPage(pNum, edition);
+    }
   }
 }
 
@@ -278,13 +477,7 @@ final fontDownloadControllerProvider = NotifierProvider<FontDownloadController, 
   FontDownloadController.new,
 );
 
-/// عدد صفحات طبعة معيّنة محمَّلة محلياً فعلاً — **مستقل تماماً عن الطبعة
-/// النشطة بشاشة التنزيل** (`FontDownloadState.activeEdition`)، فيسمح
-/// لشريط تنبيه "باقي X صفحة" (`mushaf_screen.dart`) يعرض تقدّم **طبعة
-/// المصحف المختارة فعلياً حالياً** دايماً — يتبدّل تلقائياً لعدّاد الطبعة
-/// الجديدة فور تغييرها بالإعدادات، بلا حاجة لفتح شاشة تنزيل تلك الطبعة
-/// أولاً. لا يُعيد الاستعلام (`autoDispose` الافتراضي لـ`FutureProvider`
-/// كافٍ) إلا عند تغيّر [edition] أو حدث آخر يُعيد بناء المستهلك.
+/// عدد صفحات طبعة معيّنة محمَّلة محلياً فعلاً على القرص.
 final fontDownloadedCountProvider = FutureProvider.family<int, MushafFontEdition>((ref, edition) async {
   final controller = ref.watch(fontDownloadControllerProvider.notifier);
   final found = await controller.scanDownloadedPages(edition);

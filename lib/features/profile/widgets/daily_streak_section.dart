@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/text/time_format.dart';
+import '../../../core/theme/app_card.dart';
 import '../../../core/theme/app_colors.dart';
 import 'profile_shared_widgets.dart';
 
@@ -30,22 +31,8 @@ class DailyStreakSection extends StatelessWidget {
       children: [
         const SectionHeader(title: 'الانتظام اليومي'),
         const SizedBox(height: 10),
-        Container(
+        AppCard(
           padding: const EdgeInsets.fromLTRB(12, 16, 12, 14),
-          decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF1E2836) : Colors.white,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(
-              color: isDark ? AppColors.lineDark : AppColors.line,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.04),
-                blurRadius: 12,
-                offset: const Offset(0, 3),
-              ),
-            ],
-          ),
           child: Column(
             children: [
               Row(
@@ -63,9 +50,7 @@ class DailyStreakSection extends StatelessWidget {
               const SizedBox(height: 16),
               Divider(
                 height: 1,
-                color: (isDark ? Colors.white : Colors.black).withValues(
-                  alpha: 0.06,
-                ),
+                color: AppCard.border(context),
               ),
               const SizedBox(height: 12),
               Row(
@@ -135,7 +120,7 @@ class _DayDot extends StatelessWidget {
                 ? const LinearGradient(
                     begin: Alignment.topRight,
                     end: Alignment.bottomLeft,
-                    colors: [Color(0xFFF0A24A), Color(0xFFE67E22)],
+                    colors: [AppColors.gold, AppColors.goldDeep],
                   )
                 : null,
             color: done ? null : inactive,

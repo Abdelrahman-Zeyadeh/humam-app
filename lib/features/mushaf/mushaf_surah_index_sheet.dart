@@ -7,9 +7,13 @@ import '../../core/data/quran/quran_database.dart';
 import '../../core/data/quran/quran_providers.dart';
 import '../../core/data/quran/quran_repository.dart' show RubDetail;
 import '../../core/text/arabic_normalizer.dart'
-    show sanitizeSurahNameForDisplay, stripQuranicMarksForDisplay;
+    show
+        normalizeArabicSearch,
+        sanitizeSurahNameForDisplay,
+        stripQuranicMarksForDisplay;
 import '../../core/theme/app_card.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/soft_ui.dart';
 import 'mushaf_screen.dart' show kMushafPageCount;
 
 enum _IndexTab { surahs, juz }
@@ -31,7 +35,6 @@ int _juzForPage(Map<int, int> juzStarts, int page) {
 }
 
 Color _surface(BuildContext c) => AppCard.surface(c);
-Color _border(BuildContext c) => AppCard.border(c);
 Color _soft(BuildContext c) => Theme.of(c).brightness == Brightness.dark
     ? AppColors.inkSoftOnDark
     : AppColors.inkSoft;
@@ -60,6 +63,9 @@ class MushafSurahIndexSheet extends ConsumerStatefulWidget {
       context: context,
       isScrollControlled: true,
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
       builder: (_) => MushafSurahIndexSheet(
         currentPage: currentPage,
         openJuzTab: openJuzTab,
@@ -174,7 +180,6 @@ class _TabSegment extends StatelessWidget {
   Widget build(BuildContext context) {
     final onSurface = Theme.of(context).colorScheme.onSurface;
     final accent = themeAccent(context);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Material(
       color: Colors.transparent,
@@ -218,7 +223,7 @@ class _TabSegment extends StatelessWidget {
               fontSize: 13.5,
               fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
               color: selected
-                  ? (isDark ? Colors.white : AppColors.navy)
+                  ? Colors.white
                   : onSurface.withValues(alpha: 0.7),
             ),
           ),
@@ -497,12 +502,14 @@ class _SurahsTab extends ConsumerStatefulWidget {
 
 class _SurahsTabState extends ConsumerState<_SurahsTab> {
   final ScrollController _scrollController = ScrollController();
+  final TextEditingController _searchCtrl = TextEditingController();
   String _query = '';
   final _currentItemKey = GlobalKey();
   bool _scrolledToCurrent = false;
 
   @override
   void dispose() {
+    _searchCtrl.dispose();
     _scrollController.dispose();
     super.dispose();
   }
@@ -514,57 +521,14 @@ class _SurahsTabState extends ConsumerState<_SurahsTab> {
     final currentSurahId = ref
         .watch(_currentSurahIdProvider(widget.currentPage))
         .value;
-    final onSurface = Theme.of(context).colorScheme.onSurface;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Column(
       children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: TextField(
-            textAlign: TextAlign.right,
-            decoration: InputDecoration(
-              hintText: 'ابحث باسم السورة...',
-              hintStyle: TextStyle(
-                fontSize: 13,
-                color: onSurface.withValues(alpha: 0.45),
-              ),
-              prefixIcon: const Icon(
-                Icons.search,
-                size: 20,
-                color: AppColors.goldDeep,
-              ),
-              suffixIcon: _query.isNotEmpty
-                  ? IconButton(
-                      tooltip: 'مسح البحث',
-                      icon: const Icon(Icons.close_rounded, size: 18),
-                      onPressed: () => setState(() => _query = ''),
-                    )
-                  : null,
-              filled: true,
-              fillColor: _surface(context),
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 14,
-                vertical: 12,
-              ),
-              isDense: true,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(16),
-                borderSide: BorderSide(color: _border(context)),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(16),
-                borderSide: BorderSide(
-                  color: AppColors.gold.withValues(alpha: isDark ? 0.25 : 0.2),
-                ),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(16),
-                borderSide: const BorderSide(color: AppColors.gold, width: 1.2),
-              ),
-            ),
-            onChanged: (v) => setState(() => _query = v.trim()),
-          ),
+        SoftSearchField(
+          controller: _searchCtrl,
+          hint: 'ابحث باسم السورة…',
+          margin: const EdgeInsets.symmetric(horizontal: 16),
+          onChanged: (v) => setState(() => _query = v.trim()),
         ),
         const SizedBox(height: 10),
         Expanded(
@@ -573,13 +537,14 @@ class _SurahsTabState extends ConsumerState<_SurahsTab> {
             error: (e, _) =>
                 const Center(child: Text('تعذّر تحميل فهرس السور')),
             data: (surahs) {
-              final filtered = _query.isEmpty
+              final normQ = normalizeArabicSearch(_query);
+              final filtered = normQ.isEmpty
                   ? surahs
                   : surahs
                         .where(
                           (s) =>
-                              s.nameAr.contains(_query) ||
-                              s.nameArPlain.contains(_query),
+                              normalizeArabicSearch(s.nameArPlain).contains(normQ) ||
+                              normalizeArabicSearch(s.nameAr).contains(normQ),
                         )
                         .toList();
               if (filtered.isEmpty) {
@@ -677,7 +642,6 @@ class _JuzDividerLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final onSurface = Theme.of(context).colorScheme.onSurface;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Padding(
       padding: const EdgeInsets.only(top: 8, bottom: 8),
       child: Row(
@@ -686,7 +650,7 @@ class _JuzDividerLabel extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
             decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF1B2838) : AppColors.paper,
+              color: _surface(context),
               borderRadius: BorderRadius.circular(10),
               border: Border.all(
                 color: AppColors.gold.withValues(alpha: 0.35),
@@ -956,7 +920,6 @@ class _HizbDividerLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final onSurface = Theme.of(context).colorScheme.onSurface;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Padding(
       padding: const EdgeInsets.only(top: 8, bottom: 6),
       child: Row(
@@ -964,7 +927,7 @@ class _HizbDividerLabel extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3.5),
             decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF1B2838) : AppColors.paper,
+              color: _surface(context),
               borderRadius: BorderRadius.circular(10),
               border: Border.all(
                 color: AppColors.teal.withValues(alpha: 0.35),

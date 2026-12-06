@@ -13,6 +13,7 @@ import '../../core/platform/dnd_service.dart';
 import '../../core/data/user/user_repository.dart'
     show BookmarkTypes, UserCategories, UserRepository;
 import '../../core/platform/screen_wakelock_service.dart';
+import '../../core/theme/app_card.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/mushaf_palettes.dart';
 import '../../core/theme/widgets/app_confirmation_dialog.dart';
@@ -1460,7 +1461,7 @@ class _AutoScrollControlBar extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF1B2430) : Colors.white,
+          color: AppCard.surface(context),
           borderRadius: BorderRadius.circular(24),
           border: Border.all(
             color: accent.withValues(alpha: 0.35),

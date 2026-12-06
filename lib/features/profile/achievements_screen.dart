@@ -12,18 +12,19 @@ import '../home/weekly_report_screen.dart';
 
 /// درجة إنجاز واحدة — من الأدنى للأعلى
 class _Tier {
-  const _Tier(this.minDays, this.label, this.medalIcon);
+  const _Tier(this.minDays, this.label, this.badgeIcon, this.badgeColor);
   final int minDays;
   final String label;
-  final String medalIcon;
+  final IconData badgeIcon;
+  final Color badgeColor;
 }
 
 const List<_Tier> _kTiers = [
-  _Tier(3, 'بداية قوية', '🌱'),
-  _Tier(7, 'أسبوع كامل', '🥉'),
-  _Tier(30, 'شهر كامل', '🥈'),
-  _Tier(100, 'مئة يوم', '🥇'),
-  _Tier(365, 'سنة كاملة', '👑'),
+  _Tier(3, 'بداية قوية', Icons.eco_rounded, AppColors.teal),
+  _Tier(7, 'أسبوع كامل', Icons.military_tech_rounded, Color(0xFFCD7F32)),
+  _Tier(30, 'شهر كامل', Icons.military_tech_rounded, Color(0xFF94A3B8)),
+  _Tier(100, 'مئة يوم', Icons.workspace_premium_rounded, AppColors.goldDeep),
+  _Tier(365, 'سنة كاملة', Icons.auto_awesome_rounded, AppColors.gold),
 ];
 
 class _TierInfo {
@@ -31,13 +32,15 @@ class _TierInfo {
     required this.currentLabel,
     required this.currentIndex,
     required this.nextThreshold,
-    required this.medalIcon,
+    required this.badgeIcon,
+    required this.badgeColor,
   });
 
   final String? currentLabel;
   final int currentIndex;
   final int? nextThreshold;
-  final String medalIcon;
+  final IconData badgeIcon;
+  final Color badgeColor;
 
   static _TierInfo forDays(int days) {
     var idx = -1;
@@ -49,7 +52,8 @@ class _TierInfo {
       currentLabel: idx == -1 ? null : _kTiers[idx].label,
       currentIndex: idx,
       nextThreshold: next,
-      medalIcon: idx == -1 ? '🔒' : _kTiers[idx].medalIcon,
+      badgeIcon: idx == -1 ? Icons.lock_outline_rounded : _kTiers[idx].badgeIcon,
+      badgeColor: idx == -1 ? AppColors.inkFaint : _kTiers[idx].badgeColor,
     );
   }
 }
@@ -81,7 +85,7 @@ class AchievementsScreen extends ConsumerWidget {
     final repo = ref.watch(userRepositoryProvider);
     final onSurface = Theme.of(context).colorScheme.onSurface;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final goldColor = isDark ? const Color(0xFFE2C078) : AppColors.goldDeep;
+    final goldColor = isDark ? AppColors.goldOnDark : AppColors.goldDeep;
 
     final completedKhatmas = repo.totalCompletedKhatmasCount;
     final completedHifzPlans = repo.totalCompletedHifzPlansCount;
@@ -90,13 +94,12 @@ class AchievementsScreen extends ConsumerWidget {
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
-        backgroundColor: isDark ? const Color(0xFF0B141E) : AppColors.cream,
         appBar: GradientAppBar(
-          title: 'الأوسمة والإنجازات الروحية',
+          title: 'الأوسمة والإنجازات',
           centerTitle: true,
           colors: isDark
-              ? const [Color(0xFF0F2236), Color(0xFF0A1624)]
-              : const [Color(0xFF135B4C), Color(0xFF0A3A2F)],
+              ? const [Color(0xFF132E27), AppColors.bgDark]
+              : const [AppColors.green, AppColors.greenDeep],
         ),
         body: ListView(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 36),
@@ -138,72 +141,56 @@ class AchievementsScreen extends ConsumerWidget {
             const SizedBox(height: 14),
 
             // 2. بطاقة التقرير الأسبوعي المدمجة
-            Container(
-              decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF131D2A) : Colors.white,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(
-                  color: goldColor.withValues(alpha: isDark ? 0.22 : 0.25),
-                  width: 1,
+            AppCard(
+              padding: EdgeInsets.zero,
+              borderColor: goldColor.withValues(alpha: isDark ? 0.25 : 0.28),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => const WeeklyReportScreen(),
                 ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.03),
-                    blurRadius: 10,
-                    offset: const Offset(0, 3),
-                  ),
-                ],
               ),
-              child: Material(
-                type: MaterialType.transparency,
-                child: ListTile(
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 4,
+              child: ListTile(
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 4,
+                ),
+                leading: Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: (isDark ? goldColor : AppColors.green)
+                        .withValues(alpha: 0.14),
+                    shape: BoxShape.circle,
                   ),
-                  leading: Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: (isDark ? goldColor : const Color(0xFF135B4C))
-                          .withValues(alpha: 0.14),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(
-                      Icons.insights_rounded,
-                      color: isDark ? goldColor : const Color(0xFF135B4C),
-                      size: 20,
-                    ),
+                  child: Icon(
+                    Icons.insights_rounded,
+                    color: isDark ? goldColor : AppColors.green,
+                    size: 20,
                   ),
-                  title: Text(
-                    'التقرير الأسبوعي للأداء والعبادات',
-                    style: TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w800,
-                      color: isDark ? Colors.white : const Color(0xFF1C2B3A),
-                    ),
+                ),
+                title: Text(
+                  'التقرير الأسبوعي للأداء والعبادات',
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w800,
+                    color: onSurface,
                   ),
-                  subtitle: Text(
-                    'ملخص قراءتك وحفظك وأذكارك وصلواتك خلال الأسبوع',
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: onSurface.withValues(alpha: 0.55),
-                    ),
+                ),
+                subtitle: Text(
+                  'ملخص قراءتك وحفظك وأذكارك وصلواتك خلال الأسبوع',
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: onSurface.withValues(alpha: 0.58),
                   ),
-                  trailing: Icon(
-                    Icons.arrow_back_ios_new_rounded,
-                    size: 14,
-                    color: goldColor,
-                  ),
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => const WeeklyReportScreen(),
-                    ),
-                  ),
+                ),
+                trailing: Icon(
+                  Icons.arrow_back_ios_new_rounded,
+                  size: 14,
+                  color: goldColor,
                 ),
               ),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 22),
 
             // 3. قسم أوسمة الاستمرارية
             Row(
@@ -219,7 +206,7 @@ class AchievementsScreen extends ConsumerWidget {
                   style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w800,
-                    color: isDark ? Colors.white : const Color(0xFF1C2B3A),
+                    color: onSurface,
                   ),
                 ),
               ],
@@ -280,23 +267,10 @@ class _StatTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    final onSurface = Theme.of(context).colorScheme.onSurface;
+    return AppCard(
       padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 10),
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF131D2A) : Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: color.withValues(alpha: isDark ? 0.25 : 0.25),
-          width: 1,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.03),
-            blurRadius: 8,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
+      borderColor: color.withValues(alpha: 0.25),
       child: Column(
         children: [
           Container(
@@ -314,7 +288,7 @@ class _StatTile extends StatelessWidget {
             style: TextStyle(
               fontSize: 20,
               fontWeight: FontWeight.w900,
-              color: isDark ? Colors.white : const Color(0xFF1C2B3A),
+              color: onSurface,
               fontFamily: 'Cairo',
               height: 1,
             ),
@@ -328,9 +302,7 @@ class _StatTile extends StatelessWidget {
             style: TextStyle(
               fontSize: 10.5,
               fontWeight: FontWeight.w700,
-              color: Theme.of(
-                context,
-              ).colorScheme.onSurface.withValues(alpha: 0.65),
+              color: onSurface.withValues(alpha: 0.65),
             ),
           ),
         ],
@@ -365,33 +337,14 @@ class _CrestCard extends StatelessWidget {
         ? 1.0
         : (days / tier.nextThreshold!).clamp(0.0, 1.0);
 
-    return Container(
+    return AppCard(
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF131D2A) : Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: achieved
-              ? primaryColor.withValues(alpha: isDark ? 0.4 : 0.45)
-              : (isDark
-                    ? Colors.white.withValues(alpha: 0.08)
-                    : AppColors.line),
-          width: achieved ? 1.4 : 1,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: (achieved ? primaryColor : Colors.black).withValues(
-              alpha: isDark ? 0.22 : 0.04,
-            ),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
+      borderColor: achieved
+          ? primaryColor.withValues(alpha: 0.45)
+          : AppCard.border(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          // شارة الوسام
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -404,7 +357,7 @@ class _CrestCard extends StatelessWidget {
                 ),
                 child: Icon(item.icon, size: 16, color: primaryColor),
               ),
-              Text(tier.medalIcon, style: const TextStyle(fontSize: 18)),
+              Icon(tier.badgeIcon, size: 20, color: tier.badgeColor),
             ],
           ),
           const Spacer(),
@@ -418,7 +371,7 @@ class _CrestCard extends StatelessWidget {
             style: TextStyle(
               fontSize: 12.5,
               fontWeight: FontWeight.w800,
-              color: isDark ? Colors.white : const Color(0xFF1C2B3A),
+              color: onSurface,
             ),
           ),
           const SizedBox(height: 2),
@@ -437,7 +390,7 @@ class _CrestCard extends StatelessWidget {
           // عدد الأيام
           Text(
             tier.nextThreshold == null
-                ? '${toArabicDigits(days)} يوماً — أعلى وسام! 🏆'
+                ? '${toArabicDigits(days)} يوماً — أعلى وسام'
                 : '${toArabicDigits(days)} / ${toArabicDigits(tier.nextThreshold)} يوماً',
             style: TextStyle(
               fontSize: 10,

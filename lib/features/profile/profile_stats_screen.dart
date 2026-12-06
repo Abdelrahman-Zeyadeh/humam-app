@@ -7,6 +7,7 @@ import '../../core/data/user/user_providers.dart';
 import '../../core/data/user/user_repository.dart';
 import '../../core/theme/app_card.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/islamic_pattern.dart';
 import '../auth/cloud_sync_service.dart';
 import 'widgets/achievement_badges_grid.dart';
 import 'widgets/challenges_groups_card.dart';
@@ -105,13 +106,15 @@ class _ProfileStatsScreenState extends ConsumerState<ProfileStatsScreen> {
         .bestCurrentStreakDays();
     final activityAsync = ref.watch(_profileActivityProvider);
 
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return Scaffold(
-      // هيدر بتدرّج مطابق لأسلوب لوحة التصميم المعتمدة — `AppBar` عادي
-      // بلا لمس هيكل الجسم، فقط زُيِّن بصرياً (`flexibleSpace`).
       appBar: GradientAppBar(
         title: 'الملف الشخصي والإحصائيات',
         centerTitle: true,
-        colors: const [AppColors.blue, AppColors.navy],
+        colors: isDark
+            ? const [Color(0xFF132E27), AppColors.bgDark]
+            : const [AppColors.green, AppColors.greenDeep],
         actions: [
           if (syncState.isSignedIn)
             IconButton(
@@ -135,7 +138,7 @@ class _ProfileStatsScreenState extends ConsumerState<ProfileStatsScreen> {
                         SnackBar(
                           content: Text(
                             ok
-                                ? 'تمّت المزامنة السحابية ☁️'
+                                ? 'تمّت المزامنة السحابية بنجاح'
                                 : 'تعذّرت المزامنة السحابية',
                           ),
                         ),
@@ -150,8 +153,9 @@ class _ProfileStatsScreenState extends ConsumerState<ProfileStatsScreen> {
             ),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+      body: IslamicPatternBackground(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 32),
         children: [
           ProfileHeader(
             displayName: displayName,
@@ -234,6 +238,7 @@ class _ProfileStatsScreenState extends ConsumerState<ProfileStatsScreen> {
               audioMinutes30Days: value.audioMinutes30Days,
             ),
         ],
+        ),
       ),
     );
   }

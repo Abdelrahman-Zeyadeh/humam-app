@@ -7,6 +7,7 @@ import 'package:just_audio/just_audio.dart';
 import '../../../core/data/user/location_prefs.dart';
 import '../../../core/data/user/user_prefs.dart';
 import '../../../core/platform/dnd_service.dart';
+import '../../../core/theme/app_card.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/widgets/app_confirmation_dialog.dart';
 import '../../prayer/adhan_voices.dart';
@@ -38,15 +39,15 @@ class PrayerRemindersSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const SectionTitle('الصلاة والأذان'),
-        Card(
-          margin: EdgeInsets.zero,
+        const SectionTitle('الصلاة والأذان', icon: Icons.mosque_outlined),
+        AppCard(
+          padding: EdgeInsets.zero,
           child: Column(
             children: [
               const _AdhanVoiceSection(),
-              const Divider(height: 1),
+              Divider(height: 1, color: AppCard.border(context)),
               const _DndDuringPrayerSection(),
-              const Divider(height: 1),
+              Divider(height: 1, color: AppCard.border(context)),
               ListTile(
                 leading: Icon(
                   Icons.notifications_active_outlined,
@@ -191,147 +192,147 @@ class _AdhanVoiceSectionState extends ConsumerState<_AdhanVoiceSection> {
     WidgetRef ref,
     String currentSelected,
   ) {
-    var selectedId = currentSelected;
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      backgroundColor: AppCard.surface(context),
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (sheetCtx) {
-        return StatefulBuilder(
-          builder: (ctx, setModalState) {
-            final onSurface = Theme.of(context).colorScheme.onSurface;
+        return Consumer(
+          builder: (ctx, sheetRef, _) {
+            sheetRef.watch(adhanVoiceVersionProvider);
+            final selectedId = adhanVoiceById(
+              sheetRef.read(userPrefsProvider).adhanVoiceId,
+            ).id;
+            return StatefulBuilder(
+              builder: (ctx, setModalState) {
+                final onSurface = Theme.of(ctx).colorScheme.onSurface;
 
-            return SafeArea(
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxHeight: MediaQuery.of(context).size.height * 0.78,
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      margin: const EdgeInsets.only(top: 10, bottom: 6),
-                      width: 40,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: onSurface.withValues(alpha: 0.2),
-                        borderRadius: BorderRadius.circular(2),
-                      ),
+                return SafeArea(
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxHeight: MediaQuery.of(ctx).size.height * 0.78,
                     ),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 8,
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.record_voice_over_outlined,
-                            color: themeAccent(context),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          margin: const EdgeInsets.only(top: 10, bottom: 6),
+                          width: 40,
+                          height: 4,
+                          decoration: BoxDecoration(
+                            color: AppCard.border(ctx),
+                            borderRadius: BorderRadius.circular(2),
                           ),
-                          const SizedBox(width: 8),
-                          Text(
-                            'اختيار صوت الأذان (المؤذن)',
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w800,
-                              color: onSurface,
-                            ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 8,
                           ),
-                        ],
-                      ),
-                    ),
-                    const Divider(height: 1),
-                    Flexible(
-                      child: RadioGroup<String>(
-                        groupValue: selectedId,
-                        onChanged: (value) {
-                          if (value == null) return;
-                          selectedId = value;
-                          _select(
-                            kAdhanVoices.firstWhere((v) => v.id == value),
-                          );
-                          setModalState(() {});
-                          setState(() {});
-                        },
-                        child: ListView.separated(
-                          shrinkWrap: true,
-                          itemCount: kAdhanVoices.length,
-                          separatorBuilder: (_, __) => const Divider(height: 1),
-                          itemBuilder: (c, idx) {
-                            final voice = kAdhanVoices[idx];
-                            final isSelected = voice.id == selectedId;
-                            final isThisPlaying = _previewingId == voice.id;
-
-                            return ListTile(
-                              leading: Radio<String>(
-                                value: voice.id,
-                                activeColor: themeAccent(context),
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.record_voice_over_outlined,
+                                color: themeAccent(ctx),
                               ),
-                              title: Text(
-                                voice.label,
+                              const SizedBox(width: 8),
+                              Text(
+                                'اختيار صوت الأذان (المؤذن)',
                                 style: TextStyle(
-                                  fontWeight: isSelected
-                                      ? FontWeight.w800
-                                      : FontWeight.w600,
-                                  fontSize: 13.5,
-                                  color: isSelected
-                                      ? themeAccent(context)
-                                      : onSurface,
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w800,
+                                  color: onSurface,
                                 ),
                               ),
-                              subtitle: voice.subLabel != null
-                                  ? Text(
-                                      voice.subLabel!,
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        color: onSurface.withValues(alpha: 0.6),
-                                      ),
-                                    )
-                                  : null,
-                              trailing:
-                                  (voice.assetPath != null ||
-                                      voice.remoteUrl != null)
-                                  ? IconButton(
-                                      icon: Icon(
-                                        isThisPlaying
-                                            ? Icons.stop_circle_outlined
-                                            : Icons.play_circle_outline,
-                                        color: isThisPlaying
-                                            ? Colors.redAccent
-                                            : themeAccent(context),
-                                      ),
-                                      tooltip: isThisPlaying
-                                          ? 'إيقاف'
-                                          : 'استماع للمعاينة',
-                                      onPressed: () async {
-                                        await _togglePreview(voice);
-                                        setModalState(() {});
-                                        if (mounted) setState(() {});
-                                      },
-                                    )
-                                  : null,
-                              onTap: () {
-                                _select(voice);
-                                setModalState(() {});
-                                setState(() {});
-                              },
-                            );
-                          },
+                            ],
+                          ),
                         ),
-                      ),
+                        Divider(height: 1, color: AppCard.border(ctx)),
+                        Flexible(
+                          child: RadioGroup<String>(
+                            groupValue: selectedId,
+                            onChanged: (value) async {
+                              if (value == null) return;
+                              await _select(
+                                kAdhanVoices.firstWhere((v) => v.id == value),
+                              );
+                            },
+                            child: ListView.separated(
+                              shrinkWrap: true,
+                              itemCount: kAdhanVoices.length,
+                              separatorBuilder: (_, __) =>
+                                  Divider(height: 1, color: AppCard.border(ctx)),
+                              itemBuilder: (c, idx) {
+                                final voice = kAdhanVoices[idx];
+                                final isSelected = voice.id == selectedId;
+                                final isThisPlaying = _previewingId == voice.id;
+
+                                return ListTile(
+                                  leading: Radio<String>(
+                                    value: voice.id,
+                                    activeColor: themeAccent(ctx),
+                                  ),
+                                  title: Text(
+                                    voice.label,
+                                    style: TextStyle(
+                                      fontWeight: isSelected
+                                          ? FontWeight.w800
+                                          : FontWeight.w600,
+                                      fontSize: 13.5,
+                                      color: isSelected
+                                          ? themeAccent(ctx)
+                                          : onSurface,
+                                    ),
+                                  ),
+                                  subtitle: voice.subLabel != null
+                                      ? Text(
+                                          voice.subLabel!,
+                                          style: TextStyle(
+                                            fontSize: 11,
+                                            color: onSurface.withValues(alpha: 0.6),
+                                          ),
+                                        )
+                                      : null,
+                                  trailing:
+                                      (voice.assetPath != null ||
+                                          voice.remoteUrl != null)
+                                      ? IconButton(
+                                          icon: Icon(
+                                            isThisPlaying
+                                                ? Icons.stop_circle_outlined
+                                                : Icons.play_circle_outline,
+                                            color: isThisPlaying
+                                                ? Colors.redAccent
+                                                : themeAccent(ctx),
+                                          ),
+                                          tooltip: isThisPlaying
+                                              ? 'إيقاف'
+                                              : 'استماع للمعاينة',
+                                          onPressed: () async {
+                                            await _togglePreview(voice);
+                                            if (ctx.mounted) setModalState(() {});
+                                          },
+                                        )
+                                      : null,
+                                  onTap: () => _select(voice),
+                                );
+                              },
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
-              ),
+                  ),
+                );
+              },
             );
           },
         );
       },
-    );
+    ).whenComplete(() => _player.stop());
   }
 }
 

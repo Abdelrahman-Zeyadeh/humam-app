@@ -102,85 +102,67 @@ class HifzPlansOverview extends ConsumerWidget {
         Row(
           children: [
             Expanded(
-              child: Card(
-                color: AppColors.purple.withValues(alpha: 0.1),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  side: BorderSide(color: AppColors.purple.withValues(alpha: 0.3)),
-                ),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(16),
-                  onTap: () {
-                    if (onNavigateTab != null) {
-                      onNavigateTab!(2);
-                    } else {
-                      Navigator.of(context).push(
-                        MaterialPageRoute(builder: (_) => const HifzQuizScreen()),
-                      );
-                    }
-                  },
-                  child: const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        CircleAvatar(
-                          backgroundColor: AppColors.purple,
-                          radius: 18,
-                          child: Icon(Icons.psychology_rounded, color: Colors.white, size: 20),
-                        ),
-                        SizedBox(height: 8),
-                        Text(
-                          'إختبر حفظك 🎯',
-                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
-                        ),
-                        SizedBox(height: 2),
-                        Text(
-                          'اختبار الآيات وإكمالها',
-                          style: TextStyle(fontSize: 11, color: Colors.grey),
-                        ),
-                      ],
+              child: AppCard(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                borderColor: AppColors.purple.withValues(alpha: 0.35),
+                onTap: () {
+                  if (onNavigateTab != null) {
+                    onNavigateTab!(2);
+                  } else {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const HifzQuizScreen()),
+                    );
+                  }
+                },
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const CircleAvatar(
+                      backgroundColor: AppColors.purple,
+                      radius: 17,
+                      child: Icon(Icons.psychology_rounded, color: Colors.white, size: 19),
                     ),
-                  ),
+                    const SizedBox(height: 8),
+                    const Text(
+                      'إختبر حفظك',
+                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'اختبار الآيات وإكمالها',
+                      style: TextStyle(fontSize: 11, color: _textSoft(context)),
+                    ),
+                  ],
                 ),
               ),
             ),
             const SizedBox(width: 12),
             Expanded(
-              child: Card(
-                color: AppColors.teal.withValues(alpha: 0.1),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  side: BorderSide(color: AppColors.teal.withValues(alpha: 0.3)),
+              child: AppCard(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                borderColor: AppColors.teal.withValues(alpha: 0.35),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const MutashabihatScreen()),
                 ),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(16),
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const MutashabihatScreen()),
-                  ),
-                  child: const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        CircleAvatar(
-                          backgroundColor: AppColors.teal,
-                          radius: 18,
-                          child: Icon(Icons.compare_arrows_rounded, color: Colors.white, size: 20),
-                        ),
-                        SizedBox(height: 8),
-                        Text(
-                          'المتشابهات 📖',
-                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
-                        ),
-                        SizedBox(height: 2),
-                        Text(
-                          'ضبط وتثبيت المتشابه',
-                          style: TextStyle(fontSize: 11, color: Colors.grey),
-                        ),
-                      ],
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const CircleAvatar(
+                      backgroundColor: AppColors.teal,
+                      radius: 17,
+                      child: Icon(Icons.compare_arrows_rounded, color: Colors.white, size: 19),
                     ),
-                  ),
+                    const SizedBox(height: 8),
+                    const Text(
+                      'المتشابهات',
+                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'ضبط وتثبيت المتشابه',
+                      style: TextStyle(fontSize: 11, color: _textSoft(context)),
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -189,53 +171,44 @@ class HifzPlansOverview extends ConsumerWidget {
         const SizedBox(height: 12),
 
         // بطاقة خريطة إتقان الحفظ
-        Card(
-          color: const Color(0xFF2E7D32).withValues(alpha: 0.08),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-            side: BorderSide(color: const Color(0xFF2E7D32).withValues(alpha: 0.3)),
-          ),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(16),
-            onTap: () {
-              if (onNavigateTab != null) {
-                onNavigateTab!(3);
-              } else {
-                Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const HifzHeatmapScreen()),
-                );
-              }
-            },
-            child: const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              child: Row(
-                children: [
-                  CircleAvatar(
-                    backgroundColor: Color(0xFF2E7D32),
-                    radius: 18,
-                    child: Icon(Icons.grid_on_rounded, color: Colors.white, size: 20),
-                  ),
-                  SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'خريطة إتقان الحفظ 🗺️',
-                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
-                        ),
-                        SizedBox(height: 2),
-                        Text(
-                          'خريطة تفاعلية للسور والأجزاء وتتبع مستوى الإتقان',
-                          style: TextStyle(fontSize: 11, color: Colors.grey),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Icon(Icons.arrow_forward_ios_rounded, size: 14, color: Colors.grey),
-                ],
+        AppCard(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          borderColor: AppColors.green.withValues(alpha: 0.3),
+          onTap: () {
+            if (onNavigateTab != null) {
+              onNavigateTab!(3);
+            } else {
+              Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const HifzHeatmapScreen()),
+              );
+            }
+          },
+          child: Row(
+            children: [
+              const CircleAvatar(
+                backgroundColor: AppColors.green,
+                radius: 17,
+                child: Icon(Icons.grid_on_rounded, color: Colors.white, size: 19),
               ),
-            ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'خريطة إتقان الحفظ',
+                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'خريطة تفاعلية للسور والأجزاء وتتبع مستوى الإتقان',
+                      style: TextStyle(fontSize: 11, color: _textSoft(context)),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(Icons.arrow_forward_ios_rounded, size: 14, color: _textSoft(context)),
+            ],
           ),
         ),
         const SizedBox(height: 16),

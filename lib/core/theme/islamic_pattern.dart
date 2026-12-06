@@ -3,8 +3,8 @@ import 'package:flutter/material.dart';
 
 import 'app_colors.dart';
 
-/// خلفية زخرفية هندسية مستلهمة من العمارة الإسلامية والأندلسية (نجمة ثمانية
-/// وعقود متشابكة دقيقة) تضفي طابعاً متكاملاً دون تشويش القراءة.
+/// خلفية هادئة بهوية أندلسية رصينة — توهّج محرابي علوي ناعم مع قوس زخرفي
+/// رفيع يتلاشى تدريجياً إلى سطح الشاشة الصافي دون تشويش القراءة.
 class IslamicPatternBackground extends StatelessWidget {
   const IslamicPatternBackground({
     super.key,
@@ -27,7 +27,7 @@ class IslamicPatternBackground extends StatelessWidget {
     final accent = themeAccent(context);
     final patternColor =
         color ?? (isDark ? AppColors.goldOnDark : AppColors.goldDeep);
-    final effectiveOpacity = opacity ?? (isDark ? 0.030 : 0.038);
+    final effectiveOpacity = opacity ?? (isDark ? 0.055 : 0.065);
 
     return Stack(
       fit: StackFit.passthrough,
@@ -37,15 +37,15 @@ class IslamicPatternBackground extends StatelessWidget {
             top: 0,
             left: 0,
             right: 0,
-            height: 220,
+            height: 210,
             child: IgnorePointer(
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: RadialGradient(
-                    center: const Alignment(0, -1.1),
+                    center: const Alignment(0, -1.15),
                     radius: 1.35,
                     colors: [
-                      accent.withValues(alpha: isDark ? 0.10 : 0.07),
+                      accent.withValues(alpha: isDark ? 0.11 : 0.07),
                       Colors.transparent,
                     ],
                   ),
@@ -53,13 +53,16 @@ class IslamicPatternBackground extends StatelessWidget {
               ),
             ),
           ),
-        Positioned.fill(
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          height: 190,
           child: IgnorePointer(
             child: RepaintBoundary(
               child: CustomPaint(
-                painter: AndalusiPatternPainter(
+                painter: _SereneMihrabArchPainter(
                   color: patternColor.withValues(alpha: effectiveOpacity),
-                  tileSize: tileSize,
                 ),
               ),
             ),
@@ -69,6 +72,65 @@ class IslamicPatternBackground extends StatelessWidget {
       ],
     );
   }
+}
+
+class _SereneMihrabArchPainter extends CustomPainter {
+  const _SereneMihrabArchPainter({required this.color});
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.0;
+
+    // قوس محرابي علوي هادئ يتلاشى مع الأطراف
+    final outerArch = Path()
+      ..moveTo(0, h * 0.62)
+      ..quadraticBezierTo(w * 0.25, h * 0.18, w * 0.5, h * 0.12)
+      ..quadraticBezierTo(w * 0.75, h * 0.18, w, h * 0.62);
+    canvas.drawPath(outerArch, paint);
+
+    final innerArch = Path()
+      ..moveTo(w * 0.08, h * 0.72)
+      ..quadraticBezierTo(w * 0.28, h * 0.28, w * 0.5, h * 0.22)
+      ..quadraticBezierTo(w * 0.72, h * 0.28, w * 0.92, h * 0.72);
+    canvas.drawPath(
+      innerArch,
+      Paint()
+        ..color = color.withValues(alpha: color.a * 0.65)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 0.75,
+    );
+
+    // نجمة ثمانية دقيقة في أعلى المحراب
+    final cx = w * 0.5;
+    final cy = h * 0.12;
+    const r = 10.0;
+    final starPaint = Paint()
+      ..color = color.withValues(alpha: color.a * 1.1)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0.85;
+    canvas.drawRect(
+      Rect.fromCenter(center: Offset(cx, cy), width: r * 1.3, height: r * 1.3),
+      starPaint,
+    );
+    final diamond = Path()
+      ..moveTo(cx, cy - r)
+      ..lineTo(cx + r, cy)
+      ..lineTo(cx, cy + r)
+      ..lineTo(cx - r, cy)
+      ..close();
+    canvas.drawPath(diamond, starPaint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _SereneMihrabArchPainter oldDelegate) =>
+      oldDelegate.color != color;
 }
 
 /// رسّام النمط الهندسي الإسلامي الهادئ (شبيكة معينات متداخلة وخطوط أندلسية رفيعة

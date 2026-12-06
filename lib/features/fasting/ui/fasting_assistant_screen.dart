@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/data/user/location_prefs.dart';
 import '../../../core/data/user/user_prefs.dart';
+import '../../../core/text/time_format.dart';
 import '../../../core/theme/app_card.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/islamic_pattern.dart';
@@ -244,18 +245,22 @@ class _FastingAssistantScreenState extends ConsumerState<FastingAssistantScreen>
         title: 'مساعد صيام التطوع',
         centerTitle: true,
         colors: isDark
-            ? const [AppColors.tealDeep, AppColors.greenDeep]
-            : const [AppColors.tealDeep, AppColors.greenMid],
+            ? const [AppColors.greenDeep, AppColors.bgDark]
+            : const [AppColors.green, AppColors.greenDeep],
       ),
       body: IslamicPatternBackground(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
           children: [
-            // 1. بطاقة الهيرو الفلكية ومنازل القمر وتسجيل صيام اليوم في الصدارة
+            // 1. حديث فضل صيام التطوع في الصدارة
+            _buildVirtueHadithCard(context, isDark, goldColor),
+            const SizedBox(height: 12),
+
+            // 2. بطاقة اليوم الهجري والصيام القادم وتسجيل صيام اليوم
             _buildCelestialHeroCard(context, todayHijri, nextFastingDay, now, isDark, goldColor),
             const SizedBox(height: 14),
 
-            // 2. جدول صيام السنن للأيام القادمة
+            // 3. جدول صيام السنن للأيام القادمة
             Row(
               children: [
                 Icon(Icons.calendar_month_rounded, size: 18, color: goldColor),
@@ -286,7 +291,7 @@ class _FastingAssistantScreenState extends ConsumerState<FastingAssistantScreen>
                   label: Text(
                     _showAllUpcoming
                         ? 'عرض أيام أقل'
-                        : 'عرض المزيد (${_upcomingDays.length - 3} أيام)',
+                        : 'عرض المزيد (${toArabicDigits(_upcomingDays.length - 3)} أيام)',
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
@@ -298,21 +303,14 @@ class _FastingAssistantScreenState extends ConsumerState<FastingAssistantScreen>
             ],
             const SizedBox(height: 12),
 
-            // 3. الأيام البيض
+            // 4. الأيام البيض
             _buildWhiteDaysStrip(context, todayHijri, isDark, goldColor),
             const SizedBox(height: 12),
 
-            // 4. إعدادات التنبيهات الذكية (قابلة للطي)
-            Container(
+            // 5. إعدادات التنبيهات الذكية (قابلة للطي)
+            AppCard(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              decoration: BoxDecoration(
-                color: AppCard.surface(context),
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(
-                  color: goldColor.withValues(alpha: isDark ? 0.22 : 0.25),
-                  width: 1,
-                ),
-              ),
+              borderColor: goldColor.withValues(alpha: isDark ? 0.22 : 0.25),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -346,7 +344,7 @@ class _FastingAssistantScreenState extends ConsumerState<FastingAssistantScreen>
                                 style: TextStyle(
                                   fontSize: 13.5,
                                   fontWeight: FontWeight.w800,
-                                  color: isDark ? Colors.white : const Color(0xFF1C2B3A),
+                                  color: Theme.of(context).colorScheme.onSurface,
                                 ),
                               ),
                               Text(
@@ -374,7 +372,7 @@ class _FastingAssistantScreenState extends ConsumerState<FastingAssistantScreen>
                   const SizedBox(height: 8),
                   Divider(
                     height: 1,
-                    color: (isDark ? Colors.white : Colors.black).withValues(alpha: 0.08),
+                    color: AppCard.border(context),
                   ),
                   const SizedBox(height: 8),
                   SwitchListTile.adaptive(
@@ -384,7 +382,7 @@ class _FastingAssistantScreenState extends ConsumerState<FastingAssistantScreen>
                       style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
                     ),
                     subtitle: Text(
-                      'تنبيه الساعة 08:30 م لتجهيز نية الصيام والسحور المبارك',
+                      'تنبيه الساعة ${toArabicDigits("08:30")} م لتجهيز نية الصيام والسحور',
                       style: TextStyle(
                         fontSize: 11.5,
                         color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
@@ -399,17 +397,21 @@ class _FastingAssistantScreenState extends ConsumerState<FastingAssistantScreen>
                       final userPrefs = ref.read(userPrefsProvider);
                       final fHour = userPrefs.reminderHourFor('sunnah_fasting_hour') ?? 20;
                       final fMin = userPrefs.reminderMinuteFor('sunnah_fasting_hour');
-                      await AdhanNotificationService.instance.scheduleFastingReminders(
-                        enabled: val,
-                        hour: fHour,
-                        minute: fMin,
-                      );
+                      try {
+                        await AdhanNotificationService.instance.scheduleFastingReminders(
+                          enabled: val,
+                          hour: fHour,
+                          minute: fMin,
+                        );
+                      } catch (e) {
+                        debugPrint('فشل جدولة تذكير الصيام: $e');
+                      }
                       ref.read(adhanNotificationVersionProvider.notifier).bump();
                     },
                   ),
                   Divider(
                     height: 1,
-                    color: (isDark ? Colors.white : Colors.black).withValues(alpha: 0.08),
+                    color: AppCard.border(context),
                   ),
                   SwitchListTile.adaptive(
                     contentPadding: EdgeInsets.zero,
@@ -443,16 +445,92 @@ class _FastingAssistantScreenState extends ConsumerState<FastingAssistantScreen>
               ],
             ),
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 14),
 
-          // بطاقة متابعة صيام القضاء والكفارات
+          // 6. بطاقة متابعة صيام القضاء والكفارات
           _buildQadaaTrackerCard(context, isDark, goldColor),
-          const SizedBox(height: 18),
+          const SizedBox(height: 14),
 
-          // بطاقة دعاء الإفطار المأثور
+          // 7. بطاقة دعاء الإفطار المأثور
           _buildIftarDuaCard(context, isDark, goldColor),
         ],
       ),
+      ),
+    );
+  }
+
+  Widget _buildVirtueHadithCard(BuildContext context, bool isDark, Color goldColor) {
+    final onSurface = Theme.of(context).colorScheme.onSurface;
+    return AppCard(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+      borderColor: goldColor.withValues(alpha: isDark ? 0.28 : 0.34),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 28,
+                height: 28,
+                decoration: BoxDecoration(
+                  color: goldColor.withValues(alpha: 0.14),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  Icons.auto_awesome_rounded,
+                  color: goldColor,
+                  size: 15,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'فضل صيام التطوع',
+                  style: TextStyle(
+                    color: onSurface,
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: goldColor.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  'متفق عليه',
+                  style: TextStyle(
+                    color: goldColor,
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'عَنْ أَبِي سَعِيدٍ الْخُدْرِيِّ رضي الله عنه قَالَ: قَالَ رَسُولُ اللَّهِ صلى الله عليه وسلم:\n'
+            '«مَنْ صَامَ يَوْماً فِي سَبِيلِ اللَّهِ، بَعَّدَ اللَّهُ وَجْهَهُ عَنِ النَّارِ سَبْعِينَ خَرِيفاً»',
+            textDirection: TextDirection.rtl,
+            style: TextStyle(
+              color: onSurface.withValues(alpha: 0.88),
+              fontSize: 13,
+              height: 1.7,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'رواه البخاري (٢٨٤٠) ومسلم (١١٥٣)',
+            style: TextStyle(
+              color: onSurface.withValues(alpha: 0.5),
+              fontSize: 10.5,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -505,7 +583,7 @@ class _FastingAssistantScreenState extends ConsumerState<FastingAssistantScreen>
                   ),
                 ),
                 child: Text(
-                  '${todayHijri.hDay} ${todayHijri.longMonthName} ${todayHijri.hYear} هـ',
+                  '${toArabicDigits(todayHijri.hDay)} ${todayHijri.longMonthName} ${toArabicDigits(todayHijri.hYear)} هـ',
                   style: TextStyle(
                     fontSize: 11.5,
                     fontWeight: FontWeight.w800,
@@ -520,7 +598,7 @@ class _FastingAssistantScreenState extends ConsumerState<FastingAssistantScreen>
                     Icon(Icons.stars_rounded, size: 16, color: goldColor),
                     const SizedBox(width: 4),
                     Text(
-                      'صمت ${snap.data ?? 0} يوماً هذا العام',
+                      'صمت ${toArabicDigits(snap.data ?? 0)} يوماً هذا العام',
                       style: const TextStyle(
                         fontSize: 11.5,
                         fontWeight: FontWeight.w800,
@@ -621,7 +699,7 @@ class _FastingAssistantScreenState extends ConsumerState<FastingAssistantScreen>
                       ),
                       const SizedBox(width: 8),
                       Text(
-                        isFasted ? 'تقبل الله صيامك اليوم ✓' : 'أنا صائم اليوم (اضغط للتسجيل)',
+                        isFasted ? 'تقبل الله صيامك اليوم' : 'أنا صائم اليوم (اضغط للتسجيل)',
                         style: TextStyle(
                           fontSize: 13.5,
                           fontWeight: FontWeight.w800,
@@ -646,16 +724,9 @@ class _FastingAssistantScreenState extends ConsumerState<FastingAssistantScreen>
     Color goldColor,
   ) {
     final currentDay = todayHijri.hDay;
-    return Container(
+    return AppCard(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF131D2A) : Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: goldColor.withValues(alpha: isDark ? 0.22 : 0.25),
-          width: 1,
-        ),
-      ),
+      borderColor: goldColor.withValues(alpha: isDark ? 0.22 : 0.25),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -668,7 +739,7 @@ class _FastingAssistantScreenState extends ConsumerState<FastingAssistantScreen>
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w800,
-                  color: isDark ? Colors.white : const Color(0xFF1C2B3A),
+                  color: Theme.of(context).colorScheme.onSurface,
                 ),
               ),
             ],
@@ -697,25 +768,12 @@ class _FastingAssistantScreenState extends ConsumerState<FastingAssistantScreen>
     final dayNames = ['الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت', 'الأحد'];
     final dayName = dayNames[day.date.weekday - 1];
 
-    return Container(
+    return AppCard(
       margin: const EdgeInsets.only(bottom: 10),
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF131D2A) : Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: day.isToday
-              ? (isDark ? goldColor : _primaryColor)
-              : (isDark ? Colors.white.withValues(alpha: 0.08) : AppColors.line),
-          width: day.isToday ? 1.5 : 1,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.02),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
+      padding: EdgeInsets.zero,
+      borderColor: day.isToday
+          ? (isDark ? goldColor : _primaryColor)
+          : AppCard.border(context),
       child: FutureBuilder<bool>(
         future: ref.read(fastingPrefsProvider).isFasted(day.date),
         builder: (context, snap) {
@@ -739,7 +797,7 @@ class _FastingAssistantScreenState extends ConsumerState<FastingAssistantScreen>
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Text(
-                    '${day.hijriDate.hDay}',
+                    toArabicDigits(day.hijriDate.hDay),
                     style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w900,
@@ -794,7 +852,7 @@ class _FastingAssistantScreenState extends ConsumerState<FastingAssistantScreen>
               ],
             ),
             subtitle: Text(
-              '${day.date.day}/${day.date.month}/${day.date.year} م • ${day.description}',
+              '${toArabicDigits(day.date.day)}/${toArabicDigits(day.date.month)}/${toArabicDigits(day.date.year)} م • ${day.description}',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
@@ -824,16 +882,10 @@ class _FastingAssistantScreenState extends ConsumerState<FastingAssistantScreen>
 
   Widget _buildQadaaTrackerCard(BuildContext context, bool isDark, Color goldColor) {
     final progress = _qadaaTotal > 0 ? (_qadaaDone / _qadaaTotal).clamp(0.0, 1.0) : 0.0;
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF132E27) : const Color(0xFFE8F5F1),
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(
-          color: const Color(0xFF1B8A72).withValues(alpha: isDark ? 0.4 : 0.3),
-          width: 1.2,
-        ),
-      ),
+    final accent = isDark ? AppColors.greenOnDark : AppColors.green;
+    return AppCard(
+      padding: const EdgeInsets.all(16),
+      borderColor: accent.withValues(alpha: isDark ? 0.35 : 0.25),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -841,10 +893,10 @@ class _FastingAssistantScreenState extends ConsumerState<FastingAssistantScreen>
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Row(
-                children: const [
-                  Icon(Icons.assignment_turned_in_rounded, color: Color(0xFF1B8A72), size: 20),
-                  SizedBox(width: 8),
-                  Text(
+                children: [
+                  Icon(Icons.assignment_turned_in_rounded, color: accent, size: 20),
+                  const SizedBox(width: 8),
+                  const Text(
                     'متابعة صيام القضاء والكفارات',
                     style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
                   ),
@@ -856,10 +908,13 @@ class _FastingAssistantScreenState extends ConsumerState<FastingAssistantScreen>
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                   child: Row(
-                    children: const [
-                      Icon(Icons.edit_outlined, size: 14, color: Color(0xFF1B8A72)),
-                      SizedBox(width: 3),
-                      Text('تعديل', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF1B8A72))),
+                    children: [
+                      Icon(Icons.edit_outlined, size: 14, color: accent),
+                      const SizedBox(width: 3),
+                      Text(
+                        'تعديل',
+                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: accent),
+                      ),
                     ],
                   ),
                 ),
@@ -873,11 +928,14 @@ class _FastingAssistantScreenState extends ConsumerState<FastingAssistantScreen>
               Text(
                 _qadaaTotal == 0
                     ? 'لم تحدد أيام قضاء بعد'
-                    : 'قضيت $_qadaaDone من $_qadaaTotal يوماً (${(_qadaaTotal - _qadaaDone).clamp(0, 999)} متبقٍ)',
+                    : 'قضيت ${toArabicDigits(_qadaaDone)} من ${toArabicDigits(_qadaaTotal)} يوماً (${toArabicDigits((_qadaaTotal - _qadaaDone).clamp(0, 999))} متبقٍ)',
                 style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
               ),
               if (_qadaaTotal > 0 && _qadaaDone >= _qadaaTotal)
-                const Text('أتممت القضاء بفضل الله', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF1B8A72))),
+                Text(
+                  'أتممت القضاء بفضل الله',
+                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: accent),
+                ),
             ],
           ),
           if (_qadaaPlanDates.isNotEmpty) ...[
@@ -890,12 +948,12 @@ class _FastingAssistantScreenState extends ConsumerState<FastingAssistantScreen>
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF1B8A72).withValues(alpha: 0.12),
+                      color: accent.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Text(
-                      d,
-                      style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: Color(0xFF1B8A72)),
+                      toArabicDigits(d),
+                      style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: accent),
                     ),
                   ),
               ],
@@ -906,28 +964,16 @@ class _FastingAssistantScreenState extends ConsumerState<FastingAssistantScreen>
             borderRadius: BorderRadius.circular(6),
             child: LinearProgressIndicator(
               value: progress,
-              backgroundColor: isDark ? Colors.white12 : Colors.black12,
-              valueColor: const AlwaysStoppedAnimation(Color(0xFF1B8A72)),
+              backgroundColor: isDark ? AppColors.lineDark : AppColors.line,
+              valueColor: AlwaysStoppedAnimation(accent),
               minHeight: 7,
             ),
           ),
           const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: ElevatedButton.icon(
-                  onPressed: _incrementQadaa,
-                  icon: const Icon(Icons.add_rounded, size: 18),
-                  label: const Text('سجّل صيام يوم قضاء اليوم'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF1B8A72),
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                    padding: const EdgeInsets.symmetric(vertical: 10),
-                  ),
-                ),
-              ),
-            ],
+          AppPrimaryButton(
+            onPressed: _incrementQadaa,
+            icon: Icons.add_rounded,
+            label: 'سجّل صيام يوم قضاء اليوم',
           ),
         ],
       ),
@@ -935,16 +981,9 @@ class _FastingAssistantScreenState extends ConsumerState<FastingAssistantScreen>
   }
 
   Widget _buildIftarDuaCard(BuildContext context, bool isDark, Color goldColor) {
-    return Container(
+    return AppCard(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1A1A12) : const Color(0xFFFFFDF7),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: goldColor.withValues(alpha: 0.35),
-          width: 1,
-        ),
-      ),
+      borderColor: goldColor.withValues(alpha: 0.35),
       child: Column(
         children: [
           Row(
@@ -1000,16 +1039,15 @@ class _LunarPill extends StatelessWidget {
     final isPassed = currentDay > dayNum;
     final isToday = currentDay == dayNum;
     final primaryColor = Theme.of(context).colorScheme.primary;
-
-    const goldColor = Color(0xFFFFD67A);
+    final goldColor = isDark ? AppColors.goldOnDark : AppColors.goldDeep;
 
     return Expanded(
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
         decoration: BoxDecoration(
           color: isToday
-              ? (isDark ? const Color(0xFF1B3B52) : const Color(0xFFE8F4F0))
-              : (isDark ? Colors.white.withValues(alpha: 0.04) : const Color(0xFFF7F8FA)),
+              ? (isDark ? AppColors.surface2Dark : AppColors.tealSoft)
+              : (isDark ? AppColors.bgDark : AppColors.paper2),
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
             color: isToday

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/text/time_format.dart';
+import '../../../core/theme/app_card.dart';
 import '../../../core/theme/app_colors.dart';
 
 /// عنوان قسم مصغّر (شريط لوني + نص) يُستخدم في أعلى كل قسم بشاشة الملف
@@ -46,37 +48,27 @@ class StatCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final onSurface = Theme.of(context).colorScheme.onSurface;
-
     final accent = themeAccent(context);
-    return Container(
+
+    return AppCard(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E2836) : Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: (isDark ? AppColors.lineDark : AppColors.line),
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.04),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                value,
-                style: const TextStyle(
-                  fontSize: 19,
-                  fontWeight: FontWeight.w800,
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    value,
+                    style: const TextStyle(
+                      fontSize: 19,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
                 ),
               ),
               Container(
@@ -96,7 +88,7 @@ class StatCard extends StatelessWidget {
             title,
             style: TextStyle(
               fontSize: 11.5,
-              color: onSurface.withValues(alpha: 0.6),
+              color: onSurface.withValues(alpha: 0.65),
               fontWeight: FontWeight.w600,
             ),
           ),
@@ -114,16 +106,18 @@ class StreakMetric extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final onSurface = Theme.of(context).colorScheme.onSurface;
+    final gold = isDark ? AppColors.goldOnDark : AppColors.goldDeep;
 
     return Column(
       children: [
         Text(
           value,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 18,
             fontWeight: FontWeight.w800,
-            color: Color(0xFFE67E22),
+            color: gold,
           ),
         ),
         const SizedBox(height: 2),
@@ -131,7 +125,7 @@ class StreakMetric extends StatelessWidget {
           label,
           style: TextStyle(
             fontSize: 11.5,
-            color: onSurface.withValues(alpha: 0.6),
+            color: onSurface.withValues(alpha: 0.65),
           ),
         ),
       ],
@@ -164,23 +158,28 @@ class ProgressGoalRow extends StatelessWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(
-              '$current/$total',
-              textDirection: TextDirection.ltr,
-              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
-            ),
-            Row(
-              children: [
-                Text(
-                  label,
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
+            Expanded(
+              child: Row(
+                children: [
+                  Icon(icon, size: 16, color: themeAccent(context)),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      label,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
                   ),
-                ),
-                const SizedBox(width: 6),
-                Icon(icon, size: 16, color: themeAccent(context)),
-              ],
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              '${toArabicDigits(current)} / ${toArabicDigits(total)}',
+              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
             ),
           ],
         ),

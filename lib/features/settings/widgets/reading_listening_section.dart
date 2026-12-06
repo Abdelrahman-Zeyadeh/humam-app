@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/data/user/user_prefs.dart';
 import '../../../core/platform/dnd_service.dart';
+import '../../../core/text/time_format.dart';
+import '../../../core/theme/app_card.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/widgets/app_confirmation_dialog.dart';
 import '../../mushaf/mushaf_settings.dart';
@@ -18,20 +20,20 @@ class ReadingListeningSection extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const SectionTitle('القراءة والتدبر'),
-        Card(
-          margin: EdgeInsets.zero,
+        const SectionTitle('القراءة والتدبر', icon: Icons.menu_book_outlined),
+        AppCard(
+          padding: EdgeInsets.zero,
           child: Column(
             children: [
               const _DndWhileReadingTile(),
-              const Divider(height: 1),
-              Padding(
-                padding: const EdgeInsets.all(16),
+              Divider(height: 1, color: AppCard.border(context)),
+              const Padding(
+                padding: EdgeInsets.all(16),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const SubHeader('حجم خط التفسير والأحاديث والترجمة وقراءة المصحف مع التفسير'),
-                    const _TafsirFontSizeSection(),
+                    SubHeader('حجم خط التفسير والأحاديث والترجمة وقراءة المصحف مع التفسير'),
+                    _TafsirFontSizeSection(),
                   ],
                 ),
               ),
@@ -122,7 +124,7 @@ class _TafsirFontSizeSection extends ConsumerWidget {
                 min: 13.0,
                 max: 34.0,
                 divisions: 21,
-                label: '${fontSize.toInt()} pt',
+                label: '${toArabicDigits(fontSize.toInt())} نقطة',
                 activeColor: themeAccent(context),
                 onChanged: (v) =>
                     ref.read(tafsirFontSizeProvider.notifier).setSize(v),
@@ -141,15 +143,15 @@ class _TafsirFontSizeSection extends ConsumerWidget {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           decoration: BoxDecoration(
-            color: onSurface.withValues(alpha: 0.05),
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: AppColors.line),
+            color: onSurface.withValues(alpha: 0.04),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: AppCard.border(context)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'معاينة نص التفسير والحديث (${fontSize.toInt()} pt):',
+                'معاينة نص التفسير والحديث (${toArabicDigits(fontSize.toInt())} نقطة):',
                 style: TextStyle(
                   fontSize: 11,
                   color: onSurface.withValues(alpha: 0.5),

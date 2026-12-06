@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/data/user/user_prefs.dart';
+import '../../../core/text/time_format.dart';
+import '../../../core/theme/app_accent_colors.dart';
+import '../../../core/theme/app_card.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/mushaf_palettes.dart';
 import '../../mushaf/font_download_screen.dart';
@@ -30,71 +33,150 @@ class AppearanceSettingsSection extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const SectionTitle('المظهر والألوان'),
-        Card(
-          margin: EdgeInsets.zero,
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const SubHeader('وضع المظهر (فاتح/داكن)'),
-                SegmentedButton<ThemeMode>(
-                  segments: [
-                    for (final mode in ThemeMode.values)
-                      ButtonSegment(
-                        value: mode,
-                        label: Text(_kThemeLabels[mode]!),
+        const SectionTitle('المظهر والألوان', icon: Icons.palette_outlined),
+        AppCard(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const SubHeader('وضع المظهر (فاتح / داكن)'),
+              SegmentedButton<ThemeMode>(
+                segments: [
+                  for (final mode in ThemeMode.values)
+                    ButtonSegment(
+                      value: mode,
+                      label: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(_kThemeLabels[mode]!),
                       ),
-                  ],
-                  selected: {themeMode},
-                  onSelectionChanged: (s) =>
-                      ref.read(themeModeProvider.notifier).set(s.first),
-                ),
-                if (themeMode != ThemeMode.light) ...[
-                  const SizedBox(height: 12),
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text(
-                      'الوضع الليلي الصافي (AMOLED Black)',
-                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
                     ),
-                    subtitle: const Text(
-                      'خلفية سوداء نقية بالكامل لتوفير البطارية وإراحة العين تماماً',
-                      style: TextStyle(fontSize: 12),
-                    ),
-                    value: ref.watch(amoledDarkModeProvider),
-                    onChanged: (val) =>
-                        ref.read(amoledDarkModeProvider.notifier).set(val),
-                  ),
                 ],
-                const SizedBox(height: 16),
-                const SubHeader('لون خلفية ونصوص صفحة المصحف'),
-                const _MushafColorSection(),
-                const SizedBox(height: 16),
-                const SubHeader('حجم نصوص التطبيق العامة'),
-                const _GlobalTextScaleSelector(),
-                const SizedBox(height: 16),
-                const SubHeader('طبعة خط المصحف'),
-                const _MushafFontEditionSection(),
-                const SizedBox(height: 16),
-                const SubHeader('حجم خط صفحة المصحف والتخطيط'),
-                const _TextSizeSlider(),
-                const Divider(height: 24),
-                ListTile(
+                selected: {themeMode},
+                onSelectionChanged: (s) =>
+                    ref.read(themeModeProvider.notifier).set(s.first),
+              ),
+              if (themeMode != ThemeMode.light) ...[
+                const SizedBox(height: 12),
+                SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.wallpaper_rounded, color: AppColors.goldDeep),
-                  title: const Text('معرض خلفيات هُمَام الإسلامية', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
-                  subtitle: const Text('خلفيات قرآنية وإسلامية فاخرة لهاتفك بجودة عالية', style: TextStyle(fontSize: 12)),
-                  trailing: const Icon(Icons.chevron_left_rounded),
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const WallpapersScreen()),
+                  title: const Text(
+                    'الوضع الليلي الصافي (AMOLED Black)',
+                    style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
                   ),
+                  subtitle: const Text(
+                    'خلفية سوداء نقية بالكامل لتوفير البطارية وإراحة العين',
+                    style: TextStyle(fontSize: 11.5),
+                  ),
+                  value: ref.watch(amoledDarkModeProvider),
+                  onChanged: (val) =>
+                      ref.read(amoledDarkModeProvider.notifier).set(val),
                 ),
               ],
-            ),
+              const Divider(height: 24),
+              const SubHeader('سمة وألوان التطبيق'),
+              const _AccentThemeSelector(),
+              const Divider(height: 24),
+              const SubHeader('لون خلفية ونصوص صفحة المصحف'),
+              const _MushafColorSection(),
+              const Divider(height: 24),
+              const SubHeader('حجم نصوص التطبيق العامة'),
+              const _GlobalTextScaleSelector(),
+              const Divider(height: 24),
+              const SubHeader('طبعة خط المصحف'),
+              const _MushafFontEditionSection(),
+              const Divider(height: 24),
+              const SubHeader('حجم خط صفحة المصحف'),
+              const _TextSizeSlider(),
+              const Divider(height: 24),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.wallpaper_rounded, color: AppColors.goldDeep),
+                title: const Text('معرض خلفيات هُمَام الإسلامية', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700)),
+                subtitle: const Text('خلفيات قرآنية وإسلامية فاخرة لهاتفك', style: TextStyle(fontSize: 11.5)),
+                trailing: const Icon(Icons.chevron_left_rounded),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const WallpapersScreen()),
+                ),
+              ),
+            ],
           ),
         ),
+      ],
+    );
+  }
+}
+
+class _AccentThemeSelector extends ConsumerWidget {
+  const _AccentThemeSelector();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(accentColorVersionProvider);
+    final selectedId = ref.read(userPrefsProvider).accentColorId;
+    final onSurface = Theme.of(context).colorScheme.onSurface;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    return Row(
+      children: [
+        for (var i = 0; i < kAppAccentColors.length; i++) ...[
+          if (i > 0) const SizedBox(width: 10),
+          Expanded(
+            child: InkWell(
+              borderRadius: BorderRadius.circular(14),
+              onTap: () async {
+                await ref
+                    .read(userPrefsProvider)
+                    .setAccentColorId(kAppAccentColors[i].id);
+                ref.read(accentColorVersionProvider.notifier).bump();
+              },
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 160),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                decoration: BoxDecoration(
+                  color: selectedId == kAppAccentColors[i].id
+                      ? kAppAccentColors[i].color.withValues(alpha: isDark ? 0.18 : 0.1)
+                      : (isDark ? AppColors.surface2Dark : AppColors.paper2),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: selectedId == kAppAccentColors[i].id
+                        ? kAppAccentColors[i].color
+                        : AppCard.border(context),
+                    width: selectedId == kAppAccentColors[i].id ? 1.5 : 1,
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 18,
+                      height: 18,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: kAppAccentColors[i].color,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        kAppAccentColors[i].id == 'emerald'
+                            ? 'الزمرد الأندلسي'
+                            : 'الذهب العتيق',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: selectedId == kAppAccentColors[i].id
+                              ? FontWeight.w800
+                              : FontWeight.w600,
+                          color: onSurface,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
       ],
     );
   }
@@ -111,9 +193,14 @@ class _GlobalTextScaleSelector extends ConsumerWidget {
         for (final scale in AppTextScale.values)
           ButtonSegment(
             value: scale,
-            label: Text(
-              scale.label,
-              style: const TextStyle(fontSize: 12),
+            label: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                scale.label,
+                maxLines: 1,
+                softWrap: false,
+                style: const TextStyle(fontSize: 12),
+              ),
             ),
           ),
       ],
@@ -206,10 +293,13 @@ class _MushafNightModeSection extends ConsumerWidget {
               if (option != _options.first) const SizedBox(width: 6),
               Expanded(
                 child: ChoiceChip(
-                  label: Text(
-                    option.label,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 11.5),
+                  label: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      option.label,
+                      maxLines: 1,
+                      style: const TextStyle(fontSize: 11.5),
+                    ),
                   ),
                   avatar: Icon(option.icon, size: 15),
                   selected: selected == option.value,
@@ -306,7 +396,10 @@ class _MushafFontEditionSection extends ConsumerWidget {
             for (final edition in MushafFontEdition.values)
               ButtonSegment(
                 value: edition,
-                label: Text(edition.label, style: const TextStyle(fontSize: 12)),
+                label: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(edition.label, style: const TextStyle(fontSize: 12)),
+                ),
               ),
           ],
           selected: {current},
@@ -350,8 +443,8 @@ class _MushafFontEditionSection extends ConsumerWidget {
                   Expanded(
                     child: Text(
                       isAllDone
-                          ? 'طبعة ${current.label} مكتملة التحميل ($downloaded/$total)'
-                          : 'المحمّل من هذه الطبعة: $downloaded من $total صفحة',
+                          ? 'طبعة ${current.label} مكتملة التحميل (${toArabicDigits(downloaded)}/${toArabicDigits(total)})'
+                          : 'المحمّل من هذه الطبعة: ${toArabicDigits(downloaded)} من ${toArabicDigits(total)} صفحة',
                       style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
                     ),
                   ),
@@ -391,7 +484,7 @@ class _FontEditionPreviewCard extends ConsumerWidget {
       margin: const EdgeInsets.symmetric(horizontal: 4),
       padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
       decoration: BoxDecoration(
-        border: Border.all(color: isDark ? Colors.white12 : Colors.black12),
+        border: Border.all(color: AppCard.border(context)),
         borderRadius: BorderRadius.circular(10),
       ),
       child: Column(
@@ -439,13 +532,13 @@ class _FontEditionPreviewCard extends ConsumerWidget {
               final count = countAsync.value ?? 0;
               final isComplete = count >= total;
               return Text(
-                '$count/$total',
+                '${toArabicDigits(count)}/${toArabicDigits(total)}',
                 style: TextStyle(
-                  fontSize: 9,
+                  fontSize: 9.5,
                   fontWeight: FontWeight.w600,
                   color: isComplete
-                      ? AppColors.tealDeep
-                      : (isDark ? Colors.white38 : Colors.black38),
+                      ? (isDark ? AppColors.greenOnDark : AppColors.green)
+                      : (isDark ? AppColors.inkSoftOnDark : AppColors.inkFaint),
                 ),
               );
             },

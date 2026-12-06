@@ -73,7 +73,7 @@ void main() {
     await tester.pumpWidget(wrap());
     await tester.pumpAndSettle();
 
-    expect(find.text('متأخّر عن الخطة'), findsOneWidget);
+    expect(find.text('إعادة توزيع الورد'), findsOneWidget);
     expect(find.text('تعويض'), findsOneWidget);
 
     await tester.tap(find.text('تعويض'));
@@ -94,7 +94,7 @@ void main() {
     expect(plan.compensationPagesPerDay, 6);
     expect(plan.isCompensating, isTrue);
     expect(plan.todayTarget, 6);
-    expect(find.text('متأخّر عن الخطة'), findsNothing);
+    expect(find.text('إعادة توزيع الورد'), findsNothing);
     expect(
       find.textContaining('خطة التعويض نشطة — ٦ صفحات يوميًا'),
       findsOneWidget,
@@ -121,7 +121,7 @@ void main() {
 
     expect(userRepo.khatmaPlans.single.isCompensating, isFalse);
     expect(find.textContaining('خطة التعويض نشطة'), findsNothing);
-    // تعود بطاقة التأخّر لأن الجدول الأصلي ما زال متأخراً.
-    expect(find.text('متأخّر عن الخطة'), findsOneWidget);
+    // تعود بطاقة التوجيه لأن الجدول الأصلي ما زال متأخراً.
+    expect(find.text('إعادة توزيع الورد'), findsOneWidget);
   });
 }

@@ -95,6 +95,15 @@ class MushafPageWidget extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.listen<bool>(
+      fontDownloadControllerProvider.select((s) => s.downloadedPages.contains(page)),
+      (prev, next) {
+        if (next && prev != true) {
+          ref.invalidate(pageFontFamilyProvider(page));
+        }
+      },
+    );
+
     final pickingHifz = ref.watch(hifzPickerProvider.select((s) => s.active));
     final layoutAsync = ref.watch(mushafPageProvider(page));
     final fontAsync = ref.watch(pageFontFamilyProvider(page));
@@ -661,21 +670,29 @@ class _PageDownloadPrompt extends ConsumerWidget {
     }
 
     if (autoDownloading) {
-      return const Stack(
-        children: [
-          Positioned(
-            top: 10,
-            left: 10,
-            child: SizedBox(
-              width: 16,
-              height: 16,
-              child: CircularProgressIndicator(
-                strokeWidth: 2,
-                color: AppColors.inkSoft,
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
+                width: 28,
+                height: 28,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2.5,
+                  color: themeAccent(context),
+                ),
               ),
-            ),
+              const SizedBox(height: 12),
+              Text(
+                'جارٍ تحميل خط صفحة $page…',
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: AppColors.inkSoft, fontSize: 13),
+              ),
+            ],
           ),
-        ],
+        ),
       );
     }
 
@@ -685,21 +702,39 @@ class _PageDownloadPrompt extends ConsumerWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(
-              Icons.download_outlined,
-              size: 32,
-              color: AppColors.inkSoft,
+            Icon(
+              Icons.cloud_download_outlined,
+              size: 36,
+              color: themeAccent(context),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              'خط صفحة $page غير منزَّل محلياً بعد',
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: AppColors.inkSoft,
+                fontSize: 13.5,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 14),
+            FilledButton.icon(
+              icon: const Icon(Icons.download_rounded, size: 18),
+              label: const Text('تنزيل هذه الصفحة الآن'),
+              onPressed: () async {
+                final edition = ref.read(mushafFontEditionProvider);
+                final ok = await ref
+                    .read(fontDownloadControllerProvider.notifier)
+                    .downloadPage(page, edition);
+                if (ok) {
+                  ref.invalidate(pageFontFamilyProvider(page));
+                }
+              },
             ),
             const SizedBox(height: 8),
-            const Text(
-              'خط هذه الصفحة يحتاج تنزيلاً',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: AppColors.inkSoft, fontSize: 13),
-            ),
-            const SizedBox(height: 12),
-            FilledButton.icon(
-              icon: const Icon(Icons.download),
-              label: const Text('تنزيل خطوط المصحف'),
+            OutlinedButton.icon(
+              icon: const Icon(Icons.download_for_offline_outlined, size: 17),
+              label: const Text('تنزيل باقي المصحف تدريجياً'),
               onPressed: alreadyDownloading
                   ? null
                   : () async {

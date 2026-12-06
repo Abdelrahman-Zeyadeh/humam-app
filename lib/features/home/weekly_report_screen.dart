@@ -288,23 +288,23 @@ class WeeklyReportScreen extends ConsumerWidget {
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(18),
                 gradient: const LinearGradient(
-                  colors: [Color(0xFF1E293B), Color(0xFF0F172A)],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
+                  colors: [AppColors.green, AppColors.greenDeep],
+                  begin: Alignment.topRight,
+                  end: Alignment.bottomLeft,
                 ),
                 border: Border.all(
-                  color: AppColors.gold.withValues(alpha: 0.5),
+                  color: AppColors.goldOnDark.withValues(alpha: 0.45),
                   width: 1.2,
                 ),
               ),
               child: ListTile(
                 leading: const IconBadge(
                   icon: Icons.auto_awesome,
-                  color: AppColors.gold,
+                  color: AppColors.goldOnDark,
                   large: true,
                 ),
                 title: const Text(
-                  'التقرير الإيماني المرئي (Wrapped) ✨',
+                  'التقرير الإيماني المرئي',
                   style: TextStyle(
                     fontSize: 14.5,
                     fontWeight: FontWeight.bold,
