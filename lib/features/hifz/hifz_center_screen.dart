@@ -1032,7 +1032,7 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
                     color: isDark
-                        ? const Color(0xFF161E28)
+                        ? const Color(0xFF0E211C)
                         : const Color(0xFFFAF7F0),
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(

@@ -417,7 +417,7 @@ class _WordInsightSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final onSurface = Theme.of(context).colorScheme.onSurface;
-    final paper = isDark ? const Color(0xFF1B232E) : Colors.white;
+    final paper = isDark ? const Color(0xFF12251F) : Colors.white;
     final accent = insights.isEmpty ? AppColors.goldDeep : insights.first.color;
 
     return SafeArea(

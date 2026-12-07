@@ -26,7 +26,7 @@ class RemindersScreen extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
-      backgroundColor: isDark ? const Color(0xFF0F1722) : AppColors.cream,
+      backgroundColor: isDark ? const Color(0xFF0B1B18) : AppColors.cream,
       appBar: GradientAppBar(
         title: 'التذكيرات والإشعارات',
         centerTitle: true,

@@ -805,7 +805,7 @@ class _QuranRadioScreenState extends ConsumerState<QuranRadioScreen> {
                   color: isCurrent
                       ? themeAccent(context).withValues(alpha: 0.18)
                       : (Theme.of(context).cardTheme.color ??
-                            (isDark ? const Color(0xFF1E2836) : Colors.white)),
+                            (isDark ? const Color(0xFF16302A) : Colors.white)),
                   borderRadius: BorderRadius.circular(14),
                   child: InkWell(
                     borderRadius: BorderRadius.circular(14),

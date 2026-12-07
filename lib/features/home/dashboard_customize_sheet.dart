@@ -87,7 +87,7 @@ class _DashboardCustomizeSheetState extends ConsumerState<DashboardCustomizeShee
                 indicatorSize: TabBarIndicatorSize.tab,
                 indicator: BoxDecoration(
                   borderRadius: BorderRadius.circular(10),
-                  color: isDark ? const Color(0xFF1E2836) : Colors.white,
+                  color: isDark ? const Color(0xFF16302A) : Colors.white,
                   boxShadow: [
                     BoxShadow(
                       color: Colors.black.withValues(alpha: 0.06),

@@ -529,7 +529,7 @@ class _EnhancedCompassDialState extends State<_EnhancedCompassDial> {
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                     colors: isDark
-                        ? [const Color(0xFF1B232E), const Color(0xFF0F141C)]
+                        ? [const Color(0xFF12251F), const Color(0xFF0F141C)]
                         : [Colors.white, const Color(0xFFF6F0E4)],
                   ),
                   border: Border.all(

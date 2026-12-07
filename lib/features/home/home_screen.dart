@@ -18,6 +18,7 @@ import 'widgets/home_azkar_strip.dart';
 import 'widgets/home_daily_wisdom_card.dart';
 import 'widgets/home_duroos_resume_card.dart';
 import 'widgets/home_goals_group.dart';
+import 'widgets/home_groups_competition_card.dart';
 import 'widgets/home_khatma_card.dart';
 import 'widgets/home_misc_cards.dart';
 import 'widgets/home_occasion_card.dart';
@@ -101,10 +102,17 @@ class HomeScreen extends ConsumerWidget {
                     ),
                     const SizedBox(height: 10),
 
-                    // ٢. وِرد الختمة المبارك
+                    // ٢. وِرد الختمة المبارك (قائمة منسدلة)
                     const StaggeredEntrance(
                       index: 2,
                       child: HomeKhatmaCard(),
+                    ),
+                    const SizedBox(height: 10),
+
+                    // ٢-أ. إبراز مجموعة التنافس والصحبة الصالحة
+                    const StaggeredEntrance(
+                      index: 3,
+                      child: HomeGroupsCompetitionCard(),
                     ),
                     const SizedBox(height: 10),
 

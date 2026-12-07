@@ -808,7 +808,7 @@ class _HadithVerificationScreenState
       selected: isSelected,
       selectedColor: color,
       backgroundColor: isDark
-          ? const Color(0xFF1E2836)
+          ? const Color(0xFF16302A)
           : color.withValues(alpha: 0.08),
       side: BorderSide(
         color: isSelected

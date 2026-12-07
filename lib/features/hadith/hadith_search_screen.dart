@@ -109,7 +109,7 @@ class _HadithSearchScreenState extends ConsumerState<HadithSearchScreen> {
             height: 44,
             margin: const EdgeInsets.only(left: 12),
             decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF1E2836) : Colors.white,
+              color: isDark ? const Color(0xFF16302A) : Colors.white,
               borderRadius: BorderRadius.circular(14),
               border: Border.all(
                 color: isDark ? Colors.white12 : const Color(0xFFEBE4D6),
@@ -376,7 +376,7 @@ class _HadithSearchScreenState extends ConsumerState<HadithSearchScreen> {
         decoration: BoxDecoration(
           color: isSelected
               ? const Color(0xFF1B8A72)
-              : (isDark ? const Color(0xFF1E2836) : Colors.white),
+              : (isDark ? const Color(0xFF16302A) : Colors.white),
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
             color: isSelected

@@ -514,7 +514,7 @@ class _AyahStepBox extends StatelessWidget {
         const SizedBox(height: 4),
         Container(
           decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF1B232E) : Colors.white,
+            color: isDark ? const Color(0xFF12251F) : Colors.white,
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
               color: accent.withValues(alpha: 0.4),
@@ -1112,7 +1112,7 @@ class _ReciterSearchSheetState extends ConsumerState<_ReciterSearchSheet> {
     return Container(
       height: MediaQuery.of(context).size.height * 0.75,
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1B232E) : Colors.white,
+        color: isDark ? const Color(0xFF12251F) : Colors.white,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
       ),
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
@@ -1364,7 +1364,7 @@ class _AyahPickerSheetState extends State<_AyahPickerSheet> {
     return Container(
       height: MediaQuery.of(context).size.height * 0.80,
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF161E28) : Colors.white,
+        color: isDark ? const Color(0xFF0E211C) : Colors.white,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
         border: Border.all(
           color: (isDark ? AppColors.lineDark : AppColors.line).withValues(alpha: 0.6),

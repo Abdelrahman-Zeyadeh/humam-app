@@ -822,7 +822,7 @@ class _BookmarkPickerSheet extends ConsumerWidget {
 
     return Container(
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1B232E) : Colors.white,
+        color: isDark ? const Color(0xFF12251F) : Colors.white,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
       ),
       padding: const EdgeInsets.all(20),
@@ -931,7 +931,7 @@ class _ColorTagPickerSheet extends ConsumerWidget {
 
     return Container(
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1B232E) : Colors.white,
+        color: isDark ? const Color(0xFF12251F) : Colors.white,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
       ),
       padding: const EdgeInsets.all(20),
@@ -1017,7 +1017,7 @@ class _SimilarAyahsSheet extends ConsumerWidget {
                     final item = similarList[index];
                     return Material(
                       color: isDark
-                          ? const Color(0xFF1E2836)
+                          ? const Color(0xFF16302A)
                           : const Color(0xFFF7F8FA),
                       borderRadius: BorderRadius.circular(14),
                       child: InkWell(
@@ -1111,7 +1111,7 @@ class _SimilarAyahsSheet extends ConsumerWidget {
     return Container(
       height: MediaQuery.of(context).size.height * 0.65,
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1B232E) : Colors.white,
+        color: isDark ? const Color(0xFF12251F) : Colors.white,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
       ),
       padding: const EdgeInsets.all(16),
@@ -1229,7 +1229,7 @@ class _NoteSheetState extends State<_NoteSheet> {
 
         return Container(
           decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF1B232E) : Colors.white,
+            color: isDark ? const Color(0xFF12251F) : Colors.white,
             borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
           ),
           padding: EdgeInsets.fromLTRB(
@@ -1311,7 +1311,7 @@ class _EmbeddedGharibWordsView extends StatelessWidget {
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
                             color: isDark
-                                ? const Color(0xFF1E2836)
+                                ? const Color(0xFF16302A)
                                 : const Color(0xFFF7F8FA),
                             borderRadius: BorderRadius.circular(14),
                             border: Border.all(

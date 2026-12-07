@@ -610,7 +610,7 @@ class _SunnahAndNawafilSectionState
     return Material(
       color: isDone
           ? const Color(0xFF1B8A72).withValues(alpha: isDark ? 0.18 : 0.08)
-          : (isDark ? const Color(0xFF1B232E) : const Color(0xFFF9FAFB)),
+          : (isDark ? const Color(0xFF12251F) : const Color(0xFFF9FAFB)),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
         side: BorderSide(

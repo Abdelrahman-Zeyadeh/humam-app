@@ -15,6 +15,7 @@ import '../../core/widgets/search_history_chips.dart';
 import '../azkar/tasbih_screen.dart';
 import '../fasting/ui/fasting_assistant_screen.dart';
 import '../groups/ui/groups_hub_screen.dart';
+import '../home/widgets/home_groups_competition_card.dart';
 import '../hadith/daily_hadith_screen.dart';
 import '../hadith/hadith_books_screen.dart';
 import '../hifz/hifz_center_screen.dart';
@@ -929,6 +930,10 @@ class _MorePlaceholderScreenState extends ConsumerState<MorePlaceholderScreen> {
 
     return [
       if (quickStrip != null) quickStrip,
+      const Padding(
+        padding: EdgeInsets.fromLTRB(16, 10, 16, 6),
+        child: HomeGroupsCompetitionCard(),
+      ),
       for (final cat in _kToolCategories)
         if (allTools.any((t) => t.category == cat.title))
           _CategorySection(

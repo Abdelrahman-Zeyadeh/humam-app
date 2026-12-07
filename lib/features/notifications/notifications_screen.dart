@@ -305,8 +305,8 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
   void _showDhikrAtharSheet(BuildContext context, AppNotificationItem item) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final onSurface = Theme.of(context).colorScheme.onSurface;
-    final bg = isDark ? const Color(0xFF161E28) : const Color(0xFFFAF7F2);
-    final cardBg = isDark ? const Color(0xFF1E2836) : const Color(0xFFF1EAE0);
+    final bg = isDark ? const Color(0xFF0E211C) : const Color(0xFFFAF7F2);
+    final cardBg = isDark ? const Color(0xFF16302A) : const Color(0xFFF1EAE0);
     final goldAccent = isDark
         ? const Color(0xFFE4C389)
         : const Color(0xFF8C6D3F);

@@ -64,7 +64,7 @@ class HadithDetailScreen extends ConsumerWidget {
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
-        backgroundColor: isDark ? const Color(0xFF0F1722) : AppColors.cream,
+        backgroundColor: isDark ? const Color(0xFF0B1B18) : AppColors.cream,
         appBar: GradientAppBar(
           title: 'الحديث الشريف',
           centerTitle: true,

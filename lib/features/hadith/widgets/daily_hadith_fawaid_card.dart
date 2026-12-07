@@ -17,7 +17,7 @@ class DailyHadithFawaidCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1B232E) : const Color(0xFFFAF7EE),
+        color: isDark ? const Color(0xFF12251F) : const Color(0xFFFAF7EE),
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
           color: const Color(0xFFD4AF37).withValues(alpha: isDark ? 0.25 : 0.4),

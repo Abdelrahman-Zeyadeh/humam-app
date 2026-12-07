@@ -58,7 +58,7 @@ class QuranAudioBar extends ConsumerWidget {
         margin: const EdgeInsets.fromLTRB(4, 0, 4, 4),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF1E2836) : Colors.white,
+          color: isDark ? const Color(0xFF16302A) : Colors.white,
           borderRadius: BorderRadius.circular(20),
           boxShadow: [
             BoxShadow(
@@ -485,7 +485,7 @@ class _ReciterRow extends StatelessWidget {
     return Material(
       color: selected
           ? accent.withValues(alpha: isDark ? 0.18 : 0.1)
-          : (isDark ? const Color(0xFF1E2836) : Colors.white),
+          : (isDark ? const Color(0xFF16302A) : Colors.white),
       borderRadius: BorderRadius.circular(14),
       child: InkWell(
         borderRadius: BorderRadius.circular(14),

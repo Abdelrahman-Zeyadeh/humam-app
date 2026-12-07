@@ -3,14 +3,14 @@ import 'package:flutter/material.dart';
 
 import 'app_colors.dart';
 
-/// خلفية هادئة بهوية أندلسية رصينة — توهّج محرابي علوي ناعم مع قوس زخرفي
-/// رفيع يتلاشى تدريجياً إلى سطح الشاشة الصافي دون تشويش القراءة.
+/// خلفية معمارية أندلسية أصيلة — شبيكة نجوم ثمانية متصلة على كامل الشاشة،
+/// مع قوس محرابي مفصّص وتاج هندسي أندلسي واضح في أعلى الواجهة يتدرّج برقي.
 class IslamicPatternBackground extends StatelessWidget {
   const IslamicPatternBackground({
     super.key,
     required this.child,
     this.opacity,
-    this.tileSize = 96,
+    this.tileSize = 104,
     this.color,
     this.showTopArchGlow = true,
   });
@@ -26,25 +26,41 @@ class IslamicPatternBackground extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final patternColor =
         color ?? (isDark ? AppColors.goldOnDark : AppColors.gold);
-    final effectiveOpacity = opacity ?? (isDark ? 0.16 : 0.18);
+    final tileOpacity = opacity ?? (isDark ? 0.085 : 0.095);
+    final archOpacity = isDark ? 0.30 : 0.32;
 
     return Stack(
       fit: StackFit.passthrough,
       children: [
+        // 1. نسيج النجمة الثمانية الأندلسية على كامل الخلفية
+        Positioned.fill(
+          child: IgnorePointer(
+            child: RepaintBoundary(
+              child: CustomPaint(
+                painter: AndalusiPatternPainter(
+                  color: patternColor.withValues(alpha: tileOpacity),
+                  tileSize: tileSize,
+                  strokeWidth: 0.85,
+                ),
+              ),
+            ),
+          ),
+        ),
+        // 2. توهّج محرابي ذهبي هادئ في أعلى الشاشة
         if (showTopArchGlow)
           Positioned(
             top: 0,
             left: 0,
             right: 0,
-            height: 220,
+            height: 260,
             child: IgnorePointer(
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: RadialGradient(
-                    center: const Alignment(0, -1.1),
+                    center: const Alignment(0, -1.05),
                     radius: 1.35,
                     colors: [
-                      patternColor.withValues(alpha: isDark ? 0.14 : 0.11),
+                      patternColor.withValues(alpha: isDark ? 0.16 : 0.14),
                       Colors.transparent,
                     ],
                   ),
@@ -52,16 +68,17 @@ class IslamicPatternBackground extends StatelessWidget {
               ),
             ),
           ),
+        // 3. قوس محرابي أندلسي مفصّص مع نجمة ثمانية أندلسية بارزة في الصدارة
         Positioned(
           top: 0,
           left: 0,
           right: 0,
-          height: 205,
+          height: 225,
           child: IgnorePointer(
             child: RepaintBoundary(
               child: CustomPaint(
                 painter: _SereneMihrabArchPainter(
-                  color: patternColor.withValues(alpha: effectiveOpacity),
+                  color: patternColor.withValues(alpha: archOpacity),
                 ),
               ),
             ),
@@ -82,49 +99,88 @@ class _SereneMihrabArchPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final w = size.width;
     final h = size.height;
-    final paint = Paint()
+
+    final primaryStroke = Paint()
       ..color = color
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.35;
+      ..strokeWidth = 1.5;
 
-    // قوس محرابي أندلسي علوي واضح ومتناسق يتلاشى برقي مع الأطراف
-    final outerArch = Path()
-      ..moveTo(0, h * 0.66)
-      ..quadraticBezierTo(w * 0.25, h * 0.16, w * 0.5, h * 0.11)
-      ..quadraticBezierTo(w * 0.75, h * 0.16, w, h * 0.66);
-    canvas.drawPath(outerArch, paint);
-
-    final innerArch = Path()
-      ..moveTo(w * 0.07, h * 0.76)
-      ..quadraticBezierTo(w * 0.28, h * 0.26, w * 0.5, h * 0.20)
-      ..quadraticBezierTo(w * 0.72, h * 0.26, w * 0.93, h * 0.76);
-    canvas.drawPath(
-      innerArch,
-      Paint()
-        ..color = color.withValues(alpha: color.a * 0.72)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 0.95,
-    );
-
-    // نجمة ثمانية أندلسية في أعلى المحراب
-    final cx = w * 0.5;
-    final cy = h * 0.11;
-    const r = 13.0;
-    final starPaint = Paint()
-      ..color = color.withValues(alpha: (color.a * 1.25).clamp(0.0, 1.0))
+    final secondaryStroke = Paint()
+      ..color = color.withValues(alpha: color.a * 0.72)
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.1;
-    canvas.drawRect(
-      Rect.fromCenter(center: Offset(cx, cy), width: r * 1.3, height: r * 1.3),
-      starPaint,
-    );
-    final diamond = Path()
-      ..moveTo(cx, cy - r)
-      ..lineTo(cx + r, cy)
-      ..lineTo(cx, cy + r)
-      ..lineTo(cx - r, cy)
-      ..close();
-    canvas.drawPath(diamond, starPaint);
+      ..strokeWidth = 1.0;
+
+    final softFill = Paint()
+      ..color = color.withValues(alpha: color.a * 0.18)
+      ..style = PaintingStyle.fill;
+
+    // 1. القوس الأندلسي الخارجي الكبير (Pointed Andalusi Mihrab Arch)
+    final outerArch = Path()
+      ..moveTo(0, h * 0.72)
+      ..cubicTo(w * 0.12, h * 0.28, w * 0.34, h * 0.14, w * 0.5, h * 0.09)
+      ..cubicTo(w * 0.66, h * 0.14, w * 0.88, h * 0.28, w, h * 0.72);
+    canvas.drawPath(outerArch, primaryStroke);
+
+    // 2. القوس الداخلي المفصّص (Scalloped / Lobulated Alhambra-style Arch)
+    final lobedArch = Path();
+    const lobes = 9;
+    for (var i = 0; i < lobes; i++) {
+      final t0 = i / lobes;
+      final t1 = (i + 1) / lobes;
+      final tm = (t0 + t1) * 0.5;
+      Offset archPt(double t) {
+        final x = w * (0.06 + 0.88 * t);
+        final norm = (t - 0.5) * 2; // -1..1
+        final y = h * (0.17 + 0.58 * norm * norm);
+        return Offset(x, y);
+      }
+
+      final p0 = archPt(t0);
+      final p1 = archPt(t1);
+      final pm = archPt(tm);
+      // نتوء داخلي لطيف لكل فصّ معماري
+      final dx = pm.dx - w * 0.5;
+      final dip = Offset(
+        pm.dx - dx * 0.06,
+        pm.dy + (i == lobes ~/ 2 ? 9.0 : 7.5),
+      );
+      if (i == 0) lobedArch.moveTo(p0.dx, p0.dy);
+      lobedArch.quadraticBezierTo(dip.dx, dip.dy, p1.dx, p1.dy);
+    }
+    canvas.drawPath(lobedArch, secondaryStroke);
+
+    // 3. النجمة الثمانية الأندلسية المزدوجة في ذروة المحراب (خاتم سليمان)
+    final cx = w * 0.5;
+    final cy = h * 0.09;
+    const outerR = 16.0;
+    const innerR = 11.5;
+
+    final starPaint = Paint()
+      ..color = color.withValues(alpha: (color.a * 1.15).clamp(0.0, 1.0))
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.25;
+
+    void drawEightStar(Offset center, double r) {
+      canvas.drawRect(
+        Rect.fromCenter(center: center, width: r * 1.42, height: r * 1.42),
+        starPaint,
+      );
+      final diamond = Path()
+        ..moveTo(center.dx, center.dy - r)
+        ..lineTo(center.dx + r, center.dy)
+        ..lineTo(center.dx, center.dy + r)
+        ..lineTo(center.dx - r, center.dy)
+        ..close();
+      canvas.drawPath(diamond, softFill);
+      canvas.drawPath(diamond, starPaint);
+    }
+
+    drawEightStar(Offset(cx, cy), outerR);
+    canvas.drawCircle(Offset(cx, cy), innerR * 0.35, starPaint);
+
+    // 4. نجمتان جانبيتان لتوازن الواجهة المعمارية
+    drawEightStar(Offset(w * 0.14, h * 0.23), 9.5);
+    drawEightStar(Offset(w * 0.86, h * 0.23), 9.5);
   }
 
   @override
@@ -132,13 +188,13 @@ class _SereneMihrabArchPainter extends CustomPainter {
       oldDelegate.color != color;
 }
 
-/// رسّام النمط الهندسي الإسلامي الهادئ (شبيكة معينات متداخلة وخطوط أندلسية رفيعة
-/// خالية من التكدّس البصري).
+/// رسّام النمط الهندسي الإسلامي الأندلسي — شبيكة نجوم ثمانية متقاطعة ومعينات
+/// متصلة تعكس روح الفسيفساء الأندلسية دون تشويش القراءة.
 class AndalusiPatternPainter extends CustomPainter {
   const AndalusiPatternPainter({
     required this.color,
-    this.tileSize = 96,
-    this.strokeWidth = 0.75,
+    this.tileSize = 104,
+    this.strokeWidth = 0.8,
   });
 
   final Color color;
@@ -152,16 +208,22 @@ class AndalusiPatternPainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = strokeWidth;
 
+    final innerPaint = Paint()
+      ..color = color.withValues(alpha: color.a * 0.72)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = strokeWidth * 0.85;
+
     final cols = (size.width / tileSize).ceil() + 2;
     final rows = (size.height / tileSize).ceil() + 2;
     final half = tileSize * 0.5;
-    final inner = tileSize * 0.24;
+    final starR = tileSize * 0.23;
 
     for (var row = -1; row < rows; row++) {
       for (var col = -1; col < cols; col++) {
         final cx = col * tileSize + (row.isOdd ? half : 0.0);
         final cy = row * tileSize * 0.5;
-        // معيّن خارجي رشيق يشكّل شبيكة أندلسية متصلة
+
+        // 1. المعيّن الهندسي الشبكي المتصل
         final outer = Path()
           ..moveTo(cx, cy - half)
           ..lineTo(cx + half, cy)
@@ -170,16 +232,22 @@ class AndalusiPatternPainter extends CustomPainter {
           ..close();
         canvas.drawPath(outer, paint);
 
-        // معيّن داخلي مائل بـ 45 درجة (مربّع صغير متقاطع)
-        final mid = Path()
-          ..addRect(
-            Rect.fromCenter(
-              center: Offset(cx, cy),
-              width: inner * 1.4,
-              height: inner * 1.4,
-            ),
-          );
-        canvas.drawPath(mid, paint);
+        // 2. نجمة ثمانية أندلسية متمركزة داخل كل وحدة
+        canvas.drawRect(
+          Rect.fromCenter(
+            center: Offset(cx, cy),
+            width: starR * 1.42,
+            height: starR * 1.42,
+          ),
+          innerPaint,
+        );
+        final diamond = Path()
+          ..moveTo(cx, cy - starR)
+          ..lineTo(cx + starR, cy)
+          ..lineTo(cx, cy + starR)
+          ..lineTo(cx - starR, cy)
+          ..close();
+        canvas.drawPath(diamond, innerPaint);
       }
     }
   }
@@ -206,7 +274,7 @@ class AndalusiDivider extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final lineColor = (isDark ? AppColors.goldOnDark : AppColors.goldDeep)
-        .withValues(alpha: 0.28);
+        .withValues(alpha: 0.34);
     final starColor = isDark ? AppColors.goldOnDark : AppColors.goldDeep;
 
     return Padding(

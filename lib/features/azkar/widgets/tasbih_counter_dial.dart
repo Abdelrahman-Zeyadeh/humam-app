@@ -92,7 +92,7 @@ class TasbihCounterDial extends StatelessWidget {
                       radius: 0.85,
                       colors: isDark
                           ? [
-                              const Color(0xFF1E2836),
+                              const Color(0xFF16302A),
                               const Color(0xFF121B26),
                             ]
                           : [

@@ -347,7 +347,7 @@ class _PermissionsGuideScreenState extends ConsumerState<PermissionsGuideScreen>
                 Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF1E2836) : Colors.white,
+                    color: isDark ? const Color(0xFF16302A) : Colors.white,
                     borderRadius: BorderRadius.circular(18),
                     border: Border.all(
                       color: isDark ? AppColors.lineDark : AppColors.line,
@@ -487,7 +487,7 @@ class _InteractivePermissionCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E2836) : Colors.white,
+        color: isDark ? const Color(0xFF16302A) : Colors.white,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
           color: isGranted

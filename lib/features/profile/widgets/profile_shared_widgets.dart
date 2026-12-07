@@ -12,20 +12,27 @@ class SectionHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final gold = isDark ? AppColors.goldOnDark : AppColors.goldDeep;
+
     return Row(
       children: [
         Container(
-          width: 3.5,
-          height: 16,
+          width: 4,
+          height: 17,
           decoration: BoxDecoration(
-            color: themeAccent(context),
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [gold, themeAccent(context)],
+            ),
             borderRadius: BorderRadius.circular(2),
           ),
         ),
         const SizedBox(width: 8),
         Text(
           title,
-          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
+          style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800),
         ),
       ],
     );
@@ -48,11 +55,13 @@ class StatCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final onSurface = Theme.of(context).colorScheme.onSurface;
-    final accent = themeAccent(context);
+    final gold = isDark ? AppColors.goldOnDark : AppColors.goldDeep;
 
     return AppCard(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+      borderColor: AppColors.gold.withValues(alpha: isDark ? 0.28 : 0.36),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -64,22 +73,27 @@ class StatCard extends StatelessWidget {
                   fit: BoxFit.scaleDown,
                   child: Text(
                     value,
-                    style: const TextStyle(
-                      fontSize: 19,
-                      fontWeight: FontWeight.w800,
+                    style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w900,
+                      color: isDark ? Colors.white : AppColors.greenDeep,
                     ),
                   ),
                 ),
               ),
               Container(
-                width: 32,
-                height: 32,
+                width: 34,
+                height: 34,
                 decoration: BoxDecoration(
-                  color: accent.withValues(alpha: 0.12),
+                  color: gold.withValues(alpha: 0.14),
                   shape: BoxShape.circle,
+                  border: Border.all(
+                    color: gold.withValues(alpha: 0.35),
+                    width: 0.9,
+                  ),
                 ),
                 alignment: Alignment.center,
-                child: Icon(icon, size: 17, color: accent),
+                child: Icon(icon, size: 17, color: gold),
               ),
             ],
           ),
@@ -88,8 +102,8 @@ class StatCard extends StatelessWidget {
             title,
             style: TextStyle(
               fontSize: 11.5,
-              color: onSurface.withValues(alpha: 0.65),
-              fontWeight: FontWeight.w600,
+              color: onSurface.withValues(alpha: 0.72),
+              fontWeight: FontWeight.w700,
             ),
           ),
         ],

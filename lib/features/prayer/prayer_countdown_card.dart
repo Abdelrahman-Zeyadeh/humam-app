@@ -4,17 +4,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/data/user/location_prefs.dart';
 import '../../core/data/user/user_prefs.dart';
+import '../../core/text/time_format.dart';
 import '../notifications/adhan_notification_prefs.dart';
 import 'prayer_location_controller.dart' show rescheduleAdhanNotifications;
 import 'prayer_times_service.dart';
-import '../../core/text/time_format.dart';
 
-/// ظ†ط¨ط¶ط© ظƒظ„ ط«ط§ظ†ظٹط© ظ„ط¹ط¯ظ‘ط§ط¯ ط§ظ„طµظ„ط§ط© ط§ظ„ظ‚ط§ط¯ظ…ط© â€” ظ…ط´طھط±ظƒط© ط¨ظٹظ† ط´ط§ط´ط© ط§ظ„طµظ„ط§ط© ظˆط§ظ„ط¯ط§ط´ط¨ظˆط±ط¯.
+/// نبضة كل ثانية لعدّاد الصلاة القادمة — مشتركة بين شاشة الصلاة والداشبورد.
 final prayerTickProvider = StreamProvider<DateTime>((ref) {
   return Stream.periodic(const Duration(seconds: 1), (_) => DateTime.now());
 });
-/// ط¨ط·ط§ظ‚ط© ط§ظ„طµظ„ط§ط© ط§ظ„ظ‚ط§ط¯ظ…ط© ظˆط§ظ„ط¥ظ‚ط§ظ…ط© â€” طھط¹ط±ط¶ ط§ظ„ظٹظˆظ… ظˆط§ظ„طھط§ط±ظٹط® ط§ظ„ظ‡ط¬ط±ظٹ ظˆط§ظ„ط¹ط¯ ط§ظ„طھظ†ط§ط²ظ„ظٹ
-/// ط§ظ„ظ…ط¨ط§ط´ط± ظ…ط¹ ط­ط±ظƒط© ط§ظ„ظ…ط³ط§ط± ط§ظ„ظپظ„ظƒظٹ ظ„ظ„ط´ظ…ط³ ظˆط§ظ„ظ‚ظ…ط± ظˆطھظپط§ط¹ظ„ ظ…ط¨ط§ط´ط± ظ„ظ…ظˆط§ظ‚ظٹطھ ط§ظ„ظٹظˆظ….
+
+/// بطاقة الصلاة المعمارية الموحدة (مستلهمة من هدوء «منار» بلمسة أندلسية ذهبية)
+/// تُستخدم في الشاشة الرئيسية وشاشة مواقيت الصلاة بنفس الاتزان والتناسق.
 class PrayerCountdownCard extends ConsumerWidget {
   const PrayerCountdownCard({
     super.key,
@@ -31,7 +32,7 @@ class PrayerCountdownCard extends ConsumerWidget {
   final double lon;
   final String methodKey;
 
-  /// ط¥ط¸ظ‡ط§ط± ط²ط± "ط³ط¬ظ‘ظ„ طµظ„ظˆط§طھظƒ ظˆط¹ط¨ط§ط¯ط§طھظƒ"
+  /// إظهار زر السجل (متوافق مع الاستدعاءات القائمة)
   final bool showChecklistLink;
   final bool compactHorizontal;
   final VoidCallback? onTap;
@@ -108,8 +109,6 @@ class PrayerCountdownCard extends ConsumerWidget {
       );
     }
 
-    final activeMoment = inIqamahWindow ? recentPrayer.moment : next.moment;
-
     final adjustedDayTimes = [
       for (final t in dayTimes)
         PrayerMomentTime(
@@ -123,7 +122,7 @@ class PrayerCountdownCard extends ConsumerWidget {
     final statusBadge = _computeTimeStatusBadge(now, adjustedDayTimes);
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    return _buildManarPrayerCard(
+    return _buildManarAndalusiCard(
       context: context,
       ref: ref,
       isDark: isDark,
@@ -132,7 +131,6 @@ class PrayerCountdownCard extends ConsumerWidget {
       recentPrayer: recentPrayer,
       inIqamahWindow: inIqamahWindow,
       iqamahTarget: iqamahTarget,
-      activeMoment: activeMoment,
       adjustedDayTimes: adjustedDayTimes,
       adhanPrefs: adhanPrefs,
       locPrefs: locPrefs,
@@ -140,9 +138,7 @@ class PrayerCountdownCard extends ConsumerWidget {
     );
   }
 
-  /// ط§ظ„ط¨ط·ط§ظ‚ط© ط§ظ„ظ…ظˆط­ط¯ط© ط§ظ„ظ…ط³طھظ„ظ‡ظ…ط© ظ…ظ† ظ…ظ†ط§ط± â€” ظ…طھظˆط³ط·ط© ط§ظ„ط§ط±طھظپط§ط¹طŒ طھط¬ظ…ط¹ ط§ظ„ط¹ط¯ظ‘ط§ط¯ ط§ظ„ط­ظٹطŒ
-  /// ط§ظ„ط´ط±ظˆظ‚ ظˆط§ظ„ط¶ط­ظ‰طŒ ظˆط´ط±ظٹط· ط§ظ„طµظ„ظˆط§طھ ط§ظ„ط®ظ…ط³ ط¨ظ„ظ…ط³ط© ط°ظ‡ط¨ظٹط© ط£ظ†ط¯ظ„ط³ظٹط© ط¯ط§ظپط¦ط©.
-  Widget _buildManarPrayerCard({
+  Widget _buildManarAndalusiCard({
     required BuildContext context,
     required WidgetRef ref,
     required bool isDark,
@@ -151,7 +147,6 @@ class PrayerCountdownCard extends ConsumerWidget {
     required PrayerMomentTime recentPrayer,
     required bool inIqamahWindow,
     required DateTime iqamahTarget,
-    required PrayerMoment activeMoment,
     required List<PrayerMomentTime> adjustedDayTimes,
     required dynamic adhanPrefs,
     required LocationPrefs locPrefs,
@@ -178,9 +173,11 @@ class PrayerCountdownCard extends ConsumerWidget {
 
     final cityLabel = locPrefs.cityName?.trim().isNotEmpty == true
         ? locPrefs.cityName!
-        : 'ظ…ظˆظ‚ط¹ظٹ';
+        : 'موقعي';
     final goldColor =
         isDark ? const Color(0xFFD8B96A) : const Color(0xFFB5892E);
+    final goldDeepColor =
+        isDark ? const Color(0xFFE6CA83) : const Color(0xFF8C6518);
     final greenColor =
         isDark ? const Color(0xFF55CBAA) : const Color(0xFF135B4C);
     final totalSpan = target.difference(recentPrayer.time).inSeconds;
@@ -195,366 +192,420 @@ class PrayerCountdownCard extends ConsumerWidget {
       return '${toArabicDigits(h12)}:${toArabicDigits(min)}';
     }
 
-    final content = Padding(
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // 1. ط§ظ„طµظپ ط§ظ„ط¹ظ„ظˆظٹ: ط´ط§ط±ط© ط§ظ„طµظ„ط§ط© ط§ظ„ظ‚ط§ط¯ظ…ط© + ط§ظ„ظ…ط¯ظٹظ†ط© + ط²ط± ط¥ط´ط¹ط§ط±ط§طھ ط§ظ„ط£ط°ط§ظ†
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 4,
-                ),
-                decoration: BoxDecoration(
-                  color: goldColor.withValues(alpha: isDark ? 0.16 : 0.12),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(
-                    color: goldColor.withValues(alpha: isDark ? 0.35 : 0.38),
-                    width: 0.9,
-                  ),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      inIqamahWindow
-                          ? Icons.mosque_rounded
-                          : Icons.auto_awesome_rounded,
-                      size: 13,
-                      color: goldColor,
-                    ),
-                    const SizedBox(width: 5),
-                    Text(
-                      inIqamahWindow
-                          ? 'ط¥ظ‚ط§ظ…ط© ${recentPrayer.moment.nameAr}'
-                          : 'ط§ظ„طµظ„ط§ط© ط§ظ„ظ‚ط§ط¯ظ…ط© â€¢ ${next.moment.nameAr}',
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w800,
-                        color: goldColor,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  cityLabel,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.end,
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    color: (isDark ? Colors.white : const Color(0xFF3E3524))
-                        .withValues(alpha: 0.65),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 6),
-              Material(
-                color: goldColor.withValues(alpha: isDark ? 0.14 : 0.11),
-                shape: const CircleBorder(),
-                child: InkWell(
-                  customBorder: const CircleBorder(),
-                  onTap: () async {
-                    HapticFeedback.mediumImpact();
-                    final current = adhanPrefs.masterEnabled;
-                    await adhanPrefs.setMasterEnabled(!current);
-                    if (locPrefs.hasLocation) {
-                      await rescheduleAdhanNotifications(ref, locPrefs);
-                    }
-                    if (context.mounted) {
-                      ScaffoldMessenger.of(context).hideCurrentSnackBar();
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            !current
-                                ? 'طھظ… طھظپط¹ظٹظ„ ط¥ط´ط¹ط§ط±ط§طھ ط§ظ„ط£ط°ط§ظ† ظ„ظƒط§ظپط© ط§ظ„طµظ„ظˆط§طھ'
-                                : 'طھظ… ظƒطھظ… ط¥ط´ط¹ط§ط±ط§طھ ط§ظ„ط£ط°ط§ظ† ظ…ط¤ظ‚طھط§ظ‹',
-                          ),
-                          duration: const Duration(seconds: 2),
-                          behavior: SnackBarBehavior.floating,
-                        ),
-                      );
-                    }
-                  },
-                  child: Padding(
-                    padding: const EdgeInsets.all(6),
-                    child: Icon(
-                      adhanPrefs.masterEnabled
-                          ? Icons.notifications_active_rounded
-                          : Icons.notifications_off_rounded,
-                      size: 16,
-                      color: adhanPrefs.masterEnabled
-                          ? goldColor
-                          : (isDark ? Colors.white38 : Colors.black38),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
+    String fmtPeriod(DateTime t) => t.hour >= 12 ? 'م' : 'ص';
 
-          // 2. ط§ظ„ظ…ظ†طھطµظپ: ط§ظ„ط¹ط¯ظ‘ط§ط¯ ط§ظ„ط­ظٹ ط§ظ„ظƒط¨ظٹط± + ط§ظ„ط´ط±ظˆظ‚ ظˆط§ظ„ط¶ط­ظ‰ ط¨ط´ظƒظ„ ظ…ط±طھط¨ ظˆظ‡ط§ط¯ط¦
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      countdownStr,
-                      style: TextStyle(
-                        fontSize: 23,
-                        height: 1.1,
-                        fontWeight: FontWeight.w900,
-                        color: isDark ? Colors.white : const Color(0xFF132B24),
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      inIqamahWindow
-                          ? 'ظ…طھط¨ظ‚ظٹ ط¹ظ„ظ‰ ط¥ظ‚ط§ظ…ط© ${recentPrayer.moment.nameAr}'
-                          : 'ظ…طھط¨ظ‚ظٹ ط¹ظ„ظ‰ ط£ط°ط§ظ† ${next.moment.nameAr}',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        color: greenColor,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              if (sunriseTime != null && duhaStartTime != null)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 6,
-                  ),
-                  decoration: BoxDecoration(
-                    color: goldColor.withValues(alpha: isDark ? 0.10 : 0.08),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: goldColor.withValues(alpha: isDark ? 0.25 : 0.30),
-                      width: 0.8,
-                    ),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.wb_twilight_rounded,
-                            size: 12,
-                            color: goldColor,
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            'ط§ظ„ط´ط±ظˆظ‚ ${fmtShort(sunriseTime)}',
-                            style: TextStyle(
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w700,
-                              color: isDark
-                                  ? Colors.white.withValues(alpha: 0.88)
-                                  : const Color(0xFF4A3B20),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 3),
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.wb_sunny_outlined,
-                            size: 12,
-                            color: goldColor,
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            'ط§ظ„ط¶ط­ظ‰ ${fmtShort(duhaStartTime)}',
-                            style: TextStyle(
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w700,
-                              color: isDark
-                                  ? Colors.white.withValues(alpha: 0.88)
-                                  : const Color(0xFF4A3B20),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-            ],
-          ),
-
-          if (statusBadge != null) ...[
-            const SizedBox(height: 7),
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-                decoration: BoxDecoration(
-                  color: statusBadge.color.withValues(alpha: 0.13),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(
-                    color: statusBadge.color.withValues(alpha: 0.35),
-                  ),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(statusBadge.icon, size: 12, color: statusBadge.color),
-                    const SizedBox(width: 5),
-                    Flexible(
-                      child: Text(
-                        statusBadge.text,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w700,
-                          color: statusBadge.color,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+    final content = Stack(
+      children: [
+        // زخرفة قوس محراب أندلسي مفصّص داخل البطاقة
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          height: 118,
+          child: IgnorePointer(
+            child: CustomPaint(
+              painter: _AndalusiCardArchPainter(
+                color: goldColor.withValues(alpha: isDark ? 0.22 : 0.24),
               ),
             ),
-          ],
-
-          const SizedBox(height: 9),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(4),
-            child: LinearProgressIndicator(
-              value: progressRatio,
-              minHeight: 3,
-              backgroundColor: isDark
-                  ? Colors.white.withValues(alpha: 0.08)
-                  : const Color(0xFFE8DFC9),
-              valueColor: AlwaysStoppedAnimation(goldColor),
-            ),
           ),
-          const SizedBox(height: 9),
-
-          // 3. ط´ط±ظٹط· ط§ظ„طµظ„ظˆط§طھ ط§ظ„ط®ظ…ط³ ط§ظ„ط£ظپظ‚ظٹ ط¨ط¥ط·ط§ط± ط°ظ‡ط¨ظٹ ط¯ط§ظپط¦
-          Row(
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              for (var i = 0; i < fivePrayers.length; i++) ...[
-                if (i > 0) const SizedBox(width: 5),
-                Expanded(
-                  child: Builder(
-                    builder: (_) {
-                      final item = fivePrayers[i];
-                      final isNext = item.moment == next.moment;
-                      final isPassed = !isNext && item.time.isBefore(now);
-                      return AnimatedContainer(
-                        duration: const Duration(milliseconds: 220),
-                        padding: const EdgeInsets.symmetric(
-                          vertical: 6,
-                          horizontal: 2,
+              // 1. الصف العلوي: شارة الصلاة القادمة + الموقع + كتم الأذان
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 11,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: isDark
+                          ? const Color(0xFF1F3830)
+                          : const Color(0xFFF3E9D2),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: goldColor.withValues(alpha: 0.48),
+                        width: 1.0,
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          inIqamahWindow
+                              ? Icons.mosque_rounded
+                              : Icons.auto_awesome_rounded,
+                          size: 13.5,
+                          color: goldDeepColor,
                         ),
-                        decoration: BoxDecoration(
-                          color: isNext
-                              ? greenColor.withValues(
-                                  alpha: isDark ? 0.22 : 0.13,
-                                )
-                              : (isDark
-                                    ? Colors.white.withValues(alpha: 0.04)
-                                    : Colors.white.withValues(alpha: 0.72)),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: isNext
-                                ? goldColor.withValues(alpha: 0.85)
-                                : goldColor.withValues(
-                                    alpha: isDark ? 0.18 : 0.26,
-                                  ),
-                            width: isNext ? 1.25 : 0.8,
+                        const SizedBox(width: 6),
+                        Text(
+                          inIqamahWindow
+                              ? 'إقامة ${recentPrayer.moment.nameAr}'
+                              : 'الصلاة القادمة · ${next.moment.nameAr}',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                            color: goldDeepColor,
                           ),
                         ),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              item.moment.nameAr,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 10.5,
-                                fontWeight:
-                                    isNext ? FontWeight.w800 : FontWeight.w700,
-                                color: isNext
-                                    ? greenColor
-                                    : (isPassed
-                                          ? (isDark
-                                                ? Colors.white38
-                                                : const Color(0xFF9C9078))
-                                          : (isDark
-                                                ? Colors.white70
-                                                : const Color(0xFF3E3524))),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        Icon(
+                          Icons.location_on_outlined,
+                          size: 13,
+                          color: goldDeepColor,
+                        ),
+                        const SizedBox(width: 3),
+                        Flexible(
+                          child: Text(
+                            cityLabel,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                              color: (isDark
+                                      ? Colors.white
+                                      : const Color(0xFF3E3524))
+                                  .withValues(alpha: 0.72),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Material(
+                    color: goldColor.withValues(alpha: isDark ? 0.16 : 0.14),
+                    shape: const CircleBorder(),
+                    child: InkWell(
+                      customBorder: const CircleBorder(),
+                      onTap: () async {
+                        HapticFeedback.mediumImpact();
+                        final current = adhanPrefs.masterEnabled;
+                        await adhanPrefs.setMasterEnabled(!current);
+                        if (locPrefs.hasLocation) {
+                          await rescheduleAdhanNotifications(ref, locPrefs);
+                        }
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).hideCurrentSnackBar();
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                !current
+                                    ? 'تم تفعيل إشعارات الأذان لكافة الصلوات'
+                                    : 'تم كتم إشعارات الأذان مؤقتاً',
                               ),
+                              duration: const Duration(seconds: 2),
+                              behavior: SnackBarBehavior.floating,
                             ),
-                            const SizedBox(height: 2),
-                            FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Text(
-                                fmtShort(item.time),
+                          );
+                        }
+                      },
+                      child: Padding(
+                        padding: const EdgeInsets.all(7),
+                        child: Icon(
+                          adhanPrefs.masterEnabled
+                              ? Icons.notifications_active_rounded
+                              : Icons.notifications_off_rounded,
+                          size: 17,
+                          color: adhanPrefs.masterEnabled
+                              ? goldDeepColor
+                              : (isDark ? Colors.white38 : Colors.black38),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+
+              // 2. الوسط المحوري: العدّاد الحي الواضح والمريح بصرياً
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          countdownStr,
+                          style: TextStyle(
+                            fontSize: 28,
+                            height: 1.05,
+                            fontWeight: FontWeight.w900,
+                            color: isDark
+                                ? Colors.white
+                                : const Color(0xFF102A23),
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          inIqamahWindow
+                              ? 'متبقي على إقامة ${recentPrayer.moment.nameAr}'
+                              : 'متبقي على أذان ${next.moment.nameAr} (${fmtShort(next.time)} ${fmtPeriod(next.time)})',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: greenColor,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  // عمود الشروق والضحى بمقاس واضح ومرتب داخل البطاقة
+                  if (sunriseTime != null && duhaStartTime != null)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 11,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: goldColor.withValues(
+                          alpha: isDark ? 0.12 : 0.09,
+                        ),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: goldColor.withValues(
+                            alpha: isDark ? 0.30 : 0.36,
+                          ),
+                          width: 0.95,
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.wb_twilight_rounded,
+                                size: 13.5,
+                                color: goldDeepColor,
+                              ),
+                              const SizedBox(width: 5),
+                              Text(
+                                'الشروق  ${fmtShort(sunriseTime)}',
                                 style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: isNext
-                                      ? FontWeight.w900
-                                      : FontWeight.w700,
-                                  color: isNext
-                                      ? (isDark
-                                            ? Colors.white
-                                            : const Color(0xFF0E4D40))
-                                      : (isPassed
-                                            ? (isDark
-                                                  ? Colors.white38
-                                                  : const Color(0xFF9C9078))
-                                            : (isDark
-                                                  ? Colors.white.withValues(
-                                                      alpha: 0.88,
-                                                    )
-                                                  : const Color(0xFF1E2D28))),
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: isDark
+                                      ? Colors.white.withValues(alpha: 0.90)
+                                      : const Color(0xFF4A3B20),
                                 ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.wb_sunny_outlined,
+                                size: 13.5,
+                                color: goldDeepColor,
+                              ),
+                              const SizedBox(width: 5),
+                              Text(
+                                'الضحى   ${fmtShort(duhaStartTime)}',
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: isDark
+                                      ? Colors.white.withValues(alpha: 0.90)
+                                      : const Color(0xFF4A3B20),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+
+              if (statusBadge != null) ...[
+                const SizedBox(height: 9),
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: statusBadge.color.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: statusBadge.color.withValues(alpha: 0.38),
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          statusBadge.icon,
+                          size: 13,
+                          color: statusBadge.color,
                         ),
-                      );
-                    },
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            statusBadge.text,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: statusBadge.color,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ],
+
+              const SizedBox(height: 11),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(4),
+                child: LinearProgressIndicator(
+                  value: progressRatio,
+                  minHeight: 3.5,
+                  backgroundColor: isDark
+                      ? Colors.white.withValues(alpha: 0.09)
+                      : const Color(0xFFE7DCB9),
+                  valueColor: AlwaysStoppedAnimation(goldColor),
+                ),
+              ),
+              const SizedBox(height: 11),
+
+              // 3. شريط الصلوات الخمس الأنيق بإطارات ذهبية
+              Row(
+                children: [
+                  for (var i = 0; i < fivePrayers.length; i++) ...[
+                    if (i > 0) const SizedBox(width: 6),
+                    Expanded(
+                      child: Builder(
+                        builder: (_) {
+                          final item = fivePrayers[i];
+                          final isNext = item.moment == next.moment;
+                          final isPassed = !isNext && item.time.isBefore(now);
+                          return AnimatedContainer(
+                            duration: const Duration(milliseconds: 220),
+                            padding: const EdgeInsets.symmetric(
+                              vertical: 8,
+                              horizontal: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: isNext
+                                  ? greenColor.withValues(
+                                      alpha: isDark ? 0.25 : 0.14,
+                                    )
+                                  : (isDark
+                                        ? Colors.white.withValues(alpha: 0.045)
+                                        : Colors.white.withValues(alpha: 0.80)),
+                              borderRadius: BorderRadius.circular(13),
+                              border: Border.all(
+                                color: isNext
+                                    ? goldColor
+                                    : goldColor.withValues(
+                                        alpha: isDark ? 0.22 : 0.30,
+                                      ),
+                                width: isNext ? 1.4 : 0.85,
+                              ),
+                            ),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  item.moment.nameAr,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: isNext
+                                        ? FontWeight.w900
+                                        : FontWeight.w700,
+                                    color: isNext
+                                        ? greenColor
+                                        : (isPassed
+                                              ? (isDark
+                                                    ? Colors.white38
+                                                    : const Color(0xFF9C8D70))
+                                              : (isDark
+                                                    ? Colors.white70
+                                                    : const Color(0xFF3E3524))),
+                                  ),
+                                ),
+                                const SizedBox(height: 3),
+                                FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(
+                                    fmtShort(item.time),
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: isNext
+                                          ? FontWeight.w900
+                                          : FontWeight.w700,
+                                      color: isNext
+                                          ? (isDark
+                                                ? Colors.white
+                                                : const Color(0xFF0E4D40))
+                                          : (isPassed
+                                                ? (isDark
+                                                      ? Colors.white38
+                                                      : const Color(0xFF9C8D70))
+                                                : (isDark
+                                                      ? Colors.white.withValues(
+                                                          alpha: 0.90,
+                                                        )
+                                                      : const Color(0xFF1E2D28))),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+
+              if (footer != null) ...[
+                const SizedBox(height: 11),
+                Divider(
+                  color: goldColor.withValues(alpha: 0.28),
+                  height: 1,
+                ),
+                const SizedBox(height: 9),
+                footer!,
+              ],
             ],
           ),
-
-          if (footer != null) ...[
-            const SizedBox(height: 10),
-            Divider(
-              color: goldColor.withValues(alpha: 0.25),
-              height: 1,
-            ),
-            const SizedBox(height: 8),
-            footer!,
-          ],
-        ],
-      ),
+        ),
+      ],
     );
 
     return Container(
@@ -563,34 +614,35 @@ class PrayerCountdownCard extends ConsumerWidget {
             ? const LinearGradient(
                 begin: Alignment.topRight,
                 end: Alignment.bottomLeft,
-                colors: [Color(0xFF142A23), Color(0xFF0E1D19)],
+                colors: [Color(0xFF142C24), Color(0xFF0D1E19)],
               )
             : const LinearGradient(
                 begin: Alignment.topRight,
                 end: Alignment.bottomLeft,
-                colors: [Color(0xFFFFFDF7), Color(0xFFF6EFE0)],
+                colors: [Color(0xFFFFFDF7), Color(0xFFF6ECD6)],
               ),
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(22),
         border: Border.all(
-          color: goldColor.withValues(alpha: isDark ? 0.35 : 0.45),
-          width: 1.1,
+          color: goldColor.withValues(alpha: isDark ? 0.42 : 0.55),
+          width: 1.3,
         ),
         boxShadow: [
           BoxShadow(
             color: (isDark ? Colors.black : goldColor)
-                .withValues(alpha: isDark ? 0.28 : 0.08),
-            blurRadius: 12,
+                .withValues(alpha: isDark ? 0.30 : 0.11),
+            blurRadius: 14,
             offset: const Offset(0, 4),
           ),
         ],
       ),
+      clipBehavior: Clip.antiAlias,
       child: Material(
         color: Colors.transparent,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(22),
         child: onTap == null
             ? content
             : InkWell(
-                borderRadius: BorderRadius.circular(20),
+                borderRadius: BorderRadius.circular(22),
                 onTap: onTap,
                 child: content,
               ),
@@ -626,7 +678,7 @@ class PrayerCountdownCard extends ConsumerWidget {
     if (now.isAfter(sunrise) &&
         now.isBefore(sunrise.add(const Duration(minutes: 15)))) {
       return (
-        text: 'ظˆظ‚طھ ظ†ظ‡ظٹ ظˆظƒط±ط§ظ‡ط© (ط¹ظ†ط¯ ط§ظ„ط´ط±ظˆظ‚)',
+        text: 'وقت نهي وكراهة (عند الشروق)',
         color: const Color(0xFFEF4444),
         icon: Icons.remove_circle_outline,
       );
@@ -634,7 +686,7 @@ class PrayerCountdownCard extends ConsumerWidget {
     final istiwaaStart = dhuhr.subtract(const Duration(minutes: 15));
     if (now.isAfter(istiwaaStart) && now.isBefore(dhuhr)) {
       return (
-        text: 'ظˆظ‚طھ ظ†ظ‡ظٹ ظˆظƒط±ط§ظ‡ط© (ظ‚ط¨ظ„ ط§ظ„ط¸ظ‡ط± - ظˆظ‚طھ ط§ظ„ط§ط³طھظˆط§ط،)',
+        text: 'وقت نهي وكراهة (قبل الظهر - وقت الاستواء)',
         color: const Color(0xFFEF4444),
         icon: Icons.remove_circle_outline,
       );
@@ -642,7 +694,7 @@ class PrayerCountdownCard extends ConsumerWidget {
     final ghurubStart = maghrib.subtract(const Duration(minutes: 25));
     if (now.isAfter(ghurubStart) && now.isBefore(maghrib)) {
       return (
-        text: 'ظˆظ‚طھ ظ†ظ‡ظٹ ظˆظƒط±ط§ظ‡ط© (ط¹ظ†ط¯ طµظپط§ط± ظˆط؛ط±ظˆط¨ ط§ظ„ط´ظ…ط³)',
+        text: 'وقت نهي وكراهة (عند صفار وغروب الشمس)',
         color: const Color(0xFFEF4444),
         icon: Icons.remove_circle_outline,
       );
@@ -652,7 +704,7 @@ class PrayerCountdownCard extends ConsumerWidget {
     if (now.isAfter(sunrise.add(const Duration(minutes: 15))) &&
         now.isBefore(ishraqEnd)) {
       return (
-        text: 'ظˆظ‚طھ ظ…ط³طھط­ط¨: طµظ„ط§ط© ط§ظ„ط¥ط´ط±ط§ظ‚ âœ¨',
+        text: 'وقت مستحب: صلاة الإشراق',
         color: const Color(0xFF10B981),
         icon: Icons.auto_awesome,
       );
@@ -660,13 +712,13 @@ class PrayerCountdownCard extends ConsumerWidget {
     if (now.isAfter(ishraqEnd) &&
         now.isBefore(dhuhr.subtract(const Duration(minutes: 15)))) {
       return (
-        text: 'ظˆظ‚طھ ظ…ط³طھط­ط¨: طµظ„ط§ط© ط§ظ„ط¶ط­ظ‰ (طµظ„ط§ط© ط§ظ„ط£ظˆط§ط¨ظٹظ†) âک€ï¸ڈ',
+        text: 'وقت مستحب: صلاة الضحى (صلاة الأوابين)',
         color: const Color(0xFF10B981),
         icon: Icons.wb_sunny_outlined,
       );
     }
 
-    // ط­ط³ط§ط¨ ط§ظ„ط«ظ„ط« ط§ظ„ط£ط®ظٹط± ظ…ظ† ط§ظ„ظ„ظٹظ„ ط¨ط¯ظ‚ط© ظپظ„ظƒظٹط© ط¥ط³ظ„ط§ظ…ظٹط© ط¹ط§ط¨ط±ط© ظ„ظ…ظ†طھطµظپ ط§ظ„ظ„ظٹظ„
+    // حساب الثلث الأخير من الليل بدقة فلكية إسلامية عابرة لمنتصف الليل
     final DateTime targetFajr;
     final DateTime baseMaghrib;
     if (now.isBefore(fajr)) {
@@ -683,7 +735,7 @@ class PrayerCountdownCard extends ConsumerWidget {
       );
       if (now.isAfter(lastThirdStart) && now.isBefore(targetFajr)) {
         return (
-          text: 'ظˆظ‚طھ ظ…ط³طھط­ط¨: ط§ظ„ط«ظ„ط« ط§ظ„ط£ط®ظٹط± ظ…ظ† ط§ظ„ظ„ظٹظ„ ظˆظ‚ظٹط§ظ… ط§ظ„ظ„ظٹظ„ ًںŒ™',
+          text: 'وقت مستحب: الثلث الأخير من الليل وقيام الليل',
           color: const Color(0xFFF59E0B),
           icon: Icons.nightlight_outlined,
         );
@@ -692,4 +744,64 @@ class PrayerCountdownCard extends ConsumerWidget {
 
     return null;
   }
+}
+
+/// قوس أندلسي رقيق بزخرفة هندسية خفيفة أعلى بطاقة الصلاة
+class _AndalusiCardArchPainter extends CustomPainter {
+  const _AndalusiCardArchPainter({required this.color});
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+
+    final archPaint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.1;
+
+    final arch = Path()
+      ..moveTo(w * 0.04, h * 0.92)
+      ..cubicTo(w * 0.14, h * 0.30, w * 0.34, h * 0.12, w * 0.5, h * 0.08)
+      ..cubicTo(w * 0.66, h * 0.12, w * 0.86, h * 0.30, w * 0.96, h * 0.92);
+    canvas.drawPath(arch, archPaint);
+
+    // قوس داخلي موازٍ
+    final inner = Path()
+      ..moveTo(w * 0.10, h * 0.95)
+      ..cubicTo(w * 0.18, h * 0.38, w * 0.36, h * 0.22, w * 0.5, h * 0.18)
+      ..cubicTo(w * 0.64, h * 0.22, w * 0.82, h * 0.38, w * 0.90, h * 0.95);
+    canvas.drawPath(
+      inner,
+      Paint()
+        ..color = color.withValues(alpha: color.a * 0.6)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 0.8,
+    );
+
+    // نجمة ثمانية صغيرة عند قمة القوس
+    final cx = w * 0.5;
+    final cy = h * 0.13;
+    const r = 7.5;
+    final starPaint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0.9;
+    canvas.drawRect(
+      Rect.fromCenter(center: Offset(cx, cy), width: r * 1.4, height: r * 1.4),
+      starPaint,
+    );
+    final diamond = Path()
+      ..moveTo(cx, cy - r)
+      ..lineTo(cx + r, cy)
+      ..lineTo(cx, cy + r)
+      ..lineTo(cx - r, cy)
+      ..close();
+    canvas.drawPath(diamond, starPaint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _AndalusiCardArchPainter oldDelegate) =>
+      oldDelegate.color != color;
 }

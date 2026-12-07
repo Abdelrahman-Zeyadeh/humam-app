@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/data/quran/quran_database.dart';
 import '../../../core/data/quran/quran_providers.dart';
+import '../../../core/text/arabic_normalizer.dart'
+    show sanitizeSurahNameForDisplay, surahShortName;
 import '../../../core/text/time_format.dart' show toArabicDigits;
 import '../font_download_service.dart';
 import '../mushaf_font_service.dart';
@@ -414,7 +416,7 @@ class AyahMushafImagePreview extends ConsumerWidget {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
-                          'سُورَةُ $cleanSurahName',
+                          'سُورَةُ ${surahShortName(cleanSurahName)}',
                           style: TextStyle(
                             fontFamily: 'Amiri',
                             fontSize: 14.5,
@@ -501,7 +503,7 @@ class AyahMushafImagePreview extends ConsumerWidget {
                       Text(
                         isFullPage && pageNumber != null
                             ? '— صفحة ${toArabicDigits(pageNumber!)} —'
-                            : 'سورة $cleanSurahName · $rangeStr',
+                            : '${sanitizeSurahNameForDisplay(cleanSurahName)} · $rangeStr',
                         style: TextStyle(
                           fontFamily: 'Amiri',
                           fontSize: 12.5,

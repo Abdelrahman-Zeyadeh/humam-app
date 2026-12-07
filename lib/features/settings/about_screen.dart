@@ -379,7 +379,7 @@ class _CardContainer extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E2836) : Colors.white,
+        color: isDark ? const Color(0xFF16302A) : Colors.white,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
           color: (isDark ? AppColors.lineDark : AppColors.line).withValues(
@@ -494,7 +494,7 @@ void _showFeedbackDialog(BuildContext context) {
     context: context,
     builder: (ctx) {
       return AlertDialog(
-        backgroundColor: isDark ? const Color(0xFF1E2836) : Colors.white,
+        backgroundColor: isDark ? const Color(0xFF16302A) : Colors.white,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: Row(
           children: const [
@@ -523,7 +523,7 @@ void _showFeedbackDialog(BuildContext context) {
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               decoration: BoxDecoration(
                 color: isDark
-                    ? const Color(0xFF141C26)
+                    ? const Color(0xFF0E211C)
                     : const Color(0xFFF3ECE0),
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(

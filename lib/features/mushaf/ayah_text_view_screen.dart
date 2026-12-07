@@ -305,7 +305,7 @@ class _AyahTextViewScreenState extends ConsumerState<AyahTextViewScreen> {
                   vertical: 10,
                 ),
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF1B232E) : Colors.white,
+                  color: isDark ? const Color(0xFF12251F) : Colors.white,
                   border: Border(
                     top: BorderSide(
                       color: isDark ? AppColors.lineDark : AppColors.line,
@@ -387,7 +387,7 @@ class _MainTabButton extends StatelessWidget {
         child: Material(
           color: isActive
               ? accent
-              : (isDark ? const Color(0xFF1E2836) : const Color(0xFFF0EFE9)),
+              : (isDark ? const Color(0xFF16302A) : const Color(0xFFF0EFE9)),
           borderRadius: BorderRadius.circular(10),
           child: InkWell(
             onTap: onTap,
@@ -432,7 +432,7 @@ class _FilterPill extends StatelessWidget {
     return Material(
       color: isSelected
           ? (isDark ? const Color(0xFF2C3E50) : const Color(0xFF34495E))
-          : (isDark ? const Color(0xFF1E2836) : const Color(0xFFEAECEE)),
+          : (isDark ? const Color(0xFF16302A) : const Color(0xFFEAECEE)),
       borderRadius: BorderRadius.circular(10),
       child: InkWell(
         borderRadius: BorderRadius.circular(10),
@@ -484,7 +484,7 @@ class _AccordionTafsirTile extends ConsumerWidget {
 
     return Container(
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E2836) : Colors.white,
+        color: isDark ? const Color(0xFF16302A) : Colors.white,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
           color: (isDark ? AppColors.lineDark : AppColors.line).withValues(
@@ -799,7 +799,7 @@ class _TranslationView extends ConsumerWidget {
                   vertical: 10,
                 ),
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF1B232E) : Colors.white,
+                  color: isDark ? const Color(0xFF12251F) : Colors.white,
                   border: Border(
                     top: BorderSide(
                       color: isDark ? AppColors.lineDark : AppColors.line,

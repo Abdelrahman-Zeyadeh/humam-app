@@ -426,7 +426,7 @@ class _LearningLessonScreenState extends ConsumerState<LearningLessonScreen> {
                 Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF1E2836) : const Color(0xFFF9F7F1),
+                    color: isDark ? const Color(0xFF16302A) : const Color(0xFFF9F7F1),
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(
                       color: AppColors.gold.withValues(alpha: 0.4),

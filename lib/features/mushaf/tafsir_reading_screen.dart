@@ -7,7 +7,6 @@ import '../../core/data/quran/tafsir_edition_catalog.dart';
 import '../../core/text/arabic_normalizer.dart'
     show
         normalizeArabicSearch,
-        sanitizeSurahNameForDisplay,
         stripQuranicMarksForDisplay,
         surahShortName;
 import '../../core/theme/app_card.dart';
@@ -150,8 +149,19 @@ class _TafsirReadingScreenState extends ConsumerState<TafsirReadingScreen> {
     return Scaffold(
       appBar: GradientAppBar(
         title: leadSurahAsync.value != null
-            ? '${sanitizeSurahNameForDisplay(leadSurahAsync.value!.nameAr)} · صفحة $_currentPage'
+            ? '${surahShortName(leadSurahAsync.value!.nameAr)} · صفحة $_currentPage'
             : 'قراءة مع التفسير · صفحة $_currentPage',
+        titleWidget: Text(
+          leadSurahAsync.value != null
+              ? '${surahShortName(leadSurahAsync.value!.nameAr)} · صفحة $_currentPage'
+              : 'قراءة مع التفسير · صفحة $_currentPage',
+          style: const TextStyle(
+            fontFamily: 'Amiri',
+            fontSize: 20,
+            fontWeight: FontWeight.w700,
+            color: Colors.white,
+          ),
+        ),
         centerTitle: true,
         colors: isDark
             ? const [Color(0xFF132E27), Color(0xFF0B1915)]
@@ -763,11 +773,11 @@ class _TafsirSurahPickerSheetState extends State<_TafsirSurahPickerSheet> {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      sanitizeSurahNameForDisplay(s.nameAr),
+                                      surahShortName(s.nameAr),
                                       style: const TextStyle(
                                         fontFamily: 'Amiri',
                                         fontWeight: FontWeight.w700,
-                                        fontSize: 17,
+                                        fontSize: 18,
                                         height: 1.25,
                                       ),
                                     ),

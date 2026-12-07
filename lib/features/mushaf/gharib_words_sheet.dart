@@ -46,7 +46,7 @@ class _GharibWordsSheetState extends ConsumerState<GharibWordsSheet> {
       builder: (context, scrollController) {
         return Container(
           decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF141C26) : Colors.white,
+            color: isDark ? const Color(0xFF0E211C) : Colors.white,
             borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
             boxShadow: [
               BoxShadow(
@@ -145,7 +145,7 @@ class _GharibWordsSheetState extends ConsumerState<GharibWordsSheet> {
                           padding: const EdgeInsets.all(14),
                           decoration: BoxDecoration(
                             color: isDark
-                                ? const Color(0xFF1E2836)
+                                ? const Color(0xFF16302A)
                                 : const Color(0xFFF7F8FA),
                             borderRadius: BorderRadius.circular(14),
                             border: Border.all(
@@ -262,7 +262,7 @@ class _WordMeaningCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E2836) : Colors.white,
+        color: isDark ? const Color(0xFF16302A) : Colors.white,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
           color: const Color(0xFF2E8071).withValues(alpha: 0.3),
