@@ -150,11 +150,15 @@ class AudioDownloadController extends Notifier<AudioDownloadState> {
   @override
   AudioDownloadState build() {
     final reciterId = ref.watch(audioPrefsProvider).reciterId;
+    _singleInFlight = false;
+    _singleRequest++;
     ref.onDispose(() {
       _cancelToken?.cancel();
       _cancelToken = null;
       _singleCancelToken?.cancel();
       _singleCancelToken = null;
+      _singleInFlight = false;
+      _singleRequest++;
       final dio = _dio;
       _dio = null;
       dio?.close(force: true);
@@ -262,6 +266,50 @@ class AudioDownloadController extends Notifier<AudioDownloadState> {
     );
   }
 
+  static const int _kAyahConcurrency = 4;
+
+  Future<DownloadResult> _downloadWithRetries({
+    required String url,
+    required File destination,
+    CancelToken? cancelToken,
+    void Function(int received, int total)? onProgress,
+    int maxRetries = 3,
+  }) async {
+    var result = await downloadResumable(
+      dio: _client,
+      url: url,
+      destination: destination,
+      cancelToken: cancelToken,
+      onProgress: onProgress,
+    );
+    var attempts = 0;
+    while (!result.success &&
+        !result.cancelled &&
+        !(cancelToken?.isCancelled ?? false) &&
+        attempts < maxRetries) {
+      attempts++;
+      await Future.delayed(Duration(milliseconds: 400 * attempts));
+      // إذا تكرر الفشل أثناء الاستئناف (مثلاً تغيّر خادم التحويل في archive.org
+      // أو تلف ملف .part)، نحذف .part في المحاولة الثانية فصاعداً لنبدأ نظيفاً.
+      if (attempts >= 2) {
+        final partFile = File('${destination.path}.part');
+        if (await partFile.exists()) {
+          try {
+            await partFile.delete();
+          } catch (_) {}
+        }
+      }
+      result = await downloadResumable(
+        dio: _client,
+        url: url,
+        destination: destination,
+        cancelToken: cancelToken,
+        onProgress: onProgress,
+      );
+    }
+    return result;
+  }
+
   /// ينزّل سورة كاملة ويعيد `true` فقط إذا صارت كل ملفاتها موجودة فعلاً.
   /// [isBulk] يمنع تعارض التنزيل الفردي مع الجولة الجماعية (الجولة تنادي
   /// هذه الدالة تتابعياً بنفسها).
@@ -270,7 +318,12 @@ class AudioDownloadController extends Notifier<AudioDownloadState> {
     CancelToken? cancelToken,
     bool isBulk = false,
   }) async {
-    if (!isBulk && _singleInFlight) return false;
+    if (!isBulk && _singleInFlight) {
+      state = state.copyWith(
+        errorMessage: 'يوجد تنزيل سورة آخر قيد التقدم حالياً',
+      );
+      return false;
+    }
     final reciterId = state.reciterId;
     final reciter = reciterById(reciterId);
     final request = isBulk ? -1 : ++_singleRequest;
@@ -295,8 +348,7 @@ class AudioDownloadController extends Notifier<AudioDownloadState> {
       final effectiveCancel = cancelToken ?? (isBulk ? null : _singleCancelToken);
       if (reciter.mode == ReciterAudioMode.perSurahOnly) {
         final f = File(p.join(dir.path, '$surahId.mp3'));
-        var result = await downloadResumable(
-          dio: _client,
+        final result = await _downloadWithRetries(
           url: surahAudioUrl(reciterId, surahId),
           destination: f,
           cancelToken: effectiveCancel,
@@ -306,20 +358,6 @@ class AudioDownloadController extends Notifier<AudioDownloadState> {
             }
           },
         );
-        if (!result.success && !result.cancelled && !(effectiveCancel?.isCancelled ?? false)) {
-          await Future.delayed(const Duration(milliseconds: 600));
-          result = await downloadResumable(
-            dio: _client,
-            url: surahAudioUrl(reciterId, surahId),
-            destination: f,
-            cancelToken: effectiveCancel,
-            onProgress: (received, total) {
-              if (total > 0) {
-                _setProgress(surahId, (received / total).clamp(0.0, 1.0));
-              }
-            },
-          );
-        }
         if (result.cancelled) return false;
         if (!result.success) {
           throw StateError(result.errorMessage ?? 'ملف الصوت فارغ');
@@ -328,47 +366,39 @@ class AudioDownloadController extends Notifier<AudioDownloadState> {
       } else {
         final count = kSurahAyahCounts[surahId]!;
         var done = 0;
-        for (var ayah = 1; ayah <= count; ayah++) {
-          if (effectiveCancel?.isCancelled ?? false) return false;
-          final f = File(p.join(dir.path, '${surahId}_$ayah.mp3'));
-          if (!await f.exists() || await f.length() == 0) {
-            var result = await downloadResumable(
-              dio: _client,
-              url: ayahAudioUrl(reciterId, surahId, ayah),
-              destination: f,
-              cancelToken: effectiveCancel,
-              onProgress: (received, total) {
-                if (total > 0) {
-                  final ayahPart = (received / total).clamp(0.0, 1.0);
-                  _setProgress(surahId, ((done + ayahPart) / count).clamp(0.0, 1.0));
-                }
-              },
-            );
-            var attempts = 0;
-            while (!result.success && !result.cancelled && !(effectiveCancel?.isCancelled ?? false) && attempts < 3) {
-              attempts++;
-              await Future.delayed(Duration(milliseconds: 350 * attempts));
-              final partFile = File('${f.path}.part');
-              if (await partFile.exists()) {
-                try {
-                  await partFile.delete();
-                } catch (_) {}
-              }
-              result = await downloadResumable(
-                dio: _client,
+        var nextAyah = 1;
+        Object? workerError;
+
+        Future<void> runWorker() async {
+          while (workerError == null && !(effectiveCancel?.isCancelled ?? false)) {
+            final ayah = nextAyah++;
+            if (ayah > count) return;
+            final f = File(p.join(dir.path, '${surahId}_$ayah.mp3'));
+            if (!await f.exists() || await f.length() == 0) {
+              final result = await _downloadWithRetries(
                 url: ayahAudioUrl(reciterId, surahId, ayah),
                 destination: f,
                 cancelToken: effectiveCancel,
               );
+              if (result.cancelled || (effectiveCancel?.isCancelled ?? false)) {
+                return;
+              }
+              if (!result.success) {
+                workerError = StateError(
+                  result.errorMessage ?? 'تعذّر تنزيل الآية $ayah',
+                );
+                return;
+              }
             }
-            if (result.cancelled) return false;
-            if (!result.success) {
-              throw StateError(result.errorMessage ?? 'ملف الآية فارغ');
-            }
+            done++;
+            _setProgress(surahId, done / count);
           }
-          done++;
-          _setProgress(surahId, done / count);
         }
+
+        final workerCount = count < _kAyahConcurrency ? count : _kAyahConcurrency;
+        await Future.wait([for (var i = 0; i < workerCount; i++) runWorker()]);
+        if (effectiveCancel?.isCancelled ?? false) return false;
+        if (workerError != null) throw workerError!;
       }
 
       // حزام أمان أخير: الإلغاء قد يقع بين آخر ملف والتحقق، أو يترك ملفاً
@@ -381,8 +411,9 @@ class AudioDownloadController extends Notifier<AudioDownloadState> {
     } catch (e) {
       debugPrint('تعذّر تنزيل سورة $surahId: $e');
       if (state.reciterId == reciterId) {
+        final detail = e is StateError ? e.message : '$e';
         state = state.copyWith(
-          errorMessage: 'تعذّر تنزيل السورة — تحقّق من الاتصال بالإنترنت',
+          errorMessage: 'تعذّر تنزيل السورة: $detail',
           failedSurahs: {...state.failedSurahs, surahId},
         );
       }

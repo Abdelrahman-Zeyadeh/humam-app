@@ -190,14 +190,12 @@ class MemberCard extends StatelessWidget {
                               fontWeight: FontWeight.w600,
                             ),
                           ),
-                          // سلسلة استمرار حقيقية (أفضل سلسلة نشطة حالياً لدى
-                          // العضو — راجع `UserRepository.bestCurrentStreakDays`
-                          // لسبب "أفضل" لا فئة واحدة محدَّدة) — لا تُعرض
-                          // إطلاقاً لو صفر (عضو جديد بلا أي سلسلة بعد).
-                          if (member.currentStreak > 0) ...[
+                          // سلسلة استمرار حقيقية (يومان متتاليان فأكثر — لا تُعرض
+                          // في اليوم الأول بمفرده حتى لا يظهر ستريك 1 فور الإنشاء).
+                          if (member.currentStreak >= 2) ...[
                             const SizedBox(width: 8),
                             Text(
-                              '🔥 ${member.currentStreak}',
+                              '🔥 ${member.currentStreak} أيام',
                               style: TextStyle(
                                 fontSize: 11.5,
                                 fontWeight: FontWeight.w700,

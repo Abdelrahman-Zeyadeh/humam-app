@@ -133,6 +133,7 @@ class UserPrefs {
   String adhanVoiceFor(String prayerKey) => _repo.adhanVoiceFor(prayerKey);
   Future<void> setAdhanVoiceFor(String prayerKey, String voiceId) =>
       _repo.setAdhanVoiceFor(prayerKey, voiceId);
+  Future<void> clearPerPrayerVoices() => _repo.clearPerPrayerVoices();
 
   String adhanModeFor(String prayerKey) => _repo.adhanModeFor(prayerKey);
   Future<void> setAdhanModeFor(String prayerKey, String mode) =>

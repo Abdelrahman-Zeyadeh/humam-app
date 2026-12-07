@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/data/tajweed/tajweed_data.dart';
 import '../../../core/data/user/user_prefs.dart';
-import '../../../core/text/time_format.dart';
 import '../../../core/theme/app_card.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/islamic_pattern.dart';
@@ -13,7 +12,6 @@ import '../../mushaf/mushaf_screen.dart';
 import '../../mushaf/mushaf_settings.dart'
     show MushafFontEdition, mushafFontEditionProvider;
 import 'tajweed_color_legend_sheet.dart';
-import 'tajweed_page_preview.dart';
 
 /// تحويل سلسلة لون hex إلى [Color] — مقاومة لبيانات فاسدة: أي سلسلة غير
 /// قابلة للتحليل السداسي عشر (فارغة/رموز غريبة) ترجع لِلون ذهبي افتراضي
@@ -41,7 +39,7 @@ class _TajweedScreenState extends ConsumerState<TajweedScreen>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 4, vsync: this);
+    _tabController = TabController(length: 3, vsync: this);
   }
 
   @override
@@ -91,7 +89,6 @@ class _TajweedScreenState extends ConsumerState<TajweedScreen>
           ),
           tabs: const [
             Tab(text: 'أحكام التجويد'),
-            Tab(text: 'قراءة بالتجويد'),
             Tab(text: 'علامات الوقف'),
             Tab(text: 'تدرّب'),
           ],
@@ -101,16 +98,13 @@ class _TajweedScreenState extends ConsumerState<TajweedScreen>
         child: TabBarView(
           controller: _tabController,
           children: [
-            // 1. قائمة أحكام التجويد الموضحة + بطاقة دخول القراءة بالتجويد
+            // 1. قائمة أحكام التجويد الموضحة + بطاقة فتح المصحف بالتجويد
             _buildRulesTab(context, isDark),
 
-            // 2. قراءة المصحف بالتجويد التفاعلي الملوّن (مع فتح المصحف الكامل)
-            const _TajweedInteractiveMushafTab(),
-
-            // 3. علامات الوقف والضبط
+            // 2. علامات الوقف والضبط
             _buildStopMarksTab(context, isDark),
 
-            // 4. وضع تدرّب على قواعد التجويد
+            // 3. وضع تدرّب على قواعد التجويد
             const _TajweedPracticeTab(),
           ],
         ),
@@ -134,7 +128,6 @@ class _TajweedScreenState extends ConsumerState<TajweedScreen>
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
           child: _OpenTajweedMushafBanner(
-            onOpenPreview: () => _tabController.animateTo(1),
             onOpenFullMushaf: () {
               ref
                   .read(mushafFontEditionProvider.notifier)
@@ -1071,11 +1064,9 @@ class _PracticeOptionButton extends StatelessWidget {
 
 class _OpenTajweedMushafBanner extends StatelessWidget {
   const _OpenTajweedMushafBanner({
-    required this.onOpenPreview,
     required this.onOpenFullMushaf,
   });
 
-  final VoidCallback onOpenPreview;
   final VoidCallback onOpenFullMushaf;
 
   @override
@@ -1129,7 +1120,7 @@ class _OpenTajweedMushafBanner extends StatelessWidget {
                     ),
                     SizedBox(height: 2),
                     Text(
-                      'تصفّح أي صفحة مباشرة بتنزيل فوري للصفحة الحالية أو افتح المصحف الكامل',
+                      'افتح المصحف الشريف كاملاً مع تلوين أحكام التجويد مباشرة',
                       style: TextStyle(
                         color: Colors.white70,
                         fontSize: 11,
@@ -1142,148 +1133,23 @@ class _OpenTajweedMushafBanner extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: onOpenPreview,
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: AppColors.goldSoft,
-                    side: BorderSide(
-                      color: AppColors.goldSoft.withValues(alpha: 0.6),
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  icon: const Icon(Icons.touch_app_outlined, size: 16),
-                  label: const Text('صفحة تفاعلية', style: TextStyle(fontSize: 12)),
-                ),
+          FilledButton.icon(
+            onPressed: onOpenFullMushaf,
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.gold,
+              foregroundColor: const Color(0xFF14241E),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
               ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: FilledButton.icon(
-                  onPressed: onOpenFullMushaf,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: AppColors.gold,
-                    foregroundColor: const Color(0xFF14241E),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  icon: const Icon(Icons.menu_book_rounded, size: 16),
-                  label: const Text(
-                    'المصحف بالتجويد',
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
-                  ),
-                ),
-              ),
-            ],
+            ),
+            icon: const Icon(Icons.menu_book_rounded, size: 16),
+            label: const Text(
+              'فتح المصحف بالتجويد',
+              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800),
+            ),
           ),
         ],
       ),
-    );
-  }
-}
-
-class _TajweedInteractiveMushafTab extends ConsumerStatefulWidget {
-  const _TajweedInteractiveMushafTab();
-
-  @override
-  ConsumerState<_TajweedInteractiveMushafTab> createState() =>
-      _TajweedInteractiveMushafTabState();
-}
-
-class _TajweedInteractiveMushafTabState
-    extends ConsumerState<_TajweedInteractiveMushafTab> {
-  int _page = 596;
-
-  void _openFullMushaf() {
-    ref
-        .read(mushafFontEditionProvider.notifier)
-        .set(MushafFontEdition.v4Tajweed);
-    Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => MushafScreen(initialPage: _page)),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final onSurface = Theme.of(context).colorScheme.onSurface;
-    final accent = isDark ? AppColors.greenOnDark : AppColors.green;
-
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
-      children: [
-        AppCard(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-          child: Row(
-            children: [
-              IconButton(
-                tooltip: 'الصفحة السابقة',
-                onPressed: _page > 1 ? () => setState(() => _page--) : null,
-                icon: const Icon(Icons.chevron_right_rounded),
-              ),
-              Expanded(
-                child: Column(
-                  children: [
-                    Text(
-                      'المصحف الملوّن · صفحة ${toArabicDigits(_page)}',
-                      style: TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w800,
-                        color: onSurface,
-                      ),
-                    ),
-                    Text(
-                      'المس أي كلمة ملوّنة لشرح الحكم مع مثال من الصفحة',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: onSurface.withValues(alpha: 0.65),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              IconButton(
-                tooltip: 'الصفحة التالية',
-                onPressed: _page < 604 ? () => setState(() => _page++) : null,
-                icon: const Icon(Icons.chevron_left_rounded),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 10),
-        TajweedPagePreview(page: _page, showColors: true),
-        const SizedBox(height: 12),
-        Row(
-          children: [
-            Expanded(
-              child: OutlinedButton.icon(
-                onPressed: () => TajweedColorLegendSheet.show(context),
-                icon: Icon(Icons.palette_outlined, size: 18, color: accent),
-                label: Text(
-                  'مفتاح ألوان التجويد',
-                  style: TextStyle(color: accent, fontWeight: FontWeight.w700),
-                ),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: FilledButton.icon(
-                onPressed: _openFullMushaf,
-                icon: const Icon(Icons.open_in_new_rounded, size: 18),
-                label: const Text(
-                  'فتح في المصحف',
-                  style: TextStyle(fontWeight: FontWeight.w800),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ],
     );
   }
 }

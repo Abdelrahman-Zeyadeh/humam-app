@@ -557,7 +557,7 @@ class _RoyalBookHardcover extends StatelessWidget {
             onTap: onTap,
             child: Stack(
               children: [
-                // خلفية الغلاف الجلدية الحقيقية لكتاب الحديث
+                // خلفية الغلاف الجلدية المزخرفة مع اسم الكتاب
                 Positioned.fill(
                   child: Image.asset(
                     'assets/images/hadith_books/${book.key}.png',
@@ -568,195 +568,58 @@ class _RoyalBookHardcover extends StatelessWidget {
                     ),
                   ),
                 ),
+                // تدرّج سفلي هادئ فقط لوضوح شارة العدد وزر الفتح/التنزيل دون حجب عنوان الغلاف
                 Positioned.fill(
                   child: DecoratedBox(
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
                         begin: Alignment.topCenter,
                         end: Alignment.bottomCenter,
+                        stops: const [0.0, 0.56, 0.82, 1.0],
                         colors: [
-                          Colors.black.withValues(alpha: 0.20),
-                          Colors.black.withValues(alpha: 0.55),
+                          Colors.transparent,
+                          Colors.transparent,
+                          Colors.black.withValues(alpha: 0.48),
+                          Colors.black.withValues(alpha: 0.78),
                         ],
                       ),
                     ),
                   ),
                 ),
 
-                // كعب التجليد الأيمن الفاخر (Spine) لتعزيز واقعية المجلد
+                // شريط الإجراء والعدد في أسفل الغلاف
                 Positioned(
-                  top: 0,
-                  bottom: 0,
-                  right: 0,
-                  width: 14,
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: theme.spineColor,
-                      border: Border(
-                        left: BorderSide(
-                          color: theme.goldColor.withValues(alpha: 0.35),
-                          width: 1,
-                        ),
-                      ),
-                    ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                      children: List.generate(
-                        4,
-                        (_) => Container(
-                          width: 8,
-                          height: 2,
-                          decoration: BoxDecoration(
-                            color: theme.goldColor.withValues(alpha: 0.5),
-                            borderRadius: BorderRadius.circular(1),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-
-                // محتوى واجهة الغلاف
-                Positioned.fill(
-                  left: 8,
-                  right: 18,
-                  top: 10,
+                  left: 10,
+                  right: 16,
                   bottom: 10,
                   child: Column(
+                    mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      // إطار الزخرفة الذهبية الداخلي
-                      Expanded(
+                      Center(
                         child: Container(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 10,
+                            horizontal: 8,
+                            vertical: 3,
                           ),
                           decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(10),
+                            color: Colors.black.withValues(alpha: 0.45),
+                            borderRadius: BorderRadius.circular(12),
                             border: Border.all(
-                              color: theme.goldColor.withValues(alpha: 0.45),
-                              width: 1.2,
+                              color: theme.goldColor.withValues(alpha: 0.35),
+                              width: 0.8,
                             ),
                           ),
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              // زخرفة إسلامية علوية
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Container(
-                                    width: 18,
-                                    height: 1,
-                                    color: theme.goldColor.withValues(
-                                      alpha: 0.5,
-                                    ),
-                                  ),
-                                  Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 4,
-                                    ),
-                                    child: Icon(
-                                      Icons.star_rounded,
-                                      size: 10,
-                                      color: theme.goldColor,
-                                    ),
-                                  ),
-                                  Container(
-                                    width: 18,
-                                    height: 1,
-                                    color: theme.goldColor.withValues(
-                                      alpha: 0.5,
-                                    ),
-                                  ),
-                                ],
-                              ),
-
-                              const Spacer(),
-
-                              // اسم الكتاب بالخط العربي المذهب
-                              Text(
-                                book.nameAr,
-                                textAlign: TextAlign.center,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: theme.goldColor,
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w900,
-                                  height: 1.25,
-                                  shadows: const [
-                                    Shadow(
-                                      color: Colors.black54,
-                                      offset: Offset(0, 1),
-                                      blurRadius: 3,
-                                    ),
-                                  ],
-                                ),
-                              ),
-
-                              const SizedBox(height: 6),
-
-                              // اسم الإمام والمصنف
-                              Text(
-                                book.authorAr,
-                                textAlign: TextAlign.center,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: Color(0xFFF5EEDB),
-                                  fontSize: 10.5,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-
-                              if (book.authorDeath.isNotEmpty) ...[
-                                const SizedBox(height: 2),
-                                Text(
-                                  book.authorDeath,
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    color: theme.goldColor.withValues(
-                                      alpha: 0.75,
-                                    ),
-                                    fontSize: 9.5,
-                                  ),
-                                ),
-                              ],
-
-                              const Spacer(),
-
-                              // شارة عدد الأحاديث
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 3,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: Colors.black.withValues(alpha: 0.35),
-                                  borderRadius: BorderRadius.circular(12),
-                                  border: Border.all(
-                                    color: theme.goldColor.withValues(
-                                      alpha: 0.3,
-                                    ),
-                                    width: 0.8,
-                                  ),
-                                ),
-                                child: Text(
-                                  '${book.hadithCount} حديث',
-                                  style: TextStyle(
-                                    color: theme.goldColor,
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ),
-                            ],
+                          child: Text(
+                            '${book.hadithCount} حديث',
+                            style: TextStyle(
+                              color: theme.goldColor,
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ),
                       ),
-
                       const SizedBox(height: 8),
 
                       // شريط الإجراء السفلي (فتح / تنزيل / جارٍ التنزيل)
@@ -903,46 +766,31 @@ class _EditorialBookCard extends StatelessWidget {
             child: Row(
               children: [
                 Container(
-                  width: 56,
-                  height: 76,
+                  width: 64,
+                  height: 88,
                   clipBehavior: Clip.antiAlias,
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(9),
-                    image: DecorationImage(
-                      image: AssetImage(
-                        'assets/images/hadith_books/${book.key}.png',
-                      ),
-                      fit: BoxFit.cover,
-                      onError: (_, __) {},
-                    ),
                     boxShadow: [
                       BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.22),
-                        blurRadius: 5,
+                        color: Colors.black.withValues(alpha: 0.24),
+                        blurRadius: 6,
                         offset: const Offset(1, 2),
                       ),
                     ],
                   ),
-                  child: Stack(
-                    children: [
-                      Positioned(
-                        top: 0,
-                        bottom: 0,
-                        right: 0,
-                        width: 6,
-                        child: Container(color: theme.spineColor),
+                  child: Image.asset(
+                    'assets/images/hadith_books/${book.key}.png',
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => Container(
+                      color: theme.spineColor,
+                      alignment: Alignment.center,
+                      child: Icon(
+                        Icons.menu_book_rounded,
+                        size: 22,
+                        color: theme.goldColor,
                       ),
-                      Center(
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(3, 3, 8, 3),
-                          child: Icon(
-                            Icons.menu_book_rounded,
-                            size: 20,
-                            color: theme.goldColor,
-                          ),
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
                 ),
 

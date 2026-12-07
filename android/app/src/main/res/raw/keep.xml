@@ -13,4 +13,4 @@
   وإلا صوته رح يُحذف من نسخة release بصمت.
 -->
 <resources xmlns:tools="http://schemas.android.com/tools"
-    tools:keep="@raw/adhan_qassas,@raw/adhan_saqqaf,@raw/adhan_sunbul,@raw/adhan_makkah,@raw/adhan_madinah,@raw/adhan_aqsa,@raw/adhan_alafasy,@raw/adhan_abdulbasit,@raw/adhan_qatami,@raw/adhan_surayhi" />
+    tools:keep="@raw/adhan_qassas,@raw/adhan_saqqaf,@raw/adhan_sunbul,@raw/adhan_makkah,@raw/adhan_madinah,@raw/adhan_aqsa,@raw/adhan_alafasy,@raw/adhan_abdulbasit,@raw/adhan_qatami,@raw/adhan_surayhi,@raw/adhan_ibrahim_madani" />

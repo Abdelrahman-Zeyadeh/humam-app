@@ -94,11 +94,10 @@ void main() {
     final firstDhikr = find.text('ذكر تجريبي الأول');
     expect(firstDhikr, findsOneWidget);
 
-    // البطاقة الأولى مرسومة بالكامل داخل الشاشة بلا أي تمرير، وقريبة من
-    // الأعلى (الرأس + شريط التقدّم فقط قبلها).
+    // البطاقة الأولى مرسومة بالكامل داخل الشاشة فوق الطية بعد شريط رخصة التيسير المختصر.
     final rect = tester.getRect(firstDhikr);
     expect(rect.top, greaterThanOrEqualTo(0));
-    expect(rect.top, lessThan(260));
+    expect(rect.top, lessThan(340));
     expect(rect.bottom, lessThan(932));
   });
 

@@ -541,6 +541,17 @@ class UserRepository {
     } catch (_) {}
   }
 
+  /// يمسح تخصيصات المؤذن الفردية لكل صلاة ليُطبَّق المؤذن العام الجديد على الجميع.
+  Future<void> clearPerPrayerVoices() async {
+    _perPrayerVoices.clear();
+    try {
+      final sp = await SharedPreferences.getInstance();
+      for (final m in ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha']) {
+        await sp.remove('voice_id_$m');
+      }
+    } catch (_) {}
+  }
+
   String adhanModeFor(String prayerKey) =>
       _perPrayerModes[prayerKey] ?? 'adhan';
 

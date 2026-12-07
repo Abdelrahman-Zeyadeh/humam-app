@@ -5,6 +5,7 @@ import 'package:just_audio/just_audio.dart';
 import '../../../core/data/user/location_prefs.dart';
 import '../../../core/data/user/user_prefs.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../notifications/adhan_notification_service.dart';
 import '../../onboarding/onboarding_target_keys.dart';
 import '../adhan_download_service.dart';
 import '../adhan_voices.dart';
@@ -74,9 +75,30 @@ class _AdhanVoiceCardState extends ConsumerState<AdhanVoiceCard> {
   Future<void> _select(AdhanVoice voice) async {
     await _player.stop();
     if (mounted) setState(() => _previewingId = null);
-    await ref.read(userPrefsProvider).setAdhanVoiceId(voice.id);
+    final userPrefs = ref.read(userPrefsProvider);
+    await userPrefs.clearPerPrayerVoices();
+    await userPrefs.setAdhanVoiceId(voice.id);
     ref.read(adhanVoiceVersionProvider.notifier).bump();
     await rescheduleAdhanNotifications(ref, widget.prefs);
+  }
+
+  Future<void> _scheduleTestAdhan(AdhanVoice voice) async {
+    await _player.stop();
+    if (mounted) setState(() => _previewingId = null);
+    final svc = AdhanNotificationService.instance;
+    await svc.requestPermissions();
+    await svc.scheduleTestAdhan(voice.id, delaySeconds: 5);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          'تمت جدولة تجربة الأذان (${voice.label}) — سيصدر بعد ٥ ثوانٍ',
+        ),
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 4),
+      ),
+    );
   }
 
   void _showAllVoicesSheet() {
@@ -446,7 +468,25 @@ class _AdhanVoiceCardState extends ConsumerState<AdhanVoiceCard> {
                       ),
                     ),
                   ),
+                  const SizedBox(width: 8),
                 ],
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () => _scheduleTestAdhan(selectedVoice),
+                    icon: Icon(
+                      Icons.notifications_active_outlined,
+                      size: 15,
+                      color: themeAccent(context),
+                    ),
+                    label: Text(
+                      'تجربة الإشعار (٥ ث)',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: onSurface,
+                      ),
+                    ),
+                  ),
+                ),
               ],
             ),
           ],

@@ -301,6 +301,48 @@ class MainActivity : AudioServiceActivity() {
                 else -> result.notImplemented()
             }
         }
+
+        // قناة جدولة وتشغيل الأذان الأصلي في الخلفية عبر AlarmManager + ForegroundService
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "com.humam.humam_app/adhan_alarm",
+        ).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "scheduleAlarms" -> {
+                    val raw = call.argument<List<Map<String, Any?>>>("alarms") ?: emptyList()
+                    AdhanAlarmScheduler.scheduleAll(applicationContext, raw)
+                    result.success(true)
+                }
+                "cancelAllAlarms" -> {
+                    AdhanAlarmScheduler.cancelAll(applicationContext)
+                    result.success(true)
+                }
+                "scheduleTestAdhan" -> {
+                    val voiceId = call.argument<String>("voiceId") ?: "system"
+                    val delaySeconds = call.argument<Int>("delaySeconds") ?: 5
+                    AdhanAlarmScheduler.scheduleTestAdhan(applicationContext, voiceId, delaySeconds)
+                    result.success(true)
+                }
+                "stopAdhan" -> {
+                    try {
+                        stopService(Intent(applicationContext, AdhanPlaybackService::class.java))
+                    } catch (_: Exception) {}
+                    result.success(true)
+                }
+                "canScheduleExactAlarms" -> {
+                    result.success(AdhanAlarmScheduler.canScheduleExactAlarms(applicationContext))
+                }
+                "isIgnoringBatteryOptimizations" -> {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                        val pm = getSystemService(POWER_SERVICE) as? android.os.PowerManager
+                        result.success(pm?.isIgnoringBatteryOptimizations(packageName) ?: true)
+                    } else {
+                        result.success(true)
+                    }
+                }
+                else -> result.notImplemented()
+            }
+        }
     }
 
     private fun saveImageToGallery(bytes: ByteArray, displayName: String): Map<String, Any?> {

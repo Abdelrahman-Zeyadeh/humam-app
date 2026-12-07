@@ -913,17 +913,38 @@ class _DownloadSurahButton extends ConsumerWidget {
 
     if (downloading) {
       final progress = dlState.currentSurahProgress;
-      return Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 6),
-        child: SizedBox(
-          width: 18,
-          height: 18,
-          child: CircularProgressIndicator(
-            value: (progress != null && progress > 0) ? progress : null,
-            strokeWidth: 2,
-            color: AppColors.tealDeep,
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (progress != null && progress > 0)
+            Padding(
+              padding: const EdgeInsets.only(left: 6),
+              child: Text(
+                '${(progress * 100).round()}%',
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.tealDeep,
+                ),
+              ),
+            ),
+          SizedBox(
+            width: 18,
+            height: 18,
+            child: CircularProgressIndicator(
+              value: (progress != null && progress > 0) ? progress : null,
+              strokeWidth: 2,
+              color: AppColors.tealDeep,
+            ),
           ),
-        ),
+          const SizedBox(width: 4),
+          _CompactIconButton(
+            icon: Icons.cancel_outlined,
+            color: Colors.redAccent,
+            tooltip: 'إلغاء التنزيل',
+            onPressed: controller.cancelSingle,
+          ),
+        ],
       );
     }
 

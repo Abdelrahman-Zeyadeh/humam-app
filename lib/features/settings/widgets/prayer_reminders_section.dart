@@ -10,6 +10,7 @@ import '../../../core/platform/dnd_service.dart';
 import '../../../core/theme/app_card.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/widgets/app_confirmation_dialog.dart';
+import '../../notifications/adhan_notification_service.dart';
 import '../../prayer/adhan_voices.dart';
 import '../../prayer/prayer_location_controller.dart';
 import '../../more/reminders_screen.dart';
@@ -130,7 +131,9 @@ class _AdhanVoiceSectionState extends ConsumerState<_AdhanVoiceSection> {
   Future<void> _select(AdhanVoice voice) async {
     await _player.stop();
     if (mounted) setState(() => _previewingId = null);
-    await ref.read(userPrefsProvider).setAdhanVoiceId(voice.id);
+    final userPrefs = ref.read(userPrefsProvider);
+    await userPrefs.clearPerPrayerVoices();
+    await userPrefs.setAdhanVoiceId(voice.id);
     ref.read(adhanVoiceVersionProvider.notifier).bump();
     await _applyReschedule();
   }
@@ -182,6 +185,34 @@ class _AdhanVoiceSectionState extends ConsumerState<_AdhanVoiceSection> {
           ),
           trailing: const Icon(Icons.chevron_left),
           onTap: () => _showVoicePickerModal(context, ref, selected),
+        ),
+        Divider(height: 1, color: AppCard.border(context)),
+        ListTile(
+          leading: Icon(
+            Icons.notification_important_outlined,
+            color: themeAccent(context),
+          ),
+          title: const Text('تجربة إشعار وصوت الأذان الآن'),
+          subtitle: const Text(
+            'يرسل إشعار أذان تجريبي بصوت المؤذن المختار بعد ٥ ثوانٍ (حتى عند قفل الشاشة)',
+            style: TextStyle(fontSize: 11.5),
+          ),
+          trailing: const Icon(Icons.play_arrow_rounded),
+          onTap: () async {
+            final svc = AdhanNotificationService.instance;
+            await svc.requestPermissions();
+            await svc.scheduleTestAdhan(currentVoice.id, delaySeconds: 5);
+            if (!context.mounted) return;
+            ScaffoldMessenger.of(context).hideCurrentSnackBar();
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(
+                  'سيصدح أذان التجربة (${currentVoice.label}) بعد ٥ ثوانٍ — يمكنك قفل الشاشة الآن للتأكد',
+                ),
+                behavior: SnackBarBehavior.floating,
+              ),
+            );
+          },
         ),
       ],
     );

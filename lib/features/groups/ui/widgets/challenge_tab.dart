@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/data/user/user_prefs.dart';
+import '../../../../core/text/time_format.dart';
 import '../../../../core/theme/app_card.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/widgets/app_confirmation_dialog.dart';
@@ -413,14 +414,69 @@ Future<void> _showCreateChallengeDialog(
   WidgetRef ref,
   String groupId,
 ) async {
-  await showDialog<void>(
+  await showModalBottomSheet<void>(
     context: context,
-    builder: (_) => _CreateChallengeDialog(groupId: groupId, parentRef: ref),
+    isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    builder: (_) => _CreateChallengeSheet(groupId: groupId, parentRef: ref),
   );
 }
 
-class _CreateChallengeDialog extends StatefulWidget {
-  const _CreateChallengeDialog({
+class _ChallengePreset {
+  const _ChallengePreset({
+    required this.label,
+    required this.title,
+    required this.target,
+    required this.unit,
+    required this.days,
+    required this.icon,
+  });
+
+  final String label;
+  final String title;
+  final int target;
+  final String unit;
+  final int days;
+  final IconData icon;
+}
+
+const List<_ChallengePreset> _kChallengePresets = [
+  _ChallengePreset(
+    label: 'ختمة قرآن',
+    title: 'ختمة القرآن الجماعية',
+    target: 604,
+    unit: 'صفحة',
+    days: 30,
+    icon: Icons.menu_book_rounded,
+  ),
+  _ChallengePreset(
+    label: 'أذكار وتسبيح',
+    title: 'تحدي الأذكار والاستغفار',
+    target: 1000,
+    unit: 'تسبيحة',
+    days: 7,
+    icon: Icons.fingerprint_rounded,
+  ),
+  _ChallengePreset(
+    label: 'صلاة الضحى',
+    title: 'المحافظة على صلاة الضحى',
+    target: 10,
+    unit: 'أيام',
+    days: 10,
+    icon: Icons.wb_sunny_outlined,
+  ),
+  _ChallengePreset(
+    label: 'قيام الليل',
+    title: 'تحدي إحياء قيام الليل',
+    target: 14,
+    unit: 'ركعة',
+    days: 7,
+    icon: Icons.nights_stay_outlined,
+  ),
+];
+
+class _CreateChallengeSheet extends StatefulWidget {
+  const _CreateChallengeSheet({
     required this.groupId,
     required this.parentRef,
   });
@@ -429,10 +485,10 @@ class _CreateChallengeDialog extends StatefulWidget {
   final WidgetRef parentRef;
 
   @override
-  State<_CreateChallengeDialog> createState() => _CreateChallengeDialogState();
+  State<_CreateChallengeSheet> createState() => _CreateChallengeSheetState();
 }
 
-class _CreateChallengeDialogState extends State<_CreateChallengeDialog> {
+class _CreateChallengeSheetState extends State<_CreateChallengeSheet> {
   final TextEditingController _titleCtrl = TextEditingController();
   final TextEditingController _unitCtrl = TextEditingController(text: 'صفحة');
   final TextEditingController _targetCtrl = TextEditingController(text: '100');
@@ -440,6 +496,7 @@ class _CreateChallengeDialogState extends State<_CreateChallengeDialog> {
     text: 'سورة الملك',
   );
   final TextEditingController _dailyQuotaCtrl = TextEditingController(text: '5');
+  final TextEditingController _daysCtrl = TextEditingController(text: '7');
 
   bool _isHifzTask = false;
   String _hifzUnit = 'آية';
@@ -457,13 +514,60 @@ class _CreateChallengeDialogState extends State<_CreateChallengeDialog> {
     _targetCtrl.dispose();
     _surahCtrl.dispose();
     _dailyQuotaCtrl.dispose();
+    _daysCtrl.dispose();
     super.dispose();
+  }
+
+  void _setDurationDays(int days) {
+    final clamped = days.clamp(1, 365);
+    setState(() {
+      _durationDays = clamped;
+      _daysCtrl.text = '$clamped';
+      _daysCtrl.selection = TextSelection.fromPosition(
+        TextPosition(offset: _daysCtrl.text.length),
+      );
+    });
+  }
+
+  Future<void> _pickEndDate() async {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final initial = today.add(Duration(days: _durationDays));
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: today.add(const Duration(days: 1)),
+      lastDate: today.add(const Duration(days: 365)),
+    );
+    if (picked != null && mounted) {
+      final diff = picked.difference(today).inDays;
+      if (diff >= 1) {
+        _setDurationDays(diff);
+      }
+    }
+  }
+
+  String _formatEndDatePreview() {
+    final end = DateTime.now().add(Duration(days: _durationDays));
+    const weekdays = [
+      'الإثنين',
+      'الثلاثاء',
+      'الأربعاء',
+      'الخميس',
+      'الجمعة',
+      'السبت',
+      'الأحد',
+    ];
+    final wd = weekdays[end.weekday - 1];
+    return 'ينتهي يوم $wd ${toArabicDigits(end.year)}/${toArabicDigits(end.month)}/${toArabicDigits(end.day)}';
   }
 
   Future<void> _submit() async {
     String title;
     String unit;
     int target;
+    final effectiveDays =
+        (int.tryParse(_daysCtrl.text.trim()) ?? _durationDays).clamp(1, 365);
 
     if (_isHifzTask) {
       final scope = _surahCtrl.text.trim();
@@ -477,7 +581,7 @@ class _CreateChallengeDialogState extends State<_CreateChallengeDialog> {
         return;
       }
       unit = _hifzUnit;
-      target = (quota * _durationDays).clamp(1, 100000);
+      target = (quota * effectiveDays).clamp(1, 100000);
       final rawTitle = 'حفظ جماعي: $scope ($quota $unit/يوم)';
       title = rawTitle.length > 80 ? rawTitle.substring(0, 80) : rawTitle;
     } else {
@@ -486,7 +590,9 @@ class _CreateChallengeDialogState extends State<_CreateChallengeDialog> {
       target = int.tryParse(_targetCtrl.text.trim()) ?? 0;
       if (title.isEmpty || target <= 0) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('يرجى إدخال عنوان التحدي وهدف رقمي صحيح')),
+          const SnackBar(
+            content: Text('يرجى إدخال عنوان التحدي وهدف رقمي صحيح'),
+          ),
         );
         return;
       }
@@ -496,7 +602,7 @@ class _CreateChallengeDialogState extends State<_CreateChallengeDialog> {
     setState(() => _saving = true);
     final userPrefs = widget.parentRef.read(userPrefsProvider);
     final startDate = DateTime.now();
-    final endDate = startDate.add(Duration(days: _durationDays));
+    final endDate = startDate.add(Duration(days: effectiveDays));
 
     try {
       final challenge = await GroupsService.instance.createChallenge(
@@ -542,161 +648,619 @@ class _CreateChallengeDialogState extends State<_CreateChallengeDialog> {
     }
   }
 
+  InputDecoration _fieldDecoration(
+    BuildContext context, {
+    required String label,
+    String? hint,
+    IconData? icon,
+  }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final accent = themeAccent(context);
+    return InputDecoration(
+      labelText: label,
+      hintText: hint,
+      prefixIcon: icon != null ? Icon(icon, size: 19, color: accent) : null,
+      filled: true,
+      fillColor: isDark
+          ? Colors.white.withValues(alpha: 0.05)
+          : AppColors.paper2,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide(color: AppCard.border(context)),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide(color: AppCard.border(context)),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide(color: accent, width: 1.4),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    return AppConfirmationDialog(
-      title: _isHifzTask ? 'مهمة حفظ جماعية' : 'إنشاء تحدٍ جماعي جديد',
-      icon: _isHifzTask
-          ? Icons.menu_book_rounded
-          : Icons.emoji_events_outlined,
-      confirmLabel: _saving ? 'جارٍ الحفظ...' : 'إنشاء',
-      cancelLabel: 'إلغاء',
-      onConfirm: _saving ? () {} : _submit,
-      onCancel: () => Navigator.pop(context),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Wrap(
-              spacing: 8,
-              runSpacing: 6,
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final onSurface = Theme.of(context).colorScheme.onSurface;
+    final accent = themeAccent(context);
+    final goldColor = isDark ? AppColors.goldOnDark : AppColors.goldDeep;
+    final sheetBg = Theme.of(context).scaffoldBackgroundColor;
+
+    return Container(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.of(context).size.height * 0.90,
+      ),
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: sheetBg,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+        border: Border.all(
+          color: AppColors.gold.withValues(alpha: 0.40),
+          width: 1.1,
+        ),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.of(context).viewInsets.bottom,
+          ),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(18, 12, 18, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                ChoiceChip(
-                  label: const Text('تحدٍ عام'),
-                  selected: !_isHifzTask,
-                  onSelected: (_) => setState(() => _isHifzTask = false),
+                Center(
+                  child: Container(
+                    width: 42,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: onSurface.withValues(alpha: 0.2),
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
                 ),
-                ChoiceChip(
-                  label: const Text('مهمة حفظ جماعية'),
-                  selected: _isHifzTask,
-                  onSelected: (_) => setState(() => _isHifzTask = true),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            if (!_isHifzTask) ...[
-              TextField(
-                controller: _titleCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'عنوان التحدي',
-                  hintText: 'مثلاً: ختمة جماعية بالعشر الأواخر',
-                ),
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _targetCtrl,
-                      keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(
-                        labelText: 'الهدف (رقم)',
+                const SizedBox(height: 14),
+
+                // 1. الرأس
+                Row(
+                  children: [
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [
+                            accent.withValues(alpha: 0.20),
+                            goldColor.withValues(alpha: 0.14),
+                          ],
+                        ),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: goldColor.withValues(alpha: 0.45),
+                        ),
+                      ),
+                      child: Icon(
+                        _isHifzTask
+                            ? Icons.menu_book_rounded
+                            : Icons.emoji_events_rounded,
+                        color: goldColor,
+                        size: 22,
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: TextField(
-                      controller: _unitCtrl,
-                      decoration: const InputDecoration(labelText: 'الوحدة'),
-                    ),
-                  ),
-                ],
-              ),
-            ] else ...[
-              TextField(
-                controller: _surahCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'السورة أو نطاق الحفظ',
-                  hintText: 'مثلاً: سورة الملك / جزء عمّ',
-                ),
-              ),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _dailyQuotaCtrl,
-                      keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(
-                        labelText: 'الورد اليومي',
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            _isHifzTask
+                                ? 'مهمة حفظ جماعية'
+                                : 'إنشاء تحدٍ جماعي جديد',
+                            style: TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.w900,
+                              color: onSurface,
+                            ),
+                          ),
+                          Text(
+                            'حدّد الهدف والمدة التي تناسب مجموعتك',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              color: onSurface.withValues(alpha: 0.62),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
+                    IconButton(
+                      onPressed: () => Navigator.pop(context),
+                      icon: const Icon(Icons.close_rounded),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+
+                // 2. محوّل نوع التحدي بتصميم متوازن
+                Container(
+                  padding: const EdgeInsets.all(4),
+                  decoration: BoxDecoration(
+                    color: isDark
+                        ? Colors.white.withValues(alpha: 0.05)
+                        : AppColors.paper2,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: AppCard.border(context)),
                   ),
-                  const SizedBox(width: 10),
-                  DropdownButton<String>(
-                    value: _hifzUnit,
-                    items: const [
-                      DropdownMenuItem(value: 'آية', child: Text('آية/يوم')),
-                      DropdownMenuItem(value: 'صفحة', child: Text('صفحة/يوم')),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: _ModeTabPill(
+                          label: 'تحدٍ عام',
+                          icon: Icons.flag_rounded,
+                          selected: !_isHifzTask,
+                          accent: accent,
+                          onTap: () => setState(() => _isHifzTask = false),
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      Expanded(
+                        child: _ModeTabPill(
+                          label: 'مهمة حفظ جماعية',
+                          icon: Icons.menu_book_rounded,
+                          selected: _isHifzTask,
+                          accent: accent,
+                          onTap: () => setState(() => _isHifzTask = true),
+                        ),
+                      ),
                     ],
-                    onChanged: (v) =>
-                        setState(() => _hifzUnit = v ?? _hifzUnit),
                   ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              const Text(
-                'مواعيد التذكير اليومية (يمكن إضافة عدة مواعيد):',
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-              ),
-              const SizedBox(height: 6),
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: [
-                  for (var i = 0; i < _hifzReminderTimes.length; i++)
-                    InputChip(
-                      label: Text(
-                        '${_hifzReminderTimes[i].hour.toString().padLeft(2, '0')}:${_hifzReminderTimes[i].minute.toString().padLeft(2, '0')}',
-                        style: const TextStyle(fontSize: 12),
-                      ),
-                      onDeleted: _hifzReminderTimes.length > 1
-                          ? () => setState(() => _hifzReminderTimes.removeAt(i))
-                          : null,
+                ),
+                const SizedBox(height: 16),
+
+                // 3. الحقول حسب النوع
+                if (!_isHifzTask) ...[
+                  Text(
+                    'قوالب سريعة (اختياري):',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                      color: onSurface.withValues(alpha: 0.72),
                     ),
-                  if (_hifzReminderTimes.length < 4)
-                    ActionChip(
-                      avatar: const Icon(Icons.add_alarm_rounded, size: 16),
-                      label: const Text(
-                        'إضافة موعد',
-                        style: TextStyle(fontSize: 11.5),
-                      ),
-                      onPressed: () async {
-                        final picked = await showTimePicker(
-                          context: context,
-                          initialTime: const TimeOfDay(hour: 16, minute: 0),
+                  ),
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    height: 36,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: _kChallengePresets.length,
+                      separatorBuilder: (_, __) => const SizedBox(width: 8),
+                      itemBuilder: (_, idx) {
+                        final p = _kChallengePresets[idx];
+                        return ActionChip(
+                          avatar: Icon(p.icon, size: 15, color: goldColor),
+                          label: Text(
+                            p.label,
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          onPressed: () {
+                            setState(() {
+                              _titleCtrl.text = p.title;
+                              _targetCtrl.text = '${p.target}';
+                              _unitCtrl.text = p.unit;
+                            });
+                          _setDurationDays(p.days);
+                          },
                         );
-                        if (picked != null && mounted) {
-                          setState(() => _hifzReminderTimes.add(picked));
-                        }
                       },
                     ),
-                ],
-              ),
-            ],
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                const Text('المدة:', style: TextStyle(fontSize: 13)),
-                const SizedBox(width: 8),
-                DropdownButton<int>(
-                  value: _durationDays,
-                  items: const [3, 7, 14, 30]
-                      .map(
-                        (d) => DropdownMenuItem(
-                          value: d,
-                          child: Text('$d أيام'),
+                  ),
+                  const SizedBox(height: 14),
+                  TextField(
+                    controller: _titleCtrl,
+                    decoration: _fieldDecoration(
+                      context,
+                      label: 'عنوان التحدي',
+                      hint: 'مثلاً: ختمة جماعية أو قراءة سورة البقرة',
+                      icon: Icons.edit_outlined,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _targetCtrl,
+                          keyboardType: TextInputType.number,
+                          decoration: _fieldDecoration(
+                            context,
+                            label: 'الهدف الرقمي',
+                            icon: Icons.track_changes_rounded,
+                          ),
                         ),
-                      )
-                      .toList(),
-                  onChanged: (v) =>
-                      setState(() => _durationDays = v ?? _durationDays),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: TextField(
+                          controller: _unitCtrl,
+                          decoration: _fieldDecoration(
+                            context,
+                            label: 'الوحدة',
+                            hint: 'صفحة / تسبيحة / ركعة',
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ] else ...[
+                  TextField(
+                    controller: _surahCtrl,
+                    decoration: _fieldDecoration(
+                      context,
+                      label: 'السورة أو نطاق الحفظ',
+                      hint: 'مثلاً: سورة الملك / جزء عمّ',
+                      icon: Icons.menu_book_outlined,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        flex: 2,
+                        child: TextField(
+                          controller: _dailyQuotaCtrl,
+                          keyboardType: TextInputType.number,
+                          decoration: _fieldDecoration(
+                            context,
+                            label: 'الورد اليومي',
+                            icon: Icons.repeat_rounded,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: DropdownButtonFormField<String>(
+                          initialValue: _hifzUnit,
+                          decoration: _fieldDecoration(context, label: 'الوحدة'),
+                          items: const [
+                            DropdownMenuItem(value: 'آية', child: Text('آية/يوم')),
+                            DropdownMenuItem(
+                              value: 'صفحة',
+                              child: Text('صفحة/يوم'),
+                            ),
+                          ],
+                          onChanged: (v) =>
+                              setState(() => _hifzUnit = v ?? _hifzUnit),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    'مواعيد التذكير اليومية:',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                      color: onSurface.withValues(alpha: 0.78),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      for (var i = 0; i < _hifzReminderTimes.length; i++)
+                        InputChip(
+                          label: Text(
+                            '${toArabicDigits(_hifzReminderTimes[i].hour.toString().padLeft(2, '0'))}:${toArabicDigits(_hifzReminderTimes[i].minute.toString().padLeft(2, '0'))}',
+                            style: const TextStyle(fontSize: 12),
+                          ),
+                          onDeleted: _hifzReminderTimes.length > 1
+                              ? () => setState(
+                                  () => _hifzReminderTimes.removeAt(i),
+                                )
+                              : null,
+                        ),
+                      if (_hifzReminderTimes.length < 4)
+                        ActionChip(
+                          avatar: const Icon(Icons.add_alarm_rounded, size: 16),
+                          label: const Text(
+                            'إضافة موعد',
+                            style: TextStyle(fontSize: 11.5),
+                          ),
+                          onPressed: () async {
+                            final picked = await showTimePicker(
+                              context: context,
+                              initialTime: const TimeOfDay(hour: 16, minute: 0),
+                            );
+                            if (picked != null && mounted) {
+                              setState(() => _hifzReminderTimes.add(picked));
+                            }
+                          },
+                        ),
+                    ],
+                  ),
+                ],
+
+                const SizedBox(height: 18),
+
+                // 4. اختيار المدة المرن بالكامل (أيام مخصصة + أزرار سريعة + تقويم)
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: isDark
+                        ? Colors.white.withValues(alpha: 0.04)
+                        : AppColors.paper2,
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(
+                      color: AppColors.gold.withValues(alpha: 0.35),
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.calendar_month_rounded,
+                            size: 18,
+                            color: goldColor,
+                          ),
+                          const SizedBox(width: 7),
+                          Expanded(
+                            child: Text(
+                              'مدة التحدي (اختر أي عدد أيام يناسبك)',
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w800,
+                                color: onSurface,
+                              ),
+                            ),
+                          ),
+                          TextButton.icon(
+                            style: TextButton.styleFrom(
+                              visualDensity: VisualDensity.compact,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                              ),
+                            ),
+                            onPressed: _pickEndDate,
+                            icon: Icon(
+                              Icons.date_range_rounded,
+                              size: 16,
+                              color: accent,
+                            ),
+                            label: Text(
+                              'من التقويم',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w700,
+                                color: accent,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      // عدّاد تفاعلي + إدخال رقمي حر لأي مدة (1..365 يوم)
+                      Row(
+                        children: [
+                          _DurationStepBtn(
+                            icon: Icons.remove_rounded,
+                            onTap: () => _setDurationDays(_durationDays - 1),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: TextField(
+                              controller: _daysCtrl,
+                              textAlign: TextAlign.center,
+                              keyboardType: TextInputType.number,
+                              style: TextStyle(
+                                fontSize: 17,
+                                fontWeight: FontWeight.w900,
+                                color: accent,
+                              ),
+                              decoration: InputDecoration(
+                                suffixText: 'يوم',
+                                suffixStyle: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: onSurface.withValues(alpha: 0.6),
+                                ),
+                                isDense: true,
+                                filled: true,
+                                fillColor: AppCard.surface(context),
+                                contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 10,
+                                ),
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                  borderSide: BorderSide(
+                                    color: AppCard.border(context),
+                                  ),
+                                ),
+                              ),
+                              onChanged: (v) {
+                                final parsed = int.tryParse(v.trim());
+                                if (parsed != null && parsed >= 1) {
+                                  setState(
+                                    () => _durationDays = parsed.clamp(1, 365),
+                                  );
+                                }
+                              },
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          _DurationStepBtn(
+                            icon: Icons.add_rounded,
+                            onTap: () => _setDurationDays(_durationDays + 1),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      // اختصارات سريعة
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          for (final d in const [1, 3, 5, 7, 10, 14, 21, 30])
+                            InkWell(
+                              borderRadius: BorderRadius.circular(10),
+                              onTap: () => _setDurationDays(d),
+                              child: AnimatedContainer(
+                                duration: const Duration(milliseconds: 160),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 5,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: _durationDays == d
+                                      ? accent
+                                      : AppCard.surface(context),
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(
+                                    color: _durationDays == d
+                                        ? accent
+                                        : AppCard.border(context),
+                                  ),
+                                ),
+                                child: Text(
+                                  d == 1
+                                      ? 'يوم واحد'
+                                      : (d == 2
+                                            ? 'يومان'
+                                            : '${toArabicDigits(d)} أيام'),
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                    color: _durationDays == d
+                                        ? Colors.white
+                                        : onSurface.withValues(alpha: 0.8),
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.event_available_rounded,
+                            size: 14,
+                            color: accent,
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            _formatEndDatePreview(),
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                              color: accent,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+
+                const SizedBox(height: 18),
+
+                AppPrimaryButton(
+                  label: _saving ? 'جارٍ الإنشاء...' : 'إطلاق التحدي الجماعي',
+                  icon: Icons.rocket_launch_rounded,
+                  loading: _saving,
+                  onPressed: _saving ? null : _submit,
                 ),
               ],
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ModeTabPill extends StatelessWidget {
+  const _ModeTabPill({
+    required this.label,
+    required this.icon,
+    required this.selected,
+    required this.accent,
+    required this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+  final bool selected;
+  final Color accent;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final onSurface = Theme.of(context).colorScheme.onSurface;
+    return InkWell(
+      borderRadius: BorderRadius.circular(11),
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.symmetric(vertical: 9),
+        decoration: BoxDecoration(
+          color: selected ? accent : Colors.transparent,
+          borderRadius: BorderRadius.circular(11),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              icon,
+              size: 16,
+              color: selected ? Colors.white : onSurface.withValues(alpha: 0.65),
+            ),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w800,
+                color: selected
+                    ? Colors.white
+                    : onSurface.withValues(alpha: 0.78),
+              ),
+            ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _DurationStepBtn extends StatelessWidget {
+  const _DurationStepBtn({required this.icon, required this.onTap});
+  final IconData icon;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = themeAccent(context);
+    return Material(
+      color: AppCard.surface(context),
+      shape: CircleBorder(
+        side: BorderSide(color: accent.withValues(alpha: 0.35)),
+      ),
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(10),
+          child: Icon(icon, size: 20, color: accent),
         ),
       ),
     );

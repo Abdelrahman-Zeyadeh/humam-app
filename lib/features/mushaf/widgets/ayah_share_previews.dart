@@ -42,13 +42,21 @@ class _QcfLineChunk {
   final int page;
 }
 
+class _QcfWordUnit {
+  const _QcfWordUnit(this.tokens);
+
+  final List<({String fontFamily, String glyph})> tokens;
+}
+
 class _ShareQcfPayload {
   const _ShareQcfPayload({
     required this.chunks,
+    required this.wordUnits,
     required this.basmallahFont,
   });
 
   final List<_QcfLineChunk> chunks;
+  final List<_QcfWordUnit> wordUnits;
   final String? basmallahFont;
 }
 
@@ -85,6 +93,7 @@ final _shareQcfPayloadProvider =
   } catch (_) {}
 
   final chunks = <_QcfLineChunk>[];
+  final wordUnits = <_QcfWordUnit>[];
 
   for (final p in pages) {
     String family;
@@ -137,19 +146,35 @@ final _shareQcfPayloadProvider =
           : words.where((w) => targetAyahIds.contains(w.ayahId)).toList();
       if (matching.isEmpty) continue;
 
-      chunks.add(_QcfLineChunk(
-        lineType: 'ayah',
-        fontFamily: family,
-        glyphText: matching.map((w) => w.glyph).join(),
-        surahId: null,
-        isCentered: line.isCentered == 1 || !key.isFullPage,
-        page: p,
-      ));
+      if (key.isFullPage) {
+        chunks.add(_QcfLineChunk(
+          lineType: 'ayah',
+          fontFamily: family,
+          glyphText: matching.map((w) => w.glyph).join(),
+          surahId: null,
+          isCentered: line.isCentered == 1,
+          page: p,
+        ));
+      } else {
+        for (final w in matching) {
+          final token = (fontFamily: family, glyph: w.glyph);
+          // إلحاق علامة نهاية الآية بالكلمة التي تسبقها حتى لا تنفصل لوحدها أول السطر التالي
+          if (w.charType != 'word' && wordUnits.isNotEmpty) {
+            wordUnits.last.tokens.add(token);
+          } else {
+            wordUnits.add(_QcfWordUnit([token]));
+          }
+        }
+      }
     }
   }
 
-  if (chunks.isEmpty) return null;
-  return _ShareQcfPayload(chunks: chunks, basmallahFont: basmallahFont);
+  if (chunks.isEmpty && wordUnits.isEmpty) return null;
+  return _ShareQcfPayload(
+    chunks: chunks,
+    wordUnits: wordUnits,
+    basmallahFont: basmallahFont,
+  );
 });
 
 /// معاينة بطاقة النص لتبويب «نص»
@@ -531,6 +556,95 @@ class AyahMushafImagePreview extends ConsumerWidget {
     );
   }
 
+  double _measureSpanWidth(InlineSpan span) {
+    final painter = TextPainter(
+      text: span,
+      textDirection: TextDirection.rtl,
+      maxLines: 1,
+    )..layout();
+    return painter.width;
+  }
+
+  TextSpan _buildLineSpan(
+    List<({String fontFamily, String glyph})> tokens,
+    double size,
+    Color textColor,
+  ) {
+    // دمج الرموز المتجاورة من نفس الخط لتسريع القياس والحفاظ على التشكيل المتصل
+    final children = <TextSpan>[];
+    String? currentFamily;
+    final buffer = StringBuffer();
+    for (final t in tokens) {
+      if (currentFamily == null || currentFamily == t.fontFamily) {
+        currentFamily = t.fontFamily;
+        buffer.write(t.glyph);
+      } else {
+        children.add(TextSpan(
+          text: buffer.toString(),
+          style: TextStyle(fontFamily: currentFamily),
+        ));
+        buffer.clear();
+        currentFamily = t.fontFamily;
+        buffer.write(t.glyph);
+      }
+    }
+    if (currentFamily != null && buffer.isNotEmpty) {
+      children.add(TextSpan(
+        text: buffer.toString(),
+        style: TextStyle(fontFamily: currentFamily),
+      ));
+    }
+    return TextSpan(
+      children: children,
+      style: TextStyle(
+        fontSize: size,
+        height: 1.36,
+        color: textColor,
+      ),
+    );
+  }
+
+  double _adaptiveAyahQcfSize(int ayahCount, int unitCount) {
+    final double base;
+    if (unitCount <= 10 && ayahCount <= 2) {
+      base = 21.5;
+    } else if (unitCount <= 26 && ayahCount <= 4) {
+      base = 19.5;
+    } else if (unitCount <= 55 && ayahCount <= 8) {
+      base = 17.5;
+    } else if (unitCount <= 95) {
+      base = 16.0;
+    } else {
+      base = 14.5;
+    }
+    final userOffset = ((fontSize - 22.0) * 0.2).clamp(-2.5, 2.5);
+    return (base + userOffset).clamp(13.0, 23.0);
+  }
+
+  List<List<({String fontFamily, String glyph})>> _wrapWordUnits(
+    List<_QcfWordUnit> units,
+    double size,
+    double maxWidth,
+    Color textColor,
+  ) {
+    final lines = <List<({String fontFamily, String glyph})>>[];
+    var currentLine = <({String fontFamily, String glyph})>[];
+    final usableWidth = (maxWidth - 4).clamp(120.0, 1200.0);
+
+    for (final unit in units) {
+      final candidate = [...currentLine, ...unit.tokens];
+      final width = _measureSpanWidth(_buildLineSpan(candidate, size, textColor));
+      if (currentLine.isNotEmpty && width > usableWidth) {
+        lines.add(currentLine);
+        currentLine = [...unit.tokens];
+      } else {
+        currentLine = candidate;
+      }
+    }
+    if (currentLine.isNotEmpty) lines.add(currentLine);
+    return lines;
+  }
+
   Widget _buildQcfContent({
     required _ShareQcfPayload payload,
     required Color textColor,
@@ -540,64 +654,126 @@ class AyahMushafImagePreview extends ConsumerWidget {
     final hasSurahBannerInPayload =
         payload.chunks.any((c) => c.lineType == 'surah_name');
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (!hasSurahBannerInPayload) ...[
-          _OrnateShareSurahBanner(
-            surahId: surahId,
-            bannerTextColor: bannerTextColor,
-            isDarkCard: isDarkCard,
-          ),
-          const SizedBox(height: 10),
-        ],
-        for (final chunk in payload.chunks)
-          if (chunk.lineType == 'surah_name') ...[
-            const SizedBox(height: 4),
-            _OrnateShareSurahBanner(
-              surahId: chunk.surahId ?? surahId,
-              bannerTextColor: bannerTextColor,
-              isDarkCard: isDarkCard,
-            ),
-            const SizedBox(height: 8),
-          ] else if (chunk.lineType == 'basmallah') ...[
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  chunk.glyphText,
-                  textDirection: TextDirection.rtl,
-                  style: TextStyle(
-                    fontFamily: chunk.fontFamily,
-                    fontSize: 28,
-                    height: 1.15,
-                    color: textColor,
-                  ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final maxWidth = constraints.hasBoundedWidth && constraints.maxWidth > 0
+            ? constraints.maxWidth
+            : 300.0;
+        final usableWidth = (maxWidth - 4).clamp(120.0, 1200.0);
+
+        // حساب حجم خط موحّد لسطور الصفحة الكاملة حتى لا يظهر أي سطر قصير بحجم أكبر
+        double fullPageFontSize = 21.5;
+        if (isFullPage) {
+          var widest = 0.0;
+          for (final chunk in payload.chunks) {
+            if (chunk.lineType != 'ayah') continue;
+            final w = _measureSpanWidth(
+              TextSpan(
+                text: chunk.glyphText,
+                style: TextStyle(
+                  fontFamily: chunk.fontFamily,
+                  fontSize: fullPageFontSize,
                 ),
               ),
-            ),
-          ] else ...[
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 2.5),
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  chunk.glyphText,
+            );
+            if (w > widest) widest = w;
+          }
+          if (widest > usableWidth && widest > 0) {
+            fullPageFontSize =
+                (fullPageFontSize * (usableWidth / widest) * 0.985)
+                    .clamp(11.5, 21.5);
+          }
+        }
+
+        // للآيات المحددة: تعبئة متصلة متوازنة بحجم موحّد حسب عدد الآيات والكلمات
+        var ayahQcfSize = _adaptiveAyahQcfSize(
+          ayahs.length,
+          payload.wordUnits.length,
+        );
+        if (!isFullPage && payload.wordUnits.isNotEmpty) {
+          for (final unit in payload.wordUnits) {
+            final w = _measureSpanWidth(
+              _buildLineSpan(unit.tokens, ayahQcfSize, textColor),
+            );
+            if (w > usableWidth && w > 0) {
+              ayahQcfSize =
+                  (ayahQcfSize * (usableWidth / w) * 0.98).clamp(11.5, 22.0);
+            }
+          }
+        }
+        final wrappedLines = (!isFullPage && payload.wordUnits.isNotEmpty)
+            ? _wrapWordUnits(payload.wordUnits, ayahQcfSize, maxWidth, textColor)
+            : const <List<({String fontFamily, String glyph})>>[];
+
+        final basmallahSize = isFullPage
+            ? (fullPageFontSize * 1.06).clamp(13.0, 23.0)
+            : (ayahQcfSize * 1.08).clamp(15.0, 23.5);
+
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (!hasSurahBannerInPayload) ...[
+              _OrnateShareSurahBanner(
+                surahId: surahId,
+                bannerTextColor: bannerTextColor,
+                isDarkCard: isDarkCard,
+              ),
+              const SizedBox(height: 10),
+            ],
+            for (final chunk in payload.chunks)
+              if (chunk.lineType == 'surah_name') ...[
+                const SizedBox(height: 4),
+                _OrnateShareSurahBanner(
+                  surahId: chunk.surahId ?? surahId,
+                  bannerTextColor: bannerTextColor,
+                  isDarkCard: isDarkCard,
+                ),
+                const SizedBox(height: 8),
+              ] else if (chunk.lineType == 'basmallah') ...[
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Text(
+                    chunk.glyphText,
+                    textDirection: TextDirection.rtl,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontFamily: chunk.fontFamily,
+                      fontSize: basmallahSize,
+                      height: 1.2,
+                      color: textColor,
+                    ),
+                  ),
+                ),
+              ] else ...[
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 2),
+                  child: Text(
+                    chunk.glyphText,
+                    textDirection: TextDirection.rtl,
+                    textAlign: TextAlign.center,
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontFamily: chunk.fontFamily,
+                      fontSize: fullPageFontSize,
+                      height: 1.32,
+                      color: textColor,
+                    ),
+                  ),
+                ),
+              ],
+            for (final lineTokens in wrappedLines)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 2),
+                child: Text.rich(
+                  _buildLineSpan(lineTokens, ayahQcfSize, textColor),
                   textDirection: TextDirection.rtl,
                   textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontFamily: chunk.fontFamily,
-                    fontSize: 26,
-                    height: 1.28,
-                    color: textColor,
-                  ),
                 ),
               ),
-            ),
           ],
-      ],
+        );
+      },
     );
   }
 

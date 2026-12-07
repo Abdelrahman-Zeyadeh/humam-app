@@ -1,7 +1,9 @@
 import 'dart:async' show unawaited;
+import 'dart:io' show Platform;
 
 import 'package:drift/drift.dart';
-import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:flutter/foundation.dart' show debugPrint, kIsWeb;
+import 'package:flutter/services.dart' show MethodChannel;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -25,7 +27,7 @@ const _kMaxScheduledPerCall = 20; // يومان × ٥ صلوات + هامش
 /// معرّف القناة/اسمها لصوت أذان معيّن — قناة مستقلة لكل [AdhanVoice] لأن
 /// صوت القناة بأندرويد 8+ **ثابت عند الإنشاء** ولا يتغيّر لاحقاً؛ التبديل
 /// بين الأصوات فعلياً هو تبديل القناة المستخدَمة عند الجدولة، لا تعديلها.
-String _adhanChannelId(String voiceId) => 'adhan_ch_$voiceId';
+String _adhanChannelId(String voiceId) => 'adhan_v2_ch_$voiceId';
 String _adhanChannelName(String voiceId) =>
     'أذان مواقيت الصلاة — ${adhanVoiceById(voiceId).label}';
 
@@ -391,181 +393,167 @@ class AdhanNotificationService {
   AdhanNotificationService._();
   static final instance = AdhanNotificationService._();
 
+  static const MethodChannel _adhanAlarmChannel = MethodChannel(
+    'com.humam.humam_app/adhan_alarm',
+  );
+
   final _plugin = FlutterLocalNotificationsPlugin();
   bool _initialized = false;
+  Future<void>? _initFuture;
 
-  /// يحذف القناة أولاً ثم يعيد إنشاءها — **إلزامي**، لا `createNotificationChannel`
-  /// وحدها. سبب حقيقي مكتشَف: إعدادات القناة (خصوصاً الصوت) بأندرويد 8+
-  /// **ثابتة عند أول إنشاء فعلي على الجهاز** ولا تتحدّث بإعادة استدعاء
-  /// `createNotificationChannel` بنفس المعرّف لاحقاً — لو أُنشئت القناة
-  /// مرة بإعدادات قديمة (مثلاً قبل إضافة ملف الصوت الخام، أو بنسخة سابقة
-  /// من الكود)، تبقى عالقة على تلك الإعدادات عبر كل تحديثات التطبيق التالية
-  /// (`adb install -r` لا يمسح قنوات الإشعار — تحتاج حذف بيانات التطبيق
-  /// أو إعادة تثبيت كاملة). بلاغ صاحب المشروع "صوت الأذان ما طلع بعث بس
-  /// اشعار مع اني حاط قارئ" **كان بالضبط بهذا السبب** على الأغلب: قناة
-  /// المؤذن المختار أُنشئت بجلسة تجربة سابقة بلا صوت صالح وقتها. الحذف
-  /// قبل الإنشاء بكل `initialize()` يضمن مطابقة القناة للكود الحالي
-  /// دائماً — مكلفة الأداء صفر عملياً (يحصل مرة واحدة عند إقلاع التطبيق).
-  Future<void> _recreateChannel(AndroidNotificationChannel channel) async {
+  /// ينشئ القناة أو يحدّث اسمها/وصفها بشكل متكرر آمن دون حذفها في كل إقلاع.
+  /// حذف القنوات في كل إقلاع على أندرويد 8+ يعيد استعادة حالة القنوات المحذوفة
+  /// أو يربك الإشعارات المجدولة — هنا ننشئها بأمان بمعرّف مُحدَّث (`adhan_v2_ch_*`).
+  Future<void> _ensureChannel(AndroidNotificationChannel channel) async {
     final android = _plugin
         .resolvePlatformSpecificImplementation<
           AndroidFlutterLocalNotificationsPlugin
         >();
-    try {
-      await android?.deleteNotificationChannel(channelId: channel.id);
-    } catch (e) {
-      // قناة غير موجودة أصلاً (أول تشغيل) — متوقَّع، ليس خطأً.
-      debugPrint('حذف قناة إشعار (${channel.id}) قبل إعادة الإنشاء: $e');
-    }
     await android?.createNotificationChannel(channel);
   }
 
-  Future<void> initialize() async {
-    if (_initialized) return;
+  Future<void> initialize() {
+    if (_initialized) return Future.value();
+    return _initFuture ??= _doInitialize();
+  }
 
-    tz_data.initializeTimeZones();
+  Future<void> _doInitialize() async {
     try {
-      final info = await FlutterTimezone.getLocalTimezone();
-      tz.setLocalLocation(tz.getLocation(info.identifier));
-    } catch (e) {
-      // فشل صامت — تبقى المنطقة الزمنية الافتراضية لحزمة timezone، ما
-      // يعني إشعارات بوقت خاطئ لا انهياراً. راجع القيود بالأعلى.
-      debugPrint('تعذّر تحديد المنطقة الزمنية المحلية للإشعارات: $e');
-    }
+      tz_data.initializeTimeZones();
+      try {
+        final info = await FlutterTimezone.getLocalTimezone();
+        tz.setLocalLocation(tz.getLocation(info.identifier));
+      } catch (e) {
+        debugPrint('تعذّر تحديد المنطقة الزمنية المحلية للإشعارات: $e');
+      }
 
-    const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
-    const iosInit = DarwinInitializationSettings(
-      requestAlertPermission: false,
-      requestBadgePermission: false,
-      requestSoundPermission: false,
-    );
-    await _plugin.initialize(
-      settings: const InitializationSettings(
-        android: androidInit,
-        iOS: iosInit,
-      ),
-      // كلاهما نفس الدالة top-level — راجع توثيق [onPrayerCheckinNotificationResponse]:
-      // `onDidReceiveNotificationResponse` يعالج ردود الأزرار والتطبيق حيّ
-      // بالخلفية/الواجهة، و`onDidReceiveBackgroundNotificationResponse`
-      // (معزل خلفي منفصل) لو كان مغلَقاً تماماً. أزرار الإجراء الوحيدة
-      // بالتطبيق حالياً (متابعة "هل صليت؟") فلا حاجة لتفريق حسب `actionId`
-      // هون — الدالة نفسها تتجاهل أي `actionId` غير معروف أصلاً.
-      onDidReceiveNotificationResponse: onPrayerCheckinNotificationResponse,
-      onDidReceiveBackgroundNotificationResponse:
-          onPrayerCheckinNotificationResponse,
-    );
-
-    // قناة أذان مستقلة لكل صوت مؤذن (راجع تعليق [_adhanChannelId]) — صوت
-    // القناة ثابت عند الإنشاء بأندرويد 8+، فالتبديل الفعلي يحصل عند
-    // الجدولة (`_scheduleOne`) باختيار القناة المطابقة لتفضيل المستخدم
-    // الحالي، لا بتعديل قناة موجودة.
-    for (final voice in kAdhanVoices) {
-      await _recreateChannel(
-        AndroidNotificationChannel(
-          _adhanChannelId(voice.id),
-          _adhanChannelName(voice.id),
-          description: 'تنبيه عند دخول وقت كل صلاة',
-          importance: Importance.max,
-          audioAttributesUsage: AudioAttributesUsage.alarm,
-          sound:
-              (voice.isSystemDefault || voice.notificationSoundResource == null)
-              ? null
-              : RawResourceAndroidNotificationSound(
-                  voice.notificationSoundResource!,
-                ),
-        ),
+      const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
+      const iosInit = DarwinInitializationSettings(
+        requestAlertPermission: false,
+        requestBadgePermission: false,
+        requestSoundPermission: false,
       );
-    }
+      await _plugin.initialize(
+        settings: const InitializationSettings(
+          android: androidInit,
+          iOS: iosInit,
+        ),
+        onDidReceiveNotificationResponse: onPrayerCheckinNotificationResponse,
+        onDidReceiveBackgroundNotificationResponse:
+            onPrayerCheckinNotificationResponse,
+      );
 
-    await _recreateChannel(
-      const AndroidNotificationChannel(
-        _kQiyamChannelId,
-        _kQiyamChannelName,
-        description: 'تذكير يومي بالساعة التي يختارها المستخدم لقيام الليل',
-        importance: Importance.high,
-      ),
-    );
+      for (final voice in kAdhanVoices) {
+        await _ensureChannel(
+          AndroidNotificationChannel(
+            _adhanChannelId(voice.id),
+            _adhanChannelName(voice.id),
+            description: 'تنبيه عند دخول وقت كل صلاة',
+            importance: Importance.max,
+            audioAttributesUsage: AudioAttributesUsage.alarm,
+            sound:
+                (voice.isSystemDefault ||
+                    voice.notificationSoundResource == null)
+                ? null
+                : RawResourceAndroidNotificationSound(
+                    voice.notificationSoundResource!,
+                  ),
+          ),
+        );
+      }
 
-    await _recreateChannel(
-      const AndroidNotificationChannel(
-        _kHifzChannelId,
-        _kHifzChannelName,
-        description: 'تذكير يومي بالساعة التي يختارها المستخدم لمتابعة الحفظ',
-        importance: Importance.high,
-      ),
-    );
-
-    await _recreateChannel(
-      const AndroidNotificationChannel(
-        _kCheckinChannelId,
-        _kCheckinChannelName,
-        description:
-            'سؤال متابعة بعد كل صلاة، بزرّي "صليت"/"لسا"، يتكرر كل ١٠ دقائق حتى الإجابة',
-        importance: Importance.high,
-      ),
-    );
-
-    await _recreateChannel(
-      const AndroidNotificationChannel(
-        _kIqamahChannelId,
-        _kIqamahChannelName,
-        description: 'تنبيه عند حلول موعد إقامة الصلاة في المسجد',
-        importance: Importance.high,
-      ),
-    );
-
-    await _recreateChannel(
-      const AndroidNotificationChannel(
-        _kImsakChannelId,
-        _kImsakChannelName,
-        description: 'تذكير قرب الإمساك خلال شهر رمضان فقط، تلقائياً بلا إعداد',
-        importance: Importance.high,
-      ),
-    );
-
-    await _recreateChannel(
-      const AndroidNotificationChannel(
-        _kSunnahChannelId,
-        _kSunnahChannelName,
-        description: 'تذكيرات بسنن يوم الجمعة وصيام النوافل والأيام البيض',
-        importance: Importance.high,
-      ),
-    );
-
-    await _recreateChannel(
-      const AndroidNotificationChannel(
-        _kCustomHabitChannelId,
-        _kCustomHabitChannelName,
-        description:
-            'تذكير يومي بالساعة التي يختارها المستخدم لعاداته المخصّصة',
-        importance: Importance.high,
-      ),
-    );
-
-    for (final meta in _kActivityReminderMeta.values) {
-      await _recreateChannel(
-        AndroidNotificationChannel(
-          meta.channelId,
-          meta.channelName,
-          description: meta.channelDescription,
+      await _ensureChannel(
+        const AndroidNotificationChannel(
+          _kQiyamChannelId,
+          _kQiyamChannelName,
+          description: 'تذكير يومي بالساعة التي يختارها المستخدم لقيام الليل',
           importance: Importance.high,
         ),
       );
-    }
 
-    // قنوات "التكرار العام" — راجع [scheduleRepeatingReminder].
-    for (final meta in _kRepeatingReminderMeta.values.toSet()) {
-      await _recreateChannel(
-        AndroidNotificationChannel(
-          meta.channelId,
-          meta.channelName,
-          description: 'تذكير متكرر — ${meta.title}',
+      await _ensureChannel(
+        const AndroidNotificationChannel(
+          _kHifzChannelId,
+          _kHifzChannelName,
+          description: 'تذكير يومي بالساعة التي يختارها المستخدم لمتابعة الحفظ',
           importance: Importance.high,
         ),
       );
-    }
 
-    _initialized = true;
+      await _ensureChannel(
+        const AndroidNotificationChannel(
+          _kCheckinChannelId,
+          _kCheckinChannelName,
+          description:
+              'سؤال متابعة بعد كل صلاة، بزرّي "صليت"/"لسا"، يتكرر كل ١٠ دقائق حتى الإجابة',
+          importance: Importance.high,
+        ),
+      );
+
+      await _ensureChannel(
+        const AndroidNotificationChannel(
+          _kIqamahChannelId,
+          _kIqamahChannelName,
+          description: 'تنبيه عند حلول موعد إقامة الصلاة في المسجد',
+          importance: Importance.high,
+        ),
+      );
+
+      await _ensureChannel(
+        const AndroidNotificationChannel(
+          _kImsakChannelId,
+          _kImsakChannelName,
+          description:
+              'تذكير قرب الإمساك خلال شهر رمضان فقط، تلقائياً بلا إعداد',
+          importance: Importance.high,
+        ),
+      );
+
+      await _ensureChannel(
+        const AndroidNotificationChannel(
+          _kSunnahChannelId,
+          _kSunnahChannelName,
+          description: 'تذكيرات بسنن يوم الجمعة وصيام النوافل والأيام البيض',
+          importance: Importance.high,
+        ),
+      );
+
+      await _ensureChannel(
+        const AndroidNotificationChannel(
+          _kCustomHabitChannelId,
+          _kCustomHabitChannelName,
+          description:
+              'تذكير يومي بالساعة التي يختارها المستخدم لعاداته المخصّصة',
+          importance: Importance.high,
+        ),
+      );
+
+      for (final meta in _kActivityReminderMeta.values) {
+        await _ensureChannel(
+          AndroidNotificationChannel(
+            meta.channelId,
+            meta.channelName,
+            description: meta.channelDescription,
+            importance: Importance.high,
+          ),
+        );
+      }
+
+      for (final meta in _kRepeatingReminderMeta.values.toSet()) {
+        await _ensureChannel(
+          AndroidNotificationChannel(
+            meta.channelId,
+            meta.channelName,
+            description: 'تذكير متكرر — ${meta.title}',
+            importance: Importance.high,
+          ),
+        );
+      }
+
+      _initialized = true;
+    } finally {
+      _initFuture = null;
+    }
   }
 
   /// يطلب أذونات النظام اللازمة — لا يفشل التطبيق ولا يرمي استثناءً لو
@@ -640,6 +628,62 @@ class AdhanNotificationService {
   Future<void> cancelAll() async {
     for (var i = 0; i < _kMaxScheduledPerCall; i++) {
       await _plugin.cancel(id: _kNotifIdBase + i);
+    }
+    if (!kIsWeb && Platform.isAndroid) {
+      try {
+        await _adhanAlarmChannel.invokeMethod<bool>('cancelAllAlarms');
+      } catch (e) {
+        debugPrint('cancelAllAlarms native channel error: $e');
+      }
+    }
+  }
+
+  /// جدولة أذان تجريبي بعد [delaySeconds] ثوانٍ للتأكد من عمل الصوت والإشعار بالخلفية.
+  Future<void> scheduleTestAdhan(
+    String voiceId, {
+    int delaySeconds = 5,
+  }) async {
+    if (!_initialized) await initialize();
+    if (!kIsWeb && Platform.isAndroid) {
+      try {
+        await _adhanAlarmChannel.invokeMethod<bool>('scheduleTestAdhan', {
+          'voiceId': voiceId,
+          'delaySeconds': delaySeconds,
+        });
+        return;
+      } catch (e) {
+        debugPrint('scheduleTestAdhan native fallback: $e');
+      }
+    }
+    final target = DateTime.now().add(Duration(seconds: delaySeconds));
+    await _scheduleOne(
+      9099,
+      PrayerMoment.dhuhr,
+      target,
+      voiceId,
+      mode: 'adhan',
+    );
+  }
+
+  /// يوقف صوت الأذان الحالي إن كان قيد التشغيل.
+  Future<void> stopAdhanPlayback() async {
+    if (!kIsWeb && Platform.isAndroid) {
+      try {
+        await _adhanAlarmChannel.invokeMethod<bool>('stopAdhan');
+      } catch (_) {}
+    }
+  }
+
+  /// يتحقق من استثناء التطبيق من قيود البطارية على أندرويد.
+  Future<bool> isIgnoringBatteryOptimizations() async {
+    if (kIsWeb || !Platform.isAndroid) return true;
+    try {
+      return await _adhanAlarmChannel.invokeMethod<bool>(
+            'isIgnoringBatteryOptimizations',
+          ) ??
+          true;
+    } catch (_) {
+      return true;
     }
   }
 
@@ -929,12 +973,18 @@ class AdhanNotificationService {
     final combined = [...todayTimes, ...tomorrowTimes];
     for (var i = 0; i < combined.length; i++) {
       final cur = combined[i];
-      final boundary = i + 1 < combined.length
-          ? combined[i + 1].time
-          : cur.time.add(const Duration(hours: 3));
+      final offsetMins = getOffsetMinutesFor?.call(cur.moment) ?? 0;
+      final adjustedTime = cur.time.add(Duration(minutes: offsetMins));
+      final nextCur = i + 1 < combined.length ? combined[i + 1] : null;
+      final nextOffset = nextCur != null
+          ? (getOffsetMinutesFor?.call(nextCur.moment) ?? 0)
+          : 0;
+      final boundary = nextCur != null
+          ? nextCur.time.add(Duration(minutes: nextOffset))
+          : adjustedTime.add(const Duration(hours: 3));
       allPrayers.add((
         moment: cur.moment,
-        time: cur.time,
+        time: adjustedTime,
         boundary: boundary,
         date: i >= 5 ? now.add(const Duration(days: 1)) : now,
       ));
@@ -945,23 +995,41 @@ class AdhanNotificationService {
       final date = now.add(Duration(days: dayOffset));
       if (suhoorReminderEnabled && isRamadan(date)) {
         final list = dayOffset == 0 ? todayTimes : tomorrowTimes;
-        final fTime = list
+        final fajrRaw = list
             .firstWhere((t) => t.moment == PrayerMoment.fajr)
             .time;
-        await _scheduleImsakReminder(dayOffset, fTime);
+        final fajrOffset = getOffsetMinutesFor?.call(PrayerMoment.fajr) ?? 0;
+        await _scheduleImsakReminder(
+          dayOffset,
+          fajrRaw.add(Duration(minutes: fajrOffset)),
+        );
       }
     }
 
     var id = _kNotifIdBase;
+    final nativeAlarms = <Map<String, dynamic>>[];
     for (var i = 0; i < allPrayers.length; i++) {
       final p = allPrayers[i];
 
       final prayerVoice = getVoiceIdFor?.call(p.moment) ?? voiceId;
       final mode = getModeFor?.call(p.moment) ?? 'adhan';
 
-      // 1. إشعار الأذان: إذا كان وقت الأذان في المستقبل ومفعّل بالنمط المختار
+      // 1. إشعار الأذان: على أندرويد نُجدوله عبر الخدمة الأصلية (AlarmManager.setAlarmClock + MediaPlayer)
+      // لضمان وصول الإشعار وتشغيل صوت المؤذن كاملاً حتى عند قفل الشاشة.
       if (p.time.isAfter(now) && isEnabled(p.moment) && mode != 'off') {
-        await _scheduleOne(id++, p.moment, p.time, prayerVoice, mode: mode);
+        final notifId = id++;
+        if (!kIsWeb && Platform.isAndroid) {
+          nativeAlarms.add({
+            'id': notifId,
+            'triggerAtMillis': p.time.millisecondsSinceEpoch,
+            'prayerKey': p.moment.name,
+            'prayerNameAr': p.moment.nameAr,
+            'voiceId': prayerVoice,
+            'mode': mode,
+          });
+        } else {
+          await _scheduleOne(notifId, p.moment, p.time, prayerVoice, mode: mode);
+        }
       }
 
       // 2. تذكير قبل الأذان (الاستعداد والوضوء)
@@ -1031,6 +1099,29 @@ class AdhanNotificationService {
           prayerTime: p.time,
           boundary: p.boundary,
         );
+      }
+    }
+
+    if (!kIsWeb && Platform.isAndroid && nativeAlarms.isNotEmpty) {
+      try {
+        await _adhanAlarmChannel.invokeMethod<bool>('scheduleAlarms', {
+          'alarms': nativeAlarms,
+        });
+      } catch (e) {
+        debugPrint('Native scheduleAlarms failed, falling back to FLN: $e');
+        for (final item in nativeAlarms) {
+          final moment = PrayerMoment.values.firstWhere(
+            (m) => m.name == item['prayerKey'],
+            orElse: () => PrayerMoment.dhuhr,
+          );
+          await _scheduleOne(
+            item['id'] as int,
+            moment,
+            DateTime.fromMillisecondsSinceEpoch(item['triggerAtMillis'] as int),
+            item['voiceId'] as String,
+            mode: item['mode'] as String,
+          );
+        }
       }
     }
   }
@@ -2151,24 +2242,37 @@ class AdhanNotificationService {
         body: 'الله أكبر، الله أكبر — حان موعد صلاة ${moment.nameAr}',
         scheduledDate: scheduled,
         notificationDetails: details,
-        androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+        androidScheduleMode: AndroidScheduleMode.alarmClock,
         payload: adhanPayload,
       );
     } catch (e) {
-      // غالباً رفض `SCHEDULE_EXACT_ALARM` (بحاجة موافقة يدوية بأندرويد
-      // 12+) — نتراجع لجدولة غير دقيقة بدل ما تُفقد الإشعارات بالكامل.
       debugPrint(
-        'جدولة دقيقة لإشعار ${moment.nameAr} فشلت، تراجع لجدولة تقريبية: $e',
+        'جدولة alarmClock لإشعار ${moment.nameAr} فشلت، تراجع لـ exactAllowWhileIdle: $e',
       );
-      await _plugin.zonedSchedule(
-        id: id,
-        title: 'أذان صلاة ${moment.nameAr}',
-        body: 'الله أكبر، الله أكبر — حان موعد صلاة ${moment.nameAr}',
-        scheduledDate: scheduled,
-        notificationDetails: details,
-        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-        payload: adhanPayload,
-      );
+      try {
+        await _plugin.zonedSchedule(
+          id: id,
+          title: 'أذان صلاة ${moment.nameAr}',
+          body: 'الله أكبر، الله أكبر — حان موعد صلاة ${moment.nameAr}',
+          scheduledDate: scheduled,
+          notificationDetails: details,
+          androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+          payload: adhanPayload,
+        );
+      } catch (e2) {
+        debugPrint(
+          'جدولة دقيقة لإشعار ${moment.nameAr} فشلت، تراجع لجدولة تقريبية: $e2',
+        );
+        await _plugin.zonedSchedule(
+          id: id,
+          title: 'أذان صلاة ${moment.nameAr}',
+          body: 'الله أكبر، الله أكبر — حان موعد صلاة ${moment.nameAr}',
+          scheduledDate: scheduled,
+          notificationDetails: details,
+          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+          payload: adhanPayload,
+        );
+      }
     }
   }
 

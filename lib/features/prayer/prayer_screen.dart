@@ -128,23 +128,7 @@ class _PrayerScreenState extends ConsumerState<PrayerScreen> {
       if (next) {
         await AdhanNotificationService.instance.requestPermissions();
         if (prefs.hasLocation) {
-          final userPrefs = ref.read(userPrefsProvider);
-          await AdhanNotificationService.instance.rescheduleUpcoming(
-            lat: prefs.lat!,
-            lon: prefs.lon!,
-            methodKey: prefs.calculationMethod,
-            isEnabled: notifPrefs.effectivelyEnabled,
-            voiceId: userPrefs.adhanVoiceId,
-            checkinEnabled: userPrefs.prayerCheckinEnabled,
-            checkinFirstDelayMinutes: userPrefs.prayerCheckinFirstDelayMinutes,
-            postPrayerAzkarEnabled: userPrefs.postPrayerAzkarEnabled,
-            postPrayerAzkarDelayMinutes: userPrefs.postPrayerAzkarDelayMinutes,
-            rawatibEnabled: userPrefs.rawatibEnabled,
-            getIqamahMinutesFor: (m) => userPrefs.iqamahMinutesFor(m.name),
-            isIqamahEnabledFor: (m) =>
-                userPrefs.iqamahNotificationEnabledFor(m.name),
-            getPreAdhanMinutesFor: (m) => userPrefs.preAdhanMinutesFor(m.name),
-          );
+          await rescheduleAdhanNotifications(ref, prefs);
         }
       } else {
         await AdhanNotificationService.instance.cancelAll();
@@ -321,13 +305,45 @@ class _TimesView extends ConsumerStatefulWidget {
   ConsumerState<_TimesView> createState() => _TimesViewState();
 }
 
-class _TimesViewState extends ConsumerState<_TimesView> {
+class _TimesViewState extends ConsumerState<_TimesView>
+    with WidgetsBindingObserver {
   Map<String, String> _todayPrayerStatus = {};
+  bool _notifsGranted = true;
+  bool _exactAlarmsGranted = true;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _loadTodayStatus();
+    _checkAdhanReadiness();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _checkAdhanReadiness();
+    }
+  }
+
+  Future<void> _checkAdhanReadiness() async {
+    try {
+      final svc = AdhanNotificationService.instance;
+      final notifs = await svc.areNotificationsEnabled();
+      final exact = await svc.canScheduleExactNotifications();
+      if (mounted) {
+        setState(() {
+          _notifsGranted = notifs;
+          _exactAlarmsGranted = exact;
+        });
+      }
+    } catch (_) {}
   }
 
   Future<void> _loadTodayStatus() async {
@@ -568,6 +584,24 @@ class _TimesViewState extends ConsumerState<_TimesView> {
             lon: widget.prefs.lon!,
             methodKey: widget.prefs.calculationMethod,
           ),
+          if (!_notifsGranted || !_exactAlarmsGranted) ...[
+            const SizedBox(height: 10),
+            _AdhanPermissionWarningBanner(
+              notifsGranted: _notifsGranted,
+              exactAlarmsGranted: _exactAlarmsGranted,
+              onFix: () async {
+                final svc = AdhanNotificationService.instance;
+                if (!_notifsGranted) {
+                  await svc.requestPermissions();
+                } else {
+                  await svc.requestExactAlarmsPermission();
+                }
+                await Future.delayed(const Duration(milliseconds: 500));
+                await _checkAdhanReadiness();
+                await rescheduleAdhanNotifications(ref, widget.prefs);
+              },
+            ),
+          ],
           const SizedBox(height: 14),
 
           // ٢. عنوان القائمة الهادئ
@@ -1098,6 +1132,92 @@ class _DailyFivePrayerTracker extends StatelessWidget {
                 ),
               ],
             ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AdhanPermissionWarningBanner extends StatelessWidget {
+  const _AdhanPermissionWarningBanner({
+    required this.notifsGranted,
+    required this.exactAlarmsGranted,
+    required this.onFix,
+  });
+
+  final bool notifsGranted;
+  final bool exactAlarmsGranted;
+  final VoidCallback onFix;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final onSurface = Theme.of(context).colorScheme.onSurface;
+    final title = !notifsGranted
+        ? 'إذن الإشعارات غير مفعّل للأذان'
+        : 'إذن المنبهات الدقيقة غير مفعّل';
+    final subtitle = !notifsGranted
+        ? 'لن تصل إشعارات الأذان أو الصوت في وقت الصلاة ما لم يُمنح إذن الإشعارات.'
+        : 'تفعيل "التنبيهات والتذكيرات" (Exact Alarms) ضروري ليصل الأذان في وقته بالثانية ولا يتأخر بالخلفية.';
+
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFE65100).withValues(alpha: isDark ? 0.16 : 0.08),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: const Color(0xFFE65100).withValues(alpha: 0.45),
+        ),
+      ),
+      child: Row(
+        children: [
+          const Icon(
+            Icons.warning_amber_rounded,
+            color: Color(0xFFE65100),
+            size: 24,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w800,
+                    color: isDark ? const Color(0xFFFFB74D) : const Color(0xFFBF360C),
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  style: TextStyle(
+                    fontSize: 11,
+                    height: 1.4,
+                    color: onSurface.withValues(alpha: 0.78),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFFE65100),
+              foregroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              visualDensity: VisualDensity.compact,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
+            onPressed: onFix,
+            child: const Text(
+              'تفعيل',
+              style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800),
+            ),
           ),
         ],
       ),

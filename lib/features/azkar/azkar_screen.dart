@@ -572,31 +572,38 @@ class _SunnahGuidanceBannerState extends State<_SunnahGuidanceBanner> {
         : AppColors.ink;
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
+      margin: const EdgeInsets.only(bottom: 8),
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(14),
         border: Border.all(color: border, width: 1),
       ),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(14),
           onTap: () => setState(() => _expanded = !_expanded),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            padding: EdgeInsets.symmetric(
+              horizontal: 12,
+              vertical: _expanded ? 12 : 8,
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
                   children: [
-                    Icon(Icons.spa_outlined, size: 20, color: titleColor),
+                    Icon(Icons.spa_outlined, size: 18, color: titleColor),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        'تيسير ورخصة من السنّة النبوية',
+                        _expanded
+                            ? 'تيسير ورخصة من السنّة النبوية'
+                            : 'رخصة التيسير: اقرأ ما تيسّر لك بيقين',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontSize: 13.5,
+                          fontSize: 12.5,
                           fontWeight: FontWeight.w700,
                           color: titleColor,
                         ),
@@ -606,30 +613,18 @@ class _SunnahGuidanceBannerState extends State<_SunnahGuidanceBanner> {
                       _expanded
                           ? Icons.keyboard_arrow_up
                           : Icons.keyboard_arrow_down,
-                      size: 20,
+                      size: 19,
                       color: titleColor,
                     ),
                   ],
                 ),
-                const SizedBox(height: 6),
-                Text(
-                  _expanded
-                      ? 'هذه الأذكار المباركة صحّت عن رسول الله ﷺ في أحوال وأوقات متفرقة، ولم يكن يجمعها كلها في كل يوم تيسيراً ورحمةً بأمته؛ فبإمكانك أن تقرأ ما تيسّر لك منها بيقين وحضور قلب دون مشقة أو حرج، وإن قرأتها كاملة فذلك خير عظيم وأجر مضاعف بإذن الله.'
-                      : 'اقرأ ما تيسّر لك بيقين؛ فقد نوّع النبي ﷺ أذكاره رحمةً وتيسيراً بأمته...',
-                  style: TextStyle(fontSize: 12, height: 1.5, color: textColor),
-                ),
-                if (!_expanded)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: Text(
-                      'اضغط للتفصيل',
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: titleColor.withValues(alpha: 0.85),
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
+                if (_expanded) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    'هذه الأذكار المباركة صحّت عن رسول الله ﷺ في أحوال وأوقات متفرقة، ولم يكن يجمعها كلها في كل يوم تيسيراً ورحمةً بأمته؛ فبإمكانك أن تقرأ ما تيسّر لك منها بيقين وحضور قلب دون مشقة أو حرج، وإن قرأتها كاملة فذلك خير عظيم وأجر مضاعف بإذن الله.',
+                    style: TextStyle(fontSize: 12, height: 1.5, color: textColor),
                   ),
+                ],
               ],
             ),
           ),
@@ -797,23 +792,21 @@ class _PeriodAzkarListState extends ConsumerState<_PeriodAzkarList> {
             .length;
         final allDone = list.isNotEmpty && doneCount == list.length;
 
+        final showCompletedFooter = allDone && hideCompleted;
         return ListView.builder(
           padding: const EdgeInsets.fromLTRB(12, 6, 12, 24),
-          itemCount: list.length + 1,
+          itemCount: 1 + list.length + (showCompletedFooter ? 1 : 0),
           itemBuilder: (context, i) {
-            if (i == list.length) {
-              return Column(
-                children: [
-                  if (allDone && hideCompleted)
-                    _CompletedSessionCard(total: list.length),
-                  const Padding(
-                    padding: EdgeInsets.only(top: 8),
-                    child: _SunnahGuidanceBanner(),
-                  ),
-                ],
+            if (i == 0) {
+              return const Padding(
+                padding: EdgeInsets.only(bottom: 8),
+                child: _SunnahGuidanceBanner(),
               );
             }
-            final dhikr = list[i];
+            if (i == list.length + 1) {
+              return _CompletedSessionCard(total: list.length);
+            }
+            final dhikr = list[i - 1];
             final collapsed = hideCompleted && _collapsed.contains(dhikr.order);
             return AnimatedSize(
               duration: const Duration(milliseconds: 280),
