@@ -55,13 +55,16 @@ abstract final class AppTheme {
         type: BottomNavigationBarType.fixed,
         elevation: 4,
       ),
-      dividerTheme: const DividerThemeData(color: AppColors.line, space: 1),
+      dividerTheme: DividerThemeData(
+        color: AppColors.gold.withValues(alpha: 0.28),
+        space: 1,
+      ),
       cardTheme: base.cardTheme.copyWith(
         color: AppColors.paper,
         elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(18),
-          side: const BorderSide(color: AppColors.line),
+          side: BorderSide(color: AppColors.gold.withValues(alpha: 0.34)),
         ),
       ),
     );

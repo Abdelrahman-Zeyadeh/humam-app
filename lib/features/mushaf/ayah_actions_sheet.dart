@@ -125,7 +125,6 @@ class _AyahActionsSheetState extends ConsumerState<AyahActionsSheet> {
             ? const Color(0xFF101010)
             : AppColors.surfaceDark)
         : const Color(0xFFFAF6EC);
-    final prefs = ref.watch(userPrefsProvider);
     final goldTint = isDark ? AppColors.goldOnDark : const Color(0xFF9E7B3B);
 
     return PopScope(
@@ -269,13 +268,13 @@ class _AyahActionsSheetState extends ConsumerState<AyahActionsSheet> {
                                   crossAxisAlignment:
                                       CrossAxisAlignment.stretch,
                                   children: [
-                                    // 1. الشريط العلوي مطابق للصورة المرجعية: [ سورة • آية ] — نص الآية — [ ▶ ]
+                                    // 1. الشريط العلوي: [ سورة • آية ] — [ ▶ ] ثم نص الآية كاملاً بخط كبير وواضح
                                     Row(
                                       children: [
                                         Container(
                                           padding: const EdgeInsets.symmetric(
-                                            horizontal: 10,
-                                            vertical: 4,
+                                            horizontal: 11,
+                                            vertical: 5,
                                           ),
                                           decoration: BoxDecoration(
                                             color: isDark
@@ -283,6 +282,11 @@ class _AyahActionsSheetState extends ConsumerState<AyahActionsSheet> {
                                                 : const Color(0xFFF2E8D2),
                                             borderRadius:
                                                 BorderRadius.circular(12),
+                                            border: Border.all(
+                                              color: goldTint.withValues(
+                                                alpha: 0.35,
+                                              ),
+                                            ),
                                           ),
                                           child: Text(
                                             surah != null
@@ -290,31 +294,13 @@ class _AyahActionsSheetState extends ConsumerState<AyahActionsSheet> {
                                                 : 'الآية ${toArabicDigits(ayah.ayah)}',
                                             style: TextStyle(
                                               fontFamily: 'Amiri',
-                                              fontSize: 13.5,
+                                              fontSize: 14,
                                               fontWeight: FontWeight.w700,
                                               color: goldTint,
                                             ),
                                           ),
                                         ),
-                                        const SizedBox(width: 10),
-                                        Expanded(
-                                          child: Text(
-                                            stripQuranicMarksForDisplay(
-                                              ayah.textUthmani,
-                                            ),
-                                            textAlign: TextAlign.center,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            textDirection: TextDirection.rtl,
-                                            style: TextStyle(
-                                              fontFamily: 'AmiriQuran',
-                                              fontSize: 16.5,
-                                              color: onSurface,
-                                              height: 1.55,
-                                            ),
-                                          ),
-                                        ),
-                                        const SizedBox(width: 10),
+                                        const Spacer(),
                                         InkWell(
                                           onTap: () {
                                             if (surah != null) {
@@ -331,22 +317,62 @@ class _AyahActionsSheetState extends ConsumerState<AyahActionsSheet> {
                                           borderRadius:
                                               BorderRadius.circular(18),
                                           child: Container(
-                                            width: 34,
-                                            height: 34,
+                                            width: 36,
+                                            height: 36,
                                             decoration: BoxDecoration(
                                               color: isDark
                                                   ? const Color(0xFF282419)
                                                   : const Color(0xFFF2E8D2),
                                               shape: BoxShape.circle,
+                                              border: Border.all(
+                                                color: goldTint.withValues(
+                                                  alpha: 0.35,
+                                                ),
+                                              ),
                                             ),
                                             child: Icon(
                                               Icons.play_arrow_rounded,
                                               color: goldTint,
-                                              size: 20,
+                                              size: 22,
                                             ),
                                           ),
                                         ),
                                       ],
+                                    ),
+                                    const SizedBox(height: 10),
+                                    Container(
+                                      width: double.infinity,
+                                      constraints: const BoxConstraints(
+                                        maxHeight: 132,
+                                      ),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 14,
+                                        vertical: 10,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: isDark
+                                            ? const Color(0xFF1A1812)
+                                            : const Color(0xFFFAF5E8),
+                                        borderRadius: BorderRadius.circular(16),
+                                        border: Border.all(
+                                          color: goldTint.withValues(
+                                            alpha: isDark ? 0.38 : 0.45,
+                                          ),
+                                        ),
+                                      ),
+                                      child: SingleChildScrollView(
+                                        child: Text(
+                                          '﴿ ${stripQuranicMarksForDisplay(ayah.textUthmani)} ﴾',
+                                          textAlign: TextAlign.center,
+                                          textDirection: TextDirection.rtl,
+                                          style: TextStyle(
+                                            fontFamily: 'AmiriQuran',
+                                            fontSize: 19.5,
+                                            color: onSurface,
+                                            height: 1.75,
+                                          ),
+                                        ),
+                                      ),
                                     ),
                                     const SizedBox(height: 12),
                                     Divider(
@@ -447,9 +473,9 @@ class _AyahActionsSheetState extends ConsumerState<AyahActionsSheet> {
                                         ),
                                       ],
                                     ),
-                                    const SizedBox(height: 14),
+                                    const SizedBox(height: 12),
 
-                                    // 3. الصف الثاني (3 دوائر موزعة بالتساوي): [ تكرار وتلقين | تدوين ملاحظة | كل الفواصل ]
+                                    // 3. الصف الثاني (4 دوائر موزعة بالتساوي): [ تكرار وتلقين | تدوين ملاحظة | المتشابهات | علامة مرجعية ]
                                     Row(
                                       mainAxisAlignment:
                                           MainAxisAlignment.spaceEvenly,
@@ -515,8 +541,24 @@ class _AyahActionsSheetState extends ConsumerState<AyahActionsSheet> {
                                         ),
                                         Expanded(
                                           child: _CircularActionButton(
+                                            icon: Icons.compare_arrows_rounded,
+                                            label: similarAyahs.isNotEmpty
+                                                ? 'المتشابهات (${toArabicDigits(similarAyahs.length)})'
+                                                : 'المتشابهات',
+                                            isActive: similarAyahs.isNotEmpty,
+                                            accentColor: goldTint,
+                                            onTap: () {
+                                              setState(
+                                                () => _activeView =
+                                                    _AyahSheetView.similarAyahs,
+                                              );
+                                            },
+                                          ),
+                                        ),
+                                        Expanded(
+                                          child: _CircularActionButton(
                                             icon: Icons.bookmark_add_outlined,
-                                            label: 'كل الفواصل',
+                                            label: 'علامة مرجعية',
                                             accentColor: goldTint,
                                             onTap: () {
                                               setState(
@@ -527,220 +569,6 @@ class _AyahActionsSheetState extends ConsumerState<AyahActionsSheet> {
                                           ),
                                         ),
                                       ],
-                                    ),
-                                    const SizedBox(height: 14),
-
-                                    // 4. شريط العلامات المرجعية السريع (بلا أي Overflow)
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 12,
-                                        vertical: 8,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: AppCard.surface(context),
-                                        borderRadius: BorderRadius.circular(18),
-                                        border: Border.all(
-                                          color: (isDark
-                                                  ? AppColors.lineDark
-                                                  : const Color(0xFFE7DEC9)),
-                                        ),
-                                      ),
-                                      child: SingleChildScrollView(
-                                        scrollDirection: Axis.horizontal,
-                                        child: Row(
-                                          children: [
-                                            Text(
-                                              'علامة مرجعية:',
-                                              style: TextStyle(
-                                                fontSize: 11.5,
-                                                fontWeight: FontWeight.w700,
-                                                color: onSurface.withValues(
-                                                  alpha: 0.65,
-                                                ),
-                                              ),
-                                            ),
-                                            const SizedBox(width: 8),
-                                            for (final entry in kMarkerMeta.entries) ...[
-                                              Builder(
-                                                builder: (context) {
-                                                  final isMarked = prefs
-                                                          .activityBookmarkAyah(
-                                                            entry.key,
-                                                          ) ==
-                                                      ayah.id;
-                                                  return Padding(
-                                                    padding:
-                                                        const EdgeInsetsDirectional
-                                                            .only(end: 6),
-                                                    child: InkWell(
-                                                      borderRadius:
-                                                          BorderRadius.circular(
-                                                            20,
-                                                          ),
-                                                      onTap: () async {
-                                                        await prefs
-                                                            .setActivityBookmark(
-                                                              entry.key,
-                                                              ayah.id,
-                                                            );
-                                                        ref
-                                                            .read(
-                                                              activityBookmarkVersionProvider
-                                                                  .notifier,
-                                                            )
-                                                            .bump();
-                                                        if (context.mounted) {
-                                                          ScaffoldMessenger.of(
-                                                            context,
-                                                          ).showSnackBar(
-                                                            SnackBar(
-                                                              content: Text(
-                                                                'تم تثبيت علامة «${entry.value.label}» على الآية',
-                                                              ),
-                                                              duration:
-                                                                  const Duration(
-                                                                    seconds: 2,
-                                                                  ),
-                                                            ),
-                                                          );
-                                                        }
-                                                      },
-                                                      child: AnimatedContainer(
-                                                        duration: const Duration(
-                                                          milliseconds: 180,
-                                                        ),
-                                                        padding:
-                                                            const EdgeInsets.symmetric(
-                                                              horizontal: 10,
-                                                              vertical: 5,
-                                                            ),
-                                                        decoration: BoxDecoration(
-                                                          color: isMarked
-                                                              ? entry.value.color
-                                                                  .withValues(
-                                                                    alpha: 0.16,
-                                                                  )
-                                                              : (isDark
-                                                                  ? AppColors
-                                                                      .surface2Dark
-                                                                  : const Color(
-                                                                    0xFFFAF6EC,
-                                                                  )),
-                                                          borderRadius:
-                                                              BorderRadius.circular(
-                                                                20,
-                                                              ),
-                                                          border: Border.all(
-                                                            color: isMarked
-                                                                ? entry.value
-                                                                    .color
-                                                                : (isDark
-                                                                    ? AppColors
-                                                                        .lineDark
-                                                                    : const Color(
-                                                                      0xFFE7DEC9,
-                                                                    )),
-                                                          ),
-                                                        ),
-                                                        child: Row(
-                                                          mainAxisSize:
-                                                              MainAxisSize.min,
-                                                          children: [
-                                                            Container(
-                                                              width: 7,
-                                                              height: 7,
-                                                              decoration:
-                                                                  BoxDecoration(
-                                                                    color: entry
-                                                                        .value
-                                                                        .color,
-                                                                    shape: BoxShape
-                                                                        .circle,
-                                                                  ),
-                                                            ),
-                                                            const SizedBox(
-                                                              width: 5,
-                                                            ),
-                                                            Text(
-                                                              entry.value.label,
-                                                              style: TextStyle(
-                                                                fontSize: 11.5,
-                                                                fontWeight: isMarked
-                                                                    ? FontWeight.w800
-                                                                    : FontWeight.w700,
-                                                                color: onSurface,
-                                                              ),
-                                                            ),
-                                                          ],
-                                                        ),
-                                                      ),
-                                                    ),
-                                                  );
-                                                },
-                                              ),
-                                            ],
-                                          ],
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(height: 12),
-
-                                    // 5. شريط المتشابهات اللفظية في الأسفل
-                                    Center(
-                                      child: InkWell(
-                                        borderRadius: BorderRadius.circular(20),
-                                        onTap: () {
-                                          setState(
-                                            () => _activeView =
-                                                _AyahSheetView.similarAyahs,
-                                          );
-                                        },
-                                        child: Container(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 16,
-                                            vertical: 9,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            color: AppCard.surface(context),
-                                            borderRadius:
-                                                BorderRadius.circular(20),
-                                            border: Border.all(
-                                              color: isDark
-                                                  ? AppColors.lineDark
-                                                  : const Color(0xFFE7DEC9),
-                                            ),
-                                          ),
-                                          child: Row(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              Icon(
-                                                Icons.menu_book_outlined,
-                                                size: 16,
-                                                color: goldTint,
-                                              ),
-                                              const SizedBox(width: 8),
-                                              Text(
-                                                similarAyahs.isNotEmpty
-                                                    ? 'المتشابهات اللفظية (${toArabicDigits(similarAyahs.length)})'
-                                                    : 'المتشابهات اللفظية',
-                                                style: TextStyle(
-                                                  fontSize: 12.5,
-                                                  fontWeight: FontWeight.w700,
-                                                  color: onSurface,
-                                                ),
-                                              ),
-                                              const SizedBox(width: 4),
-                                              Icon(
-                                                Icons.chevron_left_rounded,
-                                                size: 18,
-                                                color: onSurface.withValues(
-                                                  alpha: 0.6,
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                      ),
                                     ),
                                     const SizedBox(height: 14),
                                   ],
@@ -799,21 +627,23 @@ class _CircularActionButton extends StatelessWidget {
               clipBehavior: Clip.none,
               children: [
                 Container(
-                  width: 48,
-                  height: 48,
+                  width: 44,
+                  height: 44,
                   decoration: BoxDecoration(
                     color: bg,
                     shape: BoxShape.circle,
                     border: Border.all(
                       color: isActive
                           ? iconColor
-                          : (isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.05)),
-                      width: isActive ? 1.4 : 0.8,
+                          : (isDark
+                                ? AppColors.goldOnDark.withValues(alpha: 0.25)
+                                : AppColors.gold.withValues(alpha: 0.30)),
+                      width: isActive ? 1.5 : 1.0,
                     ),
                   ),
                   child: Icon(
                     icon,
-                    size: 21,
+                    size: 20,
                     color: iconColor,
                   ),
                 ),
@@ -826,7 +656,7 @@ class _CircularActionButton extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                fontSize: 11.5,
+                fontSize: 11,
                 fontWeight: FontWeight.w700,
                 color: onSurface.withValues(alpha: 0.88),
                 fontFamily: 'Cairo',
@@ -895,51 +725,90 @@ class _BookmarkPickerSheet extends ConsumerWidget {
               ),
               const Expanded(
                 child: Text(
-                  'تعيين فاصلة لهذه الآية',
+                  'العلامات المرجعية',
                   textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
                 ),
               ),
               const SizedBox(width: 48),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
         ] else ...[
           const Text(
-            'تعيين فاصلة لهذه الآية',
+            'العلامات المرجعية',
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+            style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 16),
         ],
         for (final m in markers) ...[
-          ListTile(
-            leading: Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: m.color.withValues(alpha: 0.15),
-                shape: BoxShape.circle,
+          Container(
+            margin: const EdgeInsets.only(bottom: 10),
+            decoration: BoxDecoration(
+              color: prefs.activityBookmarkAyah(m.type) == ayahId
+                  ? m.color.withValues(alpha: isDark ? 0.16 : 0.09)
+                  : AppCard.surface(context),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: prefs.activityBookmarkAyah(m.type) == ayahId
+                    ? m.color
+                    : (isDark
+                          ? AppColors.goldOnDark.withValues(alpha: 0.22)
+                          : AppColors.gold.withValues(alpha: 0.28)),
+                width: prefs.activityBookmarkAyah(m.type) == ayahId ? 1.4 : 1.0,
               ),
-              child: Icon(m.icon, color: m.color, size: 20),
             ),
-            title: Text(
-              m.label,
-              style: const TextStyle(fontWeight: FontWeight.w700),
+            child: ListTile(
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: 6,
+              ),
+              leading: Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: m.color.withValues(alpha: 0.16),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(m.icon, color: m.color, size: 22),
+              ),
+              title: Text(
+                m.label,
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              subtitle: Text(
+                prefs.activityBookmarkAyah(m.type) == ayahId
+                    ? 'مثبتة على هذه الآية'
+                    : 'اضغط لتثبيت العلامة هنا',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: Theme.of(
+                    context,
+                  ).colorScheme.onSurface.withValues(alpha: 0.62),
+                ),
+              ),
+              trailing: prefs.activityBookmarkAyah(m.type) == ayahId
+                  ? Icon(Icons.check_circle_rounded, color: m.color, size: 24)
+                  : Icon(
+                      Icons.bookmark_add_outlined,
+                      color: isDark ? AppColors.goldOnDark : AppColors.goldDeep,
+                      size: 20,
+                    ),
+              onTap: () async {
+                await prefs.setActivityBookmark(m.type, ayahId);
+                ref.read(activityBookmarkVersionProvider.notifier).bump();
+                if (onComplete != null) {
+                  onComplete!();
+                } else if (context.mounted) {
+                  Navigator.of(context).pop();
+                }
+              },
             ),
-            trailing: prefs.activityBookmarkAyah(m.type) == ayahId
-                ? const Icon(Icons.check_circle, color: Color(0xFF1B8A72))
-                : null,
-            onTap: () async {
-              await prefs.setActivityBookmark(m.type, ayahId);
-              ref.read(activityBookmarkVersionProvider.notifier).bump();
-              if (onComplete != null) {
-                onComplete!();
-              } else if (context.mounted) {
-                Navigator.of(context).pop();
-              }
-            },
           ),
-          const Divider(height: 1),
         ],
       ],
     );
@@ -1609,59 +1478,119 @@ class _EmbeddedTafsirView extends ConsumerWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 4),
-            // أزرار سريعة للتبديل بين كتب التفسير الشائعة
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
+            const SizedBox(height: 6),
+            // شريط اختيار التفسير بتصميم أندلسي ذهبي
+            SizedBox(
+              height: 36,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
                 children: [
                   for (final ed in [
                     ('muyassar', 'الميسر'),
                     ('mukhtasar', 'المختصر'),
                     ('saadi', 'السعدي'),
                     ('jalalayn', 'الجلالين'),
+                    ('ibnkathir', 'ابن كثير'),
                   ])
                     Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 3),
-                      child: ChoiceChip(
-                        label: Text(ed.$2),
-                        labelStyle: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: currentEdition == ed.$1
-                              ? Colors.white
-                              : onSurface.withValues(alpha: 0.8),
+                      padding: const EdgeInsetsDirectional.only(end: 6),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(18),
+                        onTap: () => ref
+                            .read(readingTafsirEditionProvider.notifier)
+                            .set(ed.$1),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 180),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 13,
+                            vertical: 7,
+                          ),
+                          decoration: BoxDecoration(
+                            color: currentEdition == ed.$1
+                                ? (isDark
+                                      ? AppColors.goldOnDark
+                                      : AppColors.green)
+                                : AppCard.surface(context),
+                            borderRadius: BorderRadius.circular(18),
+                            border: Border.all(
+                              color: currentEdition == ed.$1
+                                  ? (isDark
+                                        ? AppColors.goldOnDark
+                                        : AppColors.gold)
+                                  : (isDark
+                                        ? AppColors.goldOnDark.withValues(
+                                            alpha: 0.25,
+                                          )
+                                        : AppColors.gold.withValues(
+                                            alpha: 0.35,
+                                          )),
+                            ),
+                          ),
+                          child: Text(
+                            ed.$2,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                              color: currentEdition == ed.$1
+                                  ? (isDark ? AppColors.bgDark : Colors.white)
+                                  : onSurface.withValues(alpha: 0.85),
+                            ),
+                          ),
                         ),
-                        selected: currentEdition == ed.$1,
-                        selectedColor: const Color(0xFF135B4C),
-                        visualDensity: VisualDensity.compact,
-                        onSelected: (selected) {
-                          if (selected) {
-                            ref
-                                .read(readingTafsirEditionProvider.notifier)
-                                .set(ed.$1);
-                          }
-                        },
                       ),
                     ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 3),
-                    child: ActionChip(
-                      avatar: const Icon(
-                        Icons.tune_rounded,
-                        size: 14,
-                        color: AppColors.green,
+                  InkWell(
+                    borderRadius: BorderRadius.circular(18),
+                    onTap: () => TafsirEditionPickerSheet.show(context),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 7,
                       ),
-                      label: const Text(
-                        'كل التفاسير...',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.green,
+                      decoration: BoxDecoration(
+                        color: (isDark
+                                ? AppColors.goldOnDark
+                                : AppColors.gold)
+                            .withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(
+                          color: (isDark
+                                  ? AppColors.goldOnDark
+                                  : AppColors.gold)
+                              .withValues(alpha: 0.55),
                         ),
                       ),
-                      visualDensity: VisualDensity.compact,
-                      onPressed: () => TafsirEditionPickerSheet.show(context),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.menu_book_rounded,
+                            size: 14,
+                            color: isDark
+                                ? AppColors.goldOnDark
+                                : AppColors.goldDeep,
+                          ),
+                          const SizedBox(width: 5),
+                          Text(
+                            'كل التفاسير',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                              color: isDark
+                                  ? AppColors.goldOnDark
+                                  : AppColors.goldDeep,
+                            ),
+                          ),
+                          const SizedBox(width: 2),
+                          Icon(
+                            Icons.keyboard_arrow_down_rounded,
+                            size: 16,
+                            color: isDark
+                                ? AppColors.goldOnDark
+                                : AppColors.goldDeep,
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ],

@@ -550,11 +550,6 @@ class _TimesViewState extends ConsumerState<_TimesView> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final fivePrayers = dayTimes.where((x) => x.moment.isPrayer).toList();
     final firstPrayerMoment = fivePrayers.first.moment;
-    final sunriseTime = dayTimes
-        .where((x) => x.moment == PrayerMoment.sunrise)
-        .firstOrNull
-        ?.time;
-    final duhaStartTime = sunriseTime?.add(const Duration(minutes: 15));
 
     return SingleChildScrollView(
       physics: const BouncingScrollPhysics(),
@@ -567,38 +562,12 @@ class _TimesViewState extends ConsumerState<_TimesView> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // ١. البطاقة العلوية للصلاة القادمة والمسار الفلكي
+          // ١. البطاقة العلوية الموحدة للصلاة القادمة والشروق والضحى
           PrayerCountdownCard(
             lat: widget.prefs.lat!,
             lon: widget.prefs.lon!,
             methodKey: widget.prefs.calculationMethod,
           ),
-          if (sunriseTime != null && duhaStartTime != null) ...[
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Expanded(
-                  child: _SolarTimeChip(
-                    icon: Icons.wb_twilight_rounded,
-                    label: 'الشروق',
-                    timeText: formatPrayerTime12h(sunriseTime),
-                    accent: const Color(0xFFD97706),
-                    isDark: isDark,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _SolarTimeChip(
-                    icon: Icons.wb_sunny_outlined,
-                    label: 'بداية الضحى',
-                    timeText: formatPrayerTime12h(duhaStartTime),
-                    accent: AppColors.goldDeep,
-                    isDark: isDark,
-                  ),
-                ),
-              ],
-            ),
-          ],
           const SizedBox(height: 14),
 
           // ٢. عنوان القائمة الهادئ
@@ -1129,53 +1098,6 @@ class _DailyFivePrayerTracker extends StatelessWidget {
                 ),
               ],
             ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _SolarTimeChip extends StatelessWidget {
-  const _SolarTimeChip({
-    required this.icon,
-    required this.label,
-    required this.timeText,
-    required this.accent,
-    required this.isDark,
-  });
-
-  final IconData icon;
-  final String label;
-  final String timeText;
-  final Color accent;
-  final bool isDark;
-
-  @override
-  Widget build(BuildContext context) {
-    final onSurface = Theme.of(context).colorScheme.onSurface;
-    return AppCard(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      child: Row(
-        children: [
-          Icon(icon, size: 16, color: accent),
-          const SizedBox(width: 7),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 11.5,
-              fontWeight: FontWeight.w700,
-              color: onSurface.withValues(alpha: 0.72),
-            ),
-          ),
-          const Spacer(),
-          Text(
-            timeText,
-            style: TextStyle(
-              fontSize: 12.5,
-              fontWeight: FontWeight.w800,
-              color: accent,
-            ),
           ),
         ],
       ),

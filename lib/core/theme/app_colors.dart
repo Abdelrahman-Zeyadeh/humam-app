@@ -23,8 +23,8 @@ abstract final class AppColors {
 
   // النصوص — نهاري
   static const ink = Color(0xFF1C2B3A); // النص الأساسي
-  static const inkSoft = Color(0xFF5C6B76); // النص الثانوي
-  static const inkFaint = Color(0xFF8A97A1); // التسميات الصغيرة
+  static const inkSoft = Color(0xFF5D5342); // النص الثانوي الدافئ
+  static const inkFaint = Color(0xFF8C7E65); // التسميات الصغيرة الدافئة
 
   // لمسات محدودة وتوافقية
   static const teal = Color(0xFF2F8F82);
@@ -32,7 +32,7 @@ abstract final class AppColors {
   static const purple = Color(0xFF6E5B95);
   static const tealDeep = Color(0xFF005B52);
   static const infoBlue = Color(0xFF386892);
-  static const line = Color(0xFFE7DECB); // حدود ١px دافئة
+  static const line = Color(0xFFDEC99B); // حدود ١px ذهبية دافئة
 
   // الوضع الليلي — v2 الأسود الزمردي الداكن الدافئ
   static const bgDark = Color(0xFF0B1B18); // خلفية الشاشة الليلية
@@ -40,10 +40,10 @@ abstract final class AppColors {
   static const surfaceDark = Color(0xFF12251F); // بطاقات وأسطح الوضع الليلي
   static const surface2Dark = Color(0xFF16302A); // أسطح ثانوية بالوضع الليلي
   static const inkOnDark = Color(0xFFF2EDE0); // نص أساسي ليلي عاجي دافئ
-  static const inkSoftOnDark = Color(0xFFA9B8AF); // نص ثانوي ليلي
+  static const inkSoftOnDark = Color(0xFFC4B99E); // نص ثانوي ليلي دافئ
   static const goldOnDark = Color(0xFFD8B96A); // ذهبي ليلي
   static const greenOnDark = Color(0xFF5CC0A4); // أخضر ليلي مريح
-  static const lineDark = Color(0xFF1F3831); // حدود الوضع الليلي
+  static const lineDark = Color(0xFF2D3E32); // حدود الوضع الليلي الدافئة
 }
 
 /// لون تمييز التطبيق **الحالي** — بديل `AppColors.gold` المباشر بكل

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/data/quran/quran_providers.dart';
 import '../../../core/text/arabic_normalizer.dart' show surahShortName;
+import '../../../core/theme/app_card.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../onboarding/onboarding_target_keys.dart';
 import '../quran_audio_bar.dart';
@@ -159,11 +160,8 @@ class TopChromeBar extends ConsumerWidget {
         borderRadius: BorderRadius.circular(14),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final isNarrow = constraints.maxWidth < 360;
-              return Row(
-                children: [
+          child: Row(
+            children: [
                   // 1. فهرس السور
                   IconButton(
                     key: mushafSurahIndexButtonKey,
@@ -214,33 +212,17 @@ class TopChromeBar extends ConsumerWidget {
                     tooltip: 'قراءة مع التفسير',
                     onPressed: onReadWithTafsir,
                   ),
-                  // 4-ب. أحكام التجويد الملوّن (مباشر دائماً)
-                  if (onReadWithTajweed != null)
-                    IconButton(
-                      visualDensity: VisualDensity.compact,
-                      constraints: const BoxConstraints(minWidth: 32, minHeight: 34),
-                      padding: const EdgeInsets.all(4),
-                      iconSize: 19,
-                      icon: Icon(
-                        Icons.palette_outlined,
-                        color: isTajweedMode ? accent : fg,
-                      ),
-                      tooltip: isTajweedMode
-                          ? 'دليل وإيقاف التجويد الملوّن'
-                          : 'أحكام التجويد الملوّن',
-                      onPressed: onReadWithTajweed,
-                    ),
-                  // 4-ج. التمرير التلقائي المستمر (زر ظاهر ومباشر)
+                  // 4-ب. التمرير التلقائي المستمر (زر ظاهر ومباشر)
                   if (onAutoScroll != null)
                     IconButton(
                       visualDensity: VisualDensity.compact,
                       constraints: const BoxConstraints(minWidth: 32, minHeight: 34),
                       padding: const EdgeInsets.all(4),
-                      iconSize: 19,
+                      iconSize: 20,
                       icon: Icon(
                         isAutoScrollActive
                             ? Icons.pause_circle_filled_rounded
-                            : Icons.swap_vertical_circle_outlined,
+                            : Icons.swipe_vertical_rounded,
                         color: isAutoScrollActive ? accent : fg,
                       ),
                       tooltip: isAutoScrollActive
@@ -259,11 +241,21 @@ class TopChromeBar extends ConsumerWidget {
                       tooltip: 'الإعدادات',
                       onPressed: onSettings,
                     ),
-                  // 6. قائمة الأدوات الإضافية
+                  // 6. قائمة الأدوات الإضافية بتصميم أندلسي ذهبي
                   PopupMenuButton<String>(
                     tooltip: 'المزيد من خيارات القراءة',
                     padding: EdgeInsets.zero,
                     constraints: const BoxConstraints(minWidth: 32, minHeight: 34),
+                    offset: const Offset(0, 42),
+                    elevation: 10,
+                    color: AppCard.surface(context),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(18),
+                      side: BorderSide(
+                        color: AppColors.gold.withValues(alpha: 0.42),
+                        width: 1.0,
+                      ),
+                    ),
                     icon: Icon(Icons.more_vert_rounded, color: fg, size: 19),
                     onSelected: (value) {
                       switch (value) {
@@ -277,62 +269,128 @@ class TopChromeBar extends ConsumerWidget {
                           onAutoScroll?.call();
                       }
                     },
-                    itemBuilder: (_) => [
-                      PopupMenuItem<String>(
-                        value: 'hifz',
-                        child: Row(
+                    itemBuilder: (ctx) {
+                      final isDark =
+                          Theme.of(ctx).brightness == Brightness.dark;
+                      final goldColor =
+                          isDark ? AppColors.goldOnDark : AppColors.goldDeep;
+                      Widget menuItemRow({
+                        required IconData icon,
+                        required String title,
+                        String? subtitle,
+                        bool active = false,
+                      }) {
+                        return Row(
                           children: [
-                            Icon(
-                              isHifzMode
-                                  ? Icons.visibility_off_rounded
-                                  : Icons.visibility_outlined,
-                              size: 18,
-                              color: isHifzMode ? accent : null,
-                            ),
-                            const SizedBox(width: 8),
-                            Text(
-                              isHifzMode
-                                  ? 'إيقاف وضع اختبار الحفظ'
-                                  : 'وضع اختبار وتسميع الحفظ',
-                            ),
-                          ],
-                        ),
-                      ),
-                      const PopupMenuItem<String>(
-                        value: 'save',
-                        child: Row(
-                          children: [
-                            Icon(Icons.bookmark_add_outlined, size: 18),
-                            SizedBox(width: 8),
-                            Text('حفظ موضع القراءة'),
-                          ],
-                        ),
-                      ),
-                      if (isNarrow && onReadWithTajweed != null)
-                        PopupMenuItem<String>(
-                          value: 'tajweed',
-                          child: Row(
-                            children: [
-                              Icon(
-                                Icons.palette_outlined,
+                            Container(
+                              width: 34,
+                              height: 34,
+                              decoration: BoxDecoration(
+                                color: (active ? accent : goldColor)
+                                    .withValues(alpha: 0.14),
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(
+                                  color: (active ? accent : goldColor)
+                                      .withValues(alpha: 0.30),
+                                ),
+                              ),
+                              child: Icon(
+                                icon,
                                 size: 18,
-                                color: isTajweedMode ? accent : null,
+                                color: active ? accent : goldColor,
                               ),
-                              const SizedBox(width: 8),
-                              Text(
-                                isTajweedMode
-                                    ? 'دليل وإيقاف التجويد الملوّن'
-                                    : 'أحكام التجويد الملوّن',
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    title,
+                                    style: TextStyle(
+                                      fontFamily: 'Cairo',
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w800,
+                                      color: active
+                                          ? accent
+                                          : Theme.of(ctx).colorScheme.onSurface,
+                                    ),
+                                  ),
+                                  if (subtitle != null)
+                                    Text(
+                                      subtitle,
+                                      style: TextStyle(
+                                        fontFamily: 'Cairo',
+                                        fontSize: 11,
+                                        color: Theme.of(ctx)
+                                            .colorScheme
+                                            .onSurface
+                                            .withValues(alpha: 0.6),
+                                      ),
+                                    ),
+                                ],
                               ),
-                            ],
+                            ),
+                          ],
+                        );
+                      }
+
+                      return [
+                        PopupMenuItem<String>(
+                          value: 'save',
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 8,
+                          ),
+                          child: menuItemRow(
+                            icon: Icons.bookmark_add_rounded,
+                            title: 'حفظ موضع القراءة',
+                            subtitle: 'تثبيت صفحة $currentPage كفاصلة تلاوة',
                           ),
                         ),
-                    ],
+                        if (onReadWithTajweed != null)
+                          PopupMenuItem<String>(
+                            value: 'tajweed',
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 8,
+                            ),
+                            child: menuItemRow(
+                              icon: Icons.palette_outlined,
+                              title: isTajweedMode
+                                  ? 'دليل وإيقاف التجويد الملوّن'
+                                  : 'القراءة بأحكام التجويد',
+                              subtitle: isTajweedMode
+                                  ? 'مفعّل حالياً'
+                                  : 'تلوين أحكام النطق والتجويد',
+                              active: isTajweedMode,
+                            ),
+                          ),
+                        PopupMenuItem<String>(
+                          value: 'hifz',
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 8,
+                          ),
+                          child: menuItemRow(
+                            icon: isHifzMode
+                                ? Icons.visibility_off_rounded
+                                : Icons.visibility_outlined,
+                            title: isHifzMode
+                                ? 'إيقاف وضع اختبار الحفظ'
+                                : 'وضع اختبار وتسميع الحفظ',
+                            subtitle: isHifzMode
+                                ? 'إظهار الآيات المخفية'
+                                : 'إخفاء الآيات للتسميع الذاتي',
+                            active: isHifzMode,
+                          ),
+                        ),
+                      ];
+                    },
                   ),
                 ],
-              );
-            },
-          ),
+              ),
         ),
       ),
     );

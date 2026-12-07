@@ -99,14 +99,14 @@ class HomeScreen extends ConsumerWidget {
                             )
                           : const NoLocationPrayerCard(),
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 10),
 
                     // ٢. وِرد الختمة المبارك
                     const StaggeredEntrance(
                       index: 2,
                       child: HomeKhatmaCard(),
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 10),
 
                     // ٢-ب. بطاقة استئناف الاستماع للمحاضرات
                     const StaggeredEntrance(
@@ -119,7 +119,7 @@ class HomeScreen extends ConsumerWidget {
                       index: 4,
                       child: HomeAzkarStrip(),
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 10),
 
                     // ٤. أهداف اليوم (بدون تكرار بطاقة الختمة)
                     StaggeredEntrance(
@@ -136,7 +136,7 @@ class HomeScreen extends ConsumerWidget {
                         showKhatmaRow: false,
                       ),
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 10),
 
                     // ٥. قبس اليوم
                     StaggeredEntrance(

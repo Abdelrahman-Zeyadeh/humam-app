@@ -24,10 +24,9 @@ class IslamicPatternBackground extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final accent = themeAccent(context);
     final patternColor =
-        color ?? (isDark ? AppColors.goldOnDark : AppColors.goldDeep);
-    final effectiveOpacity = opacity ?? (isDark ? 0.055 : 0.065);
+        color ?? (isDark ? AppColors.goldOnDark : AppColors.gold);
+    final effectiveOpacity = opacity ?? (isDark ? 0.16 : 0.18);
 
     return Stack(
       fit: StackFit.passthrough,
@@ -37,15 +36,15 @@ class IslamicPatternBackground extends StatelessWidget {
             top: 0,
             left: 0,
             right: 0,
-            height: 210,
+            height: 220,
             child: IgnorePointer(
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: RadialGradient(
-                    center: const Alignment(0, -1.15),
+                    center: const Alignment(0, -1.1),
                     radius: 1.35,
                     colors: [
-                      accent.withValues(alpha: isDark ? 0.11 : 0.07),
+                      patternColor.withValues(alpha: isDark ? 0.14 : 0.11),
                       Colors.transparent,
                     ],
                   ),
@@ -57,7 +56,7 @@ class IslamicPatternBackground extends StatelessWidget {
           top: 0,
           left: 0,
           right: 0,
-          height: 190,
+          height: 205,
           child: IgnorePointer(
             child: RepaintBoundary(
               child: CustomPaint(
@@ -86,35 +85,35 @@ class _SereneMihrabArchPainter extends CustomPainter {
     final paint = Paint()
       ..color = color
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.0;
+      ..strokeWidth = 1.35;
 
-    // قوس محرابي علوي هادئ يتلاشى مع الأطراف
+    // قوس محرابي أندلسي علوي واضح ومتناسق يتلاشى برقي مع الأطراف
     final outerArch = Path()
-      ..moveTo(0, h * 0.62)
-      ..quadraticBezierTo(w * 0.25, h * 0.18, w * 0.5, h * 0.12)
-      ..quadraticBezierTo(w * 0.75, h * 0.18, w, h * 0.62);
+      ..moveTo(0, h * 0.66)
+      ..quadraticBezierTo(w * 0.25, h * 0.16, w * 0.5, h * 0.11)
+      ..quadraticBezierTo(w * 0.75, h * 0.16, w, h * 0.66);
     canvas.drawPath(outerArch, paint);
 
     final innerArch = Path()
-      ..moveTo(w * 0.08, h * 0.72)
-      ..quadraticBezierTo(w * 0.28, h * 0.28, w * 0.5, h * 0.22)
-      ..quadraticBezierTo(w * 0.72, h * 0.28, w * 0.92, h * 0.72);
+      ..moveTo(w * 0.07, h * 0.76)
+      ..quadraticBezierTo(w * 0.28, h * 0.26, w * 0.5, h * 0.20)
+      ..quadraticBezierTo(w * 0.72, h * 0.26, w * 0.93, h * 0.76);
     canvas.drawPath(
       innerArch,
       Paint()
-        ..color = color.withValues(alpha: color.a * 0.65)
+        ..color = color.withValues(alpha: color.a * 0.72)
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 0.75,
+        ..strokeWidth = 0.95,
     );
 
-    // نجمة ثمانية دقيقة في أعلى المحراب
+    // نجمة ثمانية أندلسية في أعلى المحراب
     final cx = w * 0.5;
-    final cy = h * 0.12;
-    const r = 10.0;
+    final cy = h * 0.11;
+    const r = 13.0;
     final starPaint = Paint()
-      ..color = color.withValues(alpha: color.a * 1.1)
+      ..color = color.withValues(alpha: (color.a * 1.25).clamp(0.0, 1.0))
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 0.85;
+      ..strokeWidth = 1.1;
     canvas.drawRect(
       Rect.fromCenter(center: Offset(cx, cy), width: r * 1.3, height: r * 1.3),
       starPaint,
