@@ -21,24 +21,27 @@ class AdhanVoiceCard extends ConsumerStatefulWidget {
 }
 
 class _AdhanVoiceCardState extends ConsumerState<AdhanVoiceCard> {
-  final _player = AudioPlayer();
+  AudioPlayer? _player;
   String? _previewingId;
+
+  AudioPlayer _ensurePlayer() => _player ??= AudioPlayer();
 
   @override
   void dispose() {
-    _player.dispose();
+    _player?.dispose();
     super.dispose();
   }
 
   Future<void> _togglePreview(AdhanVoice voice) async {
+    final player = _ensurePlayer();
     if (_previewingId == voice.id) {
-      await _player.stop();
+      await player.stop();
       if (mounted) setState(() => _previewingId = null);
       return;
     }
 
     try {
-      await _player.stop();
+      await player.stop();
       if (mounted) setState(() => _previewingId = voice.id);
       final path = await AdhanDownloadService.instance.getEffectiveAudioPath(
         voice,
@@ -48,15 +51,15 @@ class _AdhanVoiceCardState extends ConsumerState<AdhanVoiceCard> {
         return;
       }
       if (path.startsWith('assets/')) {
-        await _player.setAsset(path);
+        await player.setAsset(path);
       } else if (path.startsWith('http')) {
-        await _player.setUrl(path);
+        await player.setUrl(path);
       } else {
-        await _player.setFilePath(path);
+        await player.setFilePath(path);
       }
-      await _player.play();
+      await player.play();
       if (mounted) {
-        _player.playerStateStream.listen((state) {
+        player.playerStateStream.listen((state) {
           if (state.processingState == ProcessingState.completed) {
             if (mounted) setState(() => _previewingId = null);
           }
@@ -73,7 +76,7 @@ class _AdhanVoiceCardState extends ConsumerState<AdhanVoiceCard> {
   }
 
   Future<void> _select(AdhanVoice voice) async {
-    await _player.stop();
+    await _player?.stop();
     if (mounted) setState(() => _previewingId = null);
     final userPrefs = ref.read(userPrefsProvider);
     await userPrefs.clearPerPrayerVoices();
@@ -83,7 +86,7 @@ class _AdhanVoiceCardState extends ConsumerState<AdhanVoiceCard> {
   }
 
   Future<void> _scheduleTestAdhan(AdhanVoice voice) async {
-    await _player.stop();
+    await _player?.stop();
     if (mounted) setState(() => _previewingId = null);
     final svc = AdhanNotificationService.instance;
     await svc.requestPermissions();
@@ -478,12 +481,9 @@ class _AdhanVoiceCardState extends ConsumerState<AdhanVoiceCard> {
                       size: 15,
                       color: themeAccent(context),
                     ),
-                    label: Text(
-                      'تجربة الإشعار (٥ ث)',
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        color: onSurface,
-                      ),
+                    label: const Text(
+                      'تجربة الأذان (٥ ث)',
+                      style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
                     ),
                   ),
                 ),

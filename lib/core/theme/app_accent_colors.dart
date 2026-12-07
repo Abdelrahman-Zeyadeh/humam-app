@@ -29,8 +29,8 @@ const kEmeraldAppAccentColor = AppAccentColor(
   color: Color(0xFF135B4C),
   onColor: Colors.white,
   primaryLight: Color(0xFF135B4C),
-  surfaceLight: Color(0xFFF7F3E8), // كريمي صحيفة اليوم v2
-  primaryDark: Color(0xFF0B1B18), // أسود زمردي دافئ v2
+  surfaceLight: Color(0xFFF3F7F4), // عاجي هادئ مائل للخضرة
+  primaryDark: Color(0xFF081915), // أسود زمردي عميق
 );
 
 const kGoldAppAccentColor = AppAccentColor(

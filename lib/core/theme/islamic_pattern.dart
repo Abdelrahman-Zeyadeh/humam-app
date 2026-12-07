@@ -25,15 +25,18 @@ class IslamicPatternBackground extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final primaryAccent = Theme.of(context).colorScheme.primary;
     final patternColor =
-        color ?? (isDark ? AppColors.goldOnDark : AppColors.gold);
-    final tileOpacity = opacity ?? (isDark ? 0.065 : 0.075);
-    final archOpacity = isDark ? 0.26 : 0.24;
+        color ?? (isDark ? AppColors.greenOnDark : primaryAccent);
+    final archAccent =
+        color ?? (isDark ? AppColors.greenOnDark : AppColors.green);
+    final tileOpacity = opacity ?? (isDark ? 0.065 : 0.06);
+    final archOpacity = isDark ? 0.26 : 0.22;
 
     return Stack(
       fit: StackFit.passthrough,
       children: [
-        // 1. نسيج الفسيفساء الأندلسية المتشابكة بخطوط رفيعة هادئة
+        // 1. نسيج الفسيفساء الأندلسية المتشابكة بخطوط رفيعة زمردية هادئة
         Positioned.fill(
           child: IgnorePointer(
             child: RepaintBoundary(
@@ -47,7 +50,7 @@ class IslamicPatternBackground extends StatelessWidget {
             ),
           ),
         ),
-        // 2. توهّج محرابي سماوي هادئ في أعلى الشاشة
+        // 2. توهّج محرابي زمردي هادئ في أعلى الشاشة
         if (showTopArchGlow)
           Positioned(
             top: 0,
@@ -61,7 +64,7 @@ class IslamicPatternBackground extends StatelessWidget {
                     center: const Alignment(0, -1.05),
                     radius: 1.4,
                     colors: [
-                      patternColor.withValues(alpha: isDark ? 0.14 : 0.11),
+                      archAccent.withValues(alpha: isDark ? 0.16 : 0.10),
                       Colors.transparent,
                     ],
                   ),
@@ -79,7 +82,7 @@ class IslamicPatternBackground extends StatelessWidget {
             child: RepaintBoundary(
               child: CustomPaint(
                 painter: _SereneMihrabArchPainter(
-                  color: patternColor.withValues(alpha: archOpacity),
+                  color: archAccent.withValues(alpha: archOpacity),
                   isDark: isDark,
                 ),
               ),

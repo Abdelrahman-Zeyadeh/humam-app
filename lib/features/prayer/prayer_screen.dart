@@ -20,6 +20,7 @@ import 'manual_city_picker.dart';
 import 'prayer_location_controller.dart';
 import 'prayer_times_service.dart';
 import 'qibla_screen.dart';
+import 'widgets/adhan_voice_card.dart';
 import 'widgets/calculation_method_dialog.dart';
 import 'widgets/prayer_detail_sheet.dart';
 import 'widgets/prayer_display_helpers.dart';
@@ -664,6 +665,10 @@ class _TimesViewState extends ConsumerState<_TimesView>
 
           // ٤. قسم السنن الرواتب والنوافل القابل للطي
           SunnahAndNawafilSection(dayTimes: dayTimes, prefs: widget.prefs),
+          const SizedBox(height: 12),
+
+          // ٤-ب. بطاقة صوت المؤذن وتجربة الأذان خلال ٥ ثوانٍ مباشرة من شاشة الصلاة
+          AdhanVoiceCard(prefs: widget.prefs),
           const SizedBox(height: 14),
 
           // ٥. بطاقة الدخول لسجل الالتزام والإحصائيات

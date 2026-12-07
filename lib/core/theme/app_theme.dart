@@ -56,7 +56,7 @@ abstract final class AppTheme {
         elevation: 4,
       ),
       dividerTheme: DividerThemeData(
-        color: AppColors.gold.withValues(alpha: 0.28),
+        color: accent.color.withValues(alpha: 0.16),
         space: 1,
       ),
       cardTheme: base.cardTheme.copyWith(
@@ -64,7 +64,7 @@ abstract final class AppTheme {
         elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(18),
-          side: BorderSide(color: AppColors.gold.withValues(alpha: 0.34)),
+          side: BorderSide(color: accent.color.withValues(alpha: 0.18)),
         ),
       ),
     );

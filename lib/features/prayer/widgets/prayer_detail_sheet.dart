@@ -11,6 +11,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../home/home_dashboard_data.dart' show homeDashboardDataProvider;
 import '../../home/home_widget_sync.dart' show dispatchHomeWidgetSync;
 import '../../notifications/adhan_notification_prefs.dart';
+import '../../notifications/adhan_notification_service.dart';
 import '../adhan_voices.dart' show adhanVoiceById;
 import '../prayer_location_controller.dart' show rescheduleAdhanNotifications;
 import '../prayer_times_service.dart';
@@ -538,6 +539,44 @@ class _PrayerDetailSheetContentState
                                       setState(() => _adhanMode = 'silent'),
                                 ),
                               ],
+                            ),
+                            const SizedBox(height: 8),
+                            SizedBox(
+                              width: double.infinity,
+                              child: OutlinedButton.icon(
+                                onPressed: () async {
+                                  final svc = AdhanNotificationService.instance;
+                                  await svc.requestPermissions();
+                                  await svc.scheduleTestAdhan(
+                                    currentVoice.id,
+                                    delaySeconds: 5,
+                                  );
+                                  if (!context.mounted) return;
+                                  ScaffoldMessenger.of(context)
+                                    ..hideCurrentSnackBar()
+                                    ..showSnackBar(
+                                      SnackBar(
+                                        content: Text(
+                                          'سيصدح أذان تجربة (${currentVoice.label}) بعد ٥ ثوانٍ',
+                                        ),
+                                        behavior: SnackBarBehavior.floating,
+                                      ),
+                                    );
+                                },
+                                icon: Icon(
+                                  Icons.notifications_active_outlined,
+                                  size: 16,
+                                  color: green,
+                                ),
+                                label: Text(
+                                  'تجربة الأذان الآن (بعد ٥ ثوانٍ)',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    color: green,
+                                  ),
+                                ),
+                              ),
                             ),
                           ],
                           Divider(height: 20, color: AppCard.border(context)),

@@ -35,17 +35,17 @@ class AppCard extends StatelessWidget {
 
   static Color border(BuildContext c) =>
       Theme.of(c).brightness == Brightness.dark
-          ? AppColors.goldOnDark.withValues(alpha: 0.24)
-          : AppColors.gold.withValues(alpha: 0.34);
+          ? AppColors.greenOnDark.withValues(alpha: 0.22)
+          : Theme.of(c).colorScheme.primary.withValues(alpha: 0.16);
 
   static List<BoxShadow> shadow(BuildContext c) => [
     BoxShadow(
       color:
           (Theme.of(c).brightness == Brightness.dark
                   ? Colors.black
-                  : AppColors.goldDeep)
+                  : AppColors.green)
               .withValues(
-                alpha: Theme.of(c).brightness == Brightness.dark ? 0.32 : 0.065,
+                alpha: Theme.of(c).brightness == Brightness.dark ? 0.32 : 0.055,
               ),
       blurRadius: 12,
       offset: const Offset(0, 3),

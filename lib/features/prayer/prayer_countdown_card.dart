@@ -730,13 +730,13 @@ class PrayerCountdownCard extends ConsumerWidget {
         ),
         borderRadius: BorderRadius.circular(22),
         border: Border.all(
-          color: goldColor.withValues(alpha: isDark ? 0.44 : 0.56),
+          color: greenColor.withValues(alpha: isDark ? 0.42 : 0.34),
           width: 1.35,
         ),
         boxShadow: [
           BoxShadow(
-            color: (isDark ? Colors.black : goldColor)
-                .withValues(alpha: isDark ? 0.34 : 0.13),
+            color: (isDark ? Colors.black : greenColor)
+                .withValues(alpha: isDark ? 0.34 : 0.10),
             blurRadius: 16,
             offset: const Offset(0, 5),
           ),
@@ -778,9 +778,9 @@ class PrayerCountdownCard extends ConsumerWidget {
       return _SkyAtmosphere(
         isNight: isDark,
         gradientColors: isDark
-            ? const [Color(0xFF142C24), Color(0xFF0D1E19)]
-            : const [Color(0xFFFFFDF7), Color(0xFFF6ECD6)],
-        ambientGlow: const Color(0xFFD8B96A),
+            ? const [Color(0xFF102C24), Color(0xFF0A1D18)]
+            : const [Color(0xFFFFFFFF), Color(0xFFEAF5F0)],
+        ambientGlow: const Color(0xFF1B8A72),
       );
     }
 
@@ -789,11 +789,11 @@ class PrayerCountdownCard extends ConsumerWidget {
       return _SkyAtmosphere(
         isNight: true,
         gradientColors: isDark
-            ? const [Color(0xFF10242A), Color(0xFF0B171D)]
-            : const [Color(0xFFFDFBF4), Color(0xFFEEE8D8)],
+            ? const [Color(0xFF0E252A), Color(0xFF08171B)]
+            : const [Color(0xFFF6FAF8), Color(0xFFE5F0EB)],
         ambientGlow: isDark
-            ? const Color(0xFF60A5FA)
-            : const Color(0xFFD8B96A),
+            ? const Color(0xFF56D4AD)
+            : const Color(0xFF135B4C),
       );
     }
 
@@ -802,9 +802,9 @@ class PrayerCountdownCard extends ConsumerWidget {
       return _SkyAtmosphere(
         isNight: false,
         gradientColors: isDark
-            ? const [Color(0xFF19302C), Color(0xFF112026)]
-            : const [Color(0xFFFFFBF4), Color(0xFFF7E9D6)],
-        ambientGlow: const Color(0xFFF59E0B),
+            ? const [Color(0xFF132E29), Color(0xFF0D201D)]
+            : const [Color(0xFFFFFFFF), Color(0xFFEDF5F0)],
+        ambientGlow: const Color(0xFF2F8F82),
       );
     }
 
@@ -813,9 +813,9 @@ class PrayerCountdownCard extends ConsumerWidget {
       return _SkyAtmosphere(
         isNight: false,
         gradientColors: isDark
-            ? const [Color(0xFF1B2E25), Color(0xFF121E1A)]
-            : const [Color(0xFFFFFCF5), Color(0xFFF8E7C8)],
-        ambientGlow: const Color(0xFFF59E0B),
+            ? const [Color(0xFF152E25), Color(0xFF0E1F1A)]
+            : const [Color(0xFFFCFDFB), Color(0xFFEBF5EE)],
+        ambientGlow: const Color(0xFFD99B38),
       );
     }
 
@@ -824,9 +824,9 @@ class PrayerCountdownCard extends ConsumerWidget {
       return _SkyAtmosphere(
         isNight: true,
         gradientColors: isDark
-            ? const [Color(0xFF152929), Color(0xFF0E1B20)]
-            : const [Color(0xFFFCF8EE), Color(0xFFF1E5CE)],
-        ambientGlow: const Color(0xFFD8B96A),
+            ? const [Color(0xFF112926), Color(0xFF0A1B19)]
+            : const [Color(0xFFF6FAF8), Color(0xFFE7F1EC)],
+        ambientGlow: const Color(0xFF1B8A72),
       );
     }
 
@@ -834,9 +834,9 @@ class PrayerCountdownCard extends ConsumerWidget {
     return _SkyAtmosphere(
       isNight: false,
       gradientColors: isDark
-          ? const [Color(0xFF142E25), Color(0xFF0D1E19)]
-          : const [Color(0xFFFFFDF7), Color(0xFFF5EBD4)],
-      ambientGlow: const Color(0xFFD8B96A),
+          ? const [Color(0xFF102E25), Color(0xFF0A1E18)]
+          : const [Color(0xFFFFFFFF), Color(0xFFE9F4EE)],
+      ambientGlow: const Color(0xFF1B8A72),
     );
   }
 

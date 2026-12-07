@@ -124,8 +124,8 @@ class _AyahActionsSheetState extends ConsumerState<AyahActionsSheet> {
         ? (Theme.of(context).scaffoldBackgroundColor == const Color(0xFF000000)
             ? const Color(0xFF101010)
             : AppColors.surfaceDark)
-        : const Color(0xFFFAF6EC);
-    final goldTint = isDark ? AppColors.goldOnDark : const Color(0xFF9E7B3B);
+        : const Color(0xFFF6FAF8);
+    final goldTint = isDark ? AppColors.greenOnDark : AppColors.green;
 
     return PopScope(
       canPop: _activeView == _AyahSheetView.main,
@@ -162,7 +162,8 @@ class _AyahActionsSheetState extends ConsumerState<AyahActionsSheet> {
 
             return Container(
               constraints: BoxConstraints(
-                maxHeight: MediaQuery.of(context).size.height * 0.58,
+                maxHeight: MediaQuery.of(context).size.height *
+                    (_activeView == _AyahSheetView.tafsir ? 0.78 : 0.62),
               ),
               decoration: BoxDecoration(
                 color: cardBg,
@@ -278,8 +279,8 @@ class _AyahActionsSheetState extends ConsumerState<AyahActionsSheet> {
                                           ),
                                           decoration: BoxDecoration(
                                             color: isDark
-                                                ? const Color(0xFF282419)
-                                                : const Color(0xFFF2E8D2),
+                                                ? const Color(0xFF16352C)
+                                                : AppColors.tealSoft,
                                             borderRadius:
                                                 BorderRadius.circular(12),
                                             border: Border.all(
@@ -608,12 +609,12 @@ class _CircularActionButton extends StatelessWidget {
     final onSurface = Theme.of(context).colorScheme.onSurface;
 
     final bg = isActive
-        ? (isDark ? const Color(0xFF332D1F) : const Color(0xFFF0E4C8))
-        : (isDark ? AppColors.surface2Dark : const Color(0xFFF3ECE0));
+        ? (isDark ? const Color(0xFF1A4338) : const Color(0xFFCDE9DD))
+        : (isDark ? AppColors.surface2Dark : AppColors.tealSoft);
 
     final iconColor = isActive
-        ? (isDark ? AppColors.goldOnDark : const Color(0xFF7A540D))
-        : (accentColor ?? (isDark ? AppColors.goldOnDark : const Color(0xFF8A6516)));
+        ? (isDark ? AppColors.greenOnDark : AppColors.greenDeep)
+        : (accentColor ?? (isDark ? AppColors.greenOnDark : AppColors.green));
 
     return InkWell(
       onTap: onTap,
@@ -636,8 +637,8 @@ class _CircularActionButton extends StatelessWidget {
                       color: isActive
                           ? iconColor
                           : (isDark
-                                ? AppColors.goldOnDark.withValues(alpha: 0.25)
-                                : AppColors.gold.withValues(alpha: 0.30)),
+                                ? AppColors.greenOnDark.withValues(alpha: 0.25)
+                                : AppColors.green.withValues(alpha: 0.24)),
                       width: isActive ? 1.5 : 1.0,
                     ),
                   ),
