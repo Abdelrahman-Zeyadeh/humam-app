@@ -62,8 +62,9 @@ class _GroupDetailsScreenState extends ConsumerState<GroupDetailsScreen>
       ShareParams(
         text:
             'انضم معي إلى مجموعة "$name" على تطبيق هُمَام للتنافس في أعمال اليوم والليلة والصلوات والأذكار 🌿\n\n'
-            'اضغط الرابط للانضمام مباشرة: humam://join/$code\n'
-            'أو أدخل رمز الانضمام يدوياً: $code',
+            'اضغط الرابط للانضمام مباشرة:\n'
+            'https://abdelrahman-zeyadeh.github.io/humam-app/join?code=$code\n\n'
+            'أو أدخل رمز الانضمام يدوياً داخل التطبيق: $code',
       ),
     );
   }

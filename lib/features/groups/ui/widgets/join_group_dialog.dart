@@ -116,9 +116,19 @@ Future<void> showJoinGroupDialog(
                     } catch (e) {
                       setDlgState(() => isLoading = false);
                       if (ctx.mounted) {
-                        ScaffoldMessenger.of(
-                          ctx,
-                        ).showSnackBar(SnackBar(content: Text('$e')));
+                        final raw = e.toString();
+                        final String msg;
+                        if (raw.contains('permission-denied')) {
+                          msg = 'تعذّر الانضمام لعدم توفر صلاحية الوصول (تأكد من الاتصال أو تحديث القواعد)';
+                        } else if (raw.contains('unavailable') ||
+                            raw.contains('network')) {
+                          msg = 'تعذّر الاتصال بالخادم — تحقّق من اتصالك بالإنترنت';
+                        } else {
+                          msg = raw.replaceFirst('Exception: ', '');
+                        }
+                        ScaffoldMessenger.of(ctx).showSnackBar(
+                          SnackBar(content: Text(msg)),
+                        );
                       }
                     }
                   },

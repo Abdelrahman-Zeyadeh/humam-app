@@ -42,11 +42,22 @@ class DeepLinkService {
   }
 
   void _handle(Uri uri) {
-    // `humam://join/<code>` فقط حالياً — أي رابط آخر (مثل launch
-    // `home_widget` المسجَّل بنفس الـscheme بالمانفست) يُتجاهَل هنا بصمت.
-    if (uri.scheme != 'humam' || uri.host != 'join') return;
-    if (uri.pathSegments.isEmpty) return;
-    final code = uri.pathSegments.first.trim().toUpperCase();
+    String? rawCode;
+    if (uri.scheme == 'humam' && uri.host == 'join') {
+      if (uri.pathSegments.isNotEmpty) {
+        rawCode = uri.pathSegments.first;
+      }
+    } else if (uri.scheme == 'https' &&
+        uri.host.toLowerCase() == 'abdelrahman-zeyadeh.github.io' &&
+        uri.path.startsWith('/humam-app/join')) {
+      rawCode = uri.queryParameters['code'];
+      if ((rawCode == null || rawCode.isEmpty) && uri.pathSegments.length >= 3) {
+        rawCode = uri.pathSegments[2];
+      }
+    }
+    if (rawCode == null || rawCode.isEmpty) return;
+
+    final code = rawCode.trim().toUpperCase();
     // تحقق صيغة الرمز (٦ خانات من الأبجدية المعتمدة) قبل أي معالجة — أي
     // تطبيق/صفحة تقدر تستدعي هذا الـscheme، فلا نمرّر مدخلات عشوائية.
     if (!RegExp(r'^[A-Z0-9]{6}$').hasMatch(code)) return;

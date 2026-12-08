@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>دعوة للانضمام إلى مجموعة الصحبة — هُمَام</title>
+  <style>
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: system-ui, -apple-system, "Segoe UI", Tahoma, Arial, sans-serif;
+      background: linear-gradient(155deg, #0b3d32 0%, #135b4c 60%, #081915 100%);
+      color: #f3f7f4;
+      padding: 20px;
+      text-align: center;
+    }
+    .card {
+      max-width: 420px;
+      width: 100%;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(201, 162, 75, 0.45);
+      border-radius: 22px;
+      padding: 28px 22px;
+      backdrop-filter: blur(8px);
+    }
+    h1 { font-size: 22px; margin: 0 0 10px; color: #f7df9c; }
+    p { font-size: 14px; line-height: 1.7; opacity: 0.92; margin: 0 0 18px; }
+    .code {
+      display: inline-block;
+      font-size: 26px;
+      font-weight: 800;
+      letter-spacing: 5px;
+      padding: 10px 22px;
+      border-radius: 14px;
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid rgba(201, 162, 75, 0.5);
+      color: #fff;
+      margin-bottom: 20px;
+      direction: ltr;
+    }
+    .btn {
+      display: block;
+      width: 100%;
+      box-sizing: border-box;
+      padding: 13px 16px;
+      border-radius: 14px;
+      text-decoration: none;
+      font-weight: 700;
+      font-size: 15px;
+      margin-bottom: 10px;
+    }
+    .btn-primary {
+      background: #c9a24b;
+      color: #0b241e;
+    }
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.12);
+      color: #f3f7f4;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      font-size: 13.5px;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>دعوة لمجموعة الصحبة في هُمَام 🌿</h1>
+    <p>اضغط الزر أدناه لفتح تطبيق هُمَام والانضمام مباشرة برمز المجموعة:</p>
+    <div id="codeBox" class="code">------</div>
+    <a id="openApp" class="btn btn-primary" href="humam://join/">فتح تطبيق هُمَام والانضمام</a>
+    <a class="btn btn-secondary" href="https://github.com/Abdelrahman-Zeyadeh/humam-app/releases/latest">
+      ليس لديك التطبيق؟ تنزيل أحدث نسخة من هُمَام
+    </a>
+  </div>
+  <script>
+    (function () {
+      var params = new URLSearchParams(window.location.search);
+      var code = (params.get('code') || '').trim().toUpperCase();
+      if (!/^[A-Z0-9]{6}$/.test(code)) {
+        var parts = window.location.pathname.split('/').filter(Boolean);
+        var last = (parts[parts.length - 1] || '').toUpperCase();
+        if (/^[A-Z0-9]{6}$/.test(last)) code = last;
+      }
+      if (code) {
+        document.getElementById('codeBox').textContent = code;
+        var deepLink = 'humam://join/' + code;
+        document.getElementById('openApp').setAttribute('href', deepLink);
+        setTimeout(function () { window.location.href = deepLink; }, 350);
+      }
+    })();
+  </script>
+</body>
+</html>
