@@ -205,27 +205,27 @@ class _HomeContextualDhikrState extends ConsumerState<HomeContextualDhikr> {
     final inRamadan = isRamadan(widget.now);
 
     if (inRamadan && slot == DaySlot.beforeFajr) {
-      title = 'وقت السحر والاستغفار 🌙';
+      title = 'وقت السحر والاستغفار';
       subtitle = '«وَالْمُسْتَغْفِرِينَ بِالْأَسْحَارِ» • استغفر ربك وأكثر من الدعاء';
       icon = Icons.nightlight_round;
       color = const Color(0xFF6C63FF);
     } else if (inRamadan && slot == DaySlot.evening) {
-      title = 'ساعة الإجابة قُبيل الإفطار 🤲';
+      title = 'ساعة الإجابة قُبيل الإفطار';
       subtitle = '«للصائم عند فطره دعوة لا ترد» • ارفع كفيك بالدعاء والرجاء';
       icon = Icons.volunteer_activism_rounded;
       color = const Color(0xFFC5A059);
     } else if (inRamadan && (slot == DaySlot.night || slot == DaySlot.unknown)) {
-      title = 'صلاة التراويح والقرآن 📖';
+      title = 'صلاة التراويح والقرآن';
       subtitle = 'نور ليلك بآيات الرحمن وتدبر القرآن العظيم • استمع لتلاوات خاشعة';
       icon = Icons.auto_stories_rounded;
       color = const Color(0xFF1B8A72);
     } else if (isFriday && (slot == DaySlot.morning || slot == DaySlot.duha || slot == DaySlot.midday)) {
-      title = 'سورة الكهف • نور ما بين الجمعتين 🌿';
+      title = 'سورة الكهف • نور ما بين الجمعتين';
       subtitle = 'قراءة سورة الكهف والصلاة على النبي ﷺ • اضغط للانتقال للمصحف';
       icon = Icons.auto_stories_rounded;
       color = const Color(0xFF10B981);
     } else if (isFriday && slot == DaySlot.evening) {
-      title = 'ساعة الاستجابة يوم الجمعة 🤲';
+      title = 'ساعة الاستجابة يوم الجمعة';
       subtitle = 'آخر ساعة بعد العصر ترجى فيها الإجابة • أكثر من الدعاء والصلاة';
       icon = Icons.volunteer_activism_rounded;
       color = const Color(0xFFC5A059);
@@ -347,7 +347,7 @@ class _HomeContextualDhikrState extends ConsumerState<HomeContextualDhikr> {
                         Icon(icon, color: color, size: 13),
                         const SizedBox(width: 5),
                         Text(
-                          '✨ ذكر وسياق الساعة',
+                          'ذكر وسياق الساعة',
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w800,

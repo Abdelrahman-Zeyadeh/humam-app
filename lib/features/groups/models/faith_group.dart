@@ -77,16 +77,13 @@ class DailyDeedsProgress {
     // الصلوات الخمس: 50 نقطة (10 لكل صلاة)
     points += (prayersCompleted.clamp(0, 5) * 10);
 
-    // أذكار الصباح والمساء والنوم: 20 نقطة
-    if (morningAzkar) points += 7;
-    if (eveningAzkar) points += 7;
-    if (sleepAzkar) points += 6;
+    // أذكار الصباح والمساء والنوم: 25 نقطة
+    if (morningAzkar) points += 10;
+    if (eveningAzkar) points += 10;
+    if (sleepAzkar) points += 5;
 
-    // السنن والنوافل: 15 نقطة
-    if (sunnahCount > 0) points += (sunnahCount.clamp(0, 5) * 3);
-
-    // الورد القرآني: 10 نقاط
-    if (quranPages > 0) points += (quranPages >= 4 ? 10 : quranPages * 2.5);
+    // السنن والنوافل: 20 نقطة
+    if (sunnahCount > 0) points += (sunnahCount.clamp(0, 5) * 4);
 
     // التسبيح والأذكار العامة: 5 نقاط
     if (tasbihCount > 0) points += (tasbihCount >= 100 ? 5 : 2.5);
@@ -125,6 +122,8 @@ class GroupMember {
   final String userId;
   final String displayName;
   final int avatarIndex;
+  final String? photoBase64;
+  final bool hideDetailedBreakdown;
   final int currentStreak;
   final DailyDeedsProgress progress;
   final DateTime lastUpdated;
@@ -133,6 +132,8 @@ class GroupMember {
     required this.userId,
     required this.displayName,
     required this.avatarIndex,
+    this.photoBase64,
+    this.hideDetailedBreakdown = false,
     required this.currentStreak,
     required this.progress,
     required this.lastUpdated,
@@ -140,13 +141,17 @@ class GroupMember {
 
   factory GroupMember.fromFirestore(DocumentSnapshot doc) {
     final data = doc.data() as Map<String, dynamic>? ?? {};
+    final rawPhoto = data['photoBase64'] as String?;
     return GroupMember(
       userId: doc.id,
       displayName: data['displayName'] as String? ?? 'صاحب همّة',
       avatarIndex: (data['avatarIndex'] as num?)?.toInt() ?? 0,
+      photoBase64: (rawPhoto != null && rawPhoto.isNotEmpty) ? rawPhoto : null,
+      hideDetailedBreakdown: data['hideDetailedBreakdown'] as bool? ?? false,
       currentStreak: (data['currentStreak'] as num?)?.toInt() ?? 0,
       progress: DailyDeedsProgress.fromMap(data),
-      lastUpdated: (data['lastUpdated'] as Timestamp?)?.toDate() ?? DateTime.now(),
+      lastUpdated:
+          (data['lastUpdated'] as Timestamp?)?.toDate() ?? DateTime.now(),
     );
   }
 
@@ -163,6 +168,11 @@ class GroupMember {
     map['userId'] = userId;
     map['displayName'] = displayName;
     map['avatarIndex'] = avatarIndex;
+    // تُكتب دائماً (حتى '' عند غياب الصورة) لأن المزامنة تستخدم
+    // `SetOptions(merge: true)` — ترك الحقل غائباً يعني أن صورة قديمة حُذفت
+    // محلياً تبقى ظاهرة للأعضاء للأبد. `fromFirestore` يعامل '' كـnull.
+    map['photoBase64'] = photoBase64 ?? '';
+    map['hideDetailedBreakdown'] = hideDetailedBreakdown;
     map['currentStreak'] = currentStreak;
     map['lastUpdated'] = Timestamp.fromDate(lastUpdated);
     return map;
@@ -191,6 +201,8 @@ class GroupChallenge {
   final DateTime endDate;
   final DateTime createdAt;
   final bool archived;
+  final int? surahNumber;
+  final int? surahStartPage;
 
   const GroupChallenge({
     required this.id,
@@ -203,6 +215,8 @@ class GroupChallenge {
     required this.endDate,
     required this.createdAt,
     this.archived = false,
+    this.surahNumber,
+    this.surahStartPage,
   });
 
   bool get isEnded => DateTime.now().isAfter(endDate);
@@ -223,6 +237,8 @@ class GroupChallenge {
           DateTime.now().add(const Duration(days: 7)),
       createdAt: (data['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
       archived: data['archived'] as bool? ?? false,
+      surahNumber: (data['surahNumber'] as num?)?.toInt(),
+      surahStartPage: (data['surahStartPage'] as num?)?.toInt(),
     );
   }
 
@@ -237,6 +253,8 @@ class GroupChallenge {
       'endDate': Timestamp.fromDate(endDate),
       'createdAt': Timestamp.fromDate(createdAt),
       'archived': archived,
+      if (surahNumber != null) 'surahNumber': surahNumber,
+      if (surahStartPage != null) 'surahStartPage': surahStartPage,
     };
   }
 }

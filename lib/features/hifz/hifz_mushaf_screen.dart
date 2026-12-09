@@ -1149,7 +1149,7 @@ class _HifzMushafScreenState extends ConsumerState<HifzMushafScreen> {
                       Expanded(
                         child: OutlinedButton.icon(
                           icon: const Icon(Icons.replay_rounded, size: 16),
-                          label: const Text('تحتاج تثبيت 🔁'),
+                          label: const Text('تحتاج تثبيت'),
                           style: OutlinedButton.styleFrom(
                             padding: const EdgeInsets.symmetric(vertical: 8),
                             shape: RoundedRectangleBorder(
@@ -1167,7 +1167,7 @@ class _HifzMushafScreenState extends ConsumerState<HifzMushafScreen> {
                           label: Text(
                             _quizCurrentQuestionIndex + 1 < _quizTotalQuestions
                                 ? 'السؤال التالي'
-                                : 'عرض النتيجة النهائية 🎉',
+                                : 'عرض النتيجة النهائية',
                           ),
                           style: FilledButton.styleFrom(
                             backgroundColor: AppColors.teal,

@@ -906,115 +906,128 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
           ),
         ),
 
-        // ٣. شريط تحكم فرعي مخصص للنمط
+        // ٣. شريط تحكم فرعي مخصص للنمط (يلتف تلقائياً بدون قص في الشاشات الضيقة)
         if (_reviewMode == HifzReviewMode.missingWords)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              physics: const BouncingScrollPhysics(),
-              child: Row(
-                children: [
-                  Text(
-                    'نسبة الإخفاء:',
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      color: isDark ? Colors.white70 : Colors.black54,
-                    ),
+            child: Wrap(
+              spacing: 6,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(
+                  'نسبة الإخفاء:',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    color: isDark ? Colors.white70 : Colors.black54,
                   ),
-                  const SizedBox(width: 6),
-                  ChoiceChip(
-                    label: const Text('سهل', style: TextStyle(fontSize: 11)),
-                    selected: _missingInterval == 4,
-                    onSelected: (_) => setState(() {
-                      _missingInterval = 4;
-                      _revealedWordIndices.clear();
-                    }),
+                ),
+                ChoiceChip(
+                  label: const Text('سهل', style: TextStyle(fontSize: 11)),
+                  selected: _missingInterval == 4,
+                  onSelected: (_) => setState(() {
+                    _missingInterval = 4;
+                    _revealedWordIndices.clear();
+                  }),
+                ),
+                ChoiceChip(
+                  label: const Text('متوسط', style: TextStyle(fontSize: 11)),
+                  selected: _missingInterval == 3,
+                  onSelected: (_) => setState(() {
+                    _missingInterval = 3;
+                    _revealedWordIndices.clear();
+                  }),
+                ),
+                ChoiceChip(
+                  label: const Text('متقدم', style: TextStyle(fontSize: 11)),
+                  selected: _missingInterval == 2,
+                  onSelected: (_) => setState(() {
+                    _missingInterval = 2;
+                    _revealedWordIndices.clear();
+                  }),
+                ),
+                TextButton(
+                  style: TextButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
-                  const SizedBox(width: 4),
-                  ChoiceChip(
-                    label: const Text('متوسط', style: TextStyle(fontSize: 11)),
-                    selected: _missingInterval == 3,
-                    onSelected: (_) => setState(() {
-                      _missingInterval = 3;
-                      _revealedWordIndices.clear();
-                    }),
-                  ),
-                  const SizedBox(width: 4),
-                  ChoiceChip(
-                    label: const Text('متقدم', style: TextStyle(fontSize: 11)),
-                    selected: _missingInterval == 2,
-                    onSelected: (_) => setState(() {
-                      _missingInterval = 2;
-                      _revealedWordIndices.clear();
-                    }),
-                  ),
-                  const SizedBox(width: 12),
-                  TextButton(
-                    onPressed: () {
-                      setState(() {
-                        for (final a in _pageAyahs) {
-                          final words = _splitWords(a);
-                          final set = <int>{};
-                          for (var i = 0; i < words.length; i++) {
-                            set.add(i);
-                          }
-                          _revealedWordIndices[a.id] = set;
+                  onPressed: () {
+                    setState(() {
+                      for (final a in _pageAyahs) {
+                        final words = _splitWords(a);
+                        final set = <int>{};
+                        for (var i = 0; i < words.length; i++) {
+                          set.add(i);
                         }
-                      });
-                    },
-                    child: const Text(
-                      'كشف الكل',
-                      style: TextStyle(fontSize: 11.5),
-                    ),
+                        _revealedWordIndices[a.id] = set;
+                      }
+                    });
+                  },
+                  child: const Text(
+                    'كشف الكل',
+                    style: TextStyle(fontSize: 11.5),
                   ),
-                  TextButton(
-                    onPressed: () =>
-                        setState(() => _revealedWordIndices.clear()),
-                    child: const Text(
-                      'إخفاء',
-                      style: TextStyle(fontSize: 11.5),
-                    ),
+                ),
+                TextButton(
+                  style: TextButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
-                ],
-              ),
+                  onPressed: () =>
+                      setState(() => _revealedWordIndices.clear()),
+                  child: const Text(
+                    'إخفاء',
+                    style: TextStyle(fontSize: 11.5),
+                  ),
+                ),
+              ],
             ),
           )
         else if (_reviewMode == HifzReviewMode.completeAyah)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              physics: const BouncingScrollPhysics(),
-              child: Row(
-                children: [
-                  Text(
-                    'انقر على الآية لإظهار باقيها من حفظك:',
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      color: isDark ? Colors.white70 : Colors.black54,
-                    ),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 2,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(
+                  'انقر على الآية لإظهار باقيها من حفظك:',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    color: isDark ? Colors.white70 : Colors.black54,
                   ),
-                  const SizedBox(width: 12),
-                  TextButton(
-                    onPressed: () => setState(
-                      () =>
-                          _revealedAyahIds.addAll(_pageAyahs.map((a) => a.id)),
-                    ),
-                    child: const Text(
-                      'كشف الكل',
-                      style: TextStyle(fontSize: 11.5),
-                    ),
+                ),
+                TextButton(
+                  style: TextButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
-                  TextButton(
-                    onPressed: () => setState(() => _revealedAyahIds.clear()),
-                    child: const Text(
-                      'إخفاء الكل',
-                      style: TextStyle(fontSize: 11.5),
-                    ),
+                  onPressed: () => setState(
+                    () =>
+                        _revealedAyahIds.addAll(_pageAyahs.map((a) => a.id)),
                   ),
-                ],
-              ),
+                  child: const Text(
+                    'كشف الكل',
+                    style: TextStyle(fontSize: 11.5),
+                  ),
+                ),
+                TextButton(
+                  style: TextButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  onPressed: () => setState(() => _revealedAyahIds.clear()),
+                  child: const Text(
+                    'إخفاء الكل',
+                    style: TextStyle(fontSize: 11.5),
+                  ),
+                ),
+              ],
             ),
           ),
 
@@ -1062,16 +1075,20 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
           child: Row(
             children: [
               Expanded(
+                flex: 3,
                 child: ElevatedButton.icon(
-                  icon: const Icon(Icons.check_circle_rounded, size: 18),
+                  icon: const Icon(Icons.check_circle_rounded, size: 17),
                   label: const FittedBox(
                     fit: BoxFit.scaleDown,
-                    child: Text('تثبيت وإتقان الصفحة كاملة'),
+                    child: Text('تثبيت وإتقان الصفحة'),
                   ),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.green,
                     foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 11),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 11,
+                    ),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
                     ),
@@ -1080,24 +1097,27 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
                 ),
               ),
               const SizedBox(width: 8),
-              OutlinedButton.icon(
-                icon: const Icon(Icons.quiz_rounded, size: 17),
-                label: const FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text('اختبر هذه الصفحة'),
-                ),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: accent,
-                  side: BorderSide(color: accent),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 11,
+              Expanded(
+                flex: 2,
+                child: OutlinedButton.icon(
+                  icon: const Icon(Icons.quiz_rounded, size: 17),
+                  label: const FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text('اختبر الصفحة'),
                   ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: accent,
+                    side: BorderSide(color: accent),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 11,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
                   ),
+                  onPressed: _startQuizForCurrentPage,
                 ),
-                onPressed: _startQuizForCurrentPage,
               ),
             ],
           ),
@@ -1115,26 +1135,27 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
       final isSurahStart = ayah.ayah == 1;
       final surah = _surahMap[ayah.surah];
 
-      // ترويسة بداية السورة إن كانت أول آية
+      // ترويسة بداية السورة إن كانت أول آية — بارتفاع مريح يمنع قص التشكيل والحروف
       if (isSurahStart && surah != null) {
         spans.add(
           WidgetSpan(
             alignment: PlaceholderAlignment.middle,
             child: Container(
               width: double.infinity,
-              margin: const EdgeInsets.symmetric(vertical: 12),
-              padding: const EdgeInsets.symmetric(vertical: 6),
+              margin: const EdgeInsets.symmetric(vertical: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               decoration: BoxDecoration(
                 color: accent.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(12),
                 border: Border.all(color: accent.withValues(alpha: 0.35)),
               ),
               child: Text(
                 surah.nameAr,
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                  fontFamily: 'AmiriQuran',
-                  fontSize: 22,
+                  fontFamily: 'Amiri',
+                  fontSize: 20,
+                  height: 1.5,
                   fontWeight: FontWeight.bold,
                   color: accent,
                 ),
@@ -1263,74 +1284,94 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
           }
         }
       } else {
-        // نمط إكمال الآية
+        // نمط إكمال الآية — كلمات متدفّقة بطبيعية مع كبسولة مدمجة لإظهار المتبقي فقط
         final words = _splitWords(ayah);
         final isRevealed = _revealedAyahIds.contains(ayah.id);
         final startCount = (words.length * 0.35).ceil().clamp(1, words.length);
         final visiblePart = words.take(startCount).join(' ');
         final hiddenPart = words.skip(startCount).join(' ');
 
+        void toggleAyah() {
+          setState(() {
+            if (isRevealed) {
+              _revealedAyahIds.remove(ayah.id);
+            } else {
+              _revealedAyahIds.add(ayah.id);
+            }
+          });
+        }
+
         spans.add(
-          WidgetSpan(
-            alignment: PlaceholderAlignment.baseline,
-            baseline: TextBaseline.alphabetic,
-            child: InkWell(
-              onTap: () {
-                setState(() {
-                  if (isRevealed) {
-                    _revealedAyahIds.remove(ayah.id);
-                  } else {
-                    _revealedAyahIds.add(ayah.id);
-                  }
-                });
-              },
-              borderRadius: BorderRadius.circular(6),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                decoration: BoxDecoration(
-                  color: isRevealed
-                      ? Colors.green.withValues(alpha: 0.1)
-                      : Colors.transparent,
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Text.rich(
-                  TextSpan(
-                    children: [
-                      TextSpan(
-                        text: '$visiblePart ',
-                        style: TextStyle(
-                          fontFamily: 'AmiriQuran',
-                          fontSize: 21,
-                          fontWeight: FontWeight.bold,
-                          color: accent,
-                        ),
-                      ),
-                      if (hiddenPart.isNotEmpty)
-                        TextSpan(
-                          text: isRevealed
-                              ? hiddenPart
-                              : ' [اضغط لإكمال الآية] ',
-                          style: TextStyle(
-                            fontFamily: 'AmiriQuran',
-                            fontSize: isRevealed ? 21 : 16,
-                            color: isRevealed
-                                ? (isDark
-                                      ? Colors.white
-                                      : const Color(0xFF1C2733))
-                                : (isDark ? Colors.white38 : Colors.black38),
-                            fontStyle: isRevealed
-                                ? FontStyle.normal
-                                : FontStyle.italic,
-                          ),
-                        ),
-                    ],
-                  ),
-                  textDirection: TextDirection.rtl,
-                ),
-              ),
+          TextSpan(
+            text: '$visiblePart ',
+            style: TextStyle(
+              fontFamily: 'AmiriQuran',
+              fontSize: 21,
+              height: 2.1,
+              fontWeight: FontWeight.bold,
+              color: accent,
             ),
           ),
         );
+        if (hiddenPart.isNotEmpty) {
+          if (isRevealed) {
+            spans.add(
+              WidgetSpan(
+                alignment: PlaceholderAlignment.baseline,
+                baseline: TextBaseline.alphabetic,
+                child: InkWell(
+                  onTap: toggleAyah,
+                  borderRadius: BorderRadius.circular(6),
+                  child: Text(
+                    '$hiddenPart ',
+                    textDirection: TextDirection.rtl,
+                    style: TextStyle(
+                      fontFamily: 'AmiriQuran',
+                      fontSize: 21,
+                      height: 2.1,
+                      color: isDark
+                          ? AppColors.inkOnDark
+                          : const Color(0xFF1C2733),
+                    ),
+                  ),
+                ),
+              ),
+            );
+          } else {
+            spans.add(
+              WidgetSpan(
+                alignment: PlaceholderAlignment.middle,
+                child: InkWell(
+                  onTap: toggleAyah,
+                  borderRadius: BorderRadius.circular(10),
+                  child: Container(
+                    margin: const EdgeInsets.symmetric(horizontal: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: accent.withValues(alpha: isDark ? 0.14 : 0.08),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: accent.withValues(alpha: 0.32),
+                      ),
+                    ),
+                    child: Text(
+                      'إكمال الآية …',
+                      style: TextStyle(
+                        fontFamily: 'Cairo',
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: accent,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            );
+          }
+        }
       }
 
       // رقم الآية وزخرفتها
@@ -1930,7 +1971,8 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
             ),
             style: ElevatedButton.styleFrom(
               backgroundColor: accent,
-              foregroundColor: Colors.white,
+              // لون التمييز فاتح بالوضع الليلي — الأبيض فوقه غير مقروء.
+              foregroundColor: Theme.of(context).colorScheme.onSecondary,
               padding: const EdgeInsets.symmetric(vertical: 14),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(16),
@@ -1977,8 +2019,8 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
               const SizedBox(height: 20),
               Text(
                 isGreat
-                    ? 'ما شاء الله! حفظ متقن 🌟'
-                    : 'أحسنت! واصل المراجعة والتعاهد 👍',
+                    ? 'ما شاء الله! حفظ متقن'
+                    : 'أحسنت! واصل المراجعة والتعاهد',
                 textAlign: TextAlign.center,
                 style: const TextStyle(
                   fontSize: 20,
@@ -2077,7 +2119,8 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
                     label: const Text('إعادة الاختبار'),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: accent,
-                      foregroundColor: Colors.white,
+                      // لون التمييز فاتح بالوضع الليلي — الأبيض فوقه غير مقروء.
+                      foregroundColor: Theme.of(context).colorScheme.onSecondary,
                       padding: const EdgeInsets.symmetric(
                         horizontal: 20,
                         vertical: 12,
@@ -2290,7 +2333,8 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
             ElevatedButton(
               style: ElevatedButton.styleFrom(
                 backgroundColor: accent,
-                foregroundColor: Colors.white,
+                // لون التمييز فاتح بالوضع الليلي — الأبيض فوقه غير مقروء.
+                foregroundColor: Theme.of(context).colorScheme.onSecondary,
                 padding: const EdgeInsets.symmetric(vertical: 12),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),

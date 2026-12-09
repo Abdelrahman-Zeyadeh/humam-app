@@ -33,6 +33,8 @@ class UserPrefs {
 
   bool get readToday => _repo.readToday;
 
+  int get todayPagesReadCount => _repo.todayPagesReadCount;
+
   int get activeStreakDays => _repo.activeStreakDays;
 
   Future<void> bumpStreakIfNewDay() => _repo.bumpStreakIfNewDay();
@@ -336,6 +338,12 @@ class UserPrefs {
   eveningSummaryStatsToday() => _repo.eveningSummaryStatsToday();
 
   // --- استعادة/دمج من مزامنة سحابية اختيارية (راجع UserRepository) ---
+
+  Future<List<String>> getDeletedKhatmaStartDates() =>
+      _repo.getDeletedKhatmaStartDates();
+
+  Future<void> applyDeletedKhatmaDatesFromCloud(List<String> dates) =>
+      _repo.applyDeletedKhatmaDatesFromCloud(dates);
 
   Future<void> mergeKhatmaPlansFromCloud(List<Map<String, dynamic>> plans) =>
       _repo.mergeKhatmaPlansFromCloud(plans);

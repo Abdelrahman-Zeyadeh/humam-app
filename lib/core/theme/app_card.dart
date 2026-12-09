@@ -35,22 +35,21 @@ class AppCard extends StatelessWidget {
 
   static Color border(BuildContext c) =>
       Theme.of(c).brightness == Brightness.dark
-          ? AppColors.greenOnDark.withValues(alpha: 0.22)
+          ? AppColors.lineDark.withValues(alpha: 0.9)
           : Theme.of(c).colorScheme.primary.withValues(alpha: 0.16);
 
   static List<BoxShadow> shadow(BuildContext c) => [
-    BoxShadow(
-      color:
-          (Theme.of(c).brightness == Brightness.dark
+        BoxShadow(
+          color: (Theme.of(c).brightness == Brightness.dark
                   ? Colors.black
                   : AppColors.green)
               .withValues(
-                alpha: Theme.of(c).brightness == Brightness.dark ? 0.32 : 0.055,
-              ),
-      blurRadius: 12,
-      offset: const Offset(0, 3),
-    ),
-  ];
+            alpha: Theme.of(c).brightness == Brightness.dark ? 0.32 : 0.055,
+          ),
+          blurRadius: 12,
+          offset: const Offset(0, 3),
+        ),
+      ];
 
   @override
   Widget build(BuildContext context) {
@@ -129,8 +128,7 @@ class GradientAppBar extends StatelessWidget implements PreferredSizeWidget {
   @override
   Widget build(BuildContext context) {
     return AppBar(
-      title:
-          titleWidget ??
+      title: titleWidget ??
           // **باج حقيقي مُصلَح هون**: عناوين طويلة (مثلاً "مجموعات الصحبة
           // والتنافس الإيماني") كانت تُقتَص بعلامة "..." لأن `Text` بلا
           // أي تصغير تلقائي بعرض شريط العنوان المحدود — خصوصاً وسط
@@ -173,7 +171,9 @@ class GradientAppBar extends StatelessWidget implements PreferredSizeWidget {
                 gradient: LinearGradient(
                   begin: Alignment.topRight,
                   end: Alignment.bottomLeft,
-                  colors: colors,
+                  colors: Theme.of(context).brightness == Brightness.dark
+                      ? const [Color(0xFF14221F), Color(0xFF0E1614)]
+                      : colors,
                 ),
               ),
             ),
@@ -226,9 +226,15 @@ class AppPrimaryButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // في الوضع الليلي صار `themeAccent` لوناً فاتحاً (زمردي مضيء)، فالأبيض
+    // فوقه غير مقروء؛ نأخذ لون النص الافتراضي من الثيم (`onPrimary` داكن
+    // هناك وأبيض في النهاري). عند تمرير لون تعبئة صريح نُبقي الأبيض كما كان.
+    final defaultForeground =
+        color == null ? Theme.of(context).colorScheme.onPrimary : Colors.white;
+    final effectiveForeground = foregroundColor ?? defaultForeground;
     final style = FilledButton.styleFrom(
       backgroundColor: color ?? themeAccent(context),
-      foregroundColor: foregroundColor ?? Colors.white,
+      foregroundColor: effectiveForeground,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(radius),
       ),
@@ -243,7 +249,7 @@ class AppPrimaryButton extends StatelessWidget {
           height: 20,
           child: CircularProgressIndicator(
             strokeWidth: 2,
-            color: foregroundColor ?? Colors.white,
+            color: effectiveForeground,
           ),
         ),
       );

@@ -92,11 +92,11 @@ class _FaithWrappedScreenState extends ConsumerState<FaithWrappedScreen>
       await SharePlus.instance.share(
         ShareParams(
           files: [XFile(filePath)],
-          text: '✨ حصادي الإيماني لهذا الأسبوع على تطبيق هُمَام:\n'
-              '🏆 الوسام: ${data.spiritualBadgeTitle}\n'
-              '🕌 الصلوات: ${data.totalPrayers} صلاة\n'
-              '📖 القرآن الكريم: ${data.totalQuranPages} صفحة\n'
-              '📿 الأذكار: ${data.azkarCompletedDays} أيام',
+          text: 'حصادي الإيماني لهذا الأسبوع على تطبيق هُمَام:\n'
+              'الوسام: ${data.spiritualBadgeTitle}\n'
+              'الصلوات: ${data.totalPrayers} صلاة\n'
+              'القرآن الكريم: ${data.totalQuranPages} صفحة\n'
+              'الأذكار: ${data.azkarCompletedDays} أيام',
         ),
       );
     } catch (e) {

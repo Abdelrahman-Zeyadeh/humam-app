@@ -153,7 +153,7 @@ class _KhatmaGoalRow extends ConsumerWidget {
                   Text(
                     wirdPages > 0
                         ? 'ورد اليوم: $wirdPages صفحة'
-                        : 'أتممت وردك بالكامل اليوم ✨',
+                        : 'أتممت وردك بالكامل اليوم',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(fontSize: 11, color: homeTextSoft(context)),
@@ -179,7 +179,7 @@ class _KhatmaGoalRow extends ConsumerWidget {
                   if (context.mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
-                        content: Text('مبارك! تمّ تسجيل ورد اليوم حتى صفحة $newPage 📖✨'),
+                        content: Text('مبارك! تمّ تسجيل ورد اليوم حتى صفحة $newPage'),
                         duration: const Duration(seconds: 2),
                       ),
                     );
@@ -293,7 +293,7 @@ class _HifzGoalRow extends ConsumerWidget {
               if (context.mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(
-                    content: Text('بارك الله فيك! تمّ تسجيل ورد الحفظ والمراجعة لليوم 🧠✨'),
+                    content: Text('بارك الله فيك! تمّ تسجيل ورد الحفظ والمراجعة لليوم'),
                     duration: Duration(seconds: 2),
                   ),
                 );

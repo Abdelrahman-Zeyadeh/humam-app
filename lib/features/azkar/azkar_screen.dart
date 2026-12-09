@@ -469,7 +469,7 @@ class _AzkarProgressStrip extends ConsumerWidget {
                 const SizedBox(width: 4),
                 Text(
                   allDone
-                      ? 'أتممت جميع أذكار هذه الفترة بحمد الله 🎉'
+                      ? 'أتممت جميع أذكار هذه الفترة بحمد الله'
                       : 'يُصفَّر تلقائيًا كل يوم · متبقّي ${toArabicDigits(total - done)} أذكار',
                   style: TextStyle(
                     fontSize: 8.5,

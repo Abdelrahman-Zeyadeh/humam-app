@@ -44,6 +44,9 @@ class _GroupsHubScreenState extends ConsumerState<GroupsHubScreen> {
           ? userPrefs.userName
           : 'صاحب همّة';
       final avatarIndex = await GroupsService.instance.getMyAvatarIndex();
+      final photoBase64 = await GroupsService.encodeAvatarBase64(
+        userPrefs.userAvatar,
+      );
       final streak = ref.read(userRepositoryProvider).bestCurrentStreakDays();
       for (final id in groupIds) {
         await GroupsService.instance.syncMyProgress(
@@ -51,6 +54,7 @@ class _GroupsHubScreenState extends ConsumerState<GroupsHubScreen> {
           progress: myProgress,
           displayName: name,
           avatarIndex: avatarIndex,
+          photoBase64: photoBase64,
           streak: streak,
         );
       }
@@ -99,10 +103,11 @@ class _GroupsHubScreenState extends ConsumerState<GroupsHubScreen> {
                   child: Text(
                     '﴿ وَفِي ذَٰلِكَ فَلْيَتَنَافَسِ الْمُتَنَافِسُونَ ﴾ — تنافسوا في الطاعات وأحيوا سنن اليوم والليلة معاً',
                     style: TextStyle(
-                      fontSize: 12,
+                      fontFamily: 'Amiri',
+                      fontSize: 13.5,
                       fontWeight: FontWeight.bold,
                       color: isDark ? Colors.white70 : AppColors.ink,
-                      height: 1.4,
+                      height: 1.5,
                     ),
                   ),
                 ),
@@ -154,8 +159,10 @@ class _GroupsHubScreenState extends ConsumerState<GroupsHubScreen> {
                 ),
               ),
               const SizedBox(width: 8),
+              Icon(Icons.groups_rounded, size: 18, color: themeAccent(context)),
+              const SizedBox(width: 6),
               const Text(
-                '👥 مجموعاتي الإيمانية',
+                'مجموعاتي الإيمانية',
                 style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
               ),
             ],

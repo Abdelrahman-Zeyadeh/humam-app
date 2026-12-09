@@ -63,7 +63,11 @@ class GroupInfoCard extends StatelessWidget {
               children: [
                 Text(
                   group.name,
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                  style: const TextStyle(
+                    fontFamily: 'Amiri',
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
                 if (group.description.isNotEmpty) ...[
                   const SizedBox(height: 2),

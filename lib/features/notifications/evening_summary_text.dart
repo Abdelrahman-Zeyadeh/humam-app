@@ -40,7 +40,7 @@ String buildEveningSummaryText({
   if (prayersConfirmed < 5) missing.add('${5 - prayersConfirmed} صلوات');
 
   final missingText = missing.isEmpty
-      ? 'أحسنت! أتممت يومك بخير 🌟'
+      ? 'أحسنت! أتممت يومك بخير'
       : 'تبقّى عليك: ${missing.join(' و')}.';
 
   return '$doneText.\n$missingText';

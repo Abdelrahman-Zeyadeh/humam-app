@@ -64,11 +64,13 @@ class _DuroosScreenState extends ConsumerState<DuroosScreen> {
           padding: const EdgeInsets.all(4),
           decoration: BoxDecoration(
             color: isDark
-                ? (Theme.of(context).cardTheme.color ?? const Color(0xFF161F2C))
+                ? (Theme.of(context).cardTheme.color ?? AppColors.surfaceDark)
                 : const Color(0xFFEAEFF2),
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
-              color: isDark ? AppColors.lineDark : AppColors.line.withValues(alpha: 0.5),
+              color: isDark
+                  ? AppColors.lineDark
+                  : AppColors.line.withValues(alpha: 0.5),
             ),
           ),
           child: Row(
@@ -144,7 +146,9 @@ class _DuroosScreenState extends ConsumerState<DuroosScreen> {
             boxShadow: isSelected
                 ? [
                     BoxShadow(
-                      color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.05),
+                      color: Colors.black.withValues(
+                        alpha: isDark ? 0.2 : 0.05,
+                      ),
                       blurRadius: 4,
                       offset: const Offset(0, 1),
                     ),
@@ -175,7 +179,10 @@ class _DuroosScreenState extends ConsumerState<DuroosScreen> {
               if (badgeCount != null) ...[
                 const SizedBox(width: 5),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 5,
+                    vertical: 1,
+                  ),
                   decoration: BoxDecoration(
                     color: isSelected
                         ? const Color(0xFFD4AF67)
@@ -187,7 +194,9 @@ class _DuroosScreenState extends ConsumerState<DuroosScreen> {
                     style: TextStyle(
                       fontSize: 10,
                       fontWeight: FontWeight.bold,
-                      color: isSelected ? Colors.white : (isDark ? Colors.white70 : Colors.black54),
+                      color: isSelected
+                          ? Colors.white
+                          : (isDark ? Colors.white70 : Colors.black54),
                     ),
                   ),
                 ),
@@ -264,7 +273,8 @@ class _DuroosScreenState extends ConsumerState<DuroosScreen> {
                 SoftPill(
                   label: 'السيرة والفتاوى',
                   icon: Icons.history_edu_rounded,
-                  selected: _selectedCategory == DuroosCategoryIds.seerahGeneral,
+                  selected:
+                      _selectedCategory == DuroosCategoryIds.seerahGeneral,
                   onTap: () => setState(
                     () => _selectedCategory = DuroosCategoryIds.seerahGeneral,
                   ),
@@ -274,7 +284,8 @@ class _DuroosScreenState extends ConsumerState<DuroosScreen> {
                   SoftPill(
                     label: 'تلاوات كاملة',
                     icon: Icons.record_voice_over_rounded,
-                    selected: _selectedCategory == DuroosCategoryIds.recitations,
+                    selected:
+                        _selectedCategory == DuroosCategoryIds.recitations,
                     onTap: () => setState(
                       () => _selectedCategory = DuroosCategoryIds.recitations,
                     ),
@@ -286,7 +297,8 @@ class _DuroosScreenState extends ConsumerState<DuroosScreen> {
         ),
         SliverToBoxAdapter(
           child: SoftSectionTitle(
-            title: _searchQuery.trim().isEmpty ? 'المكتبة الصوتية' : 'نتائج البحث',
+            title:
+                _searchQuery.trim().isEmpty ? 'المكتبة الصوتية' : 'نتائج البحث',
             count: '${filteredSources.length}',
             icon: Icons.headphones_rounded,
             margin: const EdgeInsets.fromLTRB(16, 10, 16, 10),
@@ -324,7 +336,10 @@ class _DuroosScreenState extends ConsumerState<DuroosScreen> {
   }
 
   Widget _buildFavoritesTab(
-      List<DuroosFavoriteItem> favorites, bool isDark, Color onSurface) {
+    List<DuroosFavoriteItem> favorites,
+    bool isDark,
+    Color onSurface,
+  ) {
     if (favorites.isEmpty) {
       return Center(
         child: Padding(
@@ -381,7 +396,10 @@ class _DuroosScreenState extends ConsumerState<DuroosScreen> {
             ),
           ),
           child: ListTile(
-            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 14,
+              vertical: 6,
+            ),
             leading: Container(
               width: 40,
               height: 40,
@@ -399,7 +417,10 @@ class _DuroosScreenState extends ConsumerState<DuroosScreen> {
               item.title,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5),
+              style: const TextStyle(
+                fontWeight: FontWeight.w800,
+                fontSize: 13.5,
+              ),
             ),
             subtitle: item.scholarName.isNotEmpty
                 ? Text(
@@ -411,7 +432,11 @@ class _DuroosScreenState extends ConsumerState<DuroosScreen> {
                   )
                 : null,
             trailing: IconButton(
-              icon: const Icon(Icons.star_rounded, color: Color(0xFFD4AF67), size: 24),
+              icon: const Icon(
+                Icons.star_rounded,
+                color: Color(0xFFD4AF67),
+                size: 24,
+              ),
               tooltip: 'إزالة من المفضلة',
               onPressed: () {
                 ref.read(duroosFavoritesProvider.notifier).toggleFavorite(
@@ -437,7 +462,10 @@ class _DuroosScreenState extends ConsumerState<DuroosScreen> {
   }
 
   Widget _buildHistoryTab(
-      List<DuroosHistoryItem> history, bool isDark, Color onSurface) {
+    List<DuroosHistoryItem> history,
+    bool isDark,
+    Color onSurface,
+  ) {
     if (history.isEmpty) {
       return Center(
         child: Padding(
@@ -551,11 +579,14 @@ class _DuroosScreenState extends ConsumerState<DuroosScreen> {
                     const SizedBox(width: 8),
                     FilledButton.tonalIcon(
                       style: FilledButton.styleFrom(
-                        backgroundColor:
-                            const Color(0xFF1B8A72).withValues(alpha: 0.15),
+                        backgroundColor: const Color(
+                          0xFF1B8A72,
+                        ).withValues(alpha: 0.15),
                         foregroundColor: const Color(0xFF1B8A72),
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 10, vertical: 6),
+                          horizontal: 10,
+                          vertical: 6,
+                        ),
                         visualDensity: VisualDensity.compact,
                       ),
                       onPressed: () => _playSavedItem(
@@ -588,7 +619,8 @@ class _DuroosScreenState extends ConsumerState<DuroosScreen> {
                         ? Colors.white.withValues(alpha: 0.1)
                         : Colors.black.withValues(alpha: 0.08),
                     valueColor: const AlwaysStoppedAnimation<Color>(
-                        Color(0xFF1B8A72)),
+                      Color(0xFF1B8A72),
+                    ),
                   ),
                 ),
                 const SizedBox(height: 5),
@@ -703,7 +735,11 @@ class _SpotlightCard extends StatelessWidget {
                 fit: StackFit.expand,
                 children: [
                   if (image != null)
-                    Image.asset(image, fit: BoxFit.cover, alignment: Alignment.topCenter)
+                    Image.asset(
+                      image,
+                      fit: BoxFit.cover,
+                      alignment: Alignment.topCenter,
+                    )
                   else
                     _SourceFallback(icon: source.icon),
                   DecoratedBox(
@@ -723,7 +759,10 @@ class _SpotlightCard extends StatelessWidget {
                     top: 14,
                     start: 16,
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 9,
+                        vertical: 4,
+                      ),
                       decoration: BoxDecoration(
                         color: AppColors.gold.withValues(alpha: 0.16),
                         borderRadius: BorderRadius.circular(20),
@@ -828,7 +867,11 @@ class _SourceCard extends StatelessWidget {
             fit: StackFit.expand,
             children: [
               if (image != null)
-                Image.asset(image, fit: BoxFit.cover, alignment: Alignment.topCenter)
+                Image.asset(
+                  image,
+                  fit: BoxFit.cover,
+                  alignment: Alignment.topCenter,
+                )
               else
                 _SourceFallback(icon: source.icon),
               DecoratedBox(

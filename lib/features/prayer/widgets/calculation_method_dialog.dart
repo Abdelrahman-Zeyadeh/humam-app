@@ -12,15 +12,22 @@ import '../prayer_times_service.dart';
 /// أول تشغيل — النافذة لا تظهر مرة أخرى بعدها.
 const String kPrayerCalcMethodConfirmedKey = 'prayer_calc_method_confirmed_v1';
 
-/// نافذة أول تشغيل لاختيار طريقة حساب المواقيت. تقترح الطريقة الأنسب حسب
-/// بلد الموقع المحفوظ وتشرح سبب الاختلاف بين الطرق، ثم تحفظ الاختيار
-/// (أو الإبقاء على الافتراضي) وتضع علامة "تم الاعتماد".
+/// نافذة اختيار طريقة حساب المواقيت. تقترح الطريقة الأنسب حسب بلد الموقع
+/// المحفوظ وتشرح سبب الاختلاف بين الطرق، ثم تحفظ الاختيار (أو الإبقاء على
+/// الافتراضي) وتضع علامة "تم الاعتماد".
+///
+/// [initialKey]: الطريقة المحدَّدة مسبقاً في القائمة. تُمرَّر من شاشة
+/// المواقيت عند الفتح من الإعدادات (`prefs.calculationMethod`) حتى لا تعود
+/// القائمة للطريقة "المقترحة" وتُظهر للمستخدم أنه غيّر اختياره خطأً. إن لم
+/// تُمرَّر (أول تشغيل) نستخدم الطريقة المقترحة لموقع المستخدم.
 Future<void> showPrayerCalculationMethodDialog(
   BuildContext context,
   WidgetRef ref,
-  LocationPrefs prefs,
-) async {
-  final suggestedKey = defaultCalculationMethodFor(cityName: prefs.cityName);
+  LocationPrefs prefs, {
+  String? initialKey,
+}) async {
+  final suggestedKey =
+      initialKey ?? defaultCalculationMethodFor(cityName: prefs.cityName);
   final selectedKey = await showDialog<String>(
     context: context,
     barrierDismissible: true,
@@ -55,8 +62,14 @@ class _CalculationMethodDialogState extends State<_CalculationMethodDialog> {
   Widget build(BuildContext context) {
     final onSurface = Theme.of(context).colorScheme.onSurface;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final listHeight = (MediaQuery.of(context).size.height * 0.42)
-        .clamp(200.0, 360.0)
+    final media = MediaQuery.of(context);
+    // ارتفاع القائمة يُحسب من المساحة الفعلية المتبقية بعد الترويسة والشرح
+    // والأزرار (~296px إجمالاً) — ارتفاع ثابت 42% من الشاشة كان يتجاوز
+    // النافذة بالأفقية/الخط المكبَّر فتنهار. القائمة وحدها هي التي تُمرَّر
+    // فيبقى زر الاعتماد ظاهراً دائماً، والغلاف القابل للتمرير احتياط للشاشات
+    // القصيرة جداً فقط.
+    final listHeight = (media.size.height - media.padding.vertical - 296)
+        .clamp(96.0, 360.0)
         .toDouble();
 
     return PopScope(
@@ -65,7 +78,7 @@ class _CalculationMethodDialogState extends State<_CalculationMethodDialog> {
         backgroundColor: isDark ? const Color(0xFF141F1C) : Colors.white,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
         insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(20),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -149,11 +162,11 @@ class _CalculationMethodDialogState extends State<_CalculationMethodDialog> {
                     return Material(
                       color: isSelected
                           ? (isDark
-                                ? AppColors.tealDeep.withValues(alpha: 0.25)
-                                : const Color(0xFFE4F4EE))
+                              ? AppColors.tealDeep.withValues(alpha: 0.25)
+                              : const Color(0xFFE4F4EE))
                           : (isDark
-                                ? Colors.white.withValues(alpha: 0.04)
-                                : const Color(0xFFF7F5F0)),
+                              ? Colors.white.withValues(alpha: 0.04)
+                              : const Color(0xFFF7F5F0)),
                       borderRadius: BorderRadius.circular(14),
                       child: InkWell(
                         borderRadius: BorderRadius.circular(14),
@@ -168,11 +181,11 @@ class _CalculationMethodDialogState extends State<_CalculationMethodDialog> {
                             border: Border.all(
                               color: isSelected
                                   ? (isDark
-                                        ? AppColors.goldOnDark
-                                        : AppColors.tealDeep)
+                                      ? AppColors.goldOnDark
+                                      : AppColors.tealDeep)
                                   : (isDark
-                                        ? AppColors.lineDark
-                                        : AppColors.line),
+                                      ? AppColors.lineDark
+                                      : AppColors.line),
                               width: isSelected ? 1.4 : 1.0,
                             ),
                           ),
@@ -185,8 +198,8 @@ class _CalculationMethodDialogState extends State<_CalculationMethodDialog> {
                                 size: 19,
                                 color: isSelected
                                     ? (isDark
-                                          ? AppColors.goldOnDark
-                                          : AppColors.tealDeep)
+                                        ? AppColors.goldOnDark
+                                        : AppColors.tealDeep)
                                     : onSurface.withValues(alpha: 0.35),
                               ),
                               const SizedBox(width: 10),
@@ -200,8 +213,8 @@ class _CalculationMethodDialogState extends State<_CalculationMethodDialog> {
                                         : FontWeight.w600,
                                     color: isSelected
                                         ? (isDark
-                                              ? Colors.white
-                                              : AppColors.tealDeep)
+                                            ? Colors.white
+                                            : AppColors.tealDeep)
                                         : onSurface,
                                   ),
                                 ),
@@ -219,9 +232,8 @@ class _CalculationMethodDialogState extends State<_CalculationMethodDialog> {
               // زر الاعتماد
               FilledButton(
                 style: FilledButton.styleFrom(
-                  backgroundColor: isDark
-                      ? const Color(0xFF1B8A72)
-                      : AppColors.tealDeep,
+                  backgroundColor:
+                      isDark ? const Color(0xFF1B8A72) : AppColors.tealDeep,
                   padding: const EdgeInsets.symmetric(vertical: 13),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14),

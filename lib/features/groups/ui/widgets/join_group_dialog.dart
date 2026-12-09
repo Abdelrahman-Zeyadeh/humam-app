@@ -92,12 +92,17 @@ Future<void> showJoinGroupDialog(
                       await GroupsService.instance.setMyAvatarIndex(
                         selectedAvatarIndex,
                       );
+                      final photoBase64 =
+                          await GroupsService.encodeAvatarBase64(
+                            userPrefs.userAvatar,
+                          );
                       final group = await GroupsService.instance
                           .joinGroupByCode(
                             code: code,
                             displayName: name,
                             streak: streak,
                             avatarIndex: selectedAvatarIndex,
+                            photoBase64: photoBase64,
                             initialProgress: myProgress,
                           );
                       ref.read(myGroupIdsProvider.notifier).addGroup(group.id);

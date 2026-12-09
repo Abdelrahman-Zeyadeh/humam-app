@@ -13,6 +13,7 @@ import '../../audio/reciters.dart'
 import '../../hadith/daily_hadith_screen.dart';
 import '../../mushaf/mushaf_settings.dart' show mushafJumpRequestProvider;
 import '../../names_of_allah/names_of_allah_screen.dart';
+import '../../shared/native_template_share_sheet.dart';
 import '../../shell/root_shell.dart';
 import '../../story_maker/models/story_content.dart';
 import '../../story_maker/ui/ayah_story_maker_screen.dart';
@@ -635,34 +636,63 @@ class _HomeDailyWisdomCardState extends ConsumerState<HomeDailyWisdomCard> {
     dynamic hadith,
     dynamic nameItem,
   ) {
-    final StoryContent content;
-    switch (tabIndex) {
-      case 0:
-        content = AyahContent(
-          ayahId: ayah.id,
-          text: ayah.textUthmani,
-          surahName: widget.data.ayahOfDaySurah,
-          ayahNumber: ayah.ayah,
-        );
-        break;
-      case 1:
-        content = HadithContent(
-          hadithText: hadith.matn,
-          narrator: hadith.narrator,
-          sourceBook: '${hadith.source} (${hadith.grade})',
-          explanation: hadith.fawaid.isNotEmpty ? hadith.fawaid.first : null,
-        );
-        break;
-      case 2:
-      default:
-        content = NameOfAllahContent(
-          name: nameItem.name,
-          meaning: nameItem.meaning,
-          tadabbur: nameItem.tadabbur,
-          dua: nameItem.dua,
-        );
-        break;
+    if (tabIndex == 1) {
+      NativeTemplateShareSheet.showHadith(
+        context,
+        hadithText: hadith.matn,
+        narrator: hadith.narrator,
+        sourceBook: hadith.source,
+        grade: hadith.grade,
+        benefit: hadith.fawaid.isNotEmpty ? hadith.fawaid.first : null,
+        shareText:
+            '«${hadith.matn}»\nالراوي: ${hadith.narrator} · ${hadith.source} (${hadith.grade})\nتطبيق هُمَام',
+        onOpenStoryMaker: () {
+          Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => AyahStoryMakerScreen(
+                initialContent: HadithContent(
+                  hadithText: hadith.matn,
+                  narrator: hadith.narrator,
+                  sourceBook: '${hadith.source} (${hadith.grade})',
+                  explanation:
+                      hadith.fawaid.isNotEmpty ? hadith.fawaid.first : null,
+                ),
+              ),
+            ),
+          );
+        },
+      );
+      return;
     }
+
+    if (tabIndex == 2) {
+      NativeTemplateShareSheet.showNameOfAllah(
+        context,
+        name: nameItem,
+        onOpenStoryMaker: () {
+          Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => AyahStoryMakerScreen(
+                initialContent: NameOfAllahContent(
+                  name: nameItem.name,
+                  meaning: nameItem.meaning,
+                  tadabbur: nameItem.tadabbur,
+                  dua: nameItem.dua,
+                ),
+              ),
+            ),
+          );
+        },
+      );
+      return;
+    }
+
+    final content = AyahContent(
+      ayahId: ayah.id,
+      text: ayah.textUthmani,
+      surahName: widget.data.ayahOfDaySurah,
+      ayahNumber: ayah.ayah,
+    );
 
     Navigator.of(context).push(
       MaterialPageRoute(

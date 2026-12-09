@@ -1,31 +1,42 @@
-import 'package:flutter/material.dart';
+import 'dart:io' show File;
 
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../../core/data/user/user_prefs.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../models/faith_group.dart';
 
 /// بطاقة "إنجازك في أعمال اليوم والليلة" بأعلى مركز المجموعات — بتصميم عصري ملهم
 /// وشريط تقدم دائري متوهج وشارات توضح إنجاز الفرائض والسنن والأذكار وورد القرآن.
-class MyDeedsCard extends StatelessWidget {
+class MyDeedsCard extends ConsumerWidget {
   const MyDeedsCard({super.key, required this.deeds, required this.isDark});
 
   final DailyDeedsProgress deeds;
   final bool isDark;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final score = deeds.scorePercentage;
     final accent = themeAccent(context);
+    final userPrefs = ref.watch(userPrefsProvider);
+    final avatarPath = userPrefs.userAvatar;
+    final hasAvatar = avatarPath.isNotEmpty && File(avatarPath).existsSync();
+    // ``trim`` قبل أخذ أول حرف: اسم من مسافات فقط كان يرمي RangeError عند
+    // ``userName[0]`` (المصدر الوحيد للاسم هنا).
+    final trimmedName = userPrefs.userName.trim();
+    final userName = trimmedName.isNotEmpty ? trimmedName : 'م';
 
     final String statusText = score >= 80
-        ? 'ما شاء الله، همة إيمانية عالية! 🌟'
+        ? 'ما شاء الله، همة إيمانية عالية'
         : score >= 40
-            ? 'خطوة مباركة، واصل إتمام طاعاتك 🌱'
-            : 'سارع في الخيرات وابدأ أوراد يومك 🌿';
+            ? 'خطوة مباركة، واصل إتمام طاعاتك'
+            : 'سارع في الخيرات وابدأ أوراد يومك';
 
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF131F2E) : Colors.white,
+        color: isDark ? AppColors.surfaceDark : Colors.white,
         borderRadius: BorderRadius.circular(22),
         border: Border.all(
           color: score >= 80
@@ -46,6 +57,22 @@ class MyDeedsCard extends StatelessWidget {
         children: [
           Row(
             children: [
+              CircleAvatar(
+                radius: 20,
+                backgroundColor: accent.withValues(alpha: 0.16),
+                backgroundImage: hasAvatar ? FileImage(File(avatarPath)) : null,
+                child: !hasAvatar
+                    ? Text(
+                        userName[0],
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                          color: accent,
+                        ),
+                      )
+                    : null,
+              ),
+              const SizedBox(width: 10),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -53,7 +80,10 @@ class MyDeedsCard extends StatelessWidget {
                     Row(
                       children: [
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
                           decoration: BoxDecoration(
                             color: AppColors.gold.withValues(alpha: 0.15),
                             borderRadius: BorderRadius.circular(6),
@@ -70,11 +100,12 @@ class MyDeedsCard extends StatelessWidget {
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
-                            '🌟 إنجازك الإيماني اليومي',
+                            'إنجازك الإيماني اليومي',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontSize: 15,
+                              fontFamily: 'Amiri',
+                              fontSize: 16.5,
                               fontWeight: FontWeight.w800,
                               color: isDark ? Colors.white : AppColors.ink,
                             ),
@@ -132,10 +163,7 @@ class MyDeedsCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 16),
-          Divider(
-            height: 1,
-            color: isDark ? Colors.white10 : Colors.black12,
-          ),
+          Divider(height: 1, color: isDark ? Colors.white10 : Colors.black12),
           const SizedBox(height: 14),
 
           // شارات تفصيل أعمال اليوم
@@ -158,11 +186,6 @@ class MyDeedsCard extends StatelessWidget {
                     ? 'الأذكار كاملة'
                     : 'الأذكار',
                 done: deeds.morningAzkar || deeds.eveningAzkar,
-              ),
-              _DeedStatus(
-                icon: Icons.menu_book_outlined,
-                label: deeds.quranPages > 0 ? '${deeds.quranPages} ص ورد' : 'الورد',
-                done: deeds.quranPages > 0,
               ),
             ],
           ),
@@ -199,7 +222,9 @@ class _DeedStatus extends StatelessWidget {
               decoration: BoxDecoration(
                 color: done
                     ? const Color(0xFF2E7D32).withValues(alpha: 0.12)
-                    : (isDark ? Colors.white.withValues(alpha: 0.05) : Colors.black.withValues(alpha: 0.04)),
+                    : (isDark
+                        ? Colors.white.withValues(alpha: 0.05)
+                        : Colors.black.withValues(alpha: 0.04)),
                 shape: BoxShape.circle,
                 border: Border.all(
                   color: done
@@ -211,7 +236,9 @@ class _DeedStatus extends StatelessWidget {
               child: Icon(
                 icon,
                 size: 20,
-                color: done ? const Color(0xFF2E7D32) : (isDark ? Colors.white38 : Colors.black38),
+                color: done
+                    ? const Color(0xFF2E7D32)
+                    : (isDark ? Colors.white38 : Colors.black38),
               ),
             ),
             if (done)
@@ -225,11 +252,7 @@ class _DeedStatus extends StatelessWidget {
                     color: Color(0xFF2E7D32),
                     shape: BoxShape.circle,
                   ),
-                  child: const Icon(
-                    Icons.check,
-                    size: 10,
-                    color: Colors.white,
-                  ),
+                  child: const Icon(Icons.check, size: 10, color: Colors.white),
                 ),
               ),
           ],

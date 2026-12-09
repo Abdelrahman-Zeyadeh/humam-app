@@ -37,11 +37,11 @@ String buildWeeklySummaryText({
 
   final String encouragement;
   if (overallScorePercent >= 80) {
-    encouragement = 'أسبوع ممتاز، استمر على هالمستوى 🌟';
+    encouragement = 'أسبوع ممتاز، استمر على هذا المستوى';
   } else if (overallScorePercent >= 50) {
-    encouragement = 'بداية طيبة، شدّ حيلك الأسبوع الجاي تزيد الدرجة 💪';
+    encouragement = 'بداية طيبة، شدّ حيلك الأسبوع القادم تزيد الدرجة';
   } else {
-    encouragement = 'الأسبوع الجاي فرصة جديدة، ابدأ بخطوة صغيرة اليوم 🤍';
+    encouragement = 'الأسبوع القادم فرصة جديدة، ابدأ بخطوة صغيرة اليوم';
   }
 
   return 'درجتك الإيمانية هالأسبوع: $overallScorePercent%.\n$detailsText.\n$encouragement';

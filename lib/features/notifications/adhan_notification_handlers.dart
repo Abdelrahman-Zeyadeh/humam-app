@@ -262,7 +262,7 @@ Future<void> _handleAdhanSnoozeResponse(
   try {
     await plugin.zonedSchedule(
       id: 9991,
-      title: 'تذكير صلاة $prayerNameAr 🕌',
+      title: 'تذكير صلاة $prayerNameAr',
       body: 'مضت ١٠ دقائق على دخول وقت صلاة $prayerNameAr — حيّ على الصلاة',
       scheduledDate: fireTime,
       notificationDetails: snoozeDetails,
@@ -271,7 +271,7 @@ Future<void> _handleAdhanSnoozeResponse(
   } catch (_) {
     await plugin.zonedSchedule(
       id: 9991,
-      title: 'تذكير صلاة $prayerNameAr 🕌',
+      title: 'تذكير صلاة $prayerNameAr',
       body: 'مضت ١٠ دقائق على دخول وقت صلاة $prayerNameAr — حيّ على الصلاة',
       scheduledDate: fireTime,
       notificationDetails: snoozeDetails,

@@ -381,6 +381,13 @@ class CloudSyncController extends Notifier<CloudSyncState> {
             .doc(user.uid)
             .get();
         final existingData = existing.data();
+        final cloudDeletedKhatmaDates = existingData?['deletedKhatmaDates'];
+        if (cloudDeletedKhatmaDates is List &&
+            cloudDeletedKhatmaDates.isNotEmpty) {
+          await userPrefs.applyDeletedKhatmaDatesFromCloud(
+            cloudDeletedKhatmaDates.whereType<String>().toList(),
+          );
+        }
         final cloudKhatmaPlans = existingData?['khatmaPlans'];
         if (cloudKhatmaPlans is List && cloudKhatmaPlans.isNotEmpty) {
           await userPrefs.mergeKhatmaPlansFromCloud([
@@ -479,6 +486,7 @@ class CloudSyncController extends Notifier<CloudSyncState> {
                   ?.toIso8601String(),
             },
         ],
+        'deletedKhatmaDates': await userPrefs.getDeletedKhatmaStartDates(),
         'hifzPlans': [
           for (final plan in hifzPrefs.plans)
             {
@@ -600,6 +608,13 @@ class CloudSyncController extends Notifier<CloudSyncState> {
       await userPrefs.restoreStreakFromCloud(
         days: cloudStreak.toInt(),
         lastDay: data['streakLastDay'] as String?,
+      );
+    }
+
+    final cloudDeletedKhatmaDates = data['deletedKhatmaDates'];
+    if (cloudDeletedKhatmaDates is List && cloudDeletedKhatmaDates.isNotEmpty) {
+      await userPrefs.applyDeletedKhatmaDatesFromCloud(
+        cloudDeletedKhatmaDates.whereType<String>().toList(),
       );
     }
 

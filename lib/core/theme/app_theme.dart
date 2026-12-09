@@ -76,6 +76,7 @@ abstract final class AppTheme {
   }) {
     final bgColor = isAmoled ? Colors.black : accent.primaryDark;
     final surfaceColor = isAmoled ? const Color(0xFF101010) : AppColors.surfaceDark;
+    final darkAccent = accent.colorDark;
     final cardBorder = isAmoled
         ? const BorderSide(color: Color(0xFF222222))
         : const BorderSide(color: AppColors.lineDark);
@@ -84,10 +85,10 @@ abstract final class AppTheme {
       useMaterial3: true,
       brightness: Brightness.dark,
       colorScheme: ColorScheme.dark(
-        primary: accent.color,
-        onPrimary: accent.onColor,
-        secondary: accent.color,
-        onSecondary: accent.onColor,
+        primary: darkAccent,
+        onPrimary: const Color(0xFF0A1411),
+        secondary: darkAccent,
+        onSecondary: const Color(0xFF0A1411),
         surface: surfaceColor,
         onSurface: AppColors.inkOnDark,
         error: const Color(0xFFCF6679),
@@ -112,7 +113,7 @@ abstract final class AppTheme {
       ),
       bottomNavigationBarTheme: BottomNavigationBarThemeData(
         backgroundColor: surfaceColor,
-        selectedItemColor: accent.color,
+        selectedItemColor: darkAccent,
         unselectedItemColor: AppColors.inkSoftOnDark,
         selectedLabelStyle: const TextStyle(
           fontFamily: _kCairoFamily,

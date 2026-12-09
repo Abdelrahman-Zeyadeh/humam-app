@@ -216,7 +216,7 @@ class _AyahStoryMakerScreenState extends ConsumerState<AyahStoryMakerScreen> {
       final message = !res.saved
           ? 'تعذّر حفظ البطاقة — تحقّق من مساحة التخزين وإذن الصور'
           : res.inGallery
-          ? 'تم حفظ البطاقة في ألبوم الصور بجودة فائقة 🖼️✨'
+          ? 'تم حفظ البطاقة في ألبوم الصور بجودة فائقة'
           : 'حُفظت البطاقة داخل مجلد التطبيق (تعذّر الوصول للمعرض)';
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -256,7 +256,7 @@ class _AyahStoryMakerScreenState extends ConsumerState<AyahStoryMakerScreen> {
         ShareParams(
           files: [XFile(filePath)],
           text:
-              '$textShare\n\n﴿وَذَكِّرْ فَإِنَّ الذِّكْرَىٰ تَنفَعُ الْمُؤْمِنِينَ﴾ — عبر تطبيق هُمَام 🌸',
+              '$textShare\n\n﴿وَذَكِّرْ فَإِنَّ الذِّكْرَىٰ تَنفَعُ الْمُؤْمِنِينَ﴾ — عبر تطبيق هُمَام',
         ),
       );
     } catch (e) {

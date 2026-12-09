@@ -1,7 +1,10 @@
+import 'dart:convert' show base64Encode;
+import 'dart:io' show File;
 import 'dart:math';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
+import 'package:image/image.dart' as img;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/faith_group.dart';
@@ -27,12 +30,24 @@ class GroupsService {
   }
 
   static const String _kSavedGroupIdsKey = 'faith_groups_saved_ids';
+
   /// أكواد المجموعات المحفوظة محلياً (بنفس ترتيب `_kSavedGroupIdsKey` غير
   /// مضمون) — تلزم لاستعادة العضويات على جهاز جديد عبر المزامنة السحابية
   /// (لا يمكن قراءة كود مجموعة لسنا أعضاء بها؛ القواعد تمنع `get` لغير
   /// العضو)، فنخزّنه محلياً وقت الإنشاء/الانضمام ونرفعه سحابياً.
   static const String _kSavedGroupCodesKey = 'faith_groups_saved_codes';
   static const String _kMyAvatarIndexKey = 'faith_groups_my_avatar_index';
+  static const String _kHideDetailsKey = 'faith_groups_hide_details';
+
+  Future<bool> getHideDetailedBreakdown() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(_kHideDetailsKey) ?? false;
+  }
+
+  Future<void> setHideDetailedBreakdown(bool hide) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_kHideDetailsKey, hide);
+  }
 
   /// الأفاتار المختار شخصياً (راجع `group_avatars.dart`) — تفضيل بسيط
   /// بمستوى الجهاز لا الحساب، محفوظ محلياً فقط (`SharedPreferences`، نفس
@@ -47,6 +62,61 @@ class GroupsService {
   Future<void> setMyAvatarIndex(int index) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setInt(_kMyAvatarIndexKey, index);
+  }
+
+  /// يحوّل مسار الصورة الشخصية المحلية إلى Base64 مضغوط لمشاركتها في
+  /// بطاقات أعضاء المجموعة (بحد أقصى ~45 كيلوبايت).
+  ///
+  /// الصورة المحلية أصلها 512px (راجع `edit_profile_dialog.dart`)، وترميزها
+  /// كما هي يتجاوز الحد غالباً فيُسقَط الأفاتار بصمت. هنا نصغّرها إلى 256px
+  /// ونضغطها JPEG تدريجياً حتى تنزل تحت الحد — الأفاتار يُعرَض بحجم ~40px
+  /// فـ256px أكثر من كافية.
+  static Future<String?> encodeAvatarBase64(String avatarPath) async {
+    final path = avatarPath.trim();
+    if (path.isEmpty) return null;
+    const maxBytes = 45000;
+    try {
+      final file = File(path);
+      if (!await file.exists()) return null;
+      final bytes = await file.readAsBytes();
+      if (bytes.isEmpty) return null;
+
+      List<int>? encoded;
+      final decoded = img.decodeImage(bytes);
+      if (decoded != null) {
+        final resized = (decoded.width > 256 || decoded.height > 256)
+            ? img.copyResize(
+                decoded,
+                width: decoded.width >= decoded.height ? 256 : null,
+                height: decoded.height > decoded.width ? 256 : null,
+              )
+            : decoded;
+        for (final quality in [80, 65, 50, 35]) {
+          final jpg = img.encodeJpg(resized, quality: quality);
+          if (jpg.length <= maxBytes) {
+            encoded = jpg;
+            break;
+          }
+        }
+        // صورة معقّدة لدرجة تجاوزت الحد حتى بأدنى جودة — صغّر أكثر مرة أخيرة.
+        if (encoded == null) {
+          final smaller = img.copyResize(
+            resized,
+            width: resized.width >= resized.height ? 128 : null,
+            height: resized.height > resized.width ? 128 : null,
+          );
+          final jpg = img.encodeJpg(smaller, quality: 60);
+          if (jpg.length <= maxBytes) encoded = jpg;
+        }
+      }
+
+      // لم نستطع فكّ الترميز (صيغة غريبة) — نرسل الأصل فقط إن كان صغيراً.
+      encoded ??= bytes.length <= maxBytes ? bytes : null;
+      if (encoded == null) return null;
+      return base64Encode(encoded);
+    } catch (_) {
+      return null;
+    }
   }
 
   /// التأكد من تسجيل الدخول المجهول وحيازة معرّف مستخدم فريد
@@ -169,6 +239,7 @@ class GroupsService {
     required String creatorName,
     String emoji = '🌿',
     required int avatarIndex,
+    String? photoBase64,
     required DailyDeedsProgress initialProgress,
     int streak = 0,
   }) async {
@@ -180,8 +251,10 @@ class GroupsService {
     final groupRef = _firestore.collection('groups').doc();
     final member = GroupMember(
       userId: user.uid,
-      displayName: creatorName.trim().isEmpty ? 'صاحب همّة' : creatorName.trim(),
+      displayName:
+          creatorName.trim().isEmpty ? 'صاحب همّة' : creatorName.trim(),
       avatarIndex: avatarIndex,
+      photoBase64: photoBase64,
       currentStreak: streak,
       progress: initialProgress,
       lastUpdated: DateTime.now(),
@@ -190,8 +263,10 @@ class GroupsService {
     final rnd = Random.secure();
     FaithGroup? created;
     for (var attempt = 0; attempt < 8 && created == null; attempt++) {
-      final candidate =
-          List.generate(6, (_) => _kGroupCodeChars[rnd.nextInt(_kGroupCodeChars.length)]).join();
+      final candidate = List.generate(
+        6,
+        (_) => _kGroupCodeChars[rnd.nextInt(_kGroupCodeChars.length)],
+      ).join();
       final codeRef = _firestore.collection('group_codes').doc(candidate);
       try {
         await _firestore.runTransaction((tx) async {
@@ -233,6 +308,7 @@ class GroupsService {
     required String code,
     required String displayName,
     required int avatarIndex,
+    String? photoBase64,
     required DailyDeedsProgress initialProgress,
     int streak = 0,
   }) async {
@@ -245,7 +321,8 @@ class GroupsService {
     // البحث عن معرّف المجموعة عبر وثيقة الرمز المفردة (`group_codes/{code}`)
     // — `get` فقط بمعرفة الرمز الدقيق، بدل استعلام `where('code')` الذي
     // كان يتطلب `list` على كل المجموعات (ثغرة تسريب الرموز).
-    final codeSnap = await _firestore.collection('group_codes').doc(cleanCode).get();
+    final codeSnap =
+        await _firestore.collection('group_codes').doc(cleanCode).get();
     final groupId = (codeSnap.data()?['groupId'] as String?) ?? '';
     if (!codeSnap.exists || groupId.isEmpty) {
       throw Exception('رمز المجموعة غير صحيح أو المجموعة غير موجودة.');
@@ -259,24 +336,29 @@ class GroupsService {
       if (!groupSnap.exists) {
         throw Exception('المجموعة لم تعد موجودة.');
       }
-      final currentMembersCount = (groupSnap.data()?['membersCount'] as num?)?.toInt() ?? 0;
+      final currentMembersCount =
+          (groupSnap.data()?['membersCount'] as num?)?.toInt() ?? 0;
       final memberSnap = await transaction.get(memberRef);
       final isNew = !memberSnap.exists;
 
       final member = GroupMember(
         userId: user.uid,
-        displayName: displayName.trim().isEmpty ? 'صاحب همّة' : displayName.trim(),
+        displayName:
+            displayName.trim().isEmpty ? 'صاحب همّة' : displayName.trim(),
         avatarIndex: avatarIndex,
+        photoBase64: photoBase64,
         currentStreak: streak,
         progress: initialProgress,
         lastUpdated: DateTime.now(),
       );
 
-      transaction.set(memberRef, member.toMap(), SetOptions(merge: true));
+      final memberMap = member.toMap();
+      // عند إعادة الانضمام (استعادة سحابية بجهاز جديد) قد لا تكون الصورة
+      // جاهزة بعد — لا نمحو صورة محفوظة سحابياً لمجرد أن الجهاز لم يُرسلها.
+      if (photoBase64 == null) memberMap.remove('photoBase64');
+      transaction.set(memberRef, memberMap, SetOptions(merge: true));
       if (isNew) {
-        transaction.update(groupRef, {
-          'membersCount': currentMembersCount + 1,
-        });
+        transaction.update(groupRef, {'membersCount': currentMembersCount + 1});
       }
 
       return FaithGroup.fromFirestore(groupSnap);
@@ -308,10 +390,9 @@ class GroupsService {
         transaction.delete(memberRef);
         if (groupDoc.exists) {
           leftCode = groupDoc.data()?['code'] as String?;
-          final count = (groupDoc.data()?['membersCount'] as num?)?.toInt() ?? 1;
-          transaction.update(groupRef, {
-            'membersCount': max(0, count - 1),
-          });
+          final count =
+              (groupDoc.data()?['membersCount'] as num?)?.toInt() ?? 1;
+          transaction.update(groupRef, {'membersCount': max(0, count - 1)});
         }
       });
     } catch (e) {
@@ -361,6 +442,8 @@ class GroupsService {
     required DailyDeedsProgress progress,
     required String displayName,
     required int avatarIndex,
+    String? photoBase64,
+    bool? hideDetailedBreakdown,
     required int streak,
   }) async {
     final user = _auth?.currentUser;
@@ -368,7 +451,9 @@ class GroupsService {
 
     final validation = ProgressValidator.validateDailyProgress(progress);
     if (!validation.isValid) {
-      debugPrint('syncMyProgress rejected invalid progress: ${validation.error}');
+      debugPrint(
+        'syncMyProgress rejected invalid progress: ${validation.error}',
+      );
       return;
     }
 
@@ -378,11 +463,15 @@ class GroupsService {
           .doc(groupId)
           .collection('members')
           .doc(user.uid);
+      final hideDetails =
+          hideDetailedBreakdown ?? await getHideDetailedBreakdown();
 
       final member = GroupMember(
         userId: user.uid,
         displayName: displayName,
         avatarIndex: avatarIndex,
+        photoBase64: photoBase64,
+        hideDetailedBreakdown: hideDetails,
         currentStreak: streak,
         progress: progress,
         lastUpdated: DateTime.now(),
@@ -408,11 +497,8 @@ class GroupsService {
     final user = await ensureAuthenticated();
     if (user == null) return;
 
-    final nudgeRef = _firestore
-        .collection('groups')
-        .doc(groupId)
-        .collection('nudges')
-        .doc();
+    final nudgeRef =
+        _firestore.collection('groups').doc(groupId).collection('nudges').doc();
 
     final nudge = GroupNudge(
       id: nudgeRef.id,
@@ -445,10 +531,8 @@ class GroupsService {
 
     final batch = _firestore.batch();
     final now = DateTime.now();
-    final nudgesCol = _firestore
-        .collection('groups')
-        .doc(groupId)
-        .collection('nudges');
+    final nudgesCol =
+        _firestore.collection('groups').doc(groupId).collection('nudges');
 
     var count = 0;
     for (final m in recipients) {
@@ -490,8 +574,10 @@ class GroupsService {
         .collection('members')
         .orderBy('scorePercentage', descending: true)
         .snapshots()
-        .map((snap) =>
-            snap.docs.map((doc) => GroupMember.fromFirestore(doc)).toList());
+        .map(
+          (snap) =>
+              snap.docs.map((doc) => GroupMember.fromFirestore(doc)).toList(),
+        );
   }
 
   /// إنشاء تحدٍ جماعي جديد بموعد نهائي — أي عضو يقدر ينشئ (لا حصر بمنشئ
@@ -507,6 +593,8 @@ class GroupsService {
     required DateTime startDate,
     required DateTime endDate,
     required String creatorName,
+    int? surahNumber,
+    int? surahStartPage,
   }) async {
     final user = await ensureAuthenticated();
     if (user == null) {
@@ -524,10 +612,13 @@ class GroupsService {
       unit: unit.trim().isEmpty ? 'نقطة' : unit.trim(),
       targetValue: targetValue,
       createdBy: user.uid,
-      createdByName: creatorName.trim().isEmpty ? 'صاحب همّة' : creatorName.trim(),
+      createdByName:
+          creatorName.trim().isEmpty ? 'صاحب همّة' : creatorName.trim(),
       startDate: startDate,
       endDate: endDate,
       createdAt: DateTime.now(),
+      surahNumber: surahNumber,
+      surahStartPage: surahStartPage,
     );
     await ref.set(challenge.toMap());
     return challenge;
@@ -598,9 +689,11 @@ class GroupsService {
         .orderBy('createdAt', descending: true)
         .limit(1)
         .snapshots()
-        .map((snap) => snap.docs.isEmpty
-            ? null
-            : GroupChallenge.fromFirestore(snap.docs.first));
+        .map(
+          (snap) => snap.docs.isEmpty
+              ? null
+              : GroupChallenge.fromFirestore(snap.docs.first),
+        );
   }
 
   /// سجل التحديات المؤرشَفة (السابقة) بالمجموعة، الأحدث أولاً.
@@ -612,8 +705,11 @@ class GroupsService {
         .where('archived', isEqualTo: true)
         .orderBy('endDate', descending: true)
         .snapshots()
-        .map((snap) =>
-            snap.docs.map((doc) => GroupChallenge.fromFirestore(doc)).toList());
+        .map(
+          (snap) => snap.docs
+              .map((doc) => GroupChallenge.fromFirestore(doc))
+              .toList(),
+        );
   }
 
   /// الاستماع المباشر لتقدّم أعضاء تحدٍ معيّن، مرتَّب تنازلياً حسب القيمة.
@@ -629,8 +725,11 @@ class GroupsService {
         .collection('progress')
         .orderBy('value', descending: true)
         .snapshots()
-        .map((snap) =>
-            snap.docs.map((doc) => ChallengeProgress.fromFirestore(doc)).toList());
+        .map(
+          (snap) => snap.docs
+              .map((doc) => ChallengeProgress.fromFirestore(doc))
+              .toList(),
+        );
   }
 
   /// الاستماع المباشر لآخر رسائل التشجيع في المجموعة
@@ -642,7 +741,9 @@ class GroupsService {
         .orderBy('sentAt', descending: true)
         .limit(25)
         .snapshots()
-        .map((snap) =>
-            snap.docs.map((doc) => GroupNudge.fromFirestore(doc)).toList());
+        .map(
+          (snap) =>
+              snap.docs.map((doc) => GroupNudge.fromFirestore(doc)).toList(),
+        );
   }
 }

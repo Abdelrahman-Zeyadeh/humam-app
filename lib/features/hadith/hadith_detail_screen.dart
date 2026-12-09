@@ -10,6 +10,7 @@ import '../../core/theme/app_card.dart';
 import '../../core/theme/app_colors.dart';
 import '../mushaf/mushaf_settings.dart';
 import '../hadith_verification/ui/hadith_verification_screen.dart';
+import '../shared/native_template_share_sheet.dart';
 import '../story_maker/models/story_content.dart';
 import '../story_maker/ui/ayah_story_maker_screen.dart';
 
@@ -151,16 +152,23 @@ class HadithDetailScreen extends ConsumerWidget {
                     const SizedBox(width: 8),
                     Expanded(
                       child: _ActionButton(
-                        icon: Icons.palette_outlined,
+                        icon: Icons.image_outlined,
                         label: 'بطاقة',
                         color: AppColors.goldDeep,
-                        onTap: () => Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => AyahStoryMakerScreen(
-                              initialContent: HadithContent(
-                                hadithText: hadith.content,
-                                narrator: 'حديث ${hadith.hadithNumber}',
-                                sourceBook: book.nameAr,
+                        onTap: () => NativeTemplateShareSheet.showHadith(
+                          context,
+                          hadithText: hadith.content,
+                          narrator: 'حديث ${hadith.hadithNumber}',
+                          sourceBook: book.nameAr,
+                          shareText: '${hadith.content}\n\n[${book.nameAr} - حديث ${hadith.hadithNumber}]\nتطبيق هُمَام',
+                          onOpenStoryMaker: () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => AyahStoryMakerScreen(
+                                initialContent: HadithContent(
+                                  hadithText: hadith.content,
+                                  narrator: 'حديث ${hadith.hadithNumber}',
+                                  sourceBook: book.nameAr,
+                                ),
                               ),
                             ),
                           ),

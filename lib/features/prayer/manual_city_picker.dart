@@ -5,6 +5,7 @@ import '../../core/data/user/location_prefs.dart';
 import '../../core/theme/app_colors.dart';
 import 'manual_cities.dart';
 import 'prayer_location_controller.dart';
+import 'widgets/calculation_method_dialog.dart';
 
 /// يفتح ورقة اختيار مدينة يدوياً ثم يضبطها ويعيد جدولة الأذان — بديل كامل
 /// عن GPS لمن رفض إذن الموقع (بند ٢-٣ من `FIX_PLAN.md`).
@@ -28,6 +29,167 @@ Future<void> showManualCityPicker(BuildContext context, WidgetRef ref) async {
     SnackBar(
       content: Text('تم ضبط الموقع على ${selected.nameAr}'),
       behavior: SnackBarBehavior.floating,
+    ),
+  );
+}
+
+/// ورقة خيارات سريعة لتغيير موقع مواقيت الصلاة (GPS أو مدينة يدوية أو طريقة الحساب).
+Future<void> showPrayerLocationOptionsSheet(
+  BuildContext context,
+  WidgetRef ref,
+  LocationPrefs prefs,
+) async {
+  final currentCity = prefs.cityName ?? 'غير محدد';
+  final accent = themeAccent(context);
+  final onSurface = Theme.of(context).colorScheme.onSurface;
+
+  await showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+    ),
+    builder: (ctx) => SafeArea(
+      // ``SingleChildScrollView``: أربعة خيارات + العنوان تتجاوز ارتفاع الشاشة
+      // بالوضع الأفقي أو مع تكبير الخط فتنهار بـoverflow بدونه.
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: onSurface.withValues(alpha: 0.2),
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                Icon(Icons.location_on_rounded, color: accent),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'تحديد موقع مواقيت الصلاة',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      Text(
+                        'الموقع الحالي: $currentCity',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: onSurface.withValues(alpha: 0.65),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            ListTile(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+              leading: Icon(Icons.my_location_rounded, color: accent),
+              title: const Text(
+                'تحديث الموقع تلقائياً (GPS)',
+                style: TextStyle(fontWeight: FontWeight.w700),
+              ),
+              subtitle: const Text(
+                'يقرأ إحداثياتك الحالية ويحدّث اسم المنطقة والمواقيت',
+                style: TextStyle(fontSize: 12),
+              ),
+              trailing: const Icon(Icons.chevron_left_rounded),
+              onTap: () async {
+                Navigator.of(ctx).pop();
+                await ref.read(locationControllerProvider.notifier).useGps();
+                if (!context.mounted) return;
+                final locState = ref.read(locationControllerProvider);
+                if (locState.hasError) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        locState.error.toString().replaceFirst(
+                              'Bad state: ',
+                              '',
+                            ),
+                      ),
+                      behavior: SnackBarBehavior.floating,
+                    ),
+                  );
+                } else {
+                  final updatedCity =
+                      ref.read(locationPrefsProvider).cityName ??
+                          'موقعك الحالي';
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('تم تحديث الموقع إلى $updatedCity'),
+                      behavior: SnackBarBehavior.floating,
+                    ),
+                  );
+                }
+              },
+            ),
+            const SizedBox(height: 6),
+            ListTile(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+              leading: Icon(Icons.location_city_rounded, color: accent),
+              title: const Text(
+                'اختيار المدينة أو المنطقة يدوياً',
+                style: TextStyle(fontWeight: FontWeight.w700),
+              ),
+              subtitle: const Text(
+                'تغيير المنطقة من قائمة المدن بدون الحاجة لـ GPS',
+                style: TextStyle(fontSize: 12),
+              ),
+              trailing: const Icon(Icons.chevron_left_rounded),
+              onTap: () {
+                Navigator.of(ctx).pop();
+                showManualCityPicker(context, ref);
+              },
+            ),
+            const SizedBox(height: 6),
+            ListTile(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+              leading: Icon(Icons.tune_rounded, color: accent),
+              title: const Text(
+                'طريقة حساب المواقيت',
+                style: TextStyle(fontWeight: FontWeight.w700),
+              ),
+              subtitle: const Text(
+                'أم القرى، رابطة العالم الإسلامي، المصرية، وغيرها',
+                style: TextStyle(fontSize: 12),
+              ),
+              trailing: const Icon(Icons.chevron_left_rounded),
+              onTap: () {
+                Navigator.of(ctx).pop();
+                showPrayerCalculationMethodDialog(
+                  context,
+                  ref,
+                  prefs,
+                  initialKey: prefs.calculationMethod,
+                );
+              },
+            ),
+          ],
+        ),
+      ),
     ),
   );
 }

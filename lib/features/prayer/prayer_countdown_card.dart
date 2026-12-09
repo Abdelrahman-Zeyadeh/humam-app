@@ -7,6 +7,7 @@ import '../../core/data/user/user_prefs.dart';
 import '../../core/text/time_format.dart';
 import '../home/widgets/celestial_sun_orbit_arc.dart';
 import '../notifications/adhan_notification_prefs.dart';
+import 'manual_city_picker.dart' show showPrayerLocationOptionsSheet;
 import 'prayer_location_controller.dart' show rescheduleAdhanNotifications;
 import 'prayer_times_service.dart';
 
@@ -183,22 +184,19 @@ class PrayerCountdownCard extends ConsumerWidget {
         ? locPrefs.cityName!
         : 'موقعي';
     final goldColor =
-        isDark ? const Color(0xFFD8B96A) : const Color(0xFFB5892E);
+        isDark ? const Color(0xFFCBB173) : const Color(0xFFB5892E);
     final goldDeepColor =
-        isDark ? const Color(0xFFE6CA83) : const Color(0xFF8C6518);
+        isDark ? const Color(0xFFD6BF82) : const Color(0xFF8C6518);
     final greenColor =
-        isDark ? const Color(0xFF55CBAA) : const Color(0xFF135B4C);
+        isDark ? const Color(0xFF52AD8E) : const Color(0xFF135B4C);
     final totalSpan = target.difference(recentPrayer.time).inSeconds;
     final elapsedSpan = now.difference(recentPrayer.time).inSeconds;
     final progressRatio = totalSpan > 0
         ? (elapsedSpan / totalSpan).clamp(0.0, 1.0)
         : 0.0;
 
-    final orbitProgress = next.time.difference(recentPrayer.time).inSeconds > 0
-        ? (now.difference(recentPrayer.time).inSeconds /
-                  next.time.difference(recentPrayer.time).inSeconds)
-              .clamp(0.0, 1.0)
-        : 0.0;
+    // مسار الشمس/الهلال ثابت على قمة القوس حتى لا يتحرك أو يشتّت العين مع كل ثانية.
+    const double fixedOrbitProgress = 0.5;
 
     String fmtShort(DateTime t) {
       final h12 = t.hour % 12 == 0 ? 12 : t.hour % 12;
@@ -208,7 +206,7 @@ class PrayerCountdownCard extends ConsumerWidget {
 
     String fmtPeriod(DateTime t) => t.hour >= 12 ? 'م' : 'ص';
 
-    final pulseTarget = now.second.isEven ? 1.0 : 0.0;
+    const double pulseTarget = 0.5;
 
     final content = Stack(
       children: [
@@ -217,46 +215,35 @@ class PrayerCountdownCard extends ConsumerWidget {
           top: -34,
           left: -20,
           child: IgnorePointer(
-            child: TweenAnimationBuilder<double>(
-              tween: Tween<double>(end: pulseTarget),
-              duration: const Duration(milliseconds: 900),
-              curve: Curves.easeInOut,
-              builder: (_, val, _) {
-                final glowAlpha = (isDark ? 0.16 : 0.14) + (val * 0.06);
-                return Container(
-                  width: 170,
-                  height: 170,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: RadialGradient(
-                      colors: [
-                        atmosphere.ambientGlow.withValues(alpha: glowAlpha),
-                        Colors.transparent,
-                      ],
+            child: Container(
+              width: 170,
+              height: 170,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: RadialGradient(
+                  colors: [
+                    atmosphere.ambientGlow.withValues(
+                      alpha: isDark ? 0.08 : 0.14,
                     ),
-                  ),
-                );
-              },
+                    Colors.transparent,
+                  ],
+                ),
+              ),
             ),
           ),
         ),
-        // زخرفة قوس محراب أندلسي رقيق + نجوم واقعية هادئة ليلاً
+        // نجوم سماوية طبيعية هادئة ليلاً (بدون خطي المحراب أو وميض كل ثانية)
         Positioned(
           top: 0,
           left: 0,
           right: 0,
           height: 124,
           child: IgnorePointer(
-            child: TweenAnimationBuilder<double>(
-              tween: Tween<double>(end: pulseTarget),
-              duration: const Duration(milliseconds: 900),
-              curve: Curves.easeInOut,
-              builder: (_, val, _) => CustomPaint(
-                painter: _AndalusiCardArchPainter(
-                  color: goldColor.withValues(alpha: isDark ? 0.22 : 0.24),
-                  isNight: atmosphere.isNight,
-                  twinkle: val,
-                ),
+            child: CustomPaint(
+              painter: _AndalusiCardArchPainter(
+                color: goldColor.withValues(alpha: isDark ? 0.22 : 0.24),
+                isNight: atmosphere.isNight,
+                twinkle: pulseTarget,
               ),
             ),
           ),
@@ -276,7 +263,7 @@ class PrayerCountdownCard extends ConsumerWidget {
                     ),
                     decoration: BoxDecoration(
                       color: isDark
-                          ? const Color(0xFF1F3830)
+                          ? const Color(0xFF1F2926)
                           : const Color(0xFFF3E9D2),
                       borderRadius: BorderRadius.circular(14),
                       border: Border.all(
@@ -331,31 +318,54 @@ class PrayerCountdownCard extends ConsumerWidget {
                   ),
                   const SizedBox(width: 8),
                   Expanded(
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        Icon(
-                          Icons.location_on_outlined,
-                          size: 13,
-                          color: goldDeepColor,
+                    child: Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(10),
+                        onTap: () => showPrayerLocationOptionsSheet(
+                          context,
+                          ref,
+                          locPrefs,
                         ),
-                        const SizedBox(width: 3),
-                        Flexible(
-                          child: Text(
-                            cityLabel,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w700,
-                              color: (isDark
-                                      ? Colors.white
-                                      : const Color(0xFF3E3524))
-                                  .withValues(alpha: 0.72),
-                            ),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 4,
+                            vertical: 2,
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.location_on_outlined,
+                                size: 13,
+                                color: goldDeepColor,
+                              ),
+                              const SizedBox(width: 3),
+                              Flexible(
+                                child: Text(
+                                  cityLabel,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: (isDark
+                                            ? Colors.white
+                                            : const Color(0xFF3E3524))
+                                        .withValues(alpha: 0.72),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 2),
+                              Icon(
+                                Icons.keyboard_arrow_down_rounded,
+                                size: 14,
+                                color: goldDeepColor,
+                              ),
+                            ],
                           ),
                         ),
-                      ],
+                      ),
                     ),
                   ),
                   const SizedBox(width: 6),
@@ -436,7 +446,7 @@ class PrayerCountdownCard extends ConsumerWidget {
                             Padding(
                               padding: const EdgeInsets.only(bottom: 4),
                               child: CelestialSunOrbitArc(
-                                progress: orbitProgress,
+                                progress: fixedOrbitProgress,
                                 isNight: atmosphere.isNight,
                                 size: 46,
                                 trackColor: goldColor.withValues(alpha: 0.25),
@@ -778,9 +788,9 @@ class PrayerCountdownCard extends ConsumerWidget {
       return _SkyAtmosphere(
         isNight: isDark,
         gradientColors: isDark
-            ? const [Color(0xFF102C24), Color(0xFF0A1D18)]
+            ? const [Color(0xFF18201E), Color(0xFF131918)]
             : const [Color(0xFFFFFFFF), Color(0xFFEAF5F0)],
-        ambientGlow: const Color(0xFF1B8A72),
+        ambientGlow: isDark ? const Color(0xFF4CA88B) : const Color(0xFF1B8A72),
       );
     }
 
@@ -789,10 +799,10 @@ class PrayerCountdownCard extends ConsumerWidget {
       return _SkyAtmosphere(
         isNight: true,
         gradientColors: isDark
-            ? const [Color(0xFF0E252A), Color(0xFF08171B)]
+            ? const [Color(0xFF171E20), Color(0xFF111718)]
             : const [Color(0xFFF6FAF8), Color(0xFFE5F0EB)],
         ambientGlow: isDark
-            ? const Color(0xFF56D4AD)
+            ? const Color(0xFF4CA88B)
             : const Color(0xFF135B4C),
       );
     }
@@ -802,7 +812,7 @@ class PrayerCountdownCard extends ConsumerWidget {
       return _SkyAtmosphere(
         isNight: false,
         gradientColors: isDark
-            ? const [Color(0xFF132E29), Color(0xFF0D201D)]
+            ? const [Color(0xFF18211F), Color(0xFF131918)]
             : const [Color(0xFFFFFFFF), Color(0xFFEDF5F0)],
         ambientGlow: const Color(0xFF2F8F82),
       );
@@ -813,9 +823,9 @@ class PrayerCountdownCard extends ConsumerWidget {
       return _SkyAtmosphere(
         isNight: false,
         gradientColors: isDark
-            ? const [Color(0xFF152E25), Color(0xFF0E1F1A)]
+            ? const [Color(0xFF1D201B), Color(0xFF141714)]
             : const [Color(0xFFFCFDFB), Color(0xFFEBF5EE)],
-        ambientGlow: const Color(0xFFD99B38),
+        ambientGlow: const Color(0xFFCBB173),
       );
     }
 
@@ -824,9 +834,9 @@ class PrayerCountdownCard extends ConsumerWidget {
       return _SkyAtmosphere(
         isNight: true,
         gradientColors: isDark
-            ? const [Color(0xFF112926), Color(0xFF0A1B19)]
+            ? const [Color(0xFF18201F), Color(0xFF121817)]
             : const [Color(0xFFF6FAF8), Color(0xFFE7F1EC)],
-        ambientGlow: const Color(0xFF1B8A72),
+        ambientGlow: const Color(0xFF4CA88B),
       );
     }
 
@@ -834,9 +844,9 @@ class PrayerCountdownCard extends ConsumerWidget {
     return _SkyAtmosphere(
       isNight: false,
       gradientColors: isDark
-          ? const [Color(0xFF102E25), Color(0xFF0A1E18)]
+          ? const [Color(0xFF18211E), Color(0xFF121817)]
           : const [Color(0xFFFFFFFF), Color(0xFFE9F4EE)],
-      ambientGlow: const Color(0xFF1B8A72),
+      ambientGlow: const Color(0xFF4CA88B),
     );
   }
 
@@ -1050,40 +1060,7 @@ class _AndalusiCardArchPainter extends CustomPainter {
     final w = size.width;
     final h = size.height;
 
-    final archPaint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.05
-      ..strokeCap = StrokeCap.round;
-
-    final arch = Path()
-      ..moveTo(w * 0.04, h * 0.92)
-      ..cubicTo(w * 0.14, h * 0.30, w * 0.34, h * 0.12, w * 0.5, h * 0.08)
-      ..cubicTo(w * 0.66, h * 0.12, w * 0.86, h * 0.30, w * 0.96, h * 0.92);
-    canvas.drawPath(arch, archPaint);
-
-    final inner = Path()
-      ..moveTo(w * 0.10, h * 0.95)
-      ..cubicTo(w * 0.18, h * 0.38, w * 0.36, h * 0.22, w * 0.5, h * 0.18)
-      ..cubicTo(w * 0.64, h * 0.22, w * 0.82, h * 0.38, w * 0.90, h * 0.95);
-    canvas.drawPath(
-      inner,
-      Paint()
-        ..color = color.withValues(alpha: color.a * 0.55)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 0.75,
-    );
-
-    // تاج رقيق عند قمة القوس (هلال صغير متزن)
-    final cx = w * 0.5;
-    final cy = h * 0.125;
-    canvas.drawCircle(
-      Offset(cx, cy),
-      2.2,
-      Paint()..color = color.withValues(alpha: (color.a * 1.1).clamp(0.0, 1.0)),
-    );
-
-    // نجوم سماوية طبيعية دقيقة ليلاً فقط
+    // نجوم سماوية طبيعية دقيقة ليلاً فقط (بدون خطي المحراب)
     if (isNight) {
       for (var i = 0; i < _cardStars.length; i++) {
         final (xf, yf, r) = _cardStars[i];

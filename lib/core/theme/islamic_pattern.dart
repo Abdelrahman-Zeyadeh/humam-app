@@ -30,8 +30,8 @@ class IslamicPatternBackground extends StatelessWidget {
         color ?? (isDark ? AppColors.greenOnDark : primaryAccent);
     final archAccent =
         color ?? (isDark ? AppColors.greenOnDark : AppColors.green);
-    final tileOpacity = opacity ?? (isDark ? 0.065 : 0.06);
-    final archOpacity = isDark ? 0.26 : 0.22;
+    final tileOpacity = opacity ?? (isDark ? 0.03 : 0.06);
+    final archOpacity = isDark ? 0.10 : 0.22;
 
     return Stack(
       fit: StackFit.passthrough,
@@ -64,7 +64,7 @@ class IslamicPatternBackground extends StatelessWidget {
                     center: const Alignment(0, -1.05),
                     radius: 1.4,
                     colors: [
-                      archAccent.withValues(alpha: isDark ? 0.16 : 0.10),
+                      archAccent.withValues(alpha: isDark ? 0.07 : 0.10),
                       Colors.transparent,
                     ],
                   ),

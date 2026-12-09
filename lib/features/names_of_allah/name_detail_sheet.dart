@@ -6,6 +6,7 @@ import '../../core/data/names_of_allah/names_of_allah_model.dart';
 import '../../core/text/time_format.dart';
 import '../../core/theme/app_card.dart';
 import '../../core/theme/app_colors.dart';
+import '../shared/native_template_share_sheet.dart';
 import '../story_maker/models/story_content.dart';
 import '../story_maker/ui/ayah_story_maker_screen.dart';
 
@@ -266,22 +267,29 @@ class NameDetailSheet extends StatelessWidget {
                       children: [
                         Expanded(
                           child: AppPrimaryButton(
-                            label: 'تصميم بطاقة للمشاركة',
-                            icon: Icons.palette_outlined,
+                            label: 'مشاركة البطاقة كصورة',
+                            icon: Icons.image_outlined,
                             color: AppColors.green,
                             onPressed: () {
+                              final parentNav = Navigator.of(context);
                               Navigator.pop(context);
-                              Navigator.of(context).push(
-                                MaterialPageRoute(
-                                  builder: (_) => AyahStoryMakerScreen(
-                                    initialContent: NameOfAllahContent(
-                                      name: name.name,
-                                      meaning: name.meaning,
-                                      tadabbur: name.tadabbur,
-                                      dua: name.dua,
+                              NativeTemplateShareSheet.showNameOfAllah(
+                                parentNav.context,
+                                name: name,
+                                onOpenStoryMaker: () {
+                                  parentNav.push(
+                                    MaterialPageRoute(
+                                      builder: (_) => AyahStoryMakerScreen(
+                                        initialContent: NameOfAllahContent(
+                                          name: name.name,
+                                          meaning: name.meaning,
+                                          tadabbur: name.tadabbur,
+                                          dua: name.dua,
+                                        ),
+                                      ),
                                     ),
-                                  ),
-                                ),
+                                  );
+                                },
                               );
                             },
                           ),

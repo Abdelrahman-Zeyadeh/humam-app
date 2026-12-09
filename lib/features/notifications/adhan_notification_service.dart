@@ -1550,7 +1550,7 @@ class AdhanNotificationService {
 
       Future<void> schedule(AndroidScheduleMode mode) => _plugin.zonedSchedule(
         id: id,
-        title: 'حديث اليوم 📖',
+        title: 'حديث اليوم',
         body: text,
         scheduledDate: scheduled,
         notificationDetails: details,
@@ -1618,7 +1618,7 @@ class AdhanNotificationService {
 
       Future<void> schedule(AndroidScheduleMode mode) => _plugin.zonedSchedule(
         id: id,
-        title: 'اسم من أسماء الله الحسنى ✨',
+        title: 'اسم من أسماء الله الحسنى',
         body: text,
         scheduledDate: scheduled,
         notificationDetails: details,
@@ -1747,7 +1747,7 @@ class AdhanNotificationService {
 
     Future<void> schedule(AndroidScheduleMode mode) => _plugin.zonedSchedule(
       id: _kEveningSummaryNotifId,
-      title: 'ملخّص يومك 🌙',
+      title: 'ملخّص يومك',
       body: body,
       scheduledDate: scheduled,
       notificationDetails: details,
@@ -1807,7 +1807,7 @@ class AdhanNotificationService {
 
     Future<void> schedule(AndroidScheduleMode mode) => _plugin.zonedSchedule(
       id: _kWeeklySummaryNotifId,
-      title: 'ملخّص أسبوعك 📊',
+      title: 'ملخّص أسبوعك',
       body: body,
       scheduledDate: scheduled,
       notificationDetails: details,

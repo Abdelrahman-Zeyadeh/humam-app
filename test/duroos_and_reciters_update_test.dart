@@ -20,10 +20,15 @@ void main() {
       expect(urlNas, 'https://archive.org/download/Walid-Alsaeedan-1438/114.mp3');
     });
 
-    test('Reciter avatar image exists on disk for saeedan', () {
-      final reciter = reciterById('saeedan');
-      final file = File(reciter.imageAsset);
-      expect(file.existsSync(), isTrue, reason: 'Image file ${reciter.imageAsset} should exist');
+    test('Reciter avatar image exists on disk for all reciters', () {
+      for (final reciter in kReciters) {
+        final file = File(reciter.imageAsset);
+        expect(
+          file.existsSync(),
+          isTrue,
+          reason: 'Image file ${reciter.imageAsset} for ${reciter.id} should exist',
+        );
+      }
     });
   });
 
@@ -44,6 +49,13 @@ void main() {
         final file = File(source.imageAsset!);
         expect(file.existsSync(), isTrue, reason: 'Image asset for ${source.id} (${source.imageAsset}) must exist on disk');
       }
+    });
+
+    test('Yahfadh Al-Shanqiti reciter and unified Badr Al-Mishari lessons are present', () {
+      final shanqiti = reciterById('yahfadh_shanqiti');
+      expect(shanqiti.mode, ReciterAudioMode.perSurahOnly);
+      expect(kDuroosSources.any((s) => s.id == 'badr_mishari_seerah'), isFalse);
+      expect(kDuroosSources.where((s) => s.id == 'badr_mishari').length, 1);
     });
   });
 }

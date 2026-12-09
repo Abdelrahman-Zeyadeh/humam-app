@@ -10,8 +10,8 @@ import '../../../core/platform/dnd_service.dart';
 import '../../../core/theme/app_card.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/widgets/app_confirmation_dialog.dart';
-import '../../notifications/adhan_notification_service.dart';
 import '../../prayer/adhan_voices.dart';
+import '../../prayer/manual_city_picker.dart';
 import '../../prayer/prayer_location_controller.dart';
 import '../../more/reminders_screen.dart';
 import 'settings_section_helpers.dart';
@@ -45,6 +45,8 @@ class PrayerRemindersSection extends StatelessWidget {
           padding: EdgeInsets.zero,
           child: Column(
             children: [
+              const _PrayerLocationRow(),
+              Divider(height: 1, color: AppCard.border(context)),
               const _AdhanVoiceSection(),
               Divider(height: 1, color: AppCard.border(context)),
               const _DndDuringPrayerSection(),
@@ -68,6 +70,36 @@ class PrayerRemindersSection extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _PrayerLocationRow extends ConsumerWidget {
+  const _PrayerLocationRow();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(locationVersionProvider);
+    final prefs = ref.watch(locationPrefsProvider);
+    final city = prefs.cityName?.isNotEmpty == true
+        ? prefs.cityName!
+        : 'غير محدد (اضغط للاختيار)';
+
+    return ListTile(
+      leading: Icon(
+        Icons.location_on_outlined,
+        color: themeAccent(context),
+      ),
+      title: const Text('موقع مواقيت الصلاة'),
+      subtitle: Text(
+        city,
+        style: TextStyle(
+          color: themeAccent(context),
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+      trailing: const Icon(Icons.chevron_left_rounded),
+      onTap: () => showPrayerLocationOptionsSheet(context, ref, prefs),
     );
   }
 }
@@ -185,34 +217,6 @@ class _AdhanVoiceSectionState extends ConsumerState<_AdhanVoiceSection> {
           ),
           trailing: const Icon(Icons.chevron_left),
           onTap: () => _showVoicePickerModal(context, ref, selected),
-        ),
-        Divider(height: 1, color: AppCard.border(context)),
-        ListTile(
-          leading: Icon(
-            Icons.notification_important_outlined,
-            color: themeAccent(context),
-          ),
-          title: const Text('تجربة إشعار وصوت الأذان الآن'),
-          subtitle: const Text(
-            'يرسل إشعار أذان تجريبي بصوت المؤذن المختار بعد ٥ ثوانٍ (حتى عند قفل الشاشة)',
-            style: TextStyle(fontSize: 11.5),
-          ),
-          trailing: const Icon(Icons.play_arrow_rounded),
-          onTap: () async {
-            final svc = AdhanNotificationService.instance;
-            await svc.requestPermissions();
-            await svc.scheduleTestAdhan(currentVoice.id, delaySeconds: 5);
-            if (!context.mounted) return;
-            ScaffoldMessenger.of(context).hideCurrentSnackBar();
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(
-                  'سيصدح أذان التجربة (${currentVoice.label}) بعد ٥ ثوانٍ — يمكنك قفل الشاشة الآن للتأكد',
-                ),
-                behavior: SnackBarBehavior.floating,
-              ),
-            );
-          },
         ),
       ],
     );

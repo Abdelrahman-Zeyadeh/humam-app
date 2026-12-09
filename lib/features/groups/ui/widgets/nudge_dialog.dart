@@ -123,7 +123,7 @@ void showNudgeDialog(
                   );
                   await AdhanNotificationService.instance.showInstantAlert(
                     id: 888000 + DateTime.now().millisecondsSinceEpoch % 1000,
-                    title: 'تم إرسال التشجيع ✨',
+                    title: 'تم إرسال التشجيع',
                     body: 'أرسلت إلى ${member.displayName}: "${phrase.$2}"',
                   );
                   if (!context.mounted) return;

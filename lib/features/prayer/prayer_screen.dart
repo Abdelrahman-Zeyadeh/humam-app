@@ -20,7 +20,6 @@ import 'manual_city_picker.dart';
 import 'prayer_location_controller.dart';
 import 'prayer_times_service.dart';
 import 'qibla_screen.dart';
-import 'widgets/adhan_voice_card.dart';
 import 'widgets/calculation_method_dialog.dart';
 import 'widgets/prayer_detail_sheet.dart';
 import 'widgets/prayer_display_helpers.dart';
@@ -619,11 +618,45 @@ class _TimesViewState extends ConsumerState<_TimesView>
                     color: isDark ? Colors.white70 : AppColors.inkSoft,
                   ),
                 ),
-                Text(
-                  widget.prefs.cityName ?? '',
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: isDark ? Colors.white38 : Colors.black38,
+                InkWell(
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: () => showPrayerLocationOptionsSheet(
+                    context,
+                    ref,
+                    widget.prefs,
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.location_on_outlined,
+                          size: 14,
+                          color: themeAccent(context),
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          widget.prefs.cityName?.isNotEmpty == true
+                              ? widget.prefs.cityName!
+                              : 'تحديد الموقع',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: themeAccent(context),
+                          ),
+                        ),
+                        const SizedBox(width: 2),
+                        Icon(
+                          Icons.keyboard_arrow_down_rounded,
+                          size: 16,
+                          color: themeAccent(context),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ],
@@ -652,7 +685,34 @@ class _TimesViewState extends ConsumerState<_TimesView>
                     )
                   : null,
             ),
-          const SizedBox(height: 10),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(8, 2, 8, 10),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.tune_rounded,
+                  size: 14,
+                  color: Theme.of(context)
+                      .colorScheme
+                      .onSurface
+                      .withValues(alpha: 0.55),
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    'لضبط صوت الأذان والتنبيهات أو الإقامة، اضغط على اسم الصلاة أعلاه',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: Theme.of(context)
+                          .colorScheme
+                          .onSurface
+                          .withValues(alpha: 0.58),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
 
           // ٣-ب. شريط تسجيل الصلوات الخمس المستقل والمريح بصرياً
           _DailyFivePrayerTracker(
@@ -665,10 +725,6 @@ class _TimesViewState extends ConsumerState<_TimesView>
 
           // ٤. قسم السنن الرواتب والنوافل القابل للطي
           SunnahAndNawafilSection(dayTimes: dayTimes, prefs: widget.prefs),
-          const SizedBox(height: 12),
-
-          // ٤-ب. بطاقة صوت المؤذن وتجربة الأذان خلال ٥ ثوانٍ مباشرة من شاشة الصلاة
-          AdhanVoiceCard(prefs: widget.prefs),
           const SizedBox(height: 14),
 
           // ٥. بطاقة الدخول لسجل الالتزام والإحصائيات
@@ -684,7 +740,7 @@ class _TimesViewState extends ConsumerState<_TimesView>
   Widget _buildAnalyticsCard(BuildContext context, bool isDark) {
     return Container(
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF161F2C) : Colors.white,
+        color: isDark ? AppColors.surfaceDark : Colors.white,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: isDark ? AppColors.lineDark : AppColors.line),
         boxShadow: [

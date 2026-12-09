@@ -30,7 +30,7 @@ final globalNudgesListenerProvider = Provider<void>((ref) {
               if (latest.id != prevLatestId) {
                 AdhanNotificationService.instance.showInstantAlert(
                   id: 888000 + latest.id.hashCode.abs() % 1000,
-                  title: 'تشجيع من ${latest.fromUserName} ✨',
+                  title: 'تشجيع من ${latest.fromUserName}',
                   body: latest.message,
                 );
               }
@@ -123,8 +123,8 @@ final myDailyDeedsProgressProvider = Provider<DailyDeedsProgress>((ref) {
   final eveningDone = repo.completedTodayFor(UserCategories.eveningAzkar);
   final sleepDone = repo.completedTodayFor(UserCategories.nightAzkar);
 
-  // الورد اليومي (قراءة القرآن الكريم)
-  final wirdDone = repo.readToday;
+  // الورد اليومي (صفحات قراءة القرآن الفعلية المسجلة اليوم فقط)
+  final actualPagesToday = repo.todayPagesReadCount;
 
   return DailyDeedsProgress(
     prayersCompleted: prayersCount,
@@ -132,7 +132,7 @@ final myDailyDeedsProgressProvider = Provider<DailyDeedsProgress>((ref) {
     morningAzkar: morningDone,
     eveningAzkar: eveningDone,
     sleepAzkar: sleepDone,
-    quranPages: wirdDone ? 4 : 0,
+    quranPages: actualPagesToday,
     tasbihCount: tasbih.totalCount,
   );
 });

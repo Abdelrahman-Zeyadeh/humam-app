@@ -21,7 +21,15 @@ import '../hifz_mushaf_screen.dart';
 import '../hifz_quiz_screen.dart';
 import '../hifz_range_picker_sheet.dart';
 import '../hifz_review_screen.dart';
+import '../hifz_schedule_store.dart';
 import '../mutashabihat_screen.dart';
+import 'hifz_schedule_setup_sheet.dart';
+
+final _hifzScheduleMetaProvider =
+    FutureProvider.family<HifzPlanScheduleMeta?, int>((ref, planId) {
+  ref.watch(hifzVersionProvider);
+  return HifzScheduleStore.load(planId);
+});
 
 Color _textSoft(BuildContext c) => Theme.of(c).brightness == Brightness.dark
     ? AppColors.inkSoftOnDark
@@ -245,19 +253,73 @@ class HifzPlansOverview extends ConsumerWidget {
     if (choice == null || !context.mounted) return;
 
     final hifzPrefs = ref.read(hifzPrefsProvider);
+    final HifzRange? range;
     if (choice == _StartChoice.surah) {
-      final range = await HifzRangePickerSheet.show(context);
-      if (range == null) return;
-      await hifzPrefs.start(fromAyahId: range.from, toAyahId: range.to);
+      range = await HifzRangePickerSheet.show(context);
     } else {
       ref.read(hifzPickerProvider.notifier).activate();
-      final range = await Navigator.of(context).push<HifzRange>(
+      range = await Navigator.of(context).push<HifzRange>(
         MaterialPageRoute(
           builder: (_) => const MushafScreen(pickingHifzRange: true),
         ),
       );
-      if (range == null) return;
-      await hifzPrefs.start(fromAyahId: range.from, toAyahId: range.to);
+    }
+    if (range == null || !context.mounted) return;
+
+    final quranRepo = ref.read(quranRepositoryProvider);
+    final startAyah = await quranRepo.ayahById(range.from);
+    final endAyah = await quranRepo.ayahById(range.to);
+    final surah = await quranRepo.surahById(startAyah.surah);
+    final totalAyahs = (range.to - range.from + 1).clamp(1, 6236);
+    final totalPages = (endAyah.page - startAyah.page + 1).clamp(1, 604);
+    final rangeTitle = startAyah.surah == endAyah.surah
+        ? 'سورة ${surah.nameAr} (${toArabicDigits(startAyah.ayah)}–${toArabicDigits(endAyah.ayah)})'
+        : 'من سورة ${surah.nameAr}';
+    if (!context.mounted) return;
+
+    final setup = await HifzScheduleSetupSheet.show(
+      context,
+      rangeTitle: rangeTitle,
+      totalPages: totalPages,
+      totalAyahs: totalAyahs,
+      initialReminderEnabled: hifzPrefs.reminderEnabled || hifzPrefs.reminderHour == null,
+      initialReminderHour: hifzPrefs.reminderHour ?? 20,
+      initialReminderMinute: hifzPrefs.reminderMinute,
+    );
+    if (setup == null || !context.mounted) return;
+
+    final plan = await hifzPrefs.start(fromAyahId: range.from, toAyahId: range.to);
+    final meta = HifzPlanScheduleMeta(
+      planId: plan.id,
+      unit: setup.unit,
+      targetDays: setup.targetDays,
+      dailyQuota: setup.dailyQuota,
+      totalPages: totalPages,
+      totalAyahs: totalAyahs,
+      dailyReminderEnabled: setup.dailyReminderEnabled,
+      reminderHour: setup.reminderHour,
+      reminderMinute: setup.reminderMinute,
+    );
+    await HifzScheduleStore.save(meta);
+    if (setup.dailyReminderEnabled) {
+      await hifzPrefs.setReminder(
+        enabled: true,
+        hour: setup.reminderHour,
+        minute: setup.reminderMinute,
+      );
+      try {
+        await AdhanNotificationService.instance.requestPermissions();
+        final baseMsgs = await hifzReminderMessages(
+          ref.read(hadithRepositoryProvider),
+        );
+        final planMsg =
+            'موعد ورد الحفظ ($rangeTitle): ${meta.dailyQuotaLabel} لإتمام الخطة خلال ${toArabicDigits(meta.targetDays)} يوماً';
+        await AdhanNotificationService.instance.scheduleHifzReminder(
+          hour: setup.reminderHour,
+          minute: setup.reminderMinute,
+          messages: [planMsg, ...baseMsgs],
+        );
+      } catch (_) {}
     }
     ref.read(hifzVersionProvider.notifier).bump();
   }
@@ -297,6 +359,7 @@ class HifzPlansOverview extends ConsumerWidget {
     );
     if (confirmed != true) return;
     await ref.read(hifzPrefsProvider).cancel(plan.id);
+    await HifzScheduleStore.delete(plan.id);
     ref.read(hifzVersionProvider.notifier).bump();
   }
 }
@@ -460,6 +523,8 @@ class _PlanCard extends ConsumerWidget {
     final labelAsync = ref.watch(
       _hifzRangeLabelProvider((plan.fromAyahId, plan.toAyahId)),
     );
+    final scheduleMeta = ref.watch(_hifzScheduleMetaProvider(plan.id)).value;
+    final accent = themeAccent(context);
 
     return AppCard(
       padding: const EdgeInsets.all(16),
@@ -542,6 +607,100 @@ class _PlanCard extends ConsumerWidget {
             ],
           ),
           const SizedBox(height: 14),
+          if (scheduleMeta != null) ...[
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: accent.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: accent.withValues(alpha: 0.22)),
+              ),
+              child: Row(
+                children: [
+                  Icon(Icons.schedule_rounded, size: 17, color: accent),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'الورد اليومي: ${scheduleMeta.dailyQuotaLabel}',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w800,
+                            color: accent,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'متبقٍّ ${toArabicDigits(scheduleMeta.remainingDaysFrom(plan.createdAt))} من ${toArabicDigits(scheduleMeta.targetDays)} يوم • ${scheduleMeta.equivalentLabel}',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: onSurface.withValues(alpha: 0.65),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.edit_calendar_outlined, size: 18),
+                    tooltip: 'تعديل الخطة الزمنية',
+                    color: accent,
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () async {
+                      final setup = await HifzScheduleSetupSheet.show(
+                        context,
+                        rangeTitle: labelAsync.value ?? 'خطة الحفظ',
+                        totalPages: scheduleMeta.totalPages,
+                        totalAyahs: scheduleMeta.totalAyahs,
+                        initialUnit: scheduleMeta.unit,
+                        initialDays: scheduleMeta.targetDays,
+                        initialReminderEnabled: scheduleMeta.dailyReminderEnabled,
+                        initialReminderHour: scheduleMeta.reminderHour ?? 20,
+                        initialReminderMinute: scheduleMeta.reminderMinute,
+                      );
+                      if (setup == null) return;
+                      final updated = HifzPlanScheduleMeta(
+                        planId: plan.id,
+                        unit: setup.unit,
+                        targetDays: setup.targetDays,
+                        dailyQuota: setup.dailyQuota,
+                        totalPages: scheduleMeta.totalPages,
+                        totalAyahs: scheduleMeta.totalAyahs,
+                        dailyReminderEnabled: setup.dailyReminderEnabled,
+                        reminderHour: setup.reminderHour,
+                        reminderMinute: setup.reminderMinute,
+                      );
+                      await HifzScheduleStore.save(updated);
+                      if (setup.dailyReminderEnabled) {
+                        await ref.read(hifzPrefsProvider).setReminder(
+                              enabled: true,
+                              hour: setup.reminderHour,
+                              minute: setup.reminderMinute,
+                            );
+                        try {
+                          final baseMsgs = await hifzReminderMessages(
+                            ref.read(hadithRepositoryProvider),
+                          );
+                          final title = labelAsync.value ?? 'خطة الحفظ';
+                          final planMsg =
+                              'موعد ورد الحفظ ($title): ${updated.dailyQuotaLabel} لإتمام الخطة خلال ${toArabicDigits(updated.targetDays)} يوماً';
+                          await AdhanNotificationService.instance
+                              .scheduleHifzReminder(
+                            hour: setup.reminderHour,
+                            minute: setup.reminderMinute,
+                            messages: [planMsg, ...baseMsgs],
+                          );
+                        } catch (_) {}
+                      }
+                      ref.read(hifzVersionProvider.notifier).bump();
+                    },
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
           Row(
             children: [
               Expanded(

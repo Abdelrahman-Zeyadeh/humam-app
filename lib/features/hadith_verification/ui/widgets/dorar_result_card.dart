@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../../../../core/theme/app_card.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/search_highlight_text.dart';
+import '../../../shared/native_template_share_sheet.dart';
 import '../../../story_maker/models/story_content.dart';
 import '../../../story_maker/ui/ayah_story_maker_screen.dart';
 import '../../models/dorar_hadith_result.dart';
@@ -374,24 +375,37 @@ class _DorarResultCardState extends State<DorarResultCard> {
                                 ),
                               ),
                               const SizedBox(width: 8),
-                              // زر تصميم بطاقة ستوري
+                              // زر مشاركة كبطاقة بقالب التطبيق
                               IconButton.filledTonal(
                                 onPressed: () {
-                                  Navigator.of(context).push(
-                                    MaterialPageRoute(
-                                      builder: (_) => AyahStoryMakerScreen(
-                                        initialContent: HadithContent(
-                                          hadithText: result.matn,
-                                          narrator: result.narrator ?? 'غير محدد',
-                                          sourceBook: '${result.source ?? 'الدرر السنية'} · [${result.grade ?? ''}]',
-                                          explanation: result.takhrij,
+                                  NativeTemplateShareSheet.showHadith(
+                                    context,
+                                    hadithText: result.matn,
+                                    narrator: result.narrator,
+                                    sourceBook: result.source ?? 'الدرر السنية',
+                                    grade: result.grade,
+                                    benefit: result.takhrij,
+                                    shareText: result.shareText,
+                                    onOpenStoryMaker: () {
+                                      Navigator.of(context).push(
+                                        MaterialPageRoute(
+                                          builder: (_) => AyahStoryMakerScreen(
+                                            initialContent: HadithContent(
+                                              hadithText: result.matn,
+                                              narrator:
+                                                  result.narrator ?? 'غير محدد',
+                                              sourceBook:
+                                                  '${result.source ?? 'الدرر السنية'} · [${result.grade ?? ''}]',
+                                              explanation: result.takhrij,
+                                            ),
+                                          ),
                                         ),
-                                      ),
-                                    ),
+                                      );
+                                    },
                                   );
                                 },
-                                icon: const Icon(Icons.palette_outlined, size: 18),
-                                tooltip: 'تصميم بطاقة ستوري',
+                                icon: const Icon(Icons.image_outlined, size: 18),
+                                tooltip: 'مشاركة البطاقة كصورة',
                               ),
                               const SizedBox(width: 8),
                               IconButton.filledTonal(

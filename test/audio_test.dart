@@ -15,11 +15,11 @@ void main() {
       'alafasy', 'dossari', 'muaiqly', 'qatami', 'ajamy', 'ghamadi', 'fares_abbad',
       'shuraym', 'sudais', 'juhaynee', 'hudhaify', 'qasim', 'jaber', 'ayyoub', 'basfar',
       'shatri', 'rifai', 'budair', 'tunaiji', 'matroud', 'akhdar',
-      'baleela', 'barhaji', 'talib_hamid', 'qarafi', 'badr_turki', 'buaijan', 'abkar', 'hazza', 'saeedan', 'abdulaziz_turki', 'dhafer_qulaib',
+      'baleela', 'barhaji', 'talib_hamid', 'qarafi', 'badr_turki', 'buaijan', 'abkar', 'hazza', 'saeedan', 'abdulaziz_turki', 'dhafer_qulaib', 'yahfadh_shanqiti',
     });
     // القرّاء بنمط سورة كاملة
     for (final id in [
-      'baleela', 'barhaji', 'talib_hamid', 'qarafi', 'badr_turki', 'buaijan', 'abkar', 'hazza', 'saeedan', 'abdulaziz_turki', 'dhafer_qulaib',
+      'baleela', 'barhaji', 'talib_hamid', 'qarafi', 'badr_turki', 'buaijan', 'abkar', 'hazza', 'saeedan', 'abdulaziz_turki', 'dhafer_qulaib', 'yahfadh_shanqiti',
     ]) {
       expect(reciterById(id).mode, ReciterAudioMode.perSurahOnly, reason: id);
     }

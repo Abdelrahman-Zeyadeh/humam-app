@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data' show BytesBuilder;
 import 'dart:ui' as ui;
 
 import 'package:file_picker/file_picker.dart';
@@ -9,11 +10,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../../core/data/download_helper.dart';
 import '../../../core/data/quran/quran_database.dart';
 import '../../../core/data/quran/quran_providers.dart';
 import '../../../core/platform/gallery_saver.dart';
 import '../../../core/theme/app_card.dart';
 import '../../../core/theme/app_colors.dart';
+import '../audio/audio_download_service.dart';
 import '../audio/reciters.dart';
 import '../audio/ui/reciter_avatar.dart';
 import 'widgets/ayah_share_format.dart';
@@ -95,6 +98,7 @@ class _AyahShareSheetState extends ConsumerState<AyahShareSheet> {
   MushafShareBgTheme _selectedBgTheme = MushafShareBgTheme.parchment;
   double _overlayDarkness = 0.55;
   bool _showWatermark = true;
+  AyahFrameStyle _frameStyle = AyahFrameStyle.single;
 
   String _selectedTafsirKey = 'none';
   String _selectedReciterId = 'alafasy';
@@ -229,7 +233,7 @@ class _AyahShareSheetState extends ConsumerState<AyahShareSheet> {
         });
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('تم اختيار الخلفية المخصصة بنجاح 🖼️✨'),
+            content: Text('تم اختيار الخلفية المخصصة بنجاح'),
             backgroundColor: Color(0xFF2E7D32),
             duration: Duration(seconds: 2),
           ),
@@ -241,6 +245,130 @@ class _AyahShareSheetState extends ConsumerState<AyahShareSheet> {
           SnackBar(content: Text('تعذّر اختيار الصورة: $e')),
         );
       }
+    }
+  }
+
+  static Uint8List _stripId3v2(Uint8List bytes) {
+    if (bytes.length > 10 &&
+        bytes[0] == 0x49 &&
+        bytes[1] == 0x44 &&
+        bytes[2] == 0x33) {
+      final size =
+          ((bytes[6] & 0x7F) << 21) |
+          ((bytes[7] & 0x7F) << 14) |
+          ((bytes[8] & 0x7F) << 7) |
+          (bytes[9] & 0x7F);
+      final headerLen = 10 + size;
+      if (headerLen < bytes.length) {
+        return bytes.sublist(headerLen);
+      }
+    }
+    return bytes;
+  }
+
+  Future<File?> _prepareAudioClipFile() async {
+    final tempDir = await getTemporaryDirectory();
+    final reciter = reciterById(_selectedReciterId);
+    final isFull = _scopeMode == ShareScopeMode.fullPage;
+    final ayahs = isFull ? _pageAyahs : _selectedAyahs;
+
+    if (reciter.mode == ReciterAudioMode.perSurahOnly || isFull) {
+      final targetReciterId = reciter.mode == ReciterAudioMode.perSurahOnly
+          ? _selectedReciterId
+          : 'alafasy';
+      final local = await localSurahAudioFile(targetReciterId, _surahId);
+      if (local != null) return local;
+
+      final outFile = File(
+        '${tempDir.path}/humam_${targetReciterId}_surah_$_surahId.mp3',
+      );
+      if (await outFile.exists() && await outFile.length() > 0) return outFile;
+      final dio = createDownloadDio();
+      try {
+        final effectiveUrl =
+            reciterById(targetReciterId).mode == ReciterAudioMode.perSurahOnly
+            ? surahAudioUrl(targetReciterId, _surahId)
+            : surahAudioUrl('baleela', _surahId);
+        final res = await downloadResumable(
+          dio: dio,
+          url: effectiveUrl,
+          destination: outFile,
+        );
+        if (!res.success) {
+          throw StateError(res.errorMessage ?? 'تعذّر تنزيل المقطع الصوتي');
+        }
+        return outFile;
+      } finally {
+        dio.close();
+      }
+    }
+
+    // وضع perAyah: جمع آية واحدة أو عدة آيات (بحد أقصى ٢٠ آية للمقطع السريع)
+    final targetAyahs = ayahs.take(20).toList();
+    if (targetAyahs.isEmpty) return null;
+
+    final outFile = File(
+      '${tempDir.path}/humam_${_selectedReciterId}_${_surahId}_${targetAyahs.first.ayah}_${targetAyahs.last.ayah}.mp3',
+    );
+    final dio = createDownloadDio();
+    final builder = BytesBuilder(copy: false);
+    try {
+      for (var i = 0; i < targetAyahs.length; i++) {
+        final a = targetAyahs[i];
+        File? local = await localAyahAudioFile(_selectedReciterId, a.surah, a.ayah);
+        if (local == null) {
+          final tmpAyah = File(
+            '${tempDir.path}/tmp_${_selectedReciterId}_${a.surah}_${a.ayah}.mp3',
+          );
+          if (!await tmpAyah.exists() || await tmpAyah.length() == 0) {
+            final res = await downloadResumable(
+              dio: dio,
+              url: ayahAudioUrl(_selectedReciterId, a.surah, a.ayah),
+              destination: tmpAyah,
+            );
+            if (!res.success) {
+              throw StateError(res.errorMessage ?? 'تعذّر جلب تلاوة الآية ${a.ayah}');
+            }
+          }
+          local = tmpAyah;
+        }
+        final raw = await local.readAsBytes();
+        builder.add(i == 0 ? raw : _stripId3v2(raw));
+      }
+      await outFile.writeAsBytes(builder.toBytes(), flush: true);
+      return outFile;
+    } finally {
+      dio.close();
+    }
+  }
+
+  Future<void> _saveAudioClip() async {
+    setState(() => _isProcessing = true);
+    try {
+      final file = await _prepareAudioClipFile();
+      if (file == null) return;
+      final bytes = await file.readAsBytes();
+      final savedPath = await FilePicker.saveFile(
+        dialogTitle: 'حفظ المقطع الصوتي',
+        fileName: 'humam_${_surahId}_${_fromAyah}_$_toAyah.mp3',
+        bytes: bytes,
+      );
+      if (mounted && savedPath != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('تم حفظ المقطع الصوتي بنجاح'),
+            backgroundColor: Color(0xFF2E7D32),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('تعذّر حفظ الصوت: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isProcessing = false);
     }
   }
 
@@ -257,7 +385,7 @@ class _AyahShareSheetState extends ConsumerState<AyahShareSheet> {
       final info = isFull
           ? '[ القرآن الكريم — صفحة $_currentPageNumber — الجزء ${toArabicDigits(_juzNumber ?? 1)} ]'
           : '[ سورة $_cleanSurahName : $_fromAyah - $_toAyah ]';
-      final shareText = '﴿ ${buffer.toString().trim()} ﴾\n\n$info\nبواسطة تطبيق هُمَام ✨';
+      final shareText = '﴿ ${buffer.toString().trim()} ﴾\n\n$info\nبواسطة تطبيق هُمَام';
 
       await SharePlus.instance.share(ShareParams(text: shareText));
       if (mounted) Navigator.pop(context);
@@ -265,22 +393,32 @@ class _AyahShareSheetState extends ConsumerState<AyahShareSheet> {
     }
 
     if (_selectedTab == ShareTab.audio) {
-      final reciter = reciterById(_selectedReciterId);
-      final rangeStr = _fromAyah == _toAyah ? 'آية $_fromAyah' : 'الآيات $_fromAyah - $_toAyah';
-      String audioUrl;
+      setState(() => _isProcessing = true);
       try {
-        if (_fromAyah == _toAyah && reciter.mode == ReciterAudioMode.perAyah) {
-          audioUrl = ayahAudioUrl(_selectedReciterId, _surahId, _fromAyah);
-        } else {
-          audioUrl = surahAudioUrl(_selectedReciterId, _surahId);
+        final audioFile = await _prepareAudioClipFile();
+        if (audioFile == null) return;
+        final reciter = reciterById(_selectedReciterId);
+        final rangeStr = _fromAyah == _toAyah
+            ? 'آية $_fromAyah'
+            : 'الآيات $_fromAyah - $_toAyah';
+        final caption =
+            'تلاوة سورة $_cleanSurahName ($rangeStr) — بصوت القارئ: ${reciter.nameAr}\nتطبيق هُمَام';
+        await SharePlus.instance.share(
+          ShareParams(
+            files: [XFile(audioFile.path, mimeType: 'audio/mpeg')],
+            text: caption,
+          ),
+        );
+        if (mounted) Navigator.pop(context);
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('تعذّر تجهيز المقطع الصوتي: $e')),
+          );
         }
-      } catch (_) {
-        audioUrl = ayahAudioUrl('alafasy', _surahId, _fromAyah);
+      } finally {
+        if (mounted) setState(() => _isProcessing = false);
       }
-
-      final shareText = '🎧 تلاوة سورة $_cleanSurahName ($rangeStr)\nبصوت القارئ: ${reciter.nameAr}\n\n$audioUrl\n\nعبر تطبيق هُمَام ✨';
-      await SharePlus.instance.share(ShareParams(text: shareText));
-      if (mounted) Navigator.pop(context);
       return;
     }
 
@@ -299,8 +437,8 @@ class _AyahShareSheetState extends ConsumerState<AyahShareSheet> {
       await file.writeAsBytes(bytes);
 
       final shareTitle = isFull
-          ? 'صفحة $_currentPageNumber من المصحف الشريف — تطبيق هُمَام ✨'
-          : 'سورة $_cleanSurahName ($_fromAyah - $_toAyah) — تطبيق هُمَام ✨';
+          ? 'صفحة $_currentPageNumber من المصحف الشريف — تطبيق هُمَام'
+          : 'سورة $_cleanSurahName ($_fromAyah - $_toAyah) — تطبيق هُمَام';
 
       await SharePlus.instance.share(
         ShareParams(
@@ -335,7 +473,7 @@ class _AyahShareSheetState extends ConsumerState<AyahShareSheet> {
 
       if (mounted) {
         final message = result.saved
-            ? 'تم حفظ بطاقة المصحف في المعرض بنجاح 🖼️✨'
+            ? 'تم حفظ بطاقة المصحف في المعرض بنجاح'
             : 'تم حفظ الصورة بنجاح';
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -729,6 +867,26 @@ class _AyahShareSheetState extends ConsumerState<AyahShareSheet> {
                             ),
                             IconButton(
                               visualDensity: VisualDensity.compact,
+                              tooltip: _frameStyle == AyahFrameStyle.single
+                                  ? 'إزالة الإطار'
+                                  : 'إضافة إطار واحد',
+                              icon: Icon(
+                                _frameStyle == AyahFrameStyle.single
+                                    ? Icons.crop_square_rounded
+                                    : Icons.crop_free_rounded,
+                                size: 20,
+                                color: _frameStyle == AyahFrameStyle.single
+                                    ? accent
+                                    : onSurface.withValues(alpha: 0.55),
+                              ),
+                              onPressed: () => setState(() {
+                                _frameStyle = _frameStyle == AyahFrameStyle.single
+                                    ? AyahFrameStyle.none
+                                    : AyahFrameStyle.single;
+                              }),
+                            ),
+                            IconButton(
+                              visualDensity: VisualDensity.compact,
                               tooltip: _showWatermark ? 'إخفاء اسم التطبيق' : 'إظهار اسم التطبيق',
                               icon: Icon(
                                 _showWatermark
@@ -868,6 +1026,7 @@ class _AyahShareSheetState extends ConsumerState<AyahShareSheet> {
                                 overlayDarkness: _overlayDarkness,
                                 surahNamesMap: _surahNamesMap,
                                 showWatermark: _showWatermark,
+                                frameStyle: _frameStyle,
                               ),
                       ),
                     ),
@@ -886,7 +1045,7 @@ class _AyahShareSheetState extends ConsumerState<AyahShareSheet> {
                 ),
                 child: Row(
                   children: [
-                    if (_selectedTab == ShareTab.image) ...[
+                    if (_selectedTab == ShareTab.image || _selectedTab == ShareTab.audio) ...[
                       OutlinedButton.icon(
                         style: OutlinedButton.styleFrom(
                           foregroundColor: accent,
@@ -901,7 +1060,11 @@ class _AyahShareSheetState extends ConsumerState<AyahShareSheet> {
                           'حفظ',
                           style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800),
                         ),
-                        onPressed: _isProcessing ? null : _saveToGallery,
+                        onPressed: _isProcessing
+                            ? null
+                            : (_selectedTab == ShareTab.audio
+                                ? _saveAudioClip
+                                : _saveToGallery),
                       ),
                       const SizedBox(width: 10),
                     ],

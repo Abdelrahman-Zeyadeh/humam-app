@@ -19,6 +19,7 @@ import 'widgets/daily_hadith_navigation_bar.dart';
 import 'widgets/daily_hadith_notification_card.dart';
 import '../story_maker/models/story_content.dart';
 import '../story_maker/ui/ayah_story_maker_screen.dart';
+import '../shared/native_template_share_sheet.dart';
 import '../hadith_verification/ui/hadith_verification_screen.dart';
 
 export 'data/daily_hadith_data.dart';
@@ -146,13 +147,13 @@ class _DailyHadithScreenState extends ConsumerState<DailyHadithScreen> {
   }
 
   void _shareHadith(DailyHadithItem hadith) {
-    final text = '📜 حديث اليوم:\n\n'
+    final text = 'حديث اليوم:\n\n'
         '«${hadith.matn}»\n\n'
-        '🎙️ الراوي: ${hadith.narrator}\n'
-        '📚 المصدر: ${hadith.source} (${hadith.grade})\n\n'
-        '💡 من فوائد الحديث:\n'
+        'الراوي: ${hadith.narrator}\n'
+        'المصدر: ${hadith.source} (${hadith.grade})\n\n'
+        'من فوائد الحديث:\n'
         '${hadith.fawaid.map((f) => '• $f').join('\n')}\n\n'
-        'تطبيق هُمَام 🕌';
+        'تطبيق هُمَام';
     SharePlus.instance.share(ShareParams(text: text));
   }
 
@@ -161,7 +162,7 @@ class _DailyHadithScreenState extends ConsumerState<DailyHadithScreen> {
     Clipboard.setData(ClipboardData(text: text));
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
-        content: Text('تم نسخ الحديث الشريف إلى الحافظة ✨'),
+        content: Text('تم نسخ الحديث الشريف إلى الحافظة'),
         backgroundColor: Color(0xFF1B8A72),
       ),
     );
@@ -371,19 +372,32 @@ class _DailyHadithScreenState extends ConsumerState<DailyHadithScreen> {
             onCopy: () => _copyHadith(hadith),
             onShare: () => _shareHadith(hadith),
             onDesignCard: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => AyahStoryMakerScreen(
-                    initialContent: HadithContent(
-                      hadithText: hadith.matn,
-                      narrator: hadith.narrator,
-                      sourceBook: '${hadith.source} (${hadith.grade})',
-                      explanation: hadith.fawaid.isNotEmpty
-                          ? hadith.fawaid.first
-                          : null,
+              final shareText =
+                  '«${hadith.matn}»\nالراوي: ${hadith.narrator} · ${hadith.source} (${hadith.grade})\nتطبيق هُمَام';
+              NativeTemplateShareSheet.showHadith(
+                context,
+                hadithText: hadith.matn,
+                narrator: hadith.narrator,
+                sourceBook: hadith.source,
+                grade: hadith.grade,
+                benefit: hadith.fawaid.isNotEmpty ? hadith.fawaid.first : null,
+                shareText: shareText,
+                onOpenStoryMaker: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => AyahStoryMakerScreen(
+                        initialContent: HadithContent(
+                          hadithText: hadith.matn,
+                          narrator: hadith.narrator,
+                          sourceBook: '${hadith.source} (${hadith.grade})',
+                          explanation: hadith.fawaid.isNotEmpty
+                              ? hadith.fawaid.first
+                              : null,
+                        ),
+                      ),
                     ),
-                  ),
-                ),
+                  );
+                },
               );
             },
             onVerifyDorar: () {

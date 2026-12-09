@@ -253,8 +253,8 @@ class _LearningLessonScreenState extends ConsumerState<LearningLessonScreen> {
         SnackBar(
           content: Text(
             _selectedDay < widget.track.totalDays
-                ? 'أحسنت! أكملت درس اليوم بنجاح 🌟'
-                : 'مبارك! أتممت هذا المسار المبارك كاملاً 🎉',
+                ? 'أحسنت! أكملت درس اليوم بنجاح'
+                : 'مبارك! أتممت هذا المسار المبارك كاملاً',
           ),
           backgroundColor: widget.track.color,
         ),
@@ -269,11 +269,11 @@ class _LearningLessonScreenState extends ConsumerState<LearningLessonScreen> {
 
   void _shareLesson() {
     final lesson = _currentLesson;
-    final text = '📖 من مسار «${widget.track.title}» في تطبيق هُمَام:\n'
-        '✨ ${lesson.title}\n\n'
+    final text = 'من مسار «${widget.track.title}» في تطبيق هُمَام:\n'
+        '${lesson.title}\n\n'
         '${lesson.mainContent}\n\n'
-        '💡 الفائدة والتطبيق: ${lesson.practicalTakeaway}\n'
-        '${lesson.proofOrReference != null ? "📚 المرجع: ${lesson.proofOrReference}" : ""}';
+        'الفائدة والتطبيق: ${lesson.practicalTakeaway}\n'
+        '${lesson.proofOrReference != null ? "المرجع: ${lesson.proofOrReference}" : ""}';
     SharePlus.instance.share(ShareParams(text: text));
   }
 

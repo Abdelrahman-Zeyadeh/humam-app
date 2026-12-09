@@ -21,7 +21,7 @@ class GroupItemCard extends ConsumerWidget {
     Clipboard.setData(ClipboardData(text: code));
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('تم نسخ رمز الانضمام "$code" بنجاح 📋'),
+        content: Text('تم نسخ رمز الانضمام "$code" بنجاح'),
         behavior: SnackBarBehavior.floating,
         duration: const Duration(seconds: 2),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -71,7 +71,7 @@ class GroupItemCard extends ConsumerWidget {
         return Container(
           margin: const EdgeInsets.only(bottom: 14),
           decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF131F2E) : Colors.white,
+            color: isDark ? AppColors.surfaceDark : Colors.white,
             borderRadius: BorderRadius.circular(22),
             border: Border.all(
               color: isDark ? AppColors.lineDark : AppColors.line,

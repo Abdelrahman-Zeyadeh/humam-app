@@ -34,16 +34,16 @@ abstract final class AppColors {
   static const infoBlue = Color(0xFF386892);
   static const line = Color(0xFFC5DDD1); // حدود ١px زمردية ناعمة
 
-  // الوضع الليلي — الأسود الزمردي العميق المريح للعين
-  static const bgDark = Color(0xFF081915); // خلفية الشاشة الليلية
-  static const paperDark = Color(0xFF081915); // للتوافقية مع استخدامات المصحف
-  static const surfaceDark = Color(0xFF0F2620); // بطاقات وأسطح الوضع الليلي
-  static const surface2Dark = Color(0xFF15342B); // أسطح ثانوية بالوضع الليلي
-  static const inkOnDark = Color(0xFFF1F5F2); // نص أساسي ليلي عاجي نقي
-  static const inkSoftOnDark = Color(0xFFB3C9C0); // نص ثانوي ليلي مريح
-  static const goldOnDark = Color(0xFFD8B96A); // ذهبي ليلي
-  static const greenOnDark = Color(0xFF56D4AD); // أخضر ليلي مشرق ومريح
-  static const lineDark = Color(0xFF23453A); // حدود الوضع الليلي الزمردية
+  // الوضع الليلي — رمادي فحمي هادئ بمسحة زمردية خفيفة ومريحة للعين
+  static const bgDark = Color(0xFF0E1312); // خلفية الشاشة الليلية الهادئة
+  static const paperDark = Color(0xFF0E1312); // للتوافقية مع استخدامات المصحف
+  static const surfaceDark = Color(0xFF161D1B); // بطاقات وأسطح الوضع الليلي
+  static const surface2Dark = Color(0xFF1E2724); // أسطح ثانوية بالوضع الليلي
+  static const inkOnDark = Color(0xFFE7ECEA); // نص أساسي ليلي عاجي مريح بلا وهج
+  static const inkSoftOnDark = Color(0xFF9BA9A4); // نص ثانوي ليلي هادئ
+  static const goldOnDark = Color(0xFFCBB173); // ذهبي مطفأ دافئ
+  static const greenOnDark = Color(0xFF4CA88B); // زمردي هادئ مريح للعين
+  static const lineDark = Color(0xFF283330); // حدود ١px هادئة للوضع الليلي
 }
 
 /// لون تمييز التطبيق **الحالي** — بديل `AppColors.gold` المباشر بكل

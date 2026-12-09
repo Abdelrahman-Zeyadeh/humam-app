@@ -65,6 +65,7 @@ const List<Reciter> kReciters = [
   Reciter(id: 'saeedan', nameAr: 'وليد بن راشد السعيدان', mode: ReciterAudioMode.perSurahOnly),
   Reciter(id: 'abdulaziz_turki', nameAr: 'عبد العزيز التركي', mode: ReciterAudioMode.perSurahOnly),
   Reciter(id: 'dhafer_qulaib', nameAr: 'ظفر بن مفلح القليب', mode: ReciterAudioMode.perSurahOnly),
+  Reciter(id: 'yahfadh_shanqiti', nameAr: 'يحفظ الشنقيطي', mode: ReciterAudioMode.perSurahOnly),
 ];
 
 const String kDefaultReciterId = 'husary';
@@ -130,6 +131,7 @@ String _surahAudioBaseUrl(String reciterId) => switch (reciterId) {
   'saeedan' => 'https://archive.org/download/Walid-Alsaeedan-1438',
   'abdulaziz_turki' => 'https://cdn.mp3quran.net/audio/abdulaziz-turki/r1',
   'dhafer_qulaib' => 'https://archive.org/download/zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz002_201806',
+  'yahfadh_shanqiti' => 'https://archive.org/download/yahfadh-alshanqiti',
   _ => throw ArgumentError(
     'استخدم قائمة ملفات آيات بدل ملف سورة واحد لهذا القارئ: $reciterId',
   ),

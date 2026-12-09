@@ -132,6 +132,12 @@ class QuranAudioBar extends ConsumerWidget {
                     ),
                   ),
                 ),
+                if (audio.currentSurah != null)
+                  _DownloadSurahButton(
+                    reciterId: audio.reciterId,
+                    surahId: audio.currentSurah!,
+                    fg: fg,
+                  ),
                 _CompactIconButton(
                   tooltip: 'خيارات التلاوة',
                   icon: Icons.more_vert_rounded,

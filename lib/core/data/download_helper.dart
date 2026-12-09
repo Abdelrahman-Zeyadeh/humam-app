@@ -22,10 +22,11 @@ class DownloadResult {
 /// للملف كامل — التنزيلات الكبيرة البطيئة لا تتأثر ما دامت تتقدّم).
 Dio createDownloadDio() => Dio(
       BaseOptions(
-        connectTimeout: const Duration(seconds: 20),
-        receiveTimeout: const Duration(seconds: 45),
+        connectTimeout: const Duration(seconds: 30),
+        receiveTimeout: const Duration(seconds: 60),
         headers: {
           'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36 HumamApp/1.0',
+          'Accept-Encoding': 'identity',
         },
       ),
     );
@@ -71,8 +72,13 @@ Future<DownloadResult> downloadResumable({
         deleteOnError: false,
         fileAccessMode: useRange ? FileAccessMode.append : FileAccessMode.write,
         options: useRange
-            ? Options(headers: {HttpHeaders.rangeHeader: 'bytes=$existingLength-'})
-            : null,
+            ? Options(
+                headers: {
+                  HttpHeaders.rangeHeader: 'bytes=$existingLength-',
+                  HttpHeaders.acceptEncodingHeader: 'identity',
+                },
+              )
+            : Options(headers: {HttpHeaders.acceptEncodingHeader: 'identity'}),
         onReceiveProgress: onProgress == null
             ? null
             : (received, total) {
@@ -123,9 +129,15 @@ Future<DownloadResult> downloadResumable({
       return const DownloadResult(success: false, errorMessage: 'الملف الناتج فارغ');
     }
 
+    final contentEncoding =
+        response.headers.value(HttpHeaders.contentEncodingHeader)?.toLowerCase();
+    final isIdentity =
+        contentEncoding == null ||
+        contentEncoding.isEmpty ||
+        contentEncoding == 'identity';
     final contentLengthHeader = response.headers.value(Headers.contentLengthHeader);
     final receivedThisRequest = contentLengthHeader != null ? int.tryParse(contentLengthHeader) : null;
-    if (receivedThisRequest != null && receivedThisRequest > 0) {
+    if (isIdentity && receivedThisRequest != null && receivedThisRequest > 0) {
       final expectedFinalLength = useRange ? existingLength + receivedThisRequest : receivedThisRequest;
       if (length != expectedFinalLength) {
         // لا حذف — الجزء المكتوب فعلياً صالح للاستئناف بمحاولة لاحقة.

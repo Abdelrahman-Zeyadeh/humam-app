@@ -328,6 +328,8 @@ class AyahTextCardPreview extends StatelessWidget {
   }
 }
 
+enum AyahFrameStyle { single, none }
+
 /// معاينة بطاقة المصحف الشريف لمشاركة الآيات أو الصفحة كاملة بخط المصحف العثماني الحقيقي (QCF)
 /// وترويسة السورة المزخرفة الأصيلة بدون تلوين مزعج.
 class AyahMushafImagePreview extends ConsumerWidget {
@@ -350,6 +352,7 @@ class AyahMushafImagePreview extends ConsumerWidget {
   final double overlayDarkness;
   final Map<int, String>? surahNamesMap;
   final bool showWatermark;
+  final AyahFrameStyle frameStyle;
 
   const AyahMushafImagePreview({
     super.key,
@@ -371,6 +374,7 @@ class AyahMushafImagePreview extends ConsumerWidget {
     this.overlayDarkness = 0.55,
     this.surahNamesMap,
     this.showWatermark = true,
+    this.frameStyle = AyahFrameStyle.single,
   });
 
   @override
@@ -413,27 +417,20 @@ class AyahMushafImagePreview extends ConsumerWidget {
               ),
             ),
 
-          // الإطار المزدوج الهادئ والمحتوى
+          // إطار واحد هادئ أو بدون إطار حسب اختيار المستخدم
           Container(
             width: double.infinity,
-            padding: const EdgeInsets.all(6),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(18),
-              border: Border.all(
-                color: frameColor.withValues(alpha: 0.72),
-                width: 1.6,
-              ),
+              border: frameStyle == AyahFrameStyle.single
+                  ? Border.all(
+                      color: frameColor.withValues(alpha: 0.65),
+                      width: 1.4,
+                    )
+                  : null,
             ),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(13),
-                border: Border.all(
-                  color: frameColor.withValues(alpha: 0.35),
-                  width: 0.8,
-                ),
-              ),
-              child: Column(
+            child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   if (isFullPage && pageNumber != null) ...[
@@ -549,7 +546,6 @@ class AyahMushafImagePreview extends ConsumerWidget {
                   ),
                 ],
               ),
-            ),
           ),
         ],
       ),

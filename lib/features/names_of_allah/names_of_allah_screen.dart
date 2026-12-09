@@ -11,6 +11,7 @@ import '../../core/theme/app_card.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/islamic_pattern.dart';
 import '../../core/theme/soft_ui.dart';
+import '../shared/native_template_share_sheet.dart';
 import 'name_detail_sheet.dart';
 
 /// شاشة موسوعة أسماء الله الحسنى والتدبر بنظام v2 الأندلسي الهادئ:
@@ -449,6 +450,22 @@ class _FeaturedNameCard extends StatelessWidget {
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
+                      IconButton(
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(),
+                        icon: const Icon(
+                          Icons.image_outlined,
+                          size: 16,
+                          color: goldColor,
+                        ),
+                        tooltip: 'مشاركة البطاقة كصورة',
+                        onPressed: () =>
+                            NativeTemplateShareSheet.showNameOfAllah(
+                          context,
+                          name: name,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
                       Text(
                         'تدبر الاسم',
                         style: TextStyle(

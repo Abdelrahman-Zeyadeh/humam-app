@@ -145,6 +145,7 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
   // (Timer يُعاد ضبطه بكل تصفّح جديد) قبل تفريغها كجلسة واحدة — أو نفرّغها
   // فوراً عند إغلاق الشاشة (`dispose`) لو ما وصل الخمول بعد.
   int _pendingReadingPages = 0;
+  final Set<int> _sessionVisitedPages = <int>{};
   Timer? _readingLogIdleTimer;
   // تظهر إشعار "أتممت ورد اليوم" مرّة واحدة فقط لكل جلسة (راجع
   // [MushafScreen.wirdTargetPage]) — لا تتكرّر لو رجع المستخدم للصفحة
@@ -553,12 +554,24 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
     // (hifzPracticeMode) — مراجعة/تكرار آيات محدود لا "قراءة" بنفس المعنى.
     final diff = page - oldPage;
     if (diff > 0 && !widget.hifzPracticeMode) {
-      _pendingReadingPages += diff;
-      _readingLogIdleTimer?.cancel();
-      _readingLogIdleTimer = Timer(
-        const Duration(seconds: 30),
-        _flushReadingLog,
-      );
+      int newlyRead = 0;
+      if (diff <= 3) {
+        // التصفح المتتابع للخلف والأمام لا يعيد احتساب نفس الصفحة أكثر من مرة.
+        for (var p = oldPage + 1; p <= page; p++) {
+          if (_sessionVisitedPages.add(p)) newlyRead++;
+        }
+      } else {
+        // القفز البعيد (فهرس/بحث) يسجّل الصفحة المقصودة فقط بدون احتساب الصفحات المتخطاة.
+        if (_sessionVisitedPages.add(page)) newlyRead = 1;
+      }
+      if (newlyRead > 0) {
+        _pendingReadingPages += newlyRead;
+        _readingLogIdleTimer?.cancel();
+        _readingLogIdleTimer = Timer(
+          const Duration(seconds: 30),
+          _flushReadingLog,
+        );
+      }
     }
 
     if (widget.khatmaPracticeMode) {
@@ -747,7 +760,7 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
-        content: Text('أحسنت! أتممت ورد اليوم 🎉'),
+        content: Text('أحسنت! أتممت ورد اليوم'),
         duration: Duration(seconds: 3),
       ),
     );
@@ -1096,7 +1109,7 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
                         Expanded(
                           child: Text(
                             doneToday
-                                ? 'أتممت ورد اليوم 🎉 • باقي $remainingToKhatma صفحة لختمتك'
+                                ? 'أتممت ورد اليوم • باقي $remainingToKhatma صفحة لختمتك'
                                 : 'باقي $remainingToday لورد اليوم • باقي $remainingToKhatma لختمتك',
                             style: const TextStyle(
                               color: Colors.white,

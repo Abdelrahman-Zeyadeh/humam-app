@@ -15,7 +15,7 @@ class PrayerRailCard extends ConsumerWidget {
   const PrayerRailCard({super.key});
 
   String _formatRemaining(Duration diff) {
-    if (diff.isNegative) return 'حان وقت الصلاة الآن 🕌';
+    if (diff.isNegative) return 'حان وقت الصلاة الآن';
     final hours = diff.inHours;
     final minutes = diff.inMinutes % 60;
     if (hours > 0 && minutes > 0) {

@@ -279,7 +279,7 @@ class AboutScreen extends StatelessWidget {
                     SharePlus.instance.share(
                       ShareParams(
                         text:
-                            'تطبيق «هُمَام» — رفيقك اليومي للقرآن ومواقيت الصلاة والأذكار، خفيف وسريع وبلا إنترنت ولا إعلانات 🌙✨',
+                            'تطبيق «هُمَام» — رفيقك اليومي للقرآن ومواقيت الصلاة والأذكار، خفيف وسريع وبلا إنترنت ولا إعلانات',
                       ),
                     );
                   },
@@ -307,7 +307,7 @@ class AboutScreen extends StatelessWidget {
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(
                         content: Text(
-                          'جزاك الله خيراً! سيتم فتح صفحة التقييم فور اعتماد ونشر التطبيق 🌟',
+                          'جزاك الله خيراً! سيتم فتح صفحة التقييم فور اعتماد ونشر التطبيق',
                         ),
                         backgroundColor: Color(0xFF1B8A72),
                       ),

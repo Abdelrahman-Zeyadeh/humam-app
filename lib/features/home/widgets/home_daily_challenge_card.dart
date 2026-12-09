@@ -56,7 +56,7 @@ class DailyChallengeCard extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'تحدي اليوم ✨',
+                    'تحدي اليوم',
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w800,

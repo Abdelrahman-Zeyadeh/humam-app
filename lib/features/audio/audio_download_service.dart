@@ -175,6 +175,8 @@ class AudioDownloadController extends Notifier<AudioDownloadState> {
     // جولة قديمة لقارئ آخر يجب ألا تستمر بالكتابة فوق حالة القارئ الجديد.
     _cancelToken?.cancel();
     _cancelToken = null;
+    _singleCancelToken?.cancel();
+    _singleCancelToken = null;
     _singleRequest++;
     _singleInFlight = false;
     state = AudioDownloadState(reciterId: reciterId);
@@ -379,6 +381,7 @@ class AudioDownloadController extends Notifier<AudioDownloadState> {
                 url: ayahAudioUrl(reciterId, surahId, ayah),
                 destination: f,
                 cancelToken: effectiveCancel,
+                maxRetries: 4,
               );
               if (result.cancelled || (effectiveCancel?.isCancelled ?? false)) {
                 return;

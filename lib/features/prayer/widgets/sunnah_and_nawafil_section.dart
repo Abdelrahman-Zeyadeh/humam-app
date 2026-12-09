@@ -365,6 +365,7 @@ class _SunnahAndNawafilSectionState
         duhaEnd != null &&
         now.isAfter(duhaStart) &&
         now.isBefore(duhaEnd);
+    final isDuhaOpened = duhaStart != null && !now.isBefore(duhaStart);
 
     final isWitrNow = isha != null &&
         (now.isAfter(isha.time) || now.isBefore(widget.dayTimes.first.time));
@@ -558,9 +559,9 @@ class _SunnahAndNawafilSectionState
                     key: 'duha',
                     title: 'صلاة الضحى',
                     category: UserCategories.sunnahDuha,
-                    isWindowOpen: isDuhaNow,
+                    isWindowOpen: isDuhaOpened,
                     closedMessage:
-                        'لم يحن وقت صلاة الضحى — يبدأ بعد الشروق بـ ١٥ دقيقة حتى قبيل الظهر',
+                        'لم يحن وقت صلاة الضحى بعد — يفتح التسجيل بعد الشروق بـ ١٥ دقيقة',
                   ),
                 ),
               ),

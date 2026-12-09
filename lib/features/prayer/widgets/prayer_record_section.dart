@@ -187,7 +187,7 @@ class _PrayerRecordSectionState extends ConsumerState<PrayerRecordSection> {
         SnackBar(
           behavior: SnackBarBehavior.floating,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          content: Text('تقبّل الله طاعتك 🤲 — تمّ تسجيل ${_sunnahLabelFor(prayerKey)}'),
+          content: Text('تقبّل الله طاعتك — تمّ تسجيل ${_sunnahLabelFor(prayerKey)}'),
           duration: const Duration(seconds: 2),
         ),
       );
@@ -629,7 +629,7 @@ class _PrayerRecordSectionState extends ConsumerState<PrayerRecordSection> {
           SnackBar(
             behavior: SnackBarBehavior.floating,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            content: Text('تقبّل الله صلاتك 🤲 — يمكنك قراءة أذكار ما بعد الصلاة الآن'),
+            content: Text('تقبّل الله صلاتك — يمكنك قراءة أذكار ما بعد الصلاة الآن'),
             action: SnackBarAction(
               label: 'الأذكار',
               textColor: accent,
@@ -648,7 +648,7 @@ class _PrayerRecordSectionState extends ConsumerState<PrayerRecordSection> {
           SnackBar(
             behavior: SnackBarBehavior.floating,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            content: const Text('عسى الله أن يعفو عنك 🤲 — بادر بقضائها في أقرب فرصة'),
+            content: const Text('عسى الله أن يعفو عنك — بادر بقضائها في أقرب فرصة'),
             duration: const Duration(seconds: 3),
           ),
         );

@@ -384,7 +384,8 @@ class _HadithVerificationScreenState
                     onPressed: () => _runSearch(_searchCtrl.text),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: accent,
-                      foregroundColor: Colors.white,
+                      // لون التمييز فاتح في الوضع الليلي — الأبيض فوقه غير مقروء.
+                      foregroundColor: Theme.of(context).colorScheme.onSecondary,
                       padding: const EdgeInsets.symmetric(
                         horizontal: 18,
                         vertical: 12,
@@ -560,7 +561,8 @@ class _HadithVerificationScreenState
                   label: const Text('إعادة المحاولة'),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: accent,
-                    foregroundColor: Colors.white,
+                    // لون التمييز فاتح في الوضع الليلي — الأبيض فوقه غير مقروء.
+                    foregroundColor: Theme.of(context).colorScheme.onSecondary,
                     padding: const EdgeInsets.symmetric(
                       horizontal: 18,
                       vertical: 12,

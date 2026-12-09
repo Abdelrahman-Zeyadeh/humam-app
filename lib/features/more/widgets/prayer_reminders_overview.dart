@@ -325,7 +325,7 @@ class _PrayerQuickPill extends ConsumerWidget {
               ? (isSilent
                   ? Colors.blueGrey.withValues(alpha: 0.15)
                   : accent.withValues(alpha: 0.14))
-              : (isDark ? const Color(0xFF2B3036) : const Color(0xFFF3ECE0)),
+              : (isDark ? const Color(0xFF1F2825) : const Color(0xFFF3ECE0)),
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
             color: isActive
@@ -346,10 +346,20 @@ class _PrayerQuickPill extends ConsumerWidget {
                     : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
               ),
             ),
-            const SizedBox(height: 2),
-            Text(
-              isActive ? (isSilent ? '🔕' : '🔊') : '🚫',
-              style: const TextStyle(fontSize: 11),
+            const SizedBox(height: 3),
+            Icon(
+              isActive
+                  ? (isSilent
+                      ? Icons.notifications_paused_rounded
+                      : Icons.volume_up_rounded)
+                  : Icons.notifications_off_rounded,
+              size: 14,
+              color: isActive
+                  ? (isSilent ? Colors.blueGrey : accent)
+                  : Theme.of(context)
+                      .colorScheme
+                      .onSurface
+                      .withValues(alpha: 0.45),
             ),
           ],
         ),

@@ -9,6 +9,7 @@ import '../../core/text/time_format.dart';
 import '../../core/theme/app_card.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/widgets/app_confirmation_dialog.dart';
+import '../auth/cloud_sync_service.dart';
 import '../mushaf/mushaf_screen.dart';
 import '../mushaf/mushaf_surah_index_sheet.dart';
 import '../notifications/smart_reminder_sync.dart';
@@ -178,6 +179,7 @@ class KhatmaScreen extends ConsumerWidget {
     if (confirmed != true) return;
     await ref.read(khatmaPrefsProvider).cancel(plan.id);
     ref.read(khatmaVersionProvider.notifier).bump();
+    ref.read(cloudSyncControllerProvider.notifier).scheduleDebouncedSync();
   }
 
   Future<void> _startCompensation(
@@ -587,7 +589,7 @@ class _ActivePlanView extends StatelessWidget {
                         const SizedBox(height: 4),
                         Text(
                           plan.isCompleted
-                              ? 'أكملت الختمة بحمد الله 🎉'
+                              ? 'أكملت الختمة بحمد الله'
                               : 'آخر ما قرأت: صفحة ${toArabicDigits(plan.resumePage)}',
                           style: TextStyle(
                             fontSize: 11,
@@ -779,10 +781,10 @@ class _ActivePlanView extends StatelessWidget {
                     onPressed: () {
                       final pct = (plan.progress * 100).round();
                       final text = plan.isCompleted
-                          ? '🎉 أتممت بحمد الله وفضله ختمة القرآن الكريم كاملة عبر تطبيق هُمَام! 📖✨'
-                          : '📖 أقرأ في ختمة القرآن الكريم عبر تطبيق هُمَام:\n'
-                              '✨ أنجزت ${toArabicDigits(pct)}٪ (صفحة ${toArabicDigits(plan.displayPage)} من ٦٠٤)\n'
-                              '🔥 سلسلة الانتظام: ${toArabicDigits(streakDays)} يوم\n'
+                          ? 'أتممت بحمد الله وفضله ختمة القرآن الكريم كاملة عبر تطبيق هُمَام.'
+                          : 'أقرأ في ختمة القرآن الكريم عبر تطبيق هُمَام:\n'
+                              'أنجزت ${toArabicDigits(pct)}٪ (صفحة ${toArabicDigits(plan.displayPage)} من ٦٠٤)\n'
+                              'سلسلة الانتظام: ${toArabicDigits(streakDays)} يوم\n'
                               'رزقنا الله وإياكم تلاوته وتدبره والعمل به.';
                       SharePlus.instance.share(ShareParams(text: text));
                     },
@@ -935,7 +937,7 @@ class _WeeklyChart extends StatelessWidget {
               const Spacer(),
               Flexible(
                 child: Text(
-                  '${toArabicDigits(streakDays)} يوم 🔥',
+                  '${toArabicDigits(streakDays)} يوم',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
@@ -1607,9 +1609,9 @@ class _DailyProgressBar extends StatelessWidget {
             Expanded(
               child: Text(
                 plan.isCompleted
-                    ? 'أكملت الختمة بحمد الله 🎉'
+                    ? 'أكملت الختمة بحمد الله'
                     : done
-                    ? 'أتممت ورد اليوم بحمد الله 🎉'
+                    ? 'أتممت ورد اليوم بحمد الله'
                     : 'ورد اليوم: ${toArabicDigits(readToday)} من ${toArabicDigits(todayTarget)} صفحة (متبقٍّ ${toArabicDigits(remainingToday)})',
                 style: TextStyle(
                   fontSize: 11.5,
@@ -1715,7 +1717,7 @@ class _MarkDoneButton extends ConsumerWidget {
                     SnackBar(
                       content: Text(
                         logged > 0
-                            ? 'بارك الله فيك، تم احتساب ${toArabicDigits(logged)} صفحة من ورد اليوم 📖'
+                            ? 'بارك الله فيك، تم احتساب ${toArabicDigits(logged)} صفحة من ورد اليوم'
                             : 'لم تُسجَّل صفحات جديدة — ورد اليوم مسجَّل مسبقاً',
                       ),
                       duration: const Duration(seconds: 3),

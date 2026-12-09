@@ -192,12 +192,13 @@ class _DuroosLecturesScreenState extends ConsumerState<DuroosLecturesScreen> {
         final lectures = await _repository.fetchRss(widget.source.feedUrl!);
         return DuroosPage(categories: const [], lectures: lectures);
       case DuroosSourceKind.midad:
-        if (widget.lg == -9901 && widget.source.feedUrl != null) {
+        final effectiveLg = widget.lg ?? widget.source.initialLg;
+        if (effectiveLg == -9901 && widget.source.feedUrl != null) {
           final lectures = await _repository.fetchRss(widget.source.feedUrl!);
           return DuroosPage(categories: const [], lectures: lectures);
         }
-        if (widget.lg != null && widget.lg != 0) {
-          return _repository.fetchMidadCollection(widget.lg!, page: page);
+        if (effectiveLg != 0) {
+          return _repository.fetchMidadCollection(effectiveLg, page: page);
         } else if (widget.source.midadScholarId != null) {
           final midadPage = await _repository.fetchMidadScholar(
             widget.source.midadScholarId!,

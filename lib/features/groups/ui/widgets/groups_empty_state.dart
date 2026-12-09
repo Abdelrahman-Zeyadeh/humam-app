@@ -20,7 +20,19 @@ class GroupsEmptyState extends StatelessWidget {
       ),
       child: Column(
         children: [
-          const Text('🤝', style: TextStyle(fontSize: 48)),
+          Container(
+            width: 64,
+            height: 64,
+            decoration: BoxDecoration(
+              color: themeAccent(context).withValues(alpha: 0.12),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(
+              Icons.groups_rounded,
+              size: 34,
+              color: themeAccent(context),
+            ),
+          ),
           const SizedBox(height: 12),
           const Text(
             'وَتَعَاوَنُوا عَلَى الْبِرِّ وَالتَّقْوَىٰ',

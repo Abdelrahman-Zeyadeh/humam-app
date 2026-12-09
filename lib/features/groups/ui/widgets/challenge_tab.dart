@@ -1,11 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/data/quran/quran_database.dart' show Surah;
+import '../../../../core/data/quran/quran_providers.dart'
+    show allSurahsProvider;
 import '../../../../core/data/user/user_prefs.dart';
+import '../../../../core/text/arabic_normalizer.dart'
+    show normalizeArabicSearch, sanitizeSurahNameForDisplay;
 import '../../../../core/text/time_format.dart';
 import '../../../../core/theme/app_card.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/widgets/app_confirmation_dialog.dart';
+import '../../../mushaf/mushaf_screen.dart';
+import '../../../mushaf/mushaf_surah_index_sheet.dart';
 import '../../../notifications/adhan_notification_service.dart';
 import '../../models/faith_group.dart';
 import '../../services/groups_service.dart';
@@ -51,11 +58,11 @@ class ChallengeTab extends ConsumerWidget {
         activeAsync.when(
           data: (challenge) {
             if (challenge == null) {
-              return const EmptyState(
-                icon: Icons.flag_outlined,
-                message:
-                    'لا يوجد تحدٍ جماعي نشط الآن — أنشئ واحداً وادعُ أعضاء مجموعتك',
-                padding: EdgeInsets.all(32),
+              return _QuickChallengeStarterCard(
+                groupId: groupId,
+                isDark: isDark,
+                onCreateCustom: () =>
+                    _showCreateChallengeDialog(context, ref, groupId),
               );
             }
             return _ActiveChallengeCard(
@@ -88,19 +95,17 @@ class ChallengeTab extends ConsumerWidget {
 
 final _activeChallengeStreamProvider =
     StreamProvider.family<GroupChallenge?, String>((ref, groupId) {
-      return GroupsService.instance.streamActiveChallenge(groupId);
-    });
+  return GroupsService.instance.streamActiveChallenge(groupId);
+});
 
-final _challengeProgressStreamProvider =
-    StreamProvider.family<
-      List<ChallengeProgress>,
-      ({String groupId, String challengeId})
-    >((ref, args) {
-      return GroupsService.instance.streamChallengeProgress(
-        groupId: args.groupId,
-        challengeId: args.challengeId,
-      );
-    });
+final _challengeProgressStreamProvider = StreamProvider.family<
+    List<ChallengeProgress>,
+    ({String groupId, String challengeId})>((ref, args) {
+  return GroupsService.instance.streamChallengeProgress(
+    groupId: args.groupId,
+    challengeId: args.challengeId,
+  );
+});
 
 class _ActiveChallengeCard extends ConsumerWidget {
   const _ActiveChallengeCard({
@@ -159,7 +164,8 @@ class _ActiveChallengeCard extends ConsumerWidget {
                   child: Text(
                     challenge.title,
                     style: const TextStyle(
-                      fontSize: 16,
+                      fontFamily: 'Amiri',
+                      fontSize: 17.5,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
@@ -211,9 +217,8 @@ class _ActiveChallengeCard extends ConsumerWidget {
             const SizedBox(height: 16),
             progressAsync.when(
               data: (progressList) {
-                final mine = progressList
-                    .where((p) => p.userId == currentUid)
-                    .toList();
+                final mine =
+                    progressList.where((p) => p.userId == currentUid).toList();
                 final myValue = mine.isEmpty ? 0 : mine.first.value;
                 final myPercent = (myValue / challenge.targetValue).clamp(
                   0.0,
@@ -284,10 +289,10 @@ class _ActiveChallengeCard extends ConsumerWidget {
                                 i == 0
                                     ? '🥇'
                                     : i == 1
-                                    ? '🥈'
-                                    : i == 2
-                                    ? '🥉'
-                                    : '${i + 1}.',
+                                        ? '🥈'
+                                        : i == 2
+                                            ? '🥉'
+                                            : '${i + 1}.',
                                 style: const TextStyle(fontSize: 13),
                               ),
                               const SizedBox(width: 8),
@@ -298,8 +303,8 @@ class _ActiveChallengeCard extends ConsumerWidget {
                                     fontSize: 12.5,
                                     fontWeight:
                                         progressList[i].userId == currentUid
-                                        ? FontWeight.w800
-                                        : FontWeight.w500,
+                                            ? FontWeight.w800
+                                            : FontWeight.w500,
                                     color: progressList[i].userId == currentUid
                                         ? accent
                                         : onSurface,
@@ -329,29 +334,66 @@ class _ActiveChallengeCard extends ConsumerWidget {
                   const Text('تعذّر جلب التقدّم — أعد المحاولة بعد لحظات'),
             ),
             const SizedBox(height: 16),
-            Row(
-              children: [
-                Expanded(
-                  child: FilledButton.icon(
-                    icon: const Icon(Icons.add_task_rounded, size: 18),
-                    label: const Text('تسجيل إنجاز'),
-                    onPressed: () =>
-                        _showContributeDialog(context, ref, groupId, challenge),
-                  ),
-                ),
-                if (isCreator && challenge.isEnded) ...[
-                  const SizedBox(width: 10),
-                  OutlinedButton.icon(
-                    icon: const Icon(Icons.archive_outlined, size: 18),
-                    label: const Text('أرشفة'),
-                    onPressed: () => GroupsService.instance.archiveChallenge(
-                      groupId: groupId,
-                      challengeId: challenge.id,
-                    ),
-                  ),
-                ],
-              ],
+            // الزر الأساسي بعرض كامل، والأزرار الثانوية في `Wrap` تحته —
+            // ثلاثة أزرار بصف واحد كانت تنهار بـoverflow على الشاشات الضيقة.
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                icon: const Icon(Icons.add_task_rounded, size: 18),
+                label: const Text('تسجيل إنجاز'),
+                onPressed: () =>
+                    _showContributeDialog(context, ref, groupId, challenge),
+              ),
             ),
+            if (challenge.surahStartPage != null ||
+                challenge.title.startsWith('حفظ جماعي') ||
+                (isCreator && challenge.isEnded)) ...[
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  if (challenge.surahStartPage != null ||
+                      challenge.title.startsWith('حفظ جماعي'))
+                    OutlinedButton.icon(
+                      icon: const Icon(Icons.menu_book_rounded, size: 18),
+                      label: const Text('المصحف'),
+                      onPressed: () async {
+                        if (challenge.surahStartPage != null) {
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => MushafScreen(
+                                initialPage: challenge.surahStartPage,
+                              ),
+                            ),
+                          );
+                        } else {
+                          final page = await MushafSurahIndexSheet.show(
+                            context,
+                            currentPage: 1,
+                          );
+                          if (page != null && context.mounted) {
+                            Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => MushafScreen(initialPage: page),
+                              ),
+                            );
+                          }
+                        }
+                      },
+                    ),
+                  if (isCreator && challenge.isEnded)
+                    OutlinedButton.icon(
+                      icon: const Icon(Icons.archive_outlined, size: 18),
+                      label: const Text('أرشفة'),
+                      onPressed: () => GroupsService.instance.archiveChallenge(
+                        groupId: groupId,
+                        challengeId: challenge.id,
+                      ),
+                    ),
+                ],
+              ),
+            ],
           ],
         ),
       ),
@@ -406,8 +448,8 @@ class _ChallengeHistorySection extends ConsumerWidget {
 
 final _challengeHistoryStreamProvider =
     StreamProvider.family<List<GroupChallenge>, String>((ref, groupId) {
-      return GroupsService.instance.streamChallengeHistory(groupId);
-    });
+  return GroupsService.instance.streamChallengeHistory(groupId);
+});
 
 Future<void> _showCreateChallengeDialog(
   BuildContext context,
@@ -476,10 +518,7 @@ const List<_ChallengePreset> _kChallengePresets = [
 ];
 
 class _CreateChallengeSheet extends StatefulWidget {
-  const _CreateChallengeSheet({
-    required this.groupId,
-    required this.parentRef,
-  });
+  const _CreateChallengeSheet({required this.groupId, required this.parentRef});
 
   final String groupId;
   final WidgetRef parentRef;
@@ -495,17 +534,45 @@ class _CreateChallengeSheetState extends State<_CreateChallengeSheet> {
   final TextEditingController _surahCtrl = TextEditingController(
     text: 'سورة الملك',
   );
-  final TextEditingController _dailyQuotaCtrl = TextEditingController(text: '5');
+  final TextEditingController _dailyQuotaCtrl = TextEditingController(
+    text: '5',
+  );
   final TextEditingController _daysCtrl = TextEditingController(text: '7');
 
   bool _isHifzTask = false;
   String _hifzUnit = 'آية';
   int _durationDays = 7;
+  int? _selectedSurahNumber = 67;
+  int? _selectedSurahStartPage = 562;
   final List<TimeOfDay> _hifzReminderTimes = [
     const TimeOfDay(hour: 6, minute: 0),
     const TimeOfDay(hour: 20, minute: 0),
   ];
   bool _saving = false;
+
+  Future<void> _pickSurahWithSearch() async {
+    final surahs = await widget.parentRef.read(allSurahsProvider.future);
+    if (!mounted) return;
+    final picked = await showModalBottomSheet<Surah>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (ctx) => _GroupSurahPickerSheet(
+        surahs: surahs,
+        selectedSurahNumber: _selectedSurahNumber,
+      ),
+    );
+    if (picked != null && mounted) {
+      setState(() {
+        _selectedSurahNumber = picked.id;
+        _selectedSurahStartPage = picked.startPage;
+        _surahCtrl.text = 'سورة ${sanitizeSurahNameForDisplay(picked.nameAr)}';
+      });
+    }
+  }
 
   @override
   void dispose() {
@@ -612,16 +679,17 @@ class _CreateChallengeSheetState extends State<_CreateChallengeSheet> {
         targetValue: target,
         startDate: startDate,
         endDate: endDate,
-        creatorName: userPrefs.userName.isNotEmpty
-            ? userPrefs.userName
-            : 'صاحب همّة',
+        creatorName:
+            userPrefs.userName.isNotEmpty ? userPrefs.userName : 'صاحب همّة',
+        surahNumber: _isHifzTask ? _selectedSurahNumber : null,
+        surahStartPage: _isHifzTask ? _selectedSurahStartPage : null,
       );
       await AdhanNotificationService.instance
           .scheduleGroupChallengeDeadlineReminder(
-            challengeId: challenge.id,
-            challengeTitle: challenge.title,
-            endDate: challenge.endDate,
-          );
+        challengeId: challenge.id,
+        challengeTitle: challenge.title,
+        endDate: challenge.endDate,
+      );
 
       if (_isHifzTask) {
         for (var i = 0; i < _hifzReminderTimes.length; i++) {
@@ -661,9 +729,8 @@ class _CreateChallengeSheetState extends State<_CreateChallengeSheet> {
       hintText: hint,
       prefixIcon: icon != null ? Icon(icon, size: 19, color: accent) : null,
       filled: true,
-      fillColor: isDark
-          ? Colors.white.withValues(alpha: 0.05)
-          : AppColors.paper2,
+      fillColor:
+          isDark ? Colors.white.withValues(alpha: 0.05) : AppColors.paper2,
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
@@ -854,7 +921,7 @@ class _CreateChallengeSheetState extends State<_CreateChallengeSheet> {
                               _targetCtrl.text = '${p.target}';
                               _unitCtrl.text = p.unit;
                             });
-                          _setDurationDays(p.days);
+                            _setDurationDays(p.days);
                           },
                         );
                       },
@@ -900,13 +967,43 @@ class _CreateChallengeSheetState extends State<_CreateChallengeSheet> {
                 ] else ...[
                   TextField(
                     controller: _surahCtrl,
+                    onChanged: (_) {
+                      _selectedSurahNumber = null;
+                      _selectedSurahStartPage = null;
+                    },
                     decoration: _fieldDecoration(
                       context,
                       label: 'السورة أو نطاق الحفظ',
                       hint: 'مثلاً: سورة الملك / جزء عمّ',
                       icon: Icons.menu_book_outlined,
+                    ).copyWith(
+                      suffixIcon: TextButton.icon(
+                        onPressed: _pickSurahWithSearch,
+                        icon: const Icon(Icons.search_rounded, size: 18),
+                        label: const Text('المصحف'),
+                      ),
                     ),
                   ),
+                  if (_selectedSurahStartPage != null) ...[
+                    const SizedBox(height: 6),
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: TextButton.icon(
+                        onPressed: () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => MushafScreen(
+                              initialPage: _selectedSurahStartPage,
+                            ),
+                          ),
+                        ),
+                        icon: const Icon(Icons.visibility_outlined, size: 16),
+                        label: Text(
+                          'معاينة السورة في المصحف (ص ${toArabicDigits(_selectedSurahStartPage!)})',
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 12),
                   Row(
                     children: [
@@ -926,9 +1023,15 @@ class _CreateChallengeSheetState extends State<_CreateChallengeSheet> {
                       Expanded(
                         child: DropdownButtonFormField<String>(
                           initialValue: _hifzUnit,
-                          decoration: _fieldDecoration(context, label: 'الوحدة'),
+                          decoration: _fieldDecoration(
+                            context,
+                            label: 'الوحدة',
+                          ),
                           items: const [
-                            DropdownMenuItem(value: 'آية', child: Text('آية/يوم')),
+                            DropdownMenuItem(
+                              value: 'آية',
+                              child: Text('آية/يوم'),
+                            ),
                             DropdownMenuItem(
                               value: 'صفحة',
                               child: Text('صفحة/يوم'),
@@ -962,8 +1065,8 @@ class _CreateChallengeSheetState extends State<_CreateChallengeSheet> {
                           ),
                           onDeleted: _hifzReminderTimes.length > 1
                               ? () => setState(
-                                  () => _hifzReminderTimes.removeAt(i),
-                                )
+                                    () => _hifzReminderTimes.removeAt(i),
+                                  )
                               : null,
                         ),
                       if (_hifzReminderTimes.length < 4)
@@ -1134,8 +1237,8 @@ class _CreateChallengeSheetState extends State<_CreateChallengeSheet> {
                                   d == 1
                                       ? 'يوم واحد'
                                       : (d == 2
-                                            ? 'يومان'
-                                            : '${toArabicDigits(d)} أيام'),
+                                          ? 'يومان'
+                                          : '${toArabicDigits(d)} أيام'),
                                   style: TextStyle(
                                     fontSize: 11,
                                     fontWeight: FontWeight.w700,
@@ -1222,7 +1325,8 @@ class _ModeTabPill extends StatelessWidget {
             Icon(
               icon,
               size: 16,
-              color: selected ? Colors.white : onSurface.withValues(alpha: 0.65),
+              color:
+                  selected ? Colors.white : onSurface.withValues(alpha: 0.65),
             ),
             const SizedBox(width: 6),
             Text(
@@ -1230,9 +1334,8 @@ class _ModeTabPill extends StatelessWidget {
               style: TextStyle(
                 fontSize: 12.5,
                 fontWeight: FontWeight.w800,
-                color: selected
-                    ? Colors.white
-                    : onSurface.withValues(alpha: 0.78),
+                color:
+                    selected ? Colors.white : onSurface.withValues(alpha: 0.78),
               ),
             ),
           ],
@@ -1300,17 +1403,16 @@ Future<void> _showContributeDialog(
     groupId: groupId,
     challengeId: challenge.id,
     addValue: addValue,
-    displayName: userPrefs.userName.isNotEmpty
-        ? userPrefs.userName
-        : 'صاحب همّة',
+    displayName:
+        userPrefs.userName.isNotEmpty ? userPrefs.userName : 'صاحب همّة',
     avatarIndex: await GroupsService.instance.getMyAvatarIndex(),
   );
   await AdhanNotificationService.instance
       .scheduleGroupChallengeDeadlineReminder(
-        challengeId: challenge.id,
-        challengeTitle: challenge.title,
-        endDate: challenge.endDate,
-      );
+    challengeId: challenge.id,
+    challengeTitle: challenge.title,
+    endDate: challenge.endDate,
+  );
 }
 
 class _ContributeDialog extends StatefulWidget {
@@ -1365,6 +1467,382 @@ class _ContributeDialogState extends State<_ContributeDialog> {
                   onPressed: () => Navigator.pop(context, preset),
                 ),
             ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _GroupSurahPickerSheet extends StatefulWidget {
+  const _GroupSurahPickerSheet({
+    required this.surahs,
+    this.selectedSurahNumber,
+  });
+
+  final List<Surah> surahs;
+  final int? selectedSurahNumber;
+
+  @override
+  State<_GroupSurahPickerSheet> createState() => _GroupSurahPickerSheetState();
+}
+
+class _GroupSurahPickerSheetState extends State<_GroupSurahPickerSheet> {
+  final TextEditingController _searchCtrl = TextEditingController();
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  List<Surah> get _filtered {
+    final raw = _searchCtrl.text.trim();
+    if (raw.isEmpty) return widget.surahs;
+    final normQ = normalizeArabicSearch(raw);
+    return widget.surahs.where((s) {
+      return '${s.id}' == raw ||
+          normalizeArabicSearch(s.nameArPlain).contains(normQ) ||
+          normalizeArabicSearch(s.nameAr).contains(normQ);
+    }).toList();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = themeAccent(context);
+    final onSurface = Theme.of(context).colorScheme.onSurface;
+    final items = _filtered;
+
+    final media = MediaQuery.of(context);
+    // لوحة المفاتيح كانت تدفع الشيت للأعلى بينما ارتفاعه ثابت 72% من الشاشة
+    // كاملة → overflow. نحسب الارتفاع من المساحة المتبقية فعلياً.
+    final availableHeight =
+        media.size.height - media.viewInsets.bottom - media.padding.top;
+    final preferredHeight = availableHeight * 0.72;
+    final sheetHeight = availableHeight <= 260
+        ? availableHeight
+        : (preferredHeight < 260 ? 260.0 : preferredHeight);
+
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.only(bottom: media.viewInsets.bottom),
+        child: SizedBox(
+          height: sheetHeight,
+          child: Column(
+            children: [
+              const SizedBox(height: 10),
+              Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: onSurface.withValues(alpha: 0.2),
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Row(
+                  children: [
+                    Icon(Icons.menu_book_rounded, color: accent),
+                    const SizedBox(width: 8),
+                    const Expanded(
+                      child: Text(
+                        'اختر السورة للحفظ من المصحف',
+                        style: TextStyle(
+                          fontFamily: 'Amiri',
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 10),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: TextField(
+                  controller: _searchCtrl,
+                  onChanged: (_) => setState(() {}),
+                  decoration: InputDecoration(
+                    hintText: 'ابحث باسم السورة أو رقمها...',
+                    prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                    suffixIcon: _searchCtrl.text.isNotEmpty
+                        ? IconButton(
+                            icon: const Icon(Icons.clear_rounded, size: 18),
+                            onPressed: () =>
+                                setState(() => _searchCtrl.clear()),
+                          )
+                        : null,
+                    isDense: true,
+                    filled: true,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide.none,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Expanded(
+                child: items.isEmpty
+                    ? const Center(child: Text('لا توجد سورة مطابقة للبحث'))
+                    : ListView.separated(
+                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                        itemCount: items.length,
+                        separatorBuilder: (_, __) => const Divider(height: 1),
+                        itemBuilder: (_, idx) {
+                          final s = items[idx];
+                          final selected = s.id == widget.selectedSurahNumber;
+                          return ListTile(
+                            leading: CircleAvatar(
+                              radius: 16,
+                              backgroundColor: selected
+                                  ? accent
+                                  : accent.withValues(alpha: 0.12),
+                              child: Text(
+                                toArabicDigits(s.id),
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: selected ? Colors.white : accent,
+                                ),
+                              ),
+                            ),
+                            title: Text(
+                              'سورة ${sanitizeSurahNameForDisplay(s.nameAr)}',
+                              style: const TextStyle(
+                                fontFamily: 'Amiri',
+                                fontSize: 16.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            subtitle: Text(
+                              'الصفحة ${toArabicDigits(s.startPage)} · ${toArabicDigits(s.ayahCount)} آية',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                color: onSurface.withValues(alpha: 0.6),
+                              ),
+                            ),
+                            trailing: selected
+                                ? Icon(
+                                    Icons.check_circle_rounded,
+                                    color: accent,
+                                  )
+                                : const Icon(Icons.chevron_left_rounded),
+                            onTap: () => Navigator.of(context).pop(s),
+                          );
+                        },
+                      ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _QuickChallengeStarterCard extends ConsumerStatefulWidget {
+  const _QuickChallengeStarterCard({
+    required this.groupId,
+    required this.isDark,
+    required this.onCreateCustom,
+  });
+
+  final String groupId;
+  final bool isDark;
+  final VoidCallback onCreateCustom;
+
+  @override
+  ConsumerState<_QuickChallengeStarterCard> createState() =>
+      _QuickChallengeStarterCardState();
+}
+
+class _QuickChallengeStarterCardState
+    extends ConsumerState<_QuickChallengeStarterCard> {
+  bool _launching = false;
+
+  static const _quickTemplates = [
+    (
+      // سورة الملك ٣٠ آية بالضبط — الهدف ٣٠ خلال ٧ أيام (~٤-٥ آيات يومياً).
+      // كان سابقاً وسم "١ آية/يوم" مع هدف ٣٠/٧ أيام (تناقض واضح).
+      title: 'حفظ جماعي: سورة الملك',
+      unit: 'آية',
+      target: 30,
+      days: 7,
+      icon: Icons.menu_book_rounded,
+      surahNumber: 67,
+      surahStartPage: 562,
+      subtitle: 'سورة الملك · ٣٠ آية · ٧ أيام',
+    ),
+    (
+      title: 'ورد التلاوة اليومي (٤ صفحات/يوم)',
+      unit: 'صفحة',
+      target: 28,
+      days: 7,
+      icon: Icons.auto_stories_rounded,
+      surahNumber: null,
+      surahStartPage: null,
+      subtitle: '٢٨ صفحة · ٧ أيام',
+    ),
+    (
+      title: 'أذكار الصباح والمساء',
+      unit: 'ورد',
+      target: 6,
+      days: 3,
+      icon: Icons.wb_sunny_outlined,
+      surahNumber: null,
+      surahStartPage: null,
+      subtitle: '٦ أوراد · ٣ أيام',
+    ),
+  ];
+
+  Future<void> _startInstant(
+    ({
+      String title,
+      String unit,
+      int target,
+      int days,
+      IconData icon,
+      int? surahNumber,
+      int? surahStartPage,
+      String subtitle,
+    }) template,
+  ) async {
+    if (_launching) return;
+    final confirmed = await AppConfirmationDialog.show(
+      context,
+      title: 'بدء التحدي الجماعي؟',
+      message: '${template.title}\n(${template.subtitle})',
+      confirmLabel: 'بدء التحدي',
+      icon: template.icon,
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _launching = true);
+    try {
+      final userPrefs = ref.read(userPrefsProvider);
+      final creator =
+          userPrefs.userName.isNotEmpty ? userPrefs.userName : 'صاحب همّة';
+      final now = DateTime.now();
+      final challenge = await GroupsService.instance.createChallenge(
+        groupId: widget.groupId,
+        title: template.title,
+        unit: template.unit,
+        targetValue: template.target,
+        startDate: now,
+        endDate: now.add(Duration(days: template.days)),
+        creatorName: creator,
+        surahNumber: template.surahNumber,
+        surahStartPage: template.surahStartPage,
+      );
+      await AdhanNotificationService.instance
+          .scheduleGroupChallengeDeadlineReminder(
+        challengeId: challenge.id,
+        challengeTitle: challenge.title,
+        endDate: challenge.endDate,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          content: Text('تم بدء التحدي: ${template.title}'),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('تعذّر بدء التحدي، حاول مرة أخرى')),
+      );
+    } finally {
+      if (mounted) setState(() => _launching = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = themeAccent(context);
+    final onSurface = Theme.of(context).colorScheme.onSurface;
+
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.rocket_launch_rounded, size: 20, color: accent),
+              const SizedBox(width: 8),
+              const Expanded(
+                child: Text(
+                  'ابدأ تحدياً سريعاً بضغطة واحدة',
+                  style: TextStyle(
+                    fontFamily: 'Amiri',
+                    fontSize: 17,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'لا يوجد تحدٍ نشط حالياً — اختر أحد القوالب الجاهزة أو صمّم تحديك الخاص:',
+            style: TextStyle(
+              fontSize: 12,
+              color: onSurface.withValues(alpha: 0.65),
+            ),
+          ),
+          const SizedBox(height: 12),
+          for (final t in _quickTemplates)
+            Container(
+              margin: const EdgeInsets.only(bottom: 8),
+              decoration: BoxDecoration(
+                color: accent.withValues(alpha: widget.isDark ? 0.08 : 0.05),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: accent.withValues(alpha: 0.22)),
+              ),
+              child: ListTile(
+                dense: true,
+                leading: Icon(t.icon, color: accent),
+                title: Text(
+                  t.title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontFamily: 'Amiri',
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                subtitle: Text(
+                  t.subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    color: onSurface.withValues(alpha: 0.6),
+                  ),
+                ),
+                trailing: FilledButton(
+                  style: FilledButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 4,
+                    ),
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  onPressed: _launching ? null : () => _startInstant(t),
+                  child: const Text('بدء', style: TextStyle(fontSize: 12)),
+                ),
+              ),
+            ),
+          const SizedBox(height: 6),
+          OutlinedButton.icon(
+            onPressed: _launching ? null : widget.onCreateCustom,
+            icon: const Icon(Icons.tune_rounded, size: 18),
+            label: const Text('إنشاء تحدٍ مخصّص'),
           ),
         ],
       ),

@@ -368,4 +368,15 @@ const List<DuroosSource> kDuroosSources = [
     midadQuery: 'سعد بن عتيق العتيق',
     imageAsset: 'assets/images/scholars/saad_atiq.jpg',
   ),
+  DuroosSource(
+    id: 'badr_mishari',
+    title: 'الشيخ بدر بن نادر المشاري',
+    subtitle: 'السيرة النبوية، المحاضرات والخطب والدروس الصوتية — موقع مِداد',
+    icon: Icons.school_outlined,
+    category: DuroosCategoryIds.seerahGeneral,
+    kind: DuroosSourceKind.midad,
+    midadScholarId: 37828,
+    midadQuery: 'بدر بن نادر المشاري',
+    imageAsset: 'assets/images/scholars/badr_mishari.jpg',
+  ),
 ];

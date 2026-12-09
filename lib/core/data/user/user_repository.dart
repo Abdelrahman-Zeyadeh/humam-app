@@ -46,6 +46,8 @@ class UserRepository {
   final Map<int, Set<int>> _khatmaReadPages = {};
   final Map<int, Set<int>> _khatmaTodayPages = {};
   String _khatmaTodayKey = _isoDateKey(DateTime.now());
+  int _todayReadingLogPages = 0;
+  String _todayReadingLogKey = _isoDateKey(DateTime.now());
   String _reciterId = 'husary';
   double _speed = 1.0;
   bool _liveListenEnabled = false;
@@ -196,6 +198,10 @@ class UserRepository {
       )..where((t) => t.id.equals(1))).getSingleOrNull();
       final khatmaF = _db.select(_db.khatmaPlans).get();
       final khatmaLogF = _db.select(_db.khatmaReadingLog).get();
+      final todayIso = _isoDateKey(DateTime.now());
+      final todayReadingF = (_db.select(
+        _db.readingLog,
+      )..where((t) => t.dateDay.equals(todayIso))).get();
       final audioF = (_db.select(
         _db.audioSettings,
       )..where((t) => t.id.equals(1))).getSingleOrNull();
@@ -284,6 +290,12 @@ class UserRepository {
       _historicalCompletedKhatmas = allKhatmaPlans
           .where((p) => p.isCompleted)
           .length;
+      final todayReadingRows = await todayReadingF;
+      _todayReadingLogKey = todayIso;
+      _todayReadingLogPages = todayReadingRows.fold<int>(
+        0,
+        (sum, r) => sum + r.pagesRead,
+      );
 
       final audio = await audioF;
       _reciterId = audio?.reciterId ?? 'husary';
@@ -1074,12 +1086,70 @@ class UserRepository {
     return plan;
   }
 
+  static const String _kDeletedKhatmaDatesKey = 'deleted_khatma_start_dates';
+
+  Future<List<String>> getDeletedKhatmaStartDates() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      return List<String>.from(
+        prefs.getStringList(_kDeletedKhatmaDatesKey) ?? const <String>[],
+      );
+    } catch (_) {
+      return const <String>[];
+    }
+  }
+
+  Future<void> _recordDeletedKhatmaStartDate(DateTime startDate) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final iso = startDate.toIso8601String();
+      final list = List<String>.from(
+        prefs.getStringList(_kDeletedKhatmaDatesKey) ?? const <String>[],
+      );
+      if (!list.contains(iso)) {
+        list.add(iso);
+        if (list.length > 100) {
+          list.removeRange(0, list.length - 100);
+        }
+        await prefs.setStringList(_kDeletedKhatmaDatesKey, list);
+      }
+    } catch (_) {}
+  }
+
+  /// يطبّق قائمة تواريخ الخطط المحذوفة سحابياً — يمنع عودة أي خطة محذوفة
+  /// عند إعادة فتح التطبيق أو المزامنة عبر الأجهزة.
+  Future<void> applyDeletedKhatmaDatesFromCloud(List<String> dates) async {
+    if (dates.isEmpty) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final merged = {
+        ...(prefs.getStringList(_kDeletedKhatmaDatesKey) ?? const <String>[]),
+        ...dates,
+      }.toList();
+      if (merged.length > 100) {
+        merged.removeRange(0, merged.length - 100);
+      }
+      await prefs.setStringList(_kDeletedKhatmaDatesKey, merged);
+      final deletedSet = merged.toSet();
+      final toDelete = _khatmaPlans
+          .where((p) => deletedSet.contains(p.startDate.toIso8601String()))
+          .map((p) => p.id)
+          .toList();
+      for (final id in toDelete) {
+        await cancelKhatmaPlan(id);
+      }
+    } catch (_) {}
+  }
+
   /// حذف خطة واحدة بعينها (`planId`) وحذف سجلاتها نهائياً من قاعدة البيانات
   Future<void> cancelKhatmaPlan(int planId) async {
     final index = _khatmaPlans.indexWhere((p) => p.id == planId);
-    if (index != -1 && _khatmaPlans[index].isCompleted) {
-      if (_historicalCompletedKhatmas < totalCompletedKhatmasCount) {
-        _historicalCompletedKhatmas = totalCompletedKhatmasCount;
+    if (index != -1) {
+      await _recordDeletedKhatmaStartDate(_khatmaPlans[index].startDate);
+      if (_khatmaPlans[index].isCompleted) {
+        if (_historicalCompletedKhatmas < totalCompletedKhatmasCount) {
+          _historicalCompletedKhatmas = totalCompletedKhatmasCount;
+        }
       }
     }
     _khatmaPlans = _khatmaPlans.where((p) => p.id != planId).toList();
@@ -1320,6 +1390,10 @@ class UserRepository {
     await (_db.update(_db.hifzPlans)..where((t) => t.id.equals(planId))).write(
       const HifzPlansCompanion(active: Value(false)),
     );
+    try {
+      final sp = await SharedPreferences.getInstance();
+      await sp.remove('hifz_plan_meta_$planId');
+    } catch (_) {}
   }
 
   /// يُستدعى **فقط** أثناء "تابع الحفظ" (`hifzPracticeMode` بـ
@@ -2507,16 +2581,22 @@ class UserRepository {
   }) async {
     if (pagesRead <= 0 && ayahsRead <= 0 && minutesSpent <= 0) return;
     try {
+      final todayIso = _isoDateKey(DateTime.now());
+      if (_todayReadingLogKey != todayIso) {
+        _todayReadingLogKey = todayIso;
+        _todayReadingLogPages = 0;
+      }
       await _db
           .into(_db.readingLog)
           .insert(
             ReadingLogCompanion.insert(
-              dateDay: _isoDateKey(DateTime.now()),
+              dateDay: todayIso,
               pagesRead: Value(pagesRead),
               ayahsRead: Value(ayahsRead),
               minutesSpent: Value(minutesSpent),
             ),
           );
+      _todayReadingLogPages += pagesRead;
       _readingLogCache.clear();
     } catch (e) {
       debugPrint('تعذّر تسجيل جلسة قراءة: $e');
@@ -2560,6 +2640,20 @@ class UserRepository {
     } catch (e) {
       debugPrint('تعذّر تسجيل إتمام سبحة "$azkarKey": $e');
     }
+  }
+
+  /// عدد الصفحات المقروءة فعلياً اليوم (أعلى قيمة بين جلسات القراءة بالمصحف
+  /// وصفحات الختمة المسجّلة اليوم) — يمنع احتساب صفحات وهمية قبل القراءة.
+  int get todayPagesReadCount {
+    _ensureKhatmaTodayKey();
+    final todayIso = _isoDateKey(DateTime.now());
+    final sessionPages = _todayReadingLogKey == todayIso
+        ? _todayReadingLogPages
+        : 0;
+    final khatmaPages = <int>{
+      for (final s in _khatmaTodayPages.values) ...s,
+    }.length;
+    return sessionPages > khatmaPages ? sessionPages : khatmaPages;
   }
 
   /// إجمالي الصفحات/الآيات/الدقائق المقروءة خلال آخر [days] يوماً تقويمياً
@@ -2644,6 +2738,7 @@ class UserRepository {
   ) async {
     if (plans.isEmpty) return;
     try {
+      final deletedSet = (await getDeletedKhatmaStartDates()).toSet();
       final toInsert = <KhatmaPlansCompanion>[];
       for (final p in plans) {
         final startDateRaw = p['startDate'];
@@ -2651,8 +2746,10 @@ class UserRepository {
         if (startDateRaw is! String || targetDays == null || targetDays <= 0) {
           continue; // صفّ سحابي فاسد — نتخطّاه بلا كسر باقي الدمج
         }
+        if (deletedSet.contains(startDateRaw)) continue;
         final startDate = DateTime.tryParse(startDateRaw);
         if (startDate == null) continue;
+        if (deletedSet.contains(startDate.toIso8601String())) continue;
         final startPage = ((p['startPage'] as num?)?.toInt() ?? 1).clamp(
           1,
           604,

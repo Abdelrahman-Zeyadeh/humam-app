@@ -246,12 +246,17 @@ Future<void> showCreateGroupDialog(BuildContext context, WidgetRef ref) async {
                                     await GroupsService.instance.setMyAvatarIndex(
                                       selectedAvatarIndex,
                                     );
+                                    final photoBase64 =
+                                        await GroupsService.encodeAvatarBase64(
+                                          userPrefs.userAvatar,
+                                        );
                                     final group = await GroupsService.instance.createGroup(
                                       name: nameCtrl.text.trim(),
                                       description: descCtrl.text.trim(),
                                       creatorName: name,
                                       emoji: '',
                                       avatarIndex: selectedAvatarIndex,
+                                      photoBase64: photoBase64,
                                       initialProgress: myProgress,
                                       streak: streak,
                                     );
