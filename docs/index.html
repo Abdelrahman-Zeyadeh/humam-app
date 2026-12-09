@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>تطبيق هُمَام — رفيقك اليومي للقرآن والصلاة والأذكار</title>
+  <meta name="description" content="تطبيق هُمَام للأندرويد: مصحف مجمع الملك فهد، خطط الحفظ والمراجعة، مواقيت الصلاة والأذان، الأذكار، الحديث النبوي، أسماء الله الحسنى، والدروس العلمية — مجاني وبلا إعلانات." />
+  <meta property="og:title" content="تطبيق هُمَام — رفيقك اليومي للقرآن والعبادة" />
+  <meta property="og:description" content="حمّل تطبيق هُمَام مجاناً للأندرويد: القرآن الكريم، خطط الحفظ، مواقيت الصلاة والأذان، الأذكار، والحديث الشريف." />
+  <meta property="og:image" content="https://abdelrahman-zeyadeh.github.io/humam-app/icon.png" />
+  <link rel="icon" type="image/png" href="icon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@700&family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #F3F7F4;
+      --surface: #FFFFFF;
+      --surface-soft: #EDF5F0;
+      --emerald: #135B4C;
+      --emerald-deep: #0B3D32;
+      --gold: #C9A24B;
+      --gold-text: #A9822F;
+      --ink: #162823;
+      --ink-soft: #4B615A;
+      --line: #C5DDD1;
+      --shadow: 0 12px 32px rgba(11, 61, 50, 0.08);
+    }
+    [data-theme="dark"] {
+      --bg: #0E1312;
+      --surface: #161D1B;
+      --surface-soft: #1E2724;
+      --emerald: #4CA88B;
+      --emerald-deep: #135B4C;
+      --gold: #CBB173;
+      --gold-text: #CBB173;
+      --ink: #E7ECEA;
+      --ink-soft: #9BA9A4;
+      --line: #283330;
+      --shadow: 0 14px 36px rgba(0, 0, 0, 0.35);
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: 'Cairo', system-ui, -apple-system, Tahoma, Arial, sans-serif;
+      background-color: var(--bg);
+      color: var(--ink);
+      line-height: 1.7;
+      transition: background-color 0.25s ease, color 0.25s ease;
+    }
+
+    .container {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 0 18px;
+    }
+
+    /* الشريط العلوي */
+    header {
+      padding: 16px 0;
+      border-bottom: 1px solid var(--line);
+      background: var(--bg);
+    }
+    .nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      color: var(--ink);
+    }
+    .brand img {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+    }
+    .brand-title {
+      font-family: 'Amiri', serif;
+      font-size: 23px;
+      font-weight: 700;
+      line-height: 1.1;
+    }
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .version-pill {
+      font-size: 12px;
+      font-weight: 700;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: var(--surface-soft);
+      border: 1px solid var(--line);
+      color: var(--emerald);
+    }
+    .theme-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      border: 1px solid var(--line);
+      background: var(--surface);
+      color: var(--ink);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 700;
+    }
+    .theme-btn:hover { border-color: var(--gold); }
+
+    /* بطاقة البداية (المحراب الزمردي) */
+    .hero-wrap {
+      padding: 28px 0 24px;
+    }
+    .hero {
+      position: relative;
+      overflow: hidden;
+      border-radius: 26px;
+      padding: 40px 28px;
+      background: linear-gradient(155deg, #0B3D32 0%, #135B4C 58%, #0E2B24 100%);
+      color: #F3F7F4;
+      border: 1px solid rgba(201, 162, 75, 0.35);
+      box-shadow: var(--shadow);
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 28px;
+      align-items: center;
+    }
+    .hero::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      opacity: 0.07;
+      pointer-events: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Cpath d='M32 4 L39 25 L60 32 L39 39 L32 60 L25 39 L4 32 L25 25 Z' fill='none' stroke='%23E7D2A0' stroke-width='1.1'/%3E%3C/svg%3E");
+      background-size: 64px 64px;
+    }
+    .hero-icon {
+      position: relative;
+      width: 112px;
+      height: 112px;
+      border-radius: 26px;
+      padding: 4px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1.5px solid rgba(231, 210, 160, 0.45);
+      box-shadow: 0 12px 26px rgba(0, 0, 0, 0.25);
+    }
+    .hero-icon img {
+      width: 100%;
+      height: 100%;
+      border-radius: 21px;
+      display: block;
+    }
+    .hero-content {
+      position: relative;
+    }
+    .hero-eyebrow {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 700;
+      color: #E7D2A0;
+      border: 1px solid rgba(231, 210, 160, 0.35);
+      background: rgba(255, 255, 255, 0.07);
+      padding: 3px 12px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+    .hero h1 {
+      font-family: 'Amiri', serif;
+      font-size: clamp(28px, 4.4vw, 38px);
+      line-height: 1.3;
+      margin: 0 0 10px;
+      color: #FFFFFF;
+    }
+    .hero p {
+      margin: 0 0 22px;
+      font-size: 15.5px;
+      color: rgba(243, 247, 244, 0.88);
+      max-width: 580px;
+    }
+    .cta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+    .btn-download {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      background: #C9A24B;
+      color: #0B241E;
+      text-decoration: none;
+      font-weight: 800;
+      font-size: 15.5px;
+      padding: 13px 22px;
+      border-radius: 14px;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
+      transition: transform 0.15s ease, background-color 0.15s ease;
+    }
+    .btn-download:hover {
+      background: #D6B25E;
+      transform: translateY(-1px);
+    }
+    .btn-share {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      background: rgba(255, 255, 255, 0.12);
+      color: #F3F7F4;
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      font-family: inherit;
+      font-weight: 700;
+      font-size: 14px;
+      padding: 13px 18px;
+      border-radius: 14px;
+      transition: background-color 0.15s ease;
+    }
+    .btn-share:hover {
+      background: rgba(255, 255, 255, 0.18);
+    }
+    .meta-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      margin-top: 16px;
+      font-size: 12.5px;
+      color: rgba(231, 210, 160, 0.92);
+    }
+    .meta-strip span {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* الأقسام */
+    section {
+      padding: 26px 0;
+    }
+    .section-head {
+      margin-bottom: 18px;
+    }
+    .section-head h2 {
+      font-family: 'Amiri', serif;
+      font-size: 26px;
+      margin: 0 0 4px;
+      color: var(--ink);
+    }
+    .section-head p {
+      margin: 0;
+      font-size: 14px;
+      color: var(--ink-soft);
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+      gap: 14px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 20px;
+      transition: border-color 0.2s ease, transform 0.2s ease;
+    }
+    .card:hover {
+      border-color: var(--gold);
+      transform: translateY(-2px);
+    }
+    .card-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 11px;
+      background: var(--surface-soft);
+      border: 1px solid var(--line);
+      color: var(--emerald);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 12px;
+    }
+    .card h3 {
+      margin: 0 0 6px;
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--ink);
+    }
+    .card p {
+      margin: 0;
+      font-size: 13.5px;
+      color: var(--ink-soft);
+      line-height: 1.75;
+    }
+
+    /* خطوات التثبيت */
+    .steps {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+    }
+    .step {
+      background: var(--surface-soft);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 16px 18px;
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+    }
+    .step-num {
+      width: 28px;
+      height: 28px;
+      border-radius: 9px;
+      background: var(--emerald-deep);
+      color: #F7DF9C;
+      font-weight: 800;
+      font-size: 13.5px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+    .step strong {
+      display: block;
+      font-size: 14.5px;
+      margin-bottom: 3px;
+      color: var(--ink);
+    }
+    .step span {
+      font-size: 13px;
+      color: var(--ink-soft);
+    }
+
+    footer {
+      border-top: 1px solid var(--line);
+      padding: 22px 0 32px;
+      margin-top: 16px;
+      font-size: 13px;
+      color: var(--ink-soft);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    footer a {
+      color: var(--emerald);
+      text-decoration: none;
+      font-weight: 700;
+    }
+    footer a:hover { text-decoration: underline; }
+
+    @media (max-width: 680px) {
+      .hero {
+        grid-template-columns: 1fr;
+        text-align: center;
+        padding: 30px 20px;
+      }
+      .hero-icon { margin: 0 auto; }
+      .cta-row { justify-content: center; }
+      .meta-strip { justify-content: center; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container nav">
+      <a class="brand" href="#">
+        <img src="icon.png" alt="شعار تطبيق هُمَام" />
+        <span class="brand-title">هُمَام</span>
+      </a>
+      <div class="nav-actions">
+        <span id="versionPill" class="version-pill">أندرويد APK</span>
+        <button id="themeToggle" class="theme-btn" type="button" aria-label="تبديل الوضع الليلي">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+          <span id="themeLabel">الوضع الليلي</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="hero-wrap">
+      <section class="hero">
+        <div class="hero-icon">
+          <img src="icon.png" alt="أيقونة هُمَام" />
+        </div>
+        <div class="hero-content">
+          <span class="hero-eyebrow">تطبيق إسلامي شامل ومجاني بلا إعلانات</span>
+          <h1>هُمَام — رفيقك اليومي للقرآن والصلاة والأذكار</h1>
+          <p>
+            مصحف برواية حفص وخطوط مجمع الملك فهد، خطط حفظ محددة بالمدة والورد اليومي،
+            مواقيت صلاة دقيقة وإشعارات أذان متعددة الأصوات، أذكار اليوم والليلة، موسوعة الحديث،
+            وأسماء الله الحسنى — صُمّم ليعمل بخفة وخصوصية على هاتفك.
+          </p>
+          <div class="cta-row">
+            <a id="downloadBtn" class="btn-download" href="https://github.com/Abdelrahman-Zeyadeh/humam-app/releases/latest/download/app-release.apk">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              <span id="downloadLabel">تنزيل التطبيق للأندرويد (APK)</span>
+            </a>
+            <button id="shareBtn" class="btn-share" type="button">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+              <span id="shareLabel">مشاركة رابط التنزيل</span>
+            </button>
+          </div>
+          <div class="meta-strip">
+            <span id="releaseMeta">متوافق مع أجهزة أندرويد</span>
+            <span>• مجاني ١٠٠٪ وبلا إعلانات</span>
+            <span>• يعمل دون إنترنت في القراءة والمواقيت والأذكار</span>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <section>
+      <div class="section-head">
+        <h2>ماذا يقدّم لك تطبيق هُمَام؟</h2>
+        <p>أدوات عملية منظّمة تساعدك على وردك وصلاتك وذكرك بهدوء وبساطة.</p>
+      </div>
+
+      <div class="grid">
+        <article class="card">
+          <div class="card-icon">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+          </div>
+          <h3>المصحف الشريف والتفسير والتلاوة</h3>
+          <p>صفحات المصحف بخطوط مجمع الملك فهد، مع التفاسير الميسّرة، تلاوة نخبة من القرّاء وإمكانية تنزيل السور، ومشاركة الآيات كصور أو مقاطع MP3، وخطط الختمة اليومية.</p>
+        </article>
+
+        <article class="card">
+          <div class="card-icon">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/><path d="m9 16 2 2 4-4"/></svg>
+          </div>
+          <h3>مركز الحفظ والمراجعة الذكي</h3>
+          <p>تحديد سورة أو نطاق آيات واختيار نظام الحفظ (بالصفحات أو الآيات) والمدة بالأيام لحساب وردك اليومي تلقائياً، مع اختبارات التثبيت وإكمال الآية والمتشابهات.</p>
+        </article>
+
+        <article class="card">
+          <div class="card-icon">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          </div>
+          <h3>مواقيت الصلاة والأذان والقبلة</h3>
+          <p>حساب دقيق لمواقيت الصلاة وتنبيهات الأذان والإقامة والتذكير المسبق بأصوات مؤذنين متعددة، مع سجل الصلوات والسنن الرواتب والضحى وبوصلة القبلة.</p>
+        </article>
+
+        <article class="card">
+          <div class="card-icon">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
+          </div>
+          <h3>الأذكار والحديث وأسماء الله الحسنى</h3>
+          <p>أذكار الصباح والمساء والنوم وما بعد الصلاة، وموسوعة كتب الحديث الشريف والتحقق من صحته بالدرر السنية، وأسماء الله الحسنى مع مشاركة البطاقات بقالب التطبيق.</p>
+        </article>
+
+        <article class="card">
+          <div class="card-icon">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          </div>
+          <h3>مجموعات الصحبة والدروس العلمية</h3>
+          <p>حلقات تنافس إيماني لمتابعة الصلوات والأذكار والسنن مع الأهل والأصدقاء بخصوصية تامة، بالإضافة إلى مكتبة الدروس الصوتية لنخبة من المشايخ والعلماء.</p>
+        </article>
+      </div>
+    </section>
+
+    <section>
+      <div class="section-head">
+        <h2>طريقة التثبيت على هاتفك الأندرويد</h2>
+        <p>ثلاث خطوات بسيطة لأن التطبيق يوزَّع مباشرة عبر ملف التثبيت الرسمي.</p>
+      </div>
+
+      <div class="steps">
+        <div class="step">
+          <span class="step-num">١</span>
+          <div>
+            <strong>اضغط زر تنزيل التطبيق</strong>
+            <span>سيبدأ تحميل ملف التثبيت الرسمي بصيغة APK مباشرة إلى هاتفك.</span>
+          </div>
+        </div>
+        <div class="step">
+          <span class="step-num">٢</span>
+          <div>
+            <strong>اسمح بالتثبيت للمتصفح</strong>
+            <span>عند فتح الملف، وافق على خيار «التثبيت من هذا المصدر» لمرة واحدة.</span>
+          </div>
+        </div>
+        <div class="step">
+          <span class="step-num">٣</span>
+          <div>
+            <strong>افتح هُمَام وحدد مدينتك</strong>
+            <span>اضبط موقعك لمواقيت الصلاة وتنبيهات الأذان وابدأ وردك مباشرة.</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <footer>
+      <span>تطبيق هُمَام — صدقة جارية وعمل نافع خالٍ من الإعلانات.</span>
+      <span>
+        <a href="https://github.com/Abdelrahman-Zeyadeh/humam-app/releases">جميع الإصدارات على GitHub</a>
+      </span>
+    </footer>
+  </main>
+
+  <script>
+    (function () {
+      var root = document.documentElement;
+      var toggle = document.getElementById('themeToggle');
+      var label = document.getElementById('themeLabel');
+      var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+      function applyTheme(theme) {
+        root.setAttribute('data-theme', theme);
+        label.textContent = theme === 'dark' ? 'الوضع النهاري' : 'الوضع الليلي';
+      }
+      applyTheme(prefersDark ? 'dark' : 'light');
+      toggle.addEventListener('click', function () {
+        applyTheme(root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
+      });
+
+      var shareBtn = document.getElementById('shareBtn');
+      var shareLabel = document.getElementById('shareLabel');
+      shareBtn.addEventListener('click', async function () {
+        var pageUrl = window.location.href;
+        var shareData = {
+          title: 'تطبيق هُمَام',
+          text: 'حمّل تطبيق هُمَام للقرآن الكريم والحفظ ومواقيت الصلاة والأذكار:',
+          url: pageUrl
+        };
+        if (navigator.share) {
+          try { await navigator.share(shareData); return; } catch (_) {}
+        }
+        try {
+          await navigator.clipboard.writeText(pageUrl);
+          shareLabel.textContent = 'تم نسخ الرابط!';
+          setTimeout(function () { shareLabel.textContent = 'مشاركة رابط التنزيل'; }, 2200);
+        } catch (_) {}
+      });
+
+      fetch('https://api.github.com/repos/Abdelrahman-Zeyadeh/humam-app/releases?per_page=10')
+        .then(function (r) { return r.ok ? r.json() : []; })
+        .then(function (releases) {
+          if (!Array.isArray(releases)) return;
+          for (var i = 0; i < releases.length; i++) {
+            var rel = releases[i];
+            if (!rel || rel.draft || rel.prerelease) continue;
+            var assets = Array.isArray(rel.assets) ? rel.assets : [];
+            for (var j = 0; j < assets.length; j++) {
+              var a = assets[j];
+              if (a && typeof a.name === 'string' && a.name.toLowerCase().endsWith('.apk') && a.browser_download_url) {
+                var mb = a.size ? (a.size / (1024 * 1024)).toFixed(1) + ' MB' : '';
+                document.getElementById('downloadBtn').setAttribute('href', a.browser_download_url);
+                document.getElementById('versionPill').textContent = (rel.tag_name || '') + ' · APK';
+                if (mb) {
+                  document.getElementById('downloadLabel').textContent = 'تنزيل التطبيق للأندرويد (' + mb + ')';
+                  document.getElementById('releaseMeta').textContent = 'الإصدار ' + (rel.tag_name || '') + ' · أندرويد APK (' + mb + ')';
+                }
+                return;
+              }
+            }
+          }
+        })
+        .catch(function () {});
+    })();
+  </script>
+</body>
+</html>
