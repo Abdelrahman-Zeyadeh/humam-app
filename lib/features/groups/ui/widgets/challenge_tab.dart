@@ -285,15 +285,23 @@ class _ActiveChallengeCard extends ConsumerWidget {
                           padding: const EdgeInsets.symmetric(vertical: 4),
                           child: Row(
                             children: [
-                              Text(
-                                i == 0
-                                    ? '🥇'
-                                    : i == 1
-                                        ? '🥈'
-                                        : i == 2
-                                            ? '🥉'
-                                            : '${i + 1}.',
-                                style: const TextStyle(fontSize: 13),
+                              SizedBox(
+                                width: 22,
+                                child: i < 3
+                                    ? Icon(
+                                        Icons.workspace_premium_rounded,
+                                        size: 16,
+                                        color: i == 0
+                                            ? const Color(0xFFD4AF37)
+                                            : i == 1
+                                                ? const Color(0xFFA8B2B8)
+                                                : const Color(0xFFCD7F32),
+                                      )
+                                    : Text(
+                                        '${i + 1}.',
+                                        textAlign: TextAlign.center,
+                                        style: const TextStyle(fontSize: 12),
+                                      ),
                               ),
                               const SizedBox(width: 8),
                               Expanded(
@@ -1630,7 +1638,7 @@ class _GroupSurahPickerSheetState extends State<_GroupSurahPickerSheet> {
                                     Icons.check_circle_rounded,
                                     color: accent,
                                   )
-                                : const Icon(Icons.chevron_left_rounded),
+                                : const Icon(Icons.chevron_right_rounded),
                             onTap: () => Navigator.of(context).pop(s),
                           );
                         },

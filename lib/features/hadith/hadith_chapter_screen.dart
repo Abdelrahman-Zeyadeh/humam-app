@@ -3,8 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/data/hadith/hadith_database.dart';
 import '../../core/data/hadith/hadith_providers.dart';
+import '../../core/text/arabic_normalizer.dart' show normalizeArabicSearch;
 import '../../core/theme/app_card.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/islamic_pattern.dart';
 import 'hadith_detail_screen.dart';
 
 final _hadithsForChapterProvider =
@@ -58,9 +60,10 @@ class _HadithChapterScreenState extends ConsumerState<HadithChapterScreen> {
       child: Scaffold(
         appBar: GradientAppBar(
           title: widget.chapterTitle,
-          colors: const [AppColors.blue, AppColors.navy],
+          colors: const [AppColors.green, AppColors.greenDeep],
         ),
-        body: Column(
+        body: IslamicPatternBackground(
+          child: Column(
           children: [
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
@@ -68,7 +71,7 @@ class _HadithChapterScreenState extends ConsumerState<HadithChapterScreen> {
               child: Container(
                 height: 42,
                 decoration: BoxDecoration(
-                  color: isDark ? AppColors.navyDeep : const Color(0xFFF4EFE6),
+                  color: isDark ? AppColors.bgDark : const Color(0xFFF4EFE6),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: TextField(
@@ -104,7 +107,7 @@ class _HadithChapterScreenState extends ConsumerState<HadithChapterScreen> {
                     const LoadingState(label: 'جارٍ تحميل الأحاديث…'),
                 error: (e, _) => ErrorState(
                   title: 'تعذّر تحميل أحاديث الباب',
-                  subtitle: 'تأكد من اتصالك بالإنترنت وحاول مرة أخرى.',
+                  subtitle: 'تعذّرت قراءة أحاديث الباب من قاعدة البيانات المحلية، حاول مجدداً.',
                   onRetry: () => ref.invalidate(
                     _hadithsForChapterProvider((
                       widget.bookId,
@@ -113,9 +116,11 @@ class _HadithChapterScreenState extends ConsumerState<HadithChapterScreen> {
                   ),
                 ),
                 data: (hadiths) {
+                  final normalizedFilter = normalizeArabicSearch(_filter);
                   final filtered = hadiths.where((h) {
-                    if (_filter.isEmpty) return true;
-                    return h.content.contains(_filter);
+                    if (normalizedFilter.isEmpty) return true;
+                    return normalizeArabicSearch(h.content)
+                        .contains(normalizedFilter);
                   }).toList();
 
                   if (filtered.isEmpty) {
@@ -169,7 +174,7 @@ class _HadithChapterScreenState extends ConsumerState<HadithChapterScreen> {
                                 ),
                                 const Spacer(),
                                 Icon(
-                                  Icons.chevron_left,
+                                  Icons.chevron_right,
                                   color: onSurface.withValues(alpha: 0.4),
                                   size: 20,
                                 ),
@@ -196,6 +201,7 @@ class _HadithChapterScreenState extends ConsumerState<HadithChapterScreen> {
               ),
             ),
           ],
+        ),
         ),
       ),
     );

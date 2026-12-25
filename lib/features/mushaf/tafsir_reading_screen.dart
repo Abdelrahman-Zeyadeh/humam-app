@@ -11,7 +11,10 @@ import '../../core/text/arabic_normalizer.dart'
         surahShortName;
 import '../../core/theme/app_card.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/islamic_pattern.dart';
 import '../../core/theme/soft_ui.dart';
+import '../favorites/favorite_button.dart';
+import '../favorites/favorites_providers.dart';
 import 'ayah_actions_sheet.dart';
 import 'mushaf_settings.dart';
 import 'tafsir_download_service.dart';
@@ -168,6 +171,11 @@ class _TafsirReadingScreenState extends ConsumerState<TafsirReadingScreen> {
             : const [AppColors.tealDeep, AppColors.greenDeep],
         actions: [
           IconButton(
+            icon: const Icon(Icons.format_size_rounded),
+            tooltip: 'حجم خط التفسير',
+            onPressed: () => _showTafsirFontSizeSheet(context, ref),
+          ),
+          IconButton(
             icon: const Icon(Icons.search_rounded),
             tooltip: 'بحث بآية أو كلمة',
             onPressed: _showAyahSearchSheet,
@@ -179,7 +187,8 @@ class _TafsirReadingScreenState extends ConsumerState<TafsirReadingScreen> {
           ),
         ],
       ),
-      body: Column(
+      body: IslamicPatternBackground(
+        child: Column(
         children: [
           // شريط اختيار إصدار التفسير بنمط الكبسولة المذهبة الفاخرة
           Container(
@@ -287,8 +296,78 @@ class _TafsirReadingScreenState extends ConsumerState<TafsirReadingScreen> {
           ),
         ],
       ),
+      ),
     );
   }
+}
+
+void _showTafsirFontSizeSheet(BuildContext context, WidgetRef ref) {
+  showModalBottomSheet<void>(
+    context: context,
+    backgroundColor: AppCard.surface(context),
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+    ),
+    builder: (ctx) => Directionality(
+      textDirection: TextDirection.rtl,
+      child: SafeArea(
+        child: Consumer(
+          builder: (context, ref, _) {
+            final size = ref.watch(tafsirFontSizeProvider);
+            final onSurface = Theme.of(context).colorScheme.onSurface;
+            return Padding(
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'حجم خط التفسير (${size.toInt()} نقطة)',
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      const Text('أ', style: TextStyle(fontSize: 13)),
+                      Expanded(
+                        child: Slider(
+                          value: size,
+                          min: 13.0,
+                          max: 34.0,
+                          divisions: 21,
+                          activeColor: themeAccent(context),
+                          onChanged: (v) => ref
+                              .read(tafsirFontSizeProvider.notifier)
+                              .setSize(v),
+                        ),
+                      ),
+                      const Text(
+                        'أ',
+                        style: TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ],
+                  ),
+                  Text(
+                    '﴿إِيَّاكَ نَعْبُدُ وَإِيَّاكَ نَسْتَعِينُ﴾ أي: نخصّك وحدك بالعبادة.',
+                    style: TextStyle(
+                      fontSize: size,
+                      height: 1.6,
+                      color: onSurface.withValues(alpha: 0.9),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
+      ),
+    ),
+  );
 }
 
 /// محتوى صفحة واحدة — قائمة رأسية (لو احتاجت الآيات تمريراً داخلياً بصفحة
@@ -439,7 +518,7 @@ class _SurahHeader extends StatelessWidget {
               ],
             ),
           ),
-          if (surah.bismillahPre == 1) ...[
+          if (surah.bismillahPre == 1 && surah.id != 1) ...[
             const SizedBox(height: 18),
             Text(
               'بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ',
@@ -486,7 +565,7 @@ class _AyahTafsirTile extends ConsumerWidget {
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF16202E) : AppColors.paper,
+        color: isDark ? AppColors.surfaceDark : AppColors.paper,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
           color: AppColors.gold.withValues(alpha: isDark ? 0.35 : 0.3),
@@ -511,34 +590,54 @@ class _AyahTafsirTile extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // خرطوشة رقم الآية المذهبة
+                // خرطوشة رقم الآية المذهبة + زر حفظ التفسير في المفضلة
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 3.5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.gold.withValues(
-                          alpha: isDark ? 0.2 : 0.14,
-                        ),
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(
-                          color: AppColors.gold.withValues(alpha: 0.4),
-                          width: 1.0,
-                        ),
-                      ),
-                      child: Text(
-                        'الآية ${ayah.ayah}',
-                        style: const TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.goldDeep,
+                    const SizedBox(width: 34),
+                    Expanded(
+                      child: Center(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 3.5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.gold.withValues(
+                              alpha: isDark ? 0.2 : 0.14,
+                            ),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                              color: AppColors.gold.withValues(alpha: 0.4),
+                              width: 1.0,
+                            ),
+                          ),
+                          child: Text(
+                            'الآية ${ayah.ayah}',
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.goldDeep,
+                            ),
+                          ),
                         ),
                       ),
                     ),
+                    if (tafsirAsync?.value case final tafsir?)
+                      FavoriteToggleButton(
+                        itemType: FavoriteItemTypes.tafsir,
+                        itemKey: 'tafsir_${editionKey}_${ayah.id}',
+                        title:
+                            '${tafsirEditionCatalogByKey(editionKey).nameAr} · آية ${ayah.ayah}',
+                        bodyText: tafsir.content,
+                        sourceMeta:
+                            'سورة ${ayah.surah} · صفحة ${ayah.page}',
+                        refId: ayah.page,
+                        refSubId: ayah.id,
+                        compact: true,
+                        iconSize: 18,
+                      )
+                    else
+                      const SizedBox(width: 34),
                   ],
                 ),
                 const SizedBox(height: 10),
@@ -623,7 +722,7 @@ class _AyahTafsirTile extends ConsumerWidget {
                         text,
                         textDirection: TextDirection.rtl,
                         style: TextStyle(
-                          fontFamily: 'Cairo',
+                          fontFamily: 'IBMPlexSansArabic',
                           fontSize: fontSize,
                           height: 1.75,
                           color: onSurface.withValues(alpha: 0.88),

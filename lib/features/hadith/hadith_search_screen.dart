@@ -10,6 +10,7 @@ import '../../core/data/hadith/hadith_providers.dart';
 import '../../core/data/hadith/hadith_repository.dart';
 import '../../core/data/user/search_history_prefs.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/islamic_pattern.dart';
 import '../../core/widgets/search_history_chips.dart';
 import '../hadith_verification/ui/hadith_verification_screen.dart';
 import 'hadith_detail_screen.dart';
@@ -109,7 +110,7 @@ class _HadithSearchScreenState extends ConsumerState<HadithSearchScreen> {
             height: 44,
             margin: const EdgeInsets.only(left: 12),
             decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF16302A) : Colors.white,
+              color: isDark ? AppColors.surfaceDark : Colors.white,
               borderRadius: BorderRadius.circular(14),
               border: Border.all(
                 color: isDark ? Colors.white12 : const Color(0xFFEBE4D6),
@@ -126,9 +127,9 @@ class _HadithSearchScreenState extends ConsumerState<HadithSearchScreen> {
                   color: onSurface.withValues(alpha: 0.45),
                   fontSize: 13,
                 ),
-                prefixIcon: const Icon(
+                prefixIcon: Icon(
                   Icons.search_rounded,
-                  color: AppColors.tealDeep,
+                  color: isDark ? AppColors.greenOnDark : AppColors.tealDeep,
                   size: 20,
                 ),
                 suffixIcon: _controller.text.isNotEmpty
@@ -150,7 +151,8 @@ class _HadithSearchScreenState extends ConsumerState<HadithSearchScreen> {
             ),
           ),
         ),
-        body: Column(
+        body: IslamicPatternBackground(
+          child: Column(
           children: [
             // شريط فلترة سريع بالكتب عند وجود نتائج
             if (_results != null && _results!.isNotEmpty) ...[
@@ -358,6 +360,7 @@ class _HadithSearchScreenState extends ConsumerState<HadithSearchScreen> {
             ),
           ],
         ),
+        ),
       ),
     );
   }
@@ -375,12 +378,12 @@ class _HadithSearchScreenState extends ConsumerState<HadithSearchScreen> {
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
           color: isSelected
-              ? const Color(0xFF1B8A72)
-              : (isDark ? const Color(0xFF16302A) : Colors.white),
+              ? (isDark ? AppColors.greenOnDark : AppColors.green)
+              : (isDark ? AppColors.surfaceDark : Colors.white),
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
             color: isSelected
-                ? const Color(0xFF1B8A72)
+                ? (isDark ? AppColors.greenOnDark : AppColors.green)
                 : (isDark ? Colors.white12 : const Color(0xFFEBE4D6)),
           ),
         ),

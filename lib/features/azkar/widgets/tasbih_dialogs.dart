@@ -53,45 +53,50 @@ Future<void> showAddCustomDhikrDialog(
   final phraseCtrl = TextEditingController();
   final goalCtrl = TextEditingController(text: '100');
 
-  await showDialog(
-    context: context,
-    builder: (ctx) => AppConfirmationDialog(
-      title: 'إضافة ذكر خاص ➕',
-      icon: Icons.add_circle_outline_rounded,
-      confirmLabel: 'إضافة والبدء',
-      cancelLabel: 'إلغاء',
-      onConfirm: () async {
-        final phrase = phraseCtrl.text.trim();
-        final goal = int.tryParse(goalCtrl.text.trim()) ?? 100;
-        if (phrase.isNotEmpty) {
-          final prefs = ref.read(tasbihPrefsProvider);
-          await prefs.addCustomPhrase(phrase);
-          onApply(phrase, goal);
-          if (ctx.mounted) Navigator.pop(ctx);
-        }
-      },
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          TextField(
-            controller: phraseCtrl,
-            autofocus: true,
-            decoration: InputDecoration(
-              labelText: 'صيغة الذكر (مثلاً: أستغفر الله العظيم)',
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+  try {
+    await showDialog(
+      context: context,
+      builder: (ctx) => AppConfirmationDialog(
+        title: 'إضافة ذكر خاص',
+        icon: Icons.add_circle_outline_rounded,
+        confirmLabel: 'إضافة والبدء',
+        cancelLabel: 'إلغاء',
+        onConfirm: () async {
+          final phrase = phraseCtrl.text.trim();
+          final goal = int.tryParse(goalCtrl.text.trim()) ?? 100;
+          if (phrase.isNotEmpty) {
+            final prefs = ref.read(tasbihPrefsProvider);
+            await prefs.addCustomPhrase(phrase);
+            onApply(phrase, goal);
+            if (ctx.mounted) Navigator.pop(ctx);
+          }
+        },
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: phraseCtrl,
+              autofocus: true,
+              decoration: InputDecoration(
+                labelText: 'صيغة الذكر (مثلاً: أستغفر الله العظيم)',
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+              ),
             ),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: goalCtrl,
-            keyboardType: TextInputType.number,
-            decoration: InputDecoration(
-              labelText: 'العدد المستهدف (مثلاً: 100 أو 33)',
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+            const SizedBox(height: 12),
+            TextField(
+              controller: goalCtrl,
+              keyboardType: TextInputType.number,
+              decoration: InputDecoration(
+                labelText: 'العدد المستهدف (مثلاً: 100 أو 33)',
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  } finally {
+    phraseCtrl.dispose();
+    goalCtrl.dispose();
+  }
 }

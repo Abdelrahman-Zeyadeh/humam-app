@@ -48,6 +48,8 @@ Future<void> showJoinGroupDialog(
               const SizedBox(height: 14),
               TextField(
                 controller: codeCtrl,
+                maxLength: 6,
+                textDirection: TextDirection.ltr,
                 textCapitalization: TextCapitalization.characters,
                 textAlign: TextAlign.center,
                 style: const TextStyle(
@@ -75,8 +77,16 @@ Future<void> showJoinGroupDialog(
             onPressed: isLoading
                 ? null
                 : () async {
-                    final code = codeCtrl.text.trim();
-                    if (code.isEmpty) return;
+                    final code = codeCtrl.text.trim().toUpperCase();
+                    if (code.length < 4) {
+                      ScaffoldMessenger.of(ctx).showSnackBar(
+                        const SnackBar(
+                          content: Text('يرجى إدخال رمز انضمام صحيح (٦ خانات)'),
+                          behavior: SnackBarBehavior.floating,
+                        ),
+                      );
+                      return;
+                    }
                     setDlgState(() => isLoading = true);
                     try {
                       final myProgress = ref.read(

@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/data/user/tasbih_prefs.dart';
 import '../../core/data/user/user_prefs.dart';
 import '../../core/platform/floating_dhikr_service.dart';
+import '../../core/text/time_format.dart' show toArabicDigits;
 import '../../core/theme/app_card.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/islamic_pattern.dart';
@@ -91,6 +92,7 @@ class _TasbihScreenState extends ConsumerState<TasbihScreen>
       final fCount = (fState['count'] as num?)?.toInt();
       final fTotal = (fState['totalCount'] as num?)?.toInt();
       if (fCount != null && fTotal != null && (fCount != _count || fTotal != _totalCount)) {
+        final delta = fTotal - _totalCount;
         var normalizedCount = fCount;
         if (_targetGoal > 0 && normalizedCount >= _targetGoal) {
           normalizedCount = normalizedCount % _targetGoal;
@@ -102,6 +104,7 @@ class _TasbihScreenState extends ConsumerState<TasbihScreen>
         final prefs = ref.read(tasbihPrefsProvider);
         await prefs.setCount(normalizedCount);
         await prefs.setTotalCount(fTotal);
+        if (delta > 0) await prefs.addTodayCount(delta);
       }
     }
   }
@@ -184,6 +187,7 @@ class _TasbihScreenState extends ConsumerState<TasbihScreen>
     prefs.setCount(_count);
     prefs.setCompletedCycles(_completedCycles);
     prefs.setTotalCount(_totalCount);
+    prefs.addTodayCount(1);
     FloatingDhikrService.updateCounts(count: _count, totalCount: _totalCount, target: _targetGoal);
 
     // تسجيل إتمام سبحة المكتبة بـ`tasbih_log` — العدّ الحر/المخصَّص (بلا
@@ -194,7 +198,7 @@ class _TasbihScreenState extends ConsumerState<TasbihScreen>
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'أتممت ${kTasbihLibrary.firstWhere((i) => i.key == key).label} 🌿',
+            'أتممت ${kTasbihLibrary.firstWhere((i) => i.key == key).label}',
           ),
           duration: const Duration(seconds: 2),
         ),
@@ -214,6 +218,7 @@ class _TasbihScreenState extends ConsumerState<TasbihScreen>
     }
     prefs.setCount(_count);
     prefs.setTotalCount(_totalCount);
+    prefs.addTodayCount(-1);
     FloatingDhikrService.updateCounts(count: _count, totalCount: _totalCount, target: _targetGoal);
   }
 
@@ -373,7 +378,7 @@ class _TasbihScreenState extends ConsumerState<TasbihScreen>
                   Expanded(
                     child: TasbihStatBadge(
                       label: 'الدورات المكتملة',
-                      value: '$_completedCycles',
+                      value: toArabicDigits(_completedCycles),
                       icon: Icons.loop,
                       accent: accent,
                       surface: surface,
@@ -538,7 +543,7 @@ class _TasbihScreenState extends ConsumerState<TasbihScreen>
                   // نص إرشادي
                   Expanded(
                     child: Text(
-                      'المس الدائرة أو أي مكان للشاشة للعدّ',
+                      'المس الدائرة أو أي مكان في الشاشة للعدّ',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 12.5,
@@ -547,20 +552,7 @@ class _TasbihScreenState extends ConsumerState<TasbihScreen>
                       ),
                     ),
                   ),
-                  // زر تصفير سريع للدورة
-                  IconButton.filledTonal(
-                    icon: const Icon(Icons.refresh, size: 20),
-                    tooltip: 'تصفير الدورة',
-                    onPressed: _count > 0
-                        ? () {
-                            setState(() => _count = 0);
-                            ref.read(tasbihPrefsProvider).setCount(0);
-                            if (_vibrationEnabled) {
-                              HapticFeedback.mediumImpact();
-                            }
-                          }
-                        : null,
-                  ),
+                  const SizedBox(width: 40),
                 ],
               ),
             ),

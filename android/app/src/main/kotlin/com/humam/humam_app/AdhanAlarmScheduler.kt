@@ -91,15 +91,22 @@ object AdhanAlarmScheduler {
         if (alarmManager != null) {
             val existing = loadAlarms(context)
             for (alarm in existing) {
-                alarmManager.cancel(buildAlarmPendingIntent(context, alarm))
+                val pi = buildExistingAlarmPendingIntent(context, alarm.id)
+                if (pi != null) {
+                    alarmManager.cancel(pi)
+                    pi.cancel()
+                }
             }
-            for (id in 9000..9025) {
-                alarmManager.cancel(
-                    buildAlarmPendingIntent(
-                        context,
-                        ScheduledAdhanAlarm(id, 0L, "", "", "system", "adhan"),
-                    )
-                )
+            for (id in 9000..9049) {
+                val pi = buildExistingAlarmPendingIntent(context, id)
+                if (pi != null) {
+                    alarmManager.cancel(pi)
+                    pi.cancel()
+                }
+            }
+            buildExistingAlarmPendingIntent(context, TEST_ALARM_ID)?.let { pi ->
+                alarmManager.cancel(pi)
+                pi.cancel()
             }
         }
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -155,6 +162,21 @@ object AdhanAlarmScheduler {
         }
     }
 
+    private fun buildExistingAlarmPendingIntent(
+        context: Context,
+        alarmId: Int,
+    ): PendingIntent? {
+        val intent = Intent(context, AdhanAlarmReceiver::class.java).apply {
+            action = AdhanAlarmReceiver.ACTION_FIRE_ADHAN
+        }
+        return PendingIntent.getBroadcast(
+            context,
+            alarmId,
+            intent,
+            PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE,
+        )
+    }
+
     private fun buildAlarmPendingIntent(
         context: Context,
         alarm: ScheduledAdhanAlarm,
@@ -171,7 +193,7 @@ object AdhanAlarmScheduler {
             context,
             alarm.id,
             intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            PendingIntent.FLAG_CANCEL_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
     }
 

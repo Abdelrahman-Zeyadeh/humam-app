@@ -8,6 +8,20 @@ import '../data/daily_hadith_data.dart';
 /// - ورقة المتن التراثية بخط الأميري القرآني مع الزخرفة
 /// - شريط الدرجة الملكي
 /// - أزرار الإجراءات الأربعة (نسخ، مشاركة، بطاقة ستوري، وتحقق بالدرر)
+String _formatNarratorWithHonorific(String raw) {
+  var name = raw.trim();
+  // تصحيح «أبو» بعد حرف الجر «عن» إلى «أبي» (الأسماء الخمسة مجرورة بالياء)
+  if (name.startsWith('أبو ')) {
+    name = 'أبي ${name.substring(4)}';
+  }
+  final hasHonorific =
+      name.contains('رضي الله') ||
+      name.contains('رحمه الله') ||
+      name.contains('عليه السلام') ||
+      name.contains('عليهم السلام');
+  return hasHonorific ? 'عن $name' : 'عن $name رضي الله عنه';
+}
+
 class DailyHadithCard extends StatelessWidget {
   const DailyHadithCard({
     super.key,
@@ -43,11 +57,11 @@ class DailyHadithCard extends StatelessWidget {
             border: Border.all(
               color: isDark ? AppColors.lineDark : AppColors.line,
             ),
-            boxShadow: const [
+            boxShadow: [
               BoxShadow(
-                color: Color(0x060B2545),
+                color: Colors.black.withValues(alpha: isDark ? 0.18 : 0.04),
                 blurRadius: 6,
-                offset: Offset(0, 2),
+                offset: const Offset(0, 2),
               ),
             ],
           ),
@@ -57,10 +71,16 @@ class DailyHadithCard extends StatelessWidget {
                 width: 32,
                 height: 32,
                 decoration: BoxDecoration(
-                  color: AppColors.tealSoft,
+                  color: isDark
+                      ? AppColors.greenOnDark.withValues(alpha: 0.16)
+                      : AppColors.tealSoft,
                   borderRadius: BorderRadius.circular(9),
                 ),
-                child: const Icon(Icons.menu_book_rounded, color: AppColors.green, size: 17),
+                child: Icon(
+                  Icons.menu_book_rounded,
+                  color: isDark ? AppColors.greenOnDark : AppColors.green,
+                  size: 17,
+                ),
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -76,7 +96,7 @@ class DailyHadithCard extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      'عن ${hadith.narrator} رضي الله عنه',
+                      _formatNarratorWithHonorific(hadith.narrator),
                       style: TextStyle(
                         fontSize: 10.5,
                         fontWeight: FontWeight.w600,
@@ -89,15 +109,17 @@ class DailyHadithCard extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
-                  color: AppColors.tealSoft,
+                  color: isDark
+                      ? AppColors.greenOnDark.withValues(alpha: 0.18)
+                      : AppColors.tealSoft,
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(
                   hadith.grade,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 10.5,
                     fontWeight: FontWeight.w900,
-                    color: AppColors.green,
+                    color: isDark ? AppColors.greenOnDark : AppColors.green,
                   ),
                 ),
               ),
@@ -139,13 +161,13 @@ class DailyHadithCard extends StatelessWidget {
                     color: AppColors.gold.withValues(alpha: 0.6),
                   ),
                   const SizedBox(width: 8),
-                  const Text(
+                  Text(
                     '— قَالَ رَسُولُ اللَّهِ ﷺ —',
                     style: TextStyle(
-                      fontFamily: 'Cairo',
+                      fontFamily: 'IBMPlexSansArabic',
                       fontSize: 10.5,
                       fontWeight: FontWeight.w800,
-                      color: AppColors.goldDeep,
+                      color: isDark ? AppColors.goldOnDark : AppColors.goldDeep,
                       letterSpacing: 1.0,
                     ),
                   ),
@@ -188,13 +210,13 @@ class DailyHadithCard extends StatelessWidget {
                   ),
                 ),
                 child: Text(
-                  'رواه ${hadith.narrator} رضي الله عنه',
+                  'أخرجه ${hadith.source}',
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontFamily: 'Cairo',
+                  style: TextStyle(
+                    fontFamily: 'IBMPlexSansArabic',
                     fontSize: 11,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.goldDeep,
+                    fontWeight: FontWeight.w700,
+                    color: isDark ? AppColors.goldOnDark : AppColors.goldDeep,
                   ),
                 ),
               ),
@@ -210,7 +232,7 @@ class DailyHadithCard extends StatelessWidget {
               child: _ActionBtn(
                 icon: Icons.copy_rounded,
                 label: 'نسخ',
-                color: AppColors.tealDeep,
+                color: isDark ? AppColors.greenOnDark : AppColors.tealDeep,
                 onTap: onCopy,
               ),
             ),
@@ -231,7 +253,7 @@ class DailyHadithCard extends StatelessWidget {
                 child: _ActionBtn(
                   icon: Icons.palette_outlined,
                   label: 'بطاقة',
-                  color: AppColors.goldDeep,
+                  color: isDark ? AppColors.goldOnDark : AppColors.goldDeep,
                   onTap: onDesignCard!,
                 ),
               ),

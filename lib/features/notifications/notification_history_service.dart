@@ -197,13 +197,20 @@ class NotificationHistoryStore {
   static Future<void> removeFutureScheduledAdhans(
     DateTime now, {
     SharedPreferences? prefs,
+  }) => removeFutureByPrefix('adhan_', now, prefs: prefs);
+
+  /// يحذف من السجل كل إشعار مجدوَل مستقبلاً يبدأ معرّفه بـ[prefix].
+  static Future<void> removeFutureByPrefix(
+    String prefix,
+    DateTime now, {
+    SharedPreferences? prefs,
   }) async {
     prefs ??= await SharedPreferences.getInstance();
     final stored = _parseStoredHistory(
       prefs.getString(_kNotificationHistoryStorageKey),
     );
     final kept = stored.items
-        .where((e) => !(e.id.startsWith('adhan_') && e.timestamp.isAfter(now)))
+        .where((e) => !(e.id.startsWith(prefix) && e.timestamp.isAfter(now)))
         .toList();
     if (kept.length == stored.items.length) return;
     _persist(prefs, kept);

@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/data/user/location_prefs.dart';
 import '../../../core/data/user/user_prefs.dart';
 import '../../../core/data/user/user_repository.dart' show UserCategories;
+import '../../../core/text/time_format.dart' show toArabicDigits;
 import '../../../core/theme/app_card.dart';
 import '../../../core/theme/app_colors.dart';
 import '../prayer_times_service.dart';
@@ -121,13 +122,19 @@ class _SunnahAndNawafilSectionState
   bool _witrDone = false;
   bool _expanded = false;
 
-  static String _todayKey() {
-    final now = DateTime.now();
-    final y = now.year.toString().padLeft(4, '0');
-    final m = now.month.toString().padLeft(2, '0');
-    final d = now.day.toString().padLeft(2, '0');
-    return '$y-$m-$d';
-  }
+  DateTime _effectiveLogicalDay({DateTime? now}) => prayerLogicalDay(
+        lat: widget.prefs.lat,
+        lon: widget.prefs.lon,
+        methodKey: widget.prefs.calculationMethod,
+        now: now,
+      );
+
+  String _todayKey({DateTime? now}) => prayerLogicalDateKey(
+        lat: widget.prefs.lat,
+        lon: widget.prefs.lon,
+        methodKey: widget.prefs.calculationMethod,
+        now: now,
+      );
 
   @override
   void initState() {
@@ -206,18 +213,23 @@ class _SunnahAndNawafilSectionState
     HapticFeedback.lightImpact();
     final next = !current;
     final sp = await SharedPreferences.getInstance();
-    final dateKey = _todayKey();
+    final logicalDay = _effectiveLogicalDay(now: now);
+    final dateKey = _todayKey(now: now);
 
     if (next) {
       await sp.setBool('sunnah_rawatib_${def.id}_$dateKey', true);
       // توافقية مع المفاتيح القديمة
       await sp.setBool('prayer_sunnah_${def.prayerMoment.name}_$dateKey', true);
-      await ref.read(userPrefsProvider).bumpCategoryStreakIfNewDay(def.category);
+      await ref
+          .read(userPrefsProvider)
+          .bumpCategoryStreakIfNewDay(def.category, onDay: logicalDay);
 
       // فحص هل اكتملت الـ 12 ركعة المؤكدة
       final newTotalConfirmed = _confirmedRakatCompleted + (def.isConfirmed ? def.rakatCount : 0);
       if (newTotalConfirmed >= 12) {
-        await ref.read(userPrefsProvider).bumpCategoryStreakIfNewDay(UserCategories.rawatib);
+        await ref
+            .read(userPrefsProvider)
+            .bumpCategoryStreakIfNewDay(UserCategories.rawatib, onDay: logicalDay);
       }
       ref.read(categoryStreakVersionProvider.notifier).bump();
     } else {
@@ -306,11 +318,14 @@ class _SunnahAndNawafilSectionState
     HapticFeedback.lightImpact();
     final next = !current;
     final sp = await SharedPreferences.getInstance();
+    final logicalDay = _effectiveLogicalDay();
     final dateKey = _todayKey();
 
     if (next) {
       await sp.setBool('sunnah_${key}_$dateKey', true);
-      await ref.read(userPrefsProvider).bumpCategoryStreakIfNewDay(category);
+      await ref
+          .read(userPrefsProvider)
+          .bumpCategoryStreakIfNewDay(category, onDay: logicalDay);
       ref.read(categoryStreakVersionProvider.notifier).bump();
     } else {
       await sp.remove('sunnah_${key}_$dateKey');
@@ -458,7 +473,7 @@ class _SunnahAndNawafilSectionState
                         ),
                         const SizedBox(width: 4),
                         Text(
-                          '$confirmedCount / 12',
+                          '${toArabicDigits(confirmedCount)} / ١٢',
                           style: TextStyle(
                             fontSize: 11.5,
                             fontWeight: FontWeight.w800,

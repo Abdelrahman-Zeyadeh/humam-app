@@ -178,10 +178,10 @@ class _LeaderboardTabState extends ConsumerState<LeaderboardTab> {
               }
 
               final activeTodayCount = members
-                  .where((m) => m.progress.scorePercentage >= 50)
+                  .where((m) => m.todayScorePercentage >= 50)
                   .length;
               final activeFeedMembers = members
-                  .where((m) => m.progress.scorePercentage > 0)
+                  .where((m) => m.todayScorePercentage > 0)
                   .toList()
                 ..sort((a, b) => b.lastUpdated.compareTo(a.lastUpdated));
 

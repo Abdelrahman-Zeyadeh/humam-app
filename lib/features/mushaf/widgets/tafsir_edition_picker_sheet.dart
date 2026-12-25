@@ -835,7 +835,7 @@ class _QuickDownloadedShelf extends StatelessWidget {
                           ),
                           Text(
                             isCurrent
-                                ? 'مُفعَّل الآن ✓'
+                                ? 'مُفعَّل الآن'
                                 : (meta?.styleTag ?? 'جاهز'),
                             style: TextStyle(
                               fontSize: 10,
@@ -1092,26 +1092,40 @@ class _TafsirBookCard extends StatelessWidget {
                     InkWell(
                       onTap: onCancelDownload,
                       borderRadius: BorderRadius.circular(18),
-                      child: SizedBox(
-                        width: 36,
-                        height: 36,
-                        child: Stack(
-                          alignment: Alignment.center,
-                          children: [
-                            CircularProgressIndicator(
-                              strokeWidth: 2.5,
-                              value: downloadState.downloadProgress > 0
-                                  ? downloadState.downloadProgress
-                                  : null,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          SizedBox(
+                            width: 34,
+                            height: 34,
+                            child: Stack(
+                              alignment: Alignment.center,
+                              children: [
+                                CircularProgressIndicator(
+                                  strokeWidth: 2.5,
+                                  value: downloadState.downloadProgress > 0
+                                      ? downloadState.downloadProgress
+                                      : null,
+                                  color: accent,
+                                ),
+                                Icon(
+                                  Icons.close_rounded,
+                                  size: 14,
+                                  color: onSurface.withValues(alpha: 0.7),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            '${toArabicDigits((downloadState.downloadProgress * 100).round())}٪',
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w800,
                               color: accent,
                             ),
-                            Icon(
-                              Icons.close_rounded,
-                              size: 15,
-                              color: onSurface.withValues(alpha: 0.7),
-                            ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
                     )
                   else if (isDownloaded) ...[
@@ -1124,13 +1138,22 @@ class _TafsirBookCard extends StatelessWidget {
                         color: accent.withValues(alpha: isCurrent ? 0.18 : 0.10),
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      child: Text(
-                        isCurrent ? 'مُفعَّل ✓' : 'اختيار',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w800,
-                          color: accent,
-                        ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (isCurrent) ...[
+                            Icon(Icons.check_rounded, size: 13, color: accent),
+                            const SizedBox(width: 3),
+                          ],
+                          Text(
+                            isCurrent ? 'مُفعَّل' : 'اختيار',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800,
+                              color: accent,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                     if (!isCurrent && !entry.embedded) ...[

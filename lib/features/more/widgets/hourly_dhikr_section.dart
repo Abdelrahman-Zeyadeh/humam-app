@@ -167,7 +167,7 @@ class _HourlyDhikrSectionState extends ConsumerState<HourlyDhikrSection> {
                     color: onSurface.withValues(alpha: 0.55),
                   ),
                 ),
-                trailing: const Icon(Icons.chevron_left, size: 20),
+                trailing: const Icon(Icons.chevron_right, size: 20),
                 onTap: _pickHourRange,
               ),
               const SizedBox(height: 6),

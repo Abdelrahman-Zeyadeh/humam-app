@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../core/data/user/location_prefs.dart';
 import '../../../core/text/time_format.dart';
 import '../../../core/theme/app_card.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/islamic_pattern.dart';
+import 'prayer_times_service.dart';
 
 String _dayAbbr(int weekday) {
   return switch (weekday) {
@@ -62,10 +64,19 @@ class _PrayerAnalyticsScreenState extends ConsumerState<PrayerAnalyticsScreen> {
     return '$y-$m-$d';
   }
 
+  DateTime _logicalNow() {
+    final loc = ref.read(locationPrefsProvider);
+    return prayerLogicalDay(
+      lat: loc.lat,
+      lon: loc.lon,
+      methodKey: loc.calculationMethod,
+    );
+  }
+
   Future<Map<String, Map<String, String>>> _loadHistory(int days) async {
     final sp = await SharedPreferences.getInstance();
     final Map<String, Map<String, String>> history = {};
-    final now = DateTime.now();
+    final now = _logicalNow();
 
     for (int i = 0; i < days; i++) {
       final dt = now.subtract(Duration(days: i));
@@ -84,7 +95,7 @@ class _PrayerAnalyticsScreenState extends ConsumerState<PrayerAnalyticsScreen> {
   }
 
   int _calculateStreak(Map<String, Map<String, String>> history) {
-    final now = DateTime.now();
+    final now = _logicalNow();
     int streak = 0;
     for (int i = 0; i < 60; i++) {
       final dt = now.subtract(Duration(days: i));
@@ -143,14 +154,14 @@ class _PrayerAnalyticsScreenState extends ConsumerState<PrayerAnalyticsScreen> {
       body: IslamicPatternBackground(
         child: FutureBuilder<Map<String, Map<String, String>>>(
           key: ValueKey('analytics_history_${_selectedTab}_$_reloadKey'),
-          future: _loadHistory(daysCount > 7 ? 60 : 14),
+          future: _loadHistory(60),
           builder: (context, snapshot) {
             if (snapshot.connectionState == ConnectionState.waiting) {
               return const LoadingState(label: 'جارٍ تحميل سجل الصلوات…');
             }
 
             final history = snapshot.data ?? {};
-            final now = DateTime.now();
+            final now = _logicalNow();
 
             int totalPerformed = 0;
             int onTimeOrMosqueCount = 0;
@@ -198,10 +209,9 @@ class _PrayerAnalyticsScreenState extends ConsumerState<PrayerAnalyticsScreen> {
                     prayerStats[p.key]!['qadaa'] =
                         (prayerStats[p.key]!['qadaa'] ?? 0) + 1;
                   }
-                } else if (i > 0) {
-                  prayerStats[p.key]!['missed'] =
-                      (prayerStats[p.key]!['missed'] ?? 0) + 1;
                 }
+                // لا نحسب الأيام التي لم تُسجَّل (مثل ما قبل تثبيت التطبيق)
+                // كصلوات فائتة — فقط المسجَّل صراحة كـ 'missed'.
               }
             }
 
@@ -522,7 +532,7 @@ class _PrayerAnalyticsScreenState extends ConsumerState<PrayerAnalyticsScreen> {
     required Color onSurface,
     required bool isDark,
   }) {
-    final now = DateTime.now();
+    final now = _logicalNow();
     final List<DateTime> calendarDays = [
       for (int i = calendarDaysCount - 1; i >= 0; i--)
         now.subtract(Duration(days: i)),

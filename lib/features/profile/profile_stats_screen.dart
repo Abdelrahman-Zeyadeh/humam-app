@@ -149,7 +149,10 @@ class _ProfileStatsScreenState extends ConsumerState<ProfileStatsScreen> {
             IconButton(
               icon: const Icon(Icons.refresh),
               tooltip: 'تحديث',
-              onPressed: () => setState(() {}),
+              onPressed: () {
+                ref.invalidate(_profileActivityProvider);
+                setState(() {});
+              },
             ),
         ],
       ),

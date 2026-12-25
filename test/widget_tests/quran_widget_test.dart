@@ -113,7 +113,7 @@ void main() {
 
     // التحقق من وجود شريط التنقل
     expect(find.byType(PageNavStrip), findsOneWidget);
-    expect(find.text('1'), findsWidgets);
+    expect(find.text('١'), findsWidgets);
   });
 
   testWidgets('شيت خدمات الآية: التفسير المضمّن والتبديل بين التفاسير وزر المشاركة', (
@@ -143,7 +143,7 @@ void main() {
     );
     await tester.pump();
     for (var i = 0; i < 15; i++) {
-      if (find.text('مشاركة').evaluate().isNotEmpty &&
+      if (find.text('مشاركة وبطاقة محراب').evaluate().isNotEmpty &&
           find.byType(CircularProgressIndicator).evaluate().isEmpty) {
         break;
       }
@@ -154,14 +154,14 @@ void main() {
     }
     await tester.pumpAndSettle();
 
-    // التحقق من وجود زر المشاركة بالاسم المحدث
-    expect(find.text('مشاركة'), findsOneWidget);
+    // التحقق من وجود صف المشاركة وبطاقة محراب في القائمة العائمة
+    expect(find.text('مشاركة وبطاقة محراب'), findsOneWidget);
 
-    // التحقق من بطاقة التفسير
-    expect(find.text('التفسير'), findsWidgets);
+    // التحقق من صف التفسير ومعاني الكلمات
+    expect(find.text('التفسير ومعاني الكلمات'), findsOneWidget);
 
     // الضغط على التفسير لفتح شاشة التفسير والتدبر المستقلة
-    await tester.tap(find.text('التفسير').first);
+    await tester.tap(find.text('التفسير ومعاني الكلمات'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 

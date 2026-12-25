@@ -6,7 +6,11 @@ import 'package:path/path.dart' as p;
 
 import '../../core/theme/app_card.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/widgets/app_confirmation_dialog.dart';
 import '../audio/audio_downloads_screen.dart';
+import '../hifz/quran_recitation_model_service.dart';
+import '../mushaf/font_download_screen.dart';
+import '../prayer/adhan_download_service.dart';
 
 /// بطاقة/نافذة إدارة مساحة التخزين والذاكرة المؤقتة
 /// توفر للمستخدم رؤية واضحة لحجم الملفات وإمكانية تنظيف الكاش وحذف التنزيلات
@@ -39,7 +43,14 @@ class _StorageManagementSheetState
   bool _loading = true;
   int _cacheSizeBytes = 0;
   int _audioSizeBytes = 0;
+  int _adhanSizeBytes = 0;
+  int _fontsSizeBytes = 0;
+  int _tafsirSizeBytes = 0;
+  int _recitationModelBytes = 0;
   bool _clearingCache = false;
+  bool _clearingAdhan = false;
+  bool _clearingTafsir = false;
+  bool _clearingRecitationModel = false;
 
   @override
   void initState() {
@@ -62,11 +73,23 @@ class _StorageManagementSheetState
       final appDocDir = await getApplicationDocumentsDirectory();
       final audioDir = Directory(p.join(appDocDir.path, 'downloaded_audio'));
       final audioBytes = await audioDir.exists() ? await _getDirSize(audioDir) : 0;
+      final adhanDir = Directory(p.join(appDocDir.path, 'adhan_voices'));
+      final adhanBytes = await adhanDir.exists() ? await _getDirSize(adhanDir) : 0;
+      final fontsDir = Directory(p.join(appDocDir.path, 'mushaf_fonts'));
+      final fontsBytes = await fontsDir.exists() ? await _getDirSize(fontsDir) : 0;
+      final tafsirDir = Directory(p.join(appDocDir.path, 'tafsir_packs'));
+      final tafsirBytes = await tafsirDir.exists() ? await _getDirSize(tafsirDir) : 0;
+      final recitationModelBytes =
+          await QuranRecitationModelService.instance.totalDownloadedBytes();
 
       if (mounted) {
         setState(() {
           _cacheSizeBytes = cacheBytes;
           _audioSizeBytes = audioBytes;
+          _adhanSizeBytes = adhanBytes;
+          _fontsSizeBytes = fontsBytes;
+          _tafsirSizeBytes = tafsirBytes;
+          _recitationModelBytes = recitationModelBytes;
           _loading = false;
         });
       }
@@ -119,6 +142,99 @@ class _StorageManagementSheetState
     }
   }
 
+  Future<bool> _confirmDelete(String title, String message) async {
+    final res = await AppConfirmationDialog.show(
+      context,
+      title: title,
+      message: message,
+      confirmLabel: 'حذف',
+      isDestructive: true,
+      icon: Icons.delete_outline_rounded,
+    );
+    return res == true;
+  }
+
+  Future<void> _clearAdhanVoices() async {
+    if (!await _confirmDelete('حذف أصوات الأذان؟', 'سيتم حذف جميع أصوات المؤذنين المحمّلة إضافياً ويمكنك إعادة تنزيلها لاحقاً.')) return;
+    setState(() => _clearingAdhan = true);
+    try {
+      final appDocDir = await getApplicationDocumentsDirectory();
+      final adhanDir = Directory(p.join(appDocDir.path, 'adhan_voices'));
+      if (await adhanDir.exists()) {
+        await for (final entity in adhanDir.list(followLinks: false)) {
+          try {
+            await entity.delete(recursive: true);
+          } catch (_) {}
+        }
+      }
+      await ref.read(adhanDownloadedVoicesProvider.notifier).refresh();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('تم حذف أصوات الأذان المحمّلة'),
+            duration: Duration(seconds: 2),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _clearingAdhan = false);
+        _calculateStorage();
+      }
+    }
+  }
+
+  Future<void> _clearTafsirPacks() async {
+    if (!await _confirmDelete('حذف حزم التفسير؟', 'سيتم حذف التفاسير المحمّلة محلياً ويمكنك إعادة تنزيلها لاحقاً.')) return;
+    setState(() => _clearingTafsir = true);
+    try {
+      final appDocDir = await getApplicationDocumentsDirectory();
+      final tafsirDir = Directory(p.join(appDocDir.path, 'tafsir_packs'));
+      if (await tafsirDir.exists()) {
+        await for (final entity in tafsirDir.list(followLinks: false)) {
+          try {
+            await entity.delete(recursive: true);
+          } catch (_) {}
+        }
+      }
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('تم حذف حزم التفسير المحمّلة'),
+            duration: Duration(seconds: 2),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _clearingTafsir = false);
+        _calculateStorage();
+      }
+    }
+  }
+
+  Future<void> _clearRecitationModel() async {
+    if (!await _confirmDelete('حذف نموذج التسميع؟', 'سيتم حذف ملفات النموذج المحلي للمراجعة الصوتية.')) return;
+    setState(() => _clearingRecitationModel = true);
+    try {
+      await QuranRecitationModelService.instance.deleteAllModels();
+      ref.invalidate(quranAsrModelPathsProvider);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('تم حذف نموذج التسميع الصوتي المحلي'),
+            duration: Duration(seconds: 2),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _clearingRecitationModel = false);
+        _calculateStorage();
+      }
+    }
+  }
+
   String _formatBytes(int bytes) {
     if (bytes <= 0) return '0 ميغابايت';
     final mb = bytes / (1024 * 1024);
@@ -130,6 +246,8 @@ class _StorageManagementSheetState
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final tealAccent = isDark ? AppColors.greenOnDark : AppColors.tealDeep;
+    final goldAccent = isDark ? AppColors.goldOnDark : AppColors.goldDeep;
 
     return Container(
       decoration: BoxDecoration(
@@ -161,12 +279,12 @@ class _StorageManagementSheetState
               Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: AppColors.tealDeep.withValues(alpha: 0.12),
+                  color: tealAccent.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.storage_rounded,
-                  color: AppColors.tealDeep,
+                  color: tealAccent,
                   size: 24,
                 ),
               ),
@@ -227,7 +345,14 @@ class _StorageManagementSheetState
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          _formatBytes(_cacheSizeBytes + _audioSizeBytes),
+                          _formatBytes(
+                            _cacheSizeBytes +
+                                _audioSizeBytes +
+                                _adhanSizeBytes +
+                                _fontsSizeBytes +
+                                _tafsirSizeBytes +
+                                _recitationModelBytes,
+                          ),
                           style: TextStyle(
                             fontSize: 20,
                             fontWeight: FontWeight.w800,
@@ -251,7 +376,7 @@ class _StorageManagementSheetState
             AppCard(
               padding: EdgeInsets.zero,
               child: ListTile(
-                leading: const Icon(Icons.cached_rounded, color: AppColors.goldDeep),
+                leading: Icon(Icons.cached_rounded, color: goldAccent),
                 title: const Text('الذاكرة المؤقتة (الكاش)'),
                 subtitle: Text('الملفات المؤقتة وصور المشاركة: ${_formatBytes(_cacheSizeBytes)}'),
                 trailing: _clearingCache
@@ -276,11 +401,11 @@ class _StorageManagementSheetState
             AppCard(
               padding: EdgeInsets.zero,
               child: ListTile(
-                leading: const Icon(Icons.audiotrack_rounded, color: AppColors.tealDeep),
+                leading: Icon(Icons.audiotrack_rounded, color: tealAccent),
                 title: const Text('التلاوات الصوتية المحمّلة'),
                 subtitle: Text('سور المصحف المسموعة دون إنترنت: ${_formatBytes(_audioSizeBytes)}'),
                 trailing: TextButton.icon(
-                  icon: const Icon(Icons.chevron_left_rounded, size: 18),
+                  icon: const Icon(Icons.chevron_right_rounded, size: 18),
                   label: const Text('إدارة'),
                   onPressed: () {
                     Navigator.of(context).pop();
@@ -289,6 +414,106 @@ class _StorageManagementSheetState
                     );
                   },
                 ),
+              ),
+            ),
+            const SizedBox(height: 10),
+
+            // بند خطوط المصحف العثماني
+            AppCard(
+              padding: EdgeInsets.zero,
+              child: ListTile(
+                leading: Icon(Icons.font_download_outlined, color: tealAccent),
+                title: const Text('خطوط صفحات المصحف (QCF)'),
+                subtitle: Text('حزم الخطوط العثمانية المحمّلة: ${_formatBytes(_fontsSizeBytes)}'),
+                trailing: TextButton.icon(
+                  icon: const Icon(Icons.chevron_right_rounded, size: 18),
+                  label: const Text('إدارة'),
+                  onPressed: () {
+                    Navigator.of(context).pop();
+                    Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const FontDownloadScreen()),
+                    );
+                  },
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+
+            // بند حزم التفسير
+            AppCard(
+              padding: EdgeInsets.zero,
+              child: ListTile(
+                leading: Icon(Icons.menu_book_outlined, color: goldAccent),
+                title: const Text('حزم التفاسير المحمّلة'),
+                subtitle: Text('ملفات التفسير المحلية: ${_formatBytes(_tafsirSizeBytes)}'),
+                trailing: _clearingTafsir
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : OutlinedButton(
+                        onPressed: _tafsirSizeBytes > 0 ? _clearTafsirPacks : null,
+                        style: OutlinedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          visualDensity: VisualDensity.compact,
+                        ),
+                        child: const Text('حذف'),
+                      ),
+              ),
+            ),
+            const SizedBox(height: 10),
+
+            // بند أصوات الأذان المحمّلة
+            AppCard(
+              padding: EdgeInsets.zero,
+              child: ListTile(
+                leading: Icon(Icons.graphic_eq_rounded, color: goldAccent),
+                title: const Text('أصوات الأذان المحمّلة'),
+                subtitle: Text('مؤذنو الخلفية المضافون: ${_formatBytes(_adhanSizeBytes)}'),
+                trailing: _clearingAdhan
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : OutlinedButton(
+                        onPressed: _adhanSizeBytes > 0 ? _clearAdhanVoices : null,
+                        style: OutlinedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          visualDensity: VisualDensity.compact,
+                        ),
+                        child: const Text('حذف'),
+                      ),
+              ),
+            ),
+            const SizedBox(height: 10),
+
+            // بند نموذج التسميع الصوتي المحلي
+            AppCard(
+              padding: EdgeInsets.zero,
+              child: ListTile(
+                leading: Icon(Icons.mic_none_rounded, color: tealAccent),
+                title: const Text('نموذج التسميع الصوتي المحلي'),
+                subtitle: Text(
+                  'ملفات الذكاء الاصطناعي للمراجعة: ${_formatBytes(_recitationModelBytes)}',
+                ),
+                trailing: _clearingRecitationModel
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : OutlinedButton(
+                        onPressed: _recitationModelBytes > 0
+                            ? _clearRecitationModel
+                            : null,
+                        style: OutlinedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          visualDensity: VisualDensity.compact,
+                        ),
+                        child: const Text('حذف'),
+                      ),
               ),
             ),
           ],

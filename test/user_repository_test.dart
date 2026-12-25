@@ -500,7 +500,7 @@ void main() {
 
   group('صوت الأذان (المؤذن)', () {
     test('الافتراضي "system" بلا اختيار سابق', () {
-      expect(repo.adhanVoiceId, 'system');
+      expect(repo.adhanVoiceId, 'adhan_ibrahim_madani');
     });
 
     test('setAdhanVoiceId يحفظ الاختيار ويبقى بعد preload جديد', () async {

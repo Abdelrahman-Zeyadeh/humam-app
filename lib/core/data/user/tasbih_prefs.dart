@@ -15,9 +15,16 @@ class TasbihPrefs {
   static const _kTargetGoal = 'tasbih_target_goal';
   static const _kCompletedCycles = 'tasbih_completed_cycles';
   static const _kTotalCount = 'tasbih_total_count';
+  static const _kTodayCount = 'tasbih_today_count';
+  static const _kTodayDate = 'tasbih_today_date';
   static const _kSelectedPhrase = 'tasbih_selected_phrase';
   static const _kVibrationEnabled = 'tasbih_vibration_enabled';
   static const _kSoundEnabled = 'tasbih_sound_enabled';
+
+  static String _todayKey() {
+    final now = DateTime.now();
+    return '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+  }
 
   int get count => _repo.tasbihCount;
   Future<void> setCount(int value) => _repo.setTasbihCount(value);
@@ -30,6 +37,21 @@ class TasbihPrefs {
 
   int get totalCount => _prefs.getInt(_kTotalCount) ?? _repo.tasbihCount;
   Future<void> setTotalCount(int value) => _prefs.setInt(_kTotalCount, value);
+
+  /// عدّاد التسبيحات لليوم الحالي فقط (يُصفَّر تلقائياً عند بداية يوم جديد).
+  int get todayCount {
+    final savedDate = _prefs.getString(_kTodayDate);
+    if (savedDate != _todayKey()) return 0;
+    return _prefs.getInt(_kTodayCount) ?? 0;
+  }
+
+  Future<void> setTodayCount(int value) async {
+    final safe = value < 0 ? 0 : value;
+    await _prefs.setString(_kTodayDate, _todayKey());
+    await _prefs.setInt(_kTodayCount, safe);
+  }
+
+  Future<void> addTodayCount(int delta) => setTodayCount(todayCount + delta);
 
   String get selectedPhrase => _prefs.getString(_kSelectedPhrase) ?? 'سُبْحَانَ اللَّهِ';
   Future<void> setSelectedPhrase(String value) => _prefs.setString(_kSelectedPhrase, value);

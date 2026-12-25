@@ -21,7 +21,9 @@ import '../mushaf/mushaf_screen.dart' show kMushafPageCount;
 import '../mushaf/mushaf_settings.dart';
 import '../mushaf/mushaf_surah_index_sheet.dart';
 import '../mushaf/widgets/mushaf_chrome_bars.dart' show PageIdentityBar;
+import 'clean_tasmee_screen.dart';
 import 'hifz_heatmap_screen.dart';
+import 'hifz_spaced_repetition.dart';
 
 /// أنماط مصحف الحفظ والتثبيت
 enum HifzMushafMode {
@@ -59,6 +61,7 @@ class HifzMushafScreen extends ConsumerStatefulWidget {
     this.planId,
     this.initialSurahId,
     this.initialJuz,
+    this.openRecitation = false,
   });
 
   final int? initialPage;
@@ -66,6 +69,7 @@ class HifzMushafScreen extends ConsumerStatefulWidget {
   final int? planId;
   final int? initialSurahId;
   final int? initialJuz;
+  final bool openRecitation;
 
   @override
   ConsumerState<HifzMushafScreen> createState() => _HifzMushafScreenState();
@@ -76,7 +80,7 @@ class _HifzMushafScreenState extends ConsumerState<HifzMushafScreen> {
   late int _currentPage;
   late HifzMushafMode _currentMode;
 
-  // --- حالة التثبيت ---
+  // --- حالة التثبيت والتسميع ---
   List<Ayah> _currentPageAyahs = [];
   Map<int, String> _masteryMap = {};
 
@@ -122,6 +126,16 @@ class _HifzMushafScreenState extends ConsumerState<HifzMushafScreen> {
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+      if (widget.openRecitation) {
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute(
+            builder: (_) => CleanTasmeeScreen(
+              initialSurah: widget.initialSurahId ?? 1,
+            ),
+          ),
+        );
+        return;
+      }
       // تفعيل وضع الحفظ تلقائياً في مصحف التثبيت
       _memNotifier.set(true);
       _loadPageData(_currentPage);
@@ -161,8 +175,10 @@ class _HifzMushafScreenState extends ConsumerState<HifzMushafScreen> {
       _masteryMap = mastery;
     });
 
-    // تحديث خطة الحفظ النشطة عند التقليب إن وجدت
-    if (widget.planId != null && ayahs.isNotEmpty) {
+    // تحديث خطة الحفظ النشطة عند التقليب في وضع المراجعة فقط (لا الاختبار!)
+    if (_currentMode == HifzMushafMode.review &&
+        widget.planId != null &&
+        ayahs.isNotEmpty) {
       unawaited(hifz.updateCurrentAyah(widget.planId!, ayahs.first.id));
       ref.read(hifzVersionProvider.notifier).bump();
     }
@@ -176,49 +192,75 @@ class _HifzMushafScreenState extends ConsumerState<HifzMushafScreen> {
 
   void _jumpToPage(int page) {
     final clamped = page.clamp(1, kMushafPageCount);
-    _pageController.jumpToPage(clamped - 1);
     setState(() => _currentPage = clamped);
+    if (_pageController.hasClients && _pageController.positions.length == 1) {
+      _pageController.jumpToPage(clamped - 1);
+    } else {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted &&
+            _pageController.hasClients &&
+            _pageController.positions.length == 1) {
+          _pageController.jumpToPage(clamped - 1);
+        }
+      });
+    }
     _loadPageData(clamped);
   }
 
   // --- إجراءات التثبيت ---
 
-  Future<void> _masterCurrentPage() async {
+  Future<void> _gradeCurrentPage(
+    PageReviewGrade grade, {
+    int mistakeCount = 0,
+  }) async {
     if (_currentPageAyahs.isEmpty) return;
     final ids = _currentPageAyahs.map((a) => a.id).toList();
     final hifz = ref.read(hifzPrefsProvider);
 
-    await hifz.setMultipleAyahsMasteryStatus(ids, 'mastered');
+    final status = grade == PageReviewGrade.needsRepeat
+        ? 'needsReview'
+        : 'mastered';
+    await hifz.setMultipleAyahsMasteryStatus(ids, status);
+
+    final updated = await HifzSpacedRepetitionStore.recordEvaluation(
+      _currentPage,
+      grade,
+      mistakeCount: mistakeCount,
+    );
     await ref
         .read(userPrefsProvider)
         .bumpCategoryStreakIfNewDay(UserCategories.hifz);
     ref.read(categoryStreakVersionProvider.notifier).bump();
     ref.read(hifzVersionProvider.notifier).bump();
+    ref.read(hifzSpacedReviewVersionProvider.notifier).bump();
 
     await _loadPageData(_currentPage);
 
     if (!mounted) return;
+    final intervalLabel = updated.intervalDays == 1
+        ? 'غداً'
+        : 'بعد ${toArabicDigits(updated.intervalDays)} أيام';
+    final bgColor = switch (grade) {
+      PageReviewGrade.mastered => const Color(0xFF1B5E20),
+      PageReviewGrade.moderate => AppColors.teal,
+      PageReviewGrade.needsRepeat => const Color(0xFFB36B00),
+    };
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Row(
-          children: [
-            const Icon(Icons.star_rounded, color: Colors.amber, size: 22),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                'تم تثبيت صفحة $_currentPage كاملة بنجاح (${ids.length} آية متقنة) ⭐',
-                style: const TextStyle(fontWeight: FontWeight.bold),
-              ),
-            ),
-          ],
+        content: Text(
+          'تقييم ص ${toArabicDigits(_currentPage)}: ${grade.labelAr} · المراجعة القادمة $intervalLabel',
+          style: const TextStyle(fontWeight: FontWeight.bold),
         ),
-        backgroundColor: const Color(0xFF1B5E20),
+        backgroundColor: bgColor,
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         duration: const Duration(seconds: 3),
       ),
     );
   }
+
+  Future<void> _masterCurrentPage() =>
+      _gradeCurrentPage(PageReviewGrade.mastered);
 
   void _revealAllOnPage() {
     if (_currentPageAyahs.isEmpty) return;
@@ -593,10 +635,24 @@ class _HifzMushafScreenState extends ConsumerState<HifzMushafScreen> {
                 subtitle: const Text('اختيار سورة كاملة لاختبار حفظها'),
                 onTap: () async {
                   Navigator.of(sheetCtx).pop();
-                  final picked = await MushafSurahIndexSheet.show(context, currentPage: _currentPage);
-                  if (picked != null) {
+                  final picked = await MushafSurahIndexSheet.show(
+                    context,
+                    currentPage: _currentPage,
+                  );
+                  if (picked != null && mounted) {
+                    final pageAyahs = await ref
+                        .read(quranRepositoryProvider)
+                        .ayahsForPage(picked);
+                    if (!mounted) return;
                     _jumpToPage(picked);
-                    setState(() => _quizScopeType = HifzQuizScopeType.currentPage);
+                    setState(() {
+                      if (pageAyahs.isNotEmpty) {
+                        _quizSurahId = pageAyahs.first.surah;
+                        _quizScopeType = HifzQuizScopeType.surah;
+                      } else {
+                        _quizScopeType = HifzQuizScopeType.currentPage;
+                      }
+                    });
                     _startQuiz();
                   }
                 },
@@ -663,29 +719,31 @@ class _HifzMushafScreenState extends ConsumerState<HifzMushafScreen> {
                   const BackButton(color: Colors.white),
                   Expanded(
                     child: Center(
-                      child: Container(
-                        height: 36,
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.15),
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            _buildModeTab(
-                              title: 'تثبيت ومراجعة',
-                              icon: Icons.menu_book_rounded,
-                              isActive: _currentMode == HifzMushafMode.review,
-                              onTap: () {
-                                setState(() {
-                                  _currentMode = HifzMushafMode.review;
-                                  _quizActive = false;
-                                });
-                                ref.read(memorizationModeProvider.notifier).set(true);
-                              },
-                            ),
-                            _buildModeTab(
-                              title: 'إختبار الحفظ',
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Container(
+                          height: 36,
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.15),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              _buildModeTab(
+                                title: 'تثبيت ومراجعة',
+                                icon: Icons.menu_book_rounded,
+                                isActive: _currentMode == HifzMushafMode.review,
+                                onTap: () {
+                                  setState(() {
+                                    _currentMode = HifzMushafMode.review;
+                                    _quizActive = false;
+                                  });
+                                  ref.read(memorizationModeProvider.notifier).set(true);
+                                },
+                              ),
+                              _buildModeTab(
+                              title: 'اختبار الحفظ',
                               icon: Icons.psychology_rounded,
                               isActive: _currentMode == HifzMushafMode.quiz,
                               onTap: () {
@@ -695,6 +753,7 @@ class _HifzMushafScreenState extends ConsumerState<HifzMushafScreen> {
                             ),
                           ],
                         ),
+                      ),
                       ),
                     ),
                   ),
@@ -790,7 +849,7 @@ class _HifzMushafScreenState extends ConsumerState<HifzMushafScreen> {
                   color: fg.withValues(alpha: 0.65),
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
-                  fontFamily: 'Cairo',
+                  fontFamily: 'IBMPlexSansArabic',
                 ),
               ),
             ),
@@ -851,7 +910,7 @@ class _HifzMushafScreenState extends ConsumerState<HifzMushafScreen> {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-      color: isDark ? const Color(0xFF1E222A) : const Color(0xFFF0F4F8),
+      color: isDark ? AppColors.surface2Dark : const Color(0xFFF0F4F8),
       child: Row(
         children: [
           Icon(
@@ -864,7 +923,7 @@ class _HifzMushafScreenState extends ConsumerState<HifzMushafScreen> {
             child: Text(
               _currentMode == HifzMushafMode.review
                   ? (isMasteredAll
-                      ? 'الصفحة مثبتة ومتقنة بالكامل ⭐'
+                      ? 'الصفحة مثبتة ومتقنة بالكامل'
                       : 'اضغط على أي آية محجوبة لكشفها والتحقق من حفظك')
                   : 'اختبر حفظك: استحضر الآية ثم اكشفها على المصحف',
               style: TextStyle(
@@ -921,75 +980,172 @@ class _HifzMushafScreenState extends ConsumerState<HifzMushafScreen> {
       ),
       child: SafeArea(
         top: false,
-        child: Row(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            // زر تثبيت الصفحة كاملة
-            Expanded(
-              flex: 3,
-              child: FilledButton.icon(
-                icon: Icon(
-                  isMasteredAll ? Icons.check_circle_rounded : Icons.verified_rounded,
-                  size: 18,
-                  color: Colors.white,
+            // شريط تقييم التسميع المتباعد SM-2 للصفحة الكاملة (جاهز لربطه بالتسميع الصوتي)
+            Row(
+              children: [
+                Text(
+                  'تقييم التسميع:',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
+                  ),
                 ),
-                label: Text(
-                  isMasteredAll ? 'صفحة متقنة' : 'تثبيت الصفحة كاملة',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5),
-                ),
-                style: FilledButton.styleFrom(
-                  backgroundColor: isMasteredAll ? const Color(0xFF2E7D32) : AppColors.teal,
-                  padding: const EdgeInsets.symmetric(vertical: 10),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                ),
-                onPressed: _masterCurrentPage,
-              ),
+                const SizedBox(width: 6),
+                for (final grade in PageReviewGrade.values) ...[
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 2),
+                      child: OutlinedButton(
+                        onPressed: () => _gradeCurrentPage(grade),
+                        style: OutlinedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 4,
+                            vertical: 6,
+                          ),
+                          visualDensity: VisualDensity.compact,
+                          foregroundColor: switch (grade) {
+                            PageReviewGrade.mastered => const Color(0xFF2E7D32),
+                            PageReviewGrade.moderate => AppColors.teal,
+                            PageReviewGrade.needsRepeat => const Color(0xFFD97706),
+                          },
+                          side: BorderSide(
+                            color: switch (grade) {
+                              PageReviewGrade.mastered =>
+                                const Color(0xFF2E7D32).withValues(alpha: 0.45),
+                              PageReviewGrade.moderate =>
+                                AppColors.teal.withValues(alpha: 0.45),
+                              PageReviewGrade.needsRepeat =>
+                                const Color(0xFFD97706).withValues(alpha: 0.45),
+                            },
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                        ),
+                        child: Text(
+                          grade.labelAr,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
             ),
-            const SizedBox(width: 8),
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                // زر تثبيت الصفحة كاملة
+                Expanded(
+                  flex: 3,
+                  child: FilledButton.icon(
+                    icon: Icon(
+                      isMasteredAll ? Icons.check_circle_rounded : Icons.verified_rounded,
+                      size: 18,
+                      color: Colors.white,
+                    ),
+                    label: Text(
+                      isMasteredAll ? 'صفحة متقنة' : 'تثبيت الصفحة كاملة',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5),
+                    ),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: isMasteredAll ? const Color(0xFF2E7D32) : AppColors.teal,
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                    onPressed: _masterCurrentPage,
+                  ),
+                ),
+                const SizedBox(width: 8),
 
-            // زر إخفاء / كشف الكل
-            Expanded(
-              flex: 2,
-              child: OutlinedButton.icon(
-                icon: Icon(
-                  isMemorizationOn ? Icons.visibility_outlined : Icons.visibility_off_outlined,
-                  size: 16,
+                // زر إخفاء / كشف الكل
+                Expanded(
+                  flex: 2,
+                  child: OutlinedButton.icon(
+                    icon: Icon(
+                      isMemorizationOn ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+                      size: 16,
+                    ),
+                    label: Text(
+                      isMemorizationOn ? 'كشف الكل' : 'إخفاء الكل',
+                      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 11.5),
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                    onPressed: () {
+                      if (isMemorizationOn) {
+                        _revealAllOnPage();
+                      } else {
+                        _hideAllOnPage();
+                      }
+                      _toggleMemorizationShading();
+                    },
+                  ),
                 ),
-                label: Text(
-                  isMemorizationOn ? 'كشف الكل' : 'إخفاء الكل',
-                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 11.5),
-                ),
-                style: OutlinedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 10),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                ),
-                onPressed: () {
-                  if (isMemorizationOn) {
-                    _revealAllOnPage();
-                  } else {
-                    _hideAllOnPage();
-                  }
-                  _toggleMemorizationShading();
-                },
-              ),
-            ),
-            const SizedBox(width: 8),
+                const SizedBox(width: 8),
 
-            // زر اختبار سريع للصفحة
-            IconButton.filledTonal(
-              tooltip: 'اختبر حفظ هذه الصفحة',
-              icon: const Icon(Icons.quiz_outlined, size: 20),
-              style: IconButton.styleFrom(
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              ),
-              onPressed: () {
-                setState(() {
-                  _quizScopeType = HifzQuizScopeType.currentPage;
-                  _currentMode = HifzMushafMode.quiz;
-                });
-                _startQuiz();
-              },
+                // زر التسميع الصوتي المباشر فوق صفحة المصحف
+                IconButton.filledTonal(
+                  tooltip: 'التسميع الصوتي الهادئ',
+                  icon: const Icon(Icons.mic_none_rounded, size: 20),
+                  style: IconButton.styleFrom(
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  onPressed: () {
+                    final firstAyah = _currentPageAyahs.firstOrNull;
+                    final sameSurah = firstAyah == null
+                        ? const <Ayah>[]
+                        : _currentPageAyahs
+                            .where((a) => a.surah == firstAyah.surah)
+                            .toList(growable: false);
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => CleanTasmeeScreen(
+                          initialSurah: firstAyah?.surah ?? 1,
+                          firstAyah: sameSurah.isNotEmpty
+                              ? sameSurah.first.ayah
+                              : 1,
+                          lastAyah: sameSurah.isNotEmpty
+                              ? sameSurah.last.ayah
+                              : null,
+                        ),
+                      ),
+                    );
+                  },
+                ),
+                const SizedBox(width: 6),
+
+                // زر اختبار سريع للصفحة
+                IconButton.filledTonal(
+                  tooltip: 'اختبر حفظ هذه الصفحة',
+                  icon: const Icon(Icons.quiz_outlined, size: 20),
+                  style: IconButton.styleFrom(
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  ),
+                  onPressed: () {
+                    setState(() {
+                      _quizScopeType = HifzQuizScopeType.currentPage;
+                      _currentMode = HifzMushafMode.quiz;
+                    });
+                    _startQuiz();
+                  },
+                ),
+              ],
             ),
           ],
         ),
@@ -1134,7 +1290,7 @@ class _HifzMushafScreenState extends ConsumerState<HifzMushafScreen> {
                       Expanded(
                         child: FilledButton.icon(
                           icon: const Icon(Icons.check_circle_rounded, size: 16),
-                          label: const Text('أتقنتها ⭐'),
+                          label: const Text('أتقنتها'),
                           style: FilledButton.styleFrom(
                             backgroundColor: const Color(0xFF2E7D32),
                             padding: const EdgeInsets.symmetric(vertical: 8),

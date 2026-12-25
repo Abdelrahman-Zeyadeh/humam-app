@@ -11,6 +11,7 @@ import '../../core/data/user/user_prefs.dart';
 import 'audio_download_service.dart'
     show localAyahAudioFile, localSurahAudioFile;
 import 'ayah_audio_service.dart';
+import 'mp3quran_timing_service.dart';
 import 'reciters.dart';
 import 'services/app_audio_coordinator.dart';
 
@@ -157,6 +158,10 @@ class QuranAudioController extends Notifier<QuranAudioState> {
   List<int?> _queueAyahIds = const [];
   List<int?> _queueSurahIds = const [];
   final Map<int, int> _ayahSurahMap = {};
+  List<AyahTimingSegment>? _activeContiguousTimings;
+  Map<int, int> _activeContiguousAyahIds = const {};
+  int? _activeContiguousSurahId;
+  int _activeContiguousStartMs = 0;
   int _playRequestId = 0;
 
   // --- تعقّب دقائق الاستماع الفعلية (راجع UserRepository.logAudioSeconds)
@@ -197,6 +202,7 @@ class QuranAudioController extends Notifier<QuranAudioState> {
     final player = ref.watch(ayahAudioPlayerProvider);
 
     final indexSub = player.currentIndexStream.listen((index) {
+      if (_activeContiguousTimings != null) return;
       if (index == null || index < 0 || index >= _queueAyahIds.length) return;
       final ayahId = _queueAyahIds[index];
       final surahFromQueue = index < _queueSurahIds.length ? _queueSurahIds[index] : null;
@@ -205,6 +211,27 @@ class QuranAudioController extends Notifier<QuranAudioState> {
         currentAyahId: ayahId,
         currentSurah: surahId ?? state.currentSurah,
       );
+    });
+
+    final posSub = player.positionStream.listen((pos) {
+      final timings = _activeContiguousTimings;
+      if (timings == null || timings.isEmpty) return;
+      final absMs = _activeContiguousStartMs + pos.inMilliseconds;
+      int? matchedAyahNum;
+      for (final seg in timings) {
+        if (absMs >= seg.startMs && absMs <= seg.endMs) {
+          matchedAyahNum = seg.ayah;
+          break;
+        }
+      }
+      if (matchedAyahNum == null) return;
+      final ayahId = _activeContiguousAyahIds[matchedAyahNum];
+      if (ayahId != null && ayahId != state.currentAyahId) {
+        state = state.copyWith(
+          currentAyahId: ayahId,
+          currentSurah: _activeContiguousSurahId ?? state.currentSurah,
+        );
+      }
     });
 
     final stateSub = player.playerStateStream.listen((s) {
@@ -243,6 +270,7 @@ class QuranAudioController extends Notifier<QuranAudioState> {
 
     ref.onDispose(() {
       indexSub.cancel();
+      posSub.cancel();
       stateSub.cancel();
       _audioLogTimer?.cancel();
       _sleepTimer?.cancel();
@@ -321,7 +349,7 @@ class QuranAudioController extends Notifier<QuranAudioState> {
     final reciter = reciterById(reciterId);
     state = state.copyWith(
       reciterId: reciterId,
-      supportsHighlight: reciter.mode == ReciterAudioMode.perAyah,
+      supportsHighlight: supportsAyahRange(reciter),
     );
     await ref.read(audioPrefsProvider).setReciterId(reciterId);
     if (state.isActive) {
@@ -375,22 +403,78 @@ class QuranAudioController extends Notifier<QuranAudioState> {
       currentSurah: ayahs.first.surah,
       fromAyah: ayahs.first.ayah,
       toAyah: ayahs.last.ayah,
-      supportsHighlight: reciter.mode == ReciterAudioMode.perAyah,
+      supportsHighlight: supportsAyahRange(reciter),
     );
 
     try {
       final liveListen = state.liveListenEnabled;
-      List<Uri> baseUris = [];
+      List<AudioSource> baseSources = [];
       List<int?> baseAyahIds = [];
       List<int?> baseSurahIds = [];
+      var effectiveHighlight = reciter.mode == ReciterAudioMode.perAyah;
       _ayahSurahMap.clear();
+      _activeContiguousTimings = null;
+      _activeContiguousAyahIds = const {};
+      _activeContiguousSurahId = null;
+      _activeContiguousStartMs = 0;
 
       if (reciter.mode == ReciterAudioMode.perSurahOnly) {
         final surahIds = ayahs.map((a) => a.surah).toSet().toList();
         for (final sid in surahIds) {
           final local = liveListen ? null : await localSurahAudioFile(reciter.id, sid);
           if (requestId != _playRequestId) return;
-          baseUris.add(local?.uri ?? Uri.parse(surahAudioUrl(reciter.id, sid)));
+          final sourceUri = local?.uri ?? Uri.parse(surahAudioUrl(reciter.id, sid));
+          final surahPageAyahs = ayahs.where((a) => a.surah == sid).toList();
+          if (hasTimingForReciter(reciter.id) && surahPageAyahs.isNotEmpty) {
+            final timings = await Mp3QuranTimingService.instance.fetchTimings(reciter.id, sid);
+            if (requestId != _playRequestId) return;
+            final timingMap = {for (final t in timings) t.ayah: t};
+            final matched = [
+              for (final a in surahPageAyahs)
+                if (timingMap.containsKey(a.ayah)) (ayah: a, seg: timingMap[a.ayah]!),
+            ];
+            if (matched.isNotEmpty) {
+              effectiveHighlight = true;
+              final child = AudioSource.uri(sourceUri);
+              if (surahIds.length == 1) {
+                final firstSeg = matched.first.seg;
+                final lastSeg = matched.last.seg;
+                _activeContiguousTimings = [for (final m in matched) m.seg];
+                _activeContiguousAyahIds = {
+                  for (final m in matched) m.ayah.ayah: m.ayah.id,
+                };
+                _activeContiguousSurahId = sid;
+                _activeContiguousStartMs = firstSeg.startMs;
+                for (final m in matched) {
+                  _ayahSurahMap[m.ayah.id] = sid;
+                }
+                baseSources.add(
+                  ClippingAudioSource(
+                    child: child,
+                    start: Duration(milliseconds: firstSeg.startMs),
+                    end: Duration(milliseconds: lastSeg.endMs),
+                  ),
+                );
+                baseAyahIds.add(matched.first.ayah.id);
+                baseSurahIds.add(sid);
+              } else {
+                for (final m in matched) {
+                  _ayahSurahMap[m.ayah.id] = sid;
+                  baseSources.add(
+                    ClippingAudioSource(
+                      child: child,
+                      start: Duration(milliseconds: m.seg.startMs),
+                      end: Duration(milliseconds: m.seg.endMs),
+                    ),
+                  );
+                  baseAyahIds.add(m.ayah.id);
+                  baseSurahIds.add(sid);
+                }
+              }
+              continue;
+            }
+          }
+          baseSources.add(AudioSource.uri(sourceUri));
           baseAyahIds.add(null);
           baseSurahIds.add(sid);
         }
@@ -400,7 +484,7 @@ class QuranAudioController extends Notifier<QuranAudioState> {
           final local = liveListen ? null : await localAyahAudioFile(reciter.id, a.surah, a.ayah);
           if (requestId != _playRequestId) return;
           final uri = local?.uri ?? Uri.parse(ayahAudioUrl(reciter.id, a.surah, a.ayah));
-          baseUris.add(uri);
+          baseSources.add(AudioSource.uri(uri));
           baseAyahIds.add(a.id);
           baseSurahIds.add(a.surah);
         }
@@ -408,9 +492,9 @@ class QuranAudioController extends Notifier<QuranAudioState> {
 
       final multiplier = state.repeat.multiplier;
       final loopAll = state.repeat == RepeatOption.infinite;
-      final finalUris = multiplier == null
-          ? baseUris
-          : [for (var i = 0; i < multiplier; i++) ...baseUris];
+      final finalSources = multiplier == null
+          ? baseSources
+          : [for (var i = 0; i < multiplier; i++) ...baseSources];
       final finalAyahIds = multiplier == null
           ? baseAyahIds
           : [for (var i = 0; i < multiplier; i++) ...baseAyahIds];
@@ -420,14 +504,13 @@ class QuranAudioController extends Notifier<QuranAudioState> {
       _queueAyahIds = finalAyahIds;
       _queueSurahIds = finalSurahIds;
 
-      await _player.setAudioSources([
-        for (final u in finalUris) AudioSource.uri(u),
-      ], preload: true);
+      await _player.setAudioSources(finalSources, preload: true);
       await _player.setLoopMode(loopAll ? LoopMode.all : LoopMode.off);
       await _player.setSpeed(state.speed);
       state = state.copyWith(
         isActive: true,
         isLoading: false,
+        supportsHighlight: effectiveHighlight,
         currentAyahId: finalAyahIds.first,
         currentSurah: ayahs.first.surah,
       );
@@ -514,6 +597,10 @@ class QuranAudioController extends Notifier<QuranAudioState> {
     _queueAyahIds = const [];
     _queueSurahIds = const [];
     _ayahSurahMap.clear();
+    _activeContiguousTimings = null;
+    _activeContiguousAyahIds = const {};
+    _activeContiguousSurahId = null;
+    _activeContiguousStartMs = 0;
     state = state.copyWith(
       isActive: false,
       isPlaying: false,
@@ -557,14 +644,19 @@ class QuranAudioController extends Notifier<QuranAudioState> {
       currentSurah: surahId,
       fromAyah: fromAyah,
       toAyah: toAyah,
-      supportsHighlight: reciter.mode == ReciterAudioMode.perAyah,
+      supportsHighlight: supportsAyahRange(reciter),
     );
 
     try {
-      List<Uri> baseUris;
+      List<AudioSource> baseSources;
       List<int?> baseAyahIds;
       List<int?> baseSurahIds;
+      var effectiveHighlight = reciter.mode == ReciterAudioMode.perAyah;
       _ayahSurahMap.clear();
+      _activeContiguousTimings = null;
+      _activeContiguousAyahIds = const {};
+      _activeContiguousSurahId = null;
+      _activeContiguousStartMs = 0;
 
       // وضع "سماع مباشر": يتجاهل أي ملف محلي منزَّل عمداً حتى لو موجوداً،
       // يبثّ رابط الشبكة دائماً — راجع توثيق `AudioSettings.liveListenEnabled`.
@@ -575,11 +667,84 @@ class QuranAudioController extends Notifier<QuranAudioState> {
             ? null
             : await localSurahAudioFile(reciter.id, surahId);
         if (requestId != _playRequestId) return;
-        baseUris = [
-          local?.uri ?? Uri.parse(surahAudioUrl(reciter.id, surahId)),
-        ];
-        baseAyahIds = [null];
-        baseSurahIds = [surahId];
+        final sourceUri = local?.uri ?? Uri.parse(surahAudioUrl(reciter.id, surahId));
+        final wantsTimedRange =
+            fromAyah != null || toAyah != null || ayahRepeat > 1 || rangeRepeat > 1;
+        baseSources = [];
+        baseAyahIds = [];
+        baseSurahIds = [];
+
+        if (hasTimingForReciter(reciter.id) && wantsTimedRange) {
+          final timings = await Mp3QuranTimingService.instance.fetchTimings(
+            reciter.id,
+            surahId,
+          );
+          if (requestId != _playRequestId) return;
+          if (timings.isNotEmpty) {
+            final ayahs = await ref
+                .read(quranRepositoryProvider)
+                .ayahsForSurah(surahId);
+            if (requestId != _playRequestId) return;
+            final minA = (fromAyah ?? 1).clamp(1, ayahs.isEmpty ? 999 : ayahs.length);
+            final maxA = (toAyah ?? (ayahs.isEmpty ? 999 : ayahs.length)).clamp(minA, ayahs.isEmpty ? 999 : ayahs.length);
+            final timingMap = {for (final t in timings) t.ayah: t};
+            final selectedAyahs = ayahs
+                .where((a) => a.ayah >= minA && a.ayah <= maxA && timingMap.containsKey(a.ayah))
+                .toList();
+            if (selectedAyahs.isNotEmpty) {
+              final actualAyahRepeat = ayahRepeat > 1 ? ayahRepeat : 1;
+              final child = AudioSource.uri(sourceUri);
+              if (actualAyahRepeat == 1) {
+                final firstSeg = timingMap[selectedAyahs.first.ayah]!;
+                final lastSeg = timingMap[selectedAyahs.last.ayah]!;
+                effectiveHighlight = true;
+                _activeContiguousTimings = [
+                  for (final a in selectedAyahs) timingMap[a.ayah]!,
+                ];
+                _activeContiguousAyahIds = {
+                  for (final a in selectedAyahs) a.ayah: a.id,
+                };
+                _activeContiguousSurahId = surahId;
+                _activeContiguousStartMs = firstSeg.startMs;
+                for (final a in selectedAyahs) {
+                  _ayahSurahMap[a.id] = a.surah;
+                }
+                baseSources.add(
+                  ClippingAudioSource(
+                    child: child,
+                    start: Duration(milliseconds: firstSeg.startMs),
+                    end: Duration(milliseconds: lastSeg.endMs),
+                  ),
+                );
+                baseAyahIds.add(selectedAyahs.first.id);
+                baseSurahIds.add(surahId);
+              } else {
+                effectiveHighlight = true;
+                for (final a in selectedAyahs) {
+                  _ayahSurahMap[a.id] = a.surah;
+                  final seg = timingMap[a.ayah]!;
+                  for (var r = 0; r < actualAyahRepeat; r++) {
+                    baseSources.add(
+                      ClippingAudioSource(
+                        child: child,
+                        start: Duration(milliseconds: seg.startMs),
+                        end: Duration(milliseconds: seg.endMs),
+                      ),
+                    );
+                    baseAyahIds.add(a.id);
+                    baseSurahIds.add(a.surah);
+                  }
+                }
+              }
+            }
+          }
+        }
+
+        if (baseSources.isEmpty) {
+          baseSources = [AudioSource.uri(sourceUri)];
+          baseAyahIds = [null];
+          baseSurahIds = [surahId];
+        }
       } else {
         final ayahs = await ref
             .read(quranRepositoryProvider)
@@ -595,7 +760,7 @@ class QuranAudioController extends Notifier<QuranAudioState> {
                   )
                   .toList();
         if (selected.isEmpty) throw StateError('لا آيات بهذا النطاق');
-        baseUris = [];
+        baseSources = [];
         baseAyahIds = [];
         baseSurahIds = [];
         final actualAyahRepeat = ayahRepeat > 1 ? ayahRepeat : 1;
@@ -607,7 +772,7 @@ class QuranAudioController extends Notifier<QuranAudioState> {
           if (requestId != _playRequestId) return;
           final uri = local?.uri ?? Uri.parse(ayahAudioUrl(reciter.id, a.surah, a.ayah));
           for (var r = 0; r < actualAyahRepeat; r++) {
-            baseUris.add(uri);
+            baseSources.add(AudioSource.uri(uri));
             baseAyahIds.add(a.id);
             baseSurahIds.add(a.surah);
           }
@@ -617,9 +782,9 @@ class QuranAudioController extends Notifier<QuranAudioState> {
       final customRangeRepeat = rangeRepeat > 1 ? rangeRepeat : null;
       final multiplier = customRangeRepeat ?? state.repeat.multiplier;
       final loopAll = state.repeat == RepeatOption.infinite;
-      final finalUris = multiplier == null
-          ? baseUris
-          : [for (var i = 0; i < multiplier; i++) ...baseUris];
+      final finalSources = multiplier == null
+          ? baseSources
+          : [for (var i = 0; i < multiplier; i++) ...baseSources];
       final finalAyahIds = multiplier == null
           ? baseAyahIds
           : [for (var i = 0; i < multiplier; i++) ...baseAyahIds];
@@ -629,14 +794,13 @@ class QuranAudioController extends Notifier<QuranAudioState> {
       _queueAyahIds = finalAyahIds;
       _queueSurahIds = finalSurahIds;
 
-      await _player.setAudioSources([
-        for (final u in finalUris) AudioSource.uri(u),
-      ], preload: true);
+      await _player.setAudioSources(finalSources, preload: true);
       await _player.setLoopMode(loopAll ? LoopMode.all : LoopMode.off);
       await _player.setSpeed(state.speed);
       state = state.copyWith(
         isActive: true,
         isLoading: false,
+        supportsHighlight: effectiveHighlight,
         currentAyahId: finalAyahIds.first,
       );
       try {

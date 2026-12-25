@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/data/quran/quran_providers.dart';
 import '../../../core/text/arabic_normalizer.dart' show surahShortName;
+import '../../../core/text/time_format.dart' show toArabicDigits;
 import '../../../core/theme/app_card.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../onboarding/onboarding_target_keys.dart';
@@ -51,7 +52,8 @@ const _hizbFractionLabel = {1: 'ربع', 2: 'نصف', 3: 'ثلاثة أرباع'
 String _hizbFractionText(int rub, int hizb) {
   final quarterInHizb = ((rub - 1) % 4) + 1;
   final prefix = _hizbFractionLabel[quarterInHizb];
-  return prefix == null ? 'الحزب $hizb' : '$prefix الحزب $hizb';
+  final juzLabel = toArabicDigits(hizb);
+  return prefix == null ? 'الحزب $juzLabel' : '$prefix الحزب $juzLabel';
 }
 
 /// اسم سورة الصفحة الحالية (أول آية بالصفحة) — لشريط تنقّل الصفحات وشريط
@@ -124,6 +126,8 @@ class TopChromeBar extends ConsumerWidget {
     this.onReadWithTajweed,
     this.onAutoScroll,
     this.isAutoScrollActive = false,
+    this.onToggleDnd,
+    this.isDndEnabled = false,
     this.onSettings,
   });
 
@@ -137,6 +141,8 @@ class TopChromeBar extends ConsumerWidget {
   final VoidCallback? onReadWithTajweed;
   final VoidCallback? onAutoScroll;
   final bool isAutoScrollActive;
+  final VoidCallback? onToggleDnd;
+  final bool isDndEnabled;
   final VoidCallback? onSettings;
 
   @override
@@ -154,10 +160,13 @@ class TopChromeBar extends ConsumerWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
       child: Material(
-        color: bg.withValues(alpha: 0.96),
-        elevation: 4,
-        shadowColor: Colors.black.withValues(alpha: 0.2),
-        borderRadius: BorderRadius.circular(14),
+        color: bg,
+        elevation: 2,
+        shadowColor: Colors.black.withValues(alpha: 0.12),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(color: fg.withValues(alpha: 0.12)),
+        ),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
           child: Row(
@@ -178,7 +187,7 @@ class TopChromeBar extends ConsumerWidget {
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
                       child: Text(
-                        'صفحة $currentPage',
+                        'صفحة ${toArabicDigits(currentPage)}',
                         textAlign: TextAlign.center,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -186,7 +195,7 @@ class TopChromeBar extends ConsumerWidget {
                           color: fg,
                           fontSize: 13,
                           fontWeight: FontWeight.w700,
-                          fontFamily: 'Cairo',
+                          fontFamily: 'IBMPlexSansArabic',
                         ),
                       ),
                     ),
@@ -267,6 +276,8 @@ class TopChromeBar extends ConsumerWidget {
                           onReadWithTajweed?.call();
                         case 'autoscroll':
                           onAutoScroll?.call();
+                        case 'dnd':
+                          onToggleDnd?.call();
                       }
                     },
                     itemBuilder: (ctx) {
@@ -309,7 +320,7 @@ class TopChromeBar extends ConsumerWidget {
                                   Text(
                                     title,
                                     style: TextStyle(
-                                      fontFamily: 'Cairo',
+                                      fontFamily: 'IBMPlexSansArabic',
                                       fontSize: 13.5,
                                       fontWeight: FontWeight.w800,
                                       color: active
@@ -321,7 +332,7 @@ class TopChromeBar extends ConsumerWidget {
                                     Text(
                                       subtitle,
                                       style: TextStyle(
-                                        fontFamily: 'Cairo',
+                                        fontFamily: 'IBMPlexSansArabic',
                                         fontSize: 11,
                                         color: Theme.of(ctx)
                                             .colorScheme
@@ -346,7 +357,7 @@ class TopChromeBar extends ConsumerWidget {
                           child: menuItemRow(
                             icon: Icons.bookmark_add_rounded,
                             title: 'حفظ موضع القراءة',
-                            subtitle: 'تثبيت صفحة $currentPage كفاصلة تلاوة',
+                            subtitle: 'تثبيت صفحة ${toArabicDigits(currentPage)} كفاصلة تلاوة',
                           ),
                         ),
                         if (onReadWithTajweed != null)
@@ -386,6 +397,26 @@ class TopChromeBar extends ConsumerWidget {
                             active: isHifzMode,
                           ),
                         ),
+                        if (onToggleDnd != null)
+                          PopupMenuItem<String>(
+                            value: 'dnd',
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 8,
+                            ),
+                            child: menuItemRow(
+                              icon: isDndEnabled
+                                  ? Icons.do_not_disturb_on_rounded
+                                  : Icons.do_not_disturb_on_outlined,
+                              title: isDndEnabled
+                                  ? 'إيقاف عدم الإزعاج أثناء القراءة'
+                                  : 'لا تُزعجني وقت القراءة',
+                              subtitle: isDndEnabled
+                                  ? 'الإشعارات مكتومة أثناء التلاوة'
+                                  : 'يكتم إشعارات الهاتف داخل المصحف',
+                              active: isDndEnabled,
+                            ),
+                          ),
                       ];
                     },
                   ),
@@ -500,7 +531,7 @@ class _PageIdentityBarState extends ConsumerState<PageIdentityBar> {
     final onSurahTap = widget.onSurahTap;
     final onJuzTap = widget.onJuzTap;
 
-    if (juzAsync.hasValue) _lastJuzText = 'الجُزْءُ ${juzAsync.value}';
+    if (juzAsync.hasValue) _lastJuzText = 'الجُزْءُ ${toArabicDigits(juzAsync.value!)}';
     if (hizbAsync.hasValue && rubAsync.hasValue) {
       _lastHizbFraction = _hizbFractionText(rubAsync.value!, hizbAsync.value!);
     }
@@ -518,6 +549,7 @@ class _PageIdentityBarState extends ConsumerState<PageIdentityBar> {
     // عنصرين طائفين. **بلا أي حركة/تحوّل** — كان فيه تلاشٍ+انزلاق بسيط مع
     // كل تصفّح صفحة (`AnimatedSwitcher`)، أُزيل بطلب صاحب المشروع (مزعج
     // مع التصفّح السريع المتكرر).
+  final isDarkBar = bg.computeLuminance() < 0.35;
     return Material(
       color: bg,
       child: SafeArea(
@@ -525,36 +557,42 @@ class _PageIdentityBarState extends ConsumerState<PageIdentityBar> {
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
           child: SizedBox(
-            height: 30,
+            height: 27,
             child: Stack(
               fit: StackFit.expand,
               children: [
-                // 1) خلفية الإطار المذهّب (Row بـLTR ثابتة كي لا يقلب)
+                // 1) الإطار الكلاسيكي الأصلي بعد تحويله للأخضر الزمردي والذهبي
                 Directionality(
                   textDirection: TextDirection.ltr,
                   child: Row(
                     children: [
                       Image.asset(
-                        'assets/images/surah_frame_end_l.png',
+                        'assets/images/surah_frame_end_l_emerald.webp',
                         fit: BoxFit.fitHeight,
                       ),
                       Expanded(
                         child: Image.asset(
-                          'assets/images/surah_frame_mid.png',
+                          'assets/images/surah_frame_mid_emerald.png',
                           fit: BoxFit.fill,
                         ),
                       ),
                       Image.asset(
-                        'assets/images/surah_frame_end_r.png',
+                        'assets/images/surah_frame_end_r_emerald.webp',
                         fit: BoxFit.fitHeight,
                       ),
                     ],
                   ),
                 ),
+                if (isDarkBar)
+                  IgnorePointer(
+                    child: Container(
+                      color: const Color(0xFF0E1614).withValues(alpha: 0.42),
+                    ),
+                  ),
                 // 2) الشمصتان المركزيتان فوق الشريط الممدد
                 const Positioned.fill(
                   child: CustomPaint(
-                    painter: SurahFrameFinialPainter(scale: 30.0 / 42.0),
+                    painter: SurahFrameFinialPainter(scale: 27.0 / 42.0),
                   ),
                 ),
                 // 3) المحتوى
@@ -565,6 +603,7 @@ class _PageIdentityBarState extends ConsumerState<PageIdentityBar> {
                   surahId: surahId,
                   onJuzTap: onJuzTap,
                   onSurahTap: onSurahTap,
+                  isDark: isDarkBar,
                 ),
               ],
             ),
@@ -583,27 +622,30 @@ class _BarContent extends StatelessWidget {
     required this.surahId,
     required this.onJuzTap,
     required this.onSurahTap,
+    this.isDark = false,
   });
 
-  static const _juzStyle = TextStyle(
-    color: Color(0xFF7A5713),
+  final bool isDark;
+
+  TextStyle get _juzStyle => TextStyle(
+    color: isDark ? const Color(0xFFD5C496) : const Color(0xFF7A5713),
     fontSize: 12,
     fontWeight: FontWeight.w700,
-    fontFamily: 'Cairo',
+    fontFamily: 'IBMPlexSansArabic',
     height: 1.15,
   );
-  static const _hizbStyle = TextStyle(
-    color: Color(0xFF8A6516),
+  TextStyle get _hizbStyle => TextStyle(
+    color: isDark ? const Color(0xFFAAB5B0) : const Color(0xFF8A6516),
     fontSize: 10.5,
     fontWeight: FontWeight.w600,
-    fontFamily: 'Cairo',
+    fontFamily: 'IBMPlexSansArabic',
     height: 1.15,
   );
-  static const _nameStyle = TextStyle(
-    color: Color(0xFF6B4B0D),
+  TextStyle get _nameStyle => TextStyle(
+    color: isDark ? const Color(0xFFEAECE9) : const Color(0xFF6B4B0D),
     fontSize: 17.5,
     fontFamily: 'SurahNameV4',
-    fontFeatures: [FontFeature.enable('liga')],
+    fontFeatures: const [FontFeature.enable('liga')],
   );
 
   static const _dot = BoxDecoration(shape: BoxShape.circle, color: Color(0xFFC9A85C));
@@ -644,10 +686,12 @@ class _BarContent extends StatelessWidget {
           ),
           if (withArrow) ...[
             const SizedBox(width: 4),
-            const Icon(
+            Icon(
               Icons.arrow_drop_down_rounded,
               size: 17,
-              color: Color(0x738A6516),
+              color: isDark
+                  ? const Color(0x99CBB173)
+                  : const Color(0x738A6516),
             ),
           ],
         ],
@@ -816,9 +860,12 @@ class _PageNavStripState extends ConsumerState<PageNavStrip> {
 
     return Material(
       color: widget.bg.withValues(alpha: 0.96),
-      elevation: 4,
-      shadowColor: Colors.black.withValues(alpha: 0.2),
-      borderRadius: BorderRadius.circular(14),
+      elevation: 3,
+      shadowColor: Colors.black.withValues(alpha: 0.12),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(color: fg.withValues(alpha: 0.12)),
+      ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         child: Column(
@@ -827,7 +874,10 @@ class _PageNavStripState extends ConsumerState<PageNavStrip> {
             Row(
               children: [
                 Text(
-                  juzAsync.maybeWhen(data: (j) => 'ج $j', orElse: () => ''),
+                  juzAsync.maybeWhen(
+                    data: (j) => 'ج ${toArabicDigits(j)}',
+                    orElse: () => '',
+                  ),
                   style: TextStyle(
                     color: fg,
                     fontSize: 11.5,
@@ -852,7 +902,7 @@ class _PageNavStripState extends ConsumerState<PageNavStrip> {
                 const SizedBox(width: 8),
                 Text(
                   hizbAsync.maybeWhen(
-                    data: (h) => 'الحزب $h',
+                    data: (h) => 'الحزب ${toArabicDigits(h)}',
                     orElse: () => '',
                   ),
                   style: TextStyle(
@@ -889,7 +939,20 @@ class _PageNavStripState extends ConsumerState<PageNavStrip> {
                   }
                   return false;
                 },
-                child: ListView.builder(
+                child: ShaderMask(
+                  shaderCallback: (bounds) => const LinearGradient(
+                    begin: Alignment.centerLeft,
+                    end: Alignment.centerRight,
+                    colors: [
+                      Colors.transparent,
+                      Colors.white,
+                      Colors.white,
+                      Colors.transparent,
+                    ],
+                    stops: [0.0, 0.06, 0.94, 1.0],
+                  ).createShader(bounds),
+                  blendMode: BlendMode.dstIn,
+                  child: ListView.builder(
                   controller: _scrollController,
                   scrollDirection: Axis.horizontal,
                   itemExtent: _itemExtent,
@@ -912,10 +975,10 @@ class _PageNavStripState extends ConsumerState<PageNavStrip> {
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: Text(
-                            '$p',
+                            toArabicDigits(p),
                             style: TextStyle(
                               color: active
-                                  ? AppColors.navyDeep
+                                  ? AppColors.surfaceDark
                                   : fg.withValues(alpha: 0.7),
                               fontWeight: active
                                   ? FontWeight.w800
@@ -927,6 +990,7 @@ class _PageNavStripState extends ConsumerState<PageNavStrip> {
                       ),
                     );
                   },
+                ),
                 ),
               ),
             ),

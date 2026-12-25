@@ -5,6 +5,7 @@ import '../../core/data/user/custom_habits_prefs.dart';
 import '../../core/text/time_format.dart';
 import '../../core/theme/app_card.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/islamic_pattern.dart';
 import '../../core/theme/widgets/app_confirmation_dialog.dart';
 import '../notifications/adhan_notification_service.dart';
 
@@ -58,24 +59,29 @@ class CustomHabitsScreen extends ConsumerWidget {
     return Scaffold(
       appBar: const GradientAppBar(
         title: 'عاداتي',
-        colors: [Color(0xFF0F3B32), Color(0xFF0A221C)],
+        centerTitle: true,
+        colors: [AppColors.green, AppColors.greenDeep],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        icon: const Icon(Icons.add),
-        label: const Text('عادة جديدة'),
-        onPressed: () => _createHabit(context, ref),
-      ),
-      body: habits.isEmpty
-          ? _EmptyState(onCreate: () => _createHabit(context, ref))
-          : ListView(
-              padding: const EdgeInsets.fromLTRB(20, 20, 20, 100),
-              children: [
-                for (final habit in habits) ...[
-                  _HabitCard(habit: habit),
-                  const SizedBox(height: 12),
-                ],
-              ],
+      floatingActionButton: habits.isEmpty
+          ? null
+          : FloatingActionButton.extended(
+              icon: const Icon(Icons.add),
+              label: const Text('عادة جديدة'),
+              onPressed: () => _createHabit(context, ref),
             ),
+      body: IslamicPatternBackground(
+        child: habits.isEmpty
+            ? _EmptyState(onCreate: () => _createHabit(context, ref))
+            : ListView(
+                padding: const EdgeInsets.fromLTRB(20, 20, 20, 100),
+                children: [
+                  for (final habit in habits) ...[
+                    _HabitCard(habit: habit),
+                    const SizedBox(height: 12),
+                  ],
+                ],
+              ),
+      ),
     );
   }
 
@@ -152,7 +158,7 @@ class _EmptyState extends ConsumerWidget {
     if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('أُضيفت عادة "${preset.title}" بنجاح ✓'),
+        content: Text('أُضيفت عادة "${preset.title}" بنجاح'),
         behavior: SnackBarBehavior.floating,
       ),
     );
@@ -188,10 +194,13 @@ class _EmptyState extends ConsumerWidget {
           textAlign: TextAlign.center,
         ),
         const SizedBox(height: 6),
-        const Text(
+        Text(
           'اختر من النماذج المباركة المقترحة أدناه بنقرة واحدة، أو أنشئ عادتك الخاصة:',
           textAlign: TextAlign.center,
-          style: TextStyle(color: AppColors.inkSoft, fontSize: 13),
+          style: TextStyle(
+            color: onSurface.withValues(alpha: 0.65),
+            fontSize: 13,
+          ),
         ),
         const SizedBox(height: 20),
         for (final item in _kSuggestedPresets) ...[
@@ -199,7 +208,7 @@ class _EmptyState extends ConsumerWidget {
             margin: const EdgeInsets.only(bottom: 10),
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             decoration: BoxDecoration(
-              color: isDark ? AppColors.surfaceDark : Colors.white,
+              color: AppCard.surface(context),
               borderRadius: BorderRadius.circular(16),
               border: Border.all(
                 color: isDark ? AppColors.lineDark : AppColors.line,
@@ -230,9 +239,9 @@ class _EmptyState extends ConsumerWidget {
                       ),
                       Text(
                         item.subtitle,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 11.5,
-                          color: AppColors.inkSoft,
+                          color: onSurface.withValues(alpha: 0.65),
                         ),
                       ),
                     ],
@@ -255,7 +264,7 @@ class _EmptyState extends ConsumerWidget {
         Center(
           child: OutlinedButton.icon(
             icon: const Icon(Icons.edit_note_rounded),
-            label: const Text('إنشاء عادة مخصصة أخرى'),
+            label: const Text('إنشاء عادة مخصصة'),
             style: OutlinedButton.styleFrom(
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
@@ -370,7 +379,7 @@ class _HabitCard extends ConsumerWidget {
                 Expanded(
                   child: locked
                       ? Tooltip(
-                          message: 'لسا ما جا وقتها',
+                          message: 'لم يحن وقتها بعد',
                           child: OutlinedButton.icon(
                             onPressed: null,
                             icon: const Icon(Icons.lock_outline, size: 16),
@@ -679,7 +688,7 @@ class _CreateHabitSheetState extends ConsumerState<_CreateHabitSheet> {
                       icon: const Icon(Icons.close),
                       onPressed: () => setState(() => _reminderTime = null),
                     )
-                  : const Icon(Icons.chevron_left),
+                  : const Icon(Icons.chevron_right),
               onTap: () async {
                 final picked = await showTimePicker(
                   context: context,

@@ -180,7 +180,8 @@ class _MushafSearchScreenState extends ConsumerState<MushafSearchScreen> {
           ),
         ),
       ),
-      body: Builder(
+      body: IslamicPatternBackground(
+        child: Builder(
         builder: (context) {
           if (_loading) {
             return const LoadingState(label: 'جارٍ البحث في المصحف…');
@@ -346,6 +347,7 @@ class _MushafSearchScreenState extends ConsumerState<MushafSearchScreen> {
             ],
           );
         },
+      ),
       ),
     );
   }

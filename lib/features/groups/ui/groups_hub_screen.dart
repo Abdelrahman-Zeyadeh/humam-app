@@ -5,6 +5,7 @@ import '../../../core/data/user/user_prefs.dart';
 import '../../../core/data/user/user_providers.dart';
 import '../../../core/theme/app_card.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/islamic_pattern.dart';
 import '../providers/groups_providers.dart';
 import '../services/groups_service.dart';
 import 'widgets/create_group_dialog.dart';
@@ -27,17 +28,12 @@ class GroupsHubScreen extends ConsumerStatefulWidget {
 }
 
 class _GroupsHubScreenState extends ConsumerState<GroupsHubScreen> {
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _syncAllMyGroups();
-    });
-  }
+  bool _initialSynced = false;
 
-  Future<void> _syncAllMyGroups() async {
+  Future<void> _syncAllMyGroups([List<String>? explicitIds]) async {
     try {
-      final groupIds = ref.read(myGroupIdsProvider).value ?? [];
+      final groupIds = explicitIds ?? ref.read(myGroupIdsProvider).value ?? [];
+      if (groupIds.isEmpty) return;
       final myProgress = ref.read(myDailyDeedsProgressProvider);
       final userPrefs = ref.read(userPrefsProvider);
       final name = userPrefs.userName.isNotEmpty
@@ -68,85 +64,128 @@ class _GroupsHubScreenState extends ConsumerState<GroupsHubScreen> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final myDeeds = ref.watch(myDailyDeedsProgressProvider);
     final groupIdsAsync = ref.watch(myGroupIdsProvider);
+    ref.listen<AsyncValue<List<String>>>(myGroupIdsProvider, (_, next) {
+      final ids = next.value;
+      if (!_initialSynced && ids != null && ids.isNotEmpty) {
+        _initialSynced = true;
+        _syncAllMyGroups(ids);
+      }
+    });
+    if (!_initialSynced && (groupIdsAsync.value?.isNotEmpty ?? false)) {
+      _initialSynced = true;
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _syncAllMyGroups(groupIdsAsync.value),
+      );
+    }
 
     return Scaffold(
-      // هيدر بتدرّج كحلي موحَّد مع بقية الأقسام (`khatma`/`azkar`/"أدواتي"/`hifz`:
-      // [AppColors.blue, AppColors.navy]) — كان تيل/كحلي هون وحده بلا سبب
-      // موحِّد. `teal` بقي كلون تمييز محلي (شارات/أيقونات القسم) لا كخلفية هيدر.
       appBar: const GradientAppBar(
         title: 'مجموعات الصحبة والتنافس الإيماني',
-        colors: [AppColors.blue, AppColors.navy],
+        colors: [AppColors.green, AppColors.greenDeep],
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          // بنر الآية المحفزة للصحبة الصالحة
-          Container(
-            margin: const EdgeInsets.only(bottom: 14),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            decoration: BoxDecoration(
-              color: AppColors.teal.withValues(alpha: 0.08),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(
-                color: AppColors.teal.withValues(alpha: 0.22),
-              ),
-            ),
-            child: Row(
-              children: [
-                const Icon(
-                  Icons.auto_awesome_rounded,
-                  size: 18,
-                  color: AppColors.teal,
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    '﴿ وَفِي ذَٰلِكَ فَلْيَتَنَافَسِ الْمُتَنَافِسُونَ ﴾ — تنافسوا في الطاعات وأحيوا سنن اليوم والليلة معاً',
-                    style: TextStyle(
-                      fontFamily: 'Amiri',
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.bold,
-                      color: isDark ? Colors.white70 : AppColors.ink,
-                      height: 1.5,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-          // بطاقة إنجاز أعمال اليوم والليلة الشخصية
-          MyDeedsCard(deeds: myDeeds, isDark: isDark),
-          const SizedBox(height: 18),
-
-          // أزرار إنشاء / انضمام لمجموعة
-          Row(
+      body: IslamicPatternBackground(
+        child: RefreshIndicator(
+          onRefresh: () async {
+            ref.invalidate(myGroupIdsProvider);
+            await _syncAllMyGroups();
+          },
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
             children: [
-              Expanded(
-                child: AppPrimaryButton(
-                  label: 'إنشاء مجموعة',
-                  icon: Icons.add,
-                  color: AppColors.gold,
-                  onPressed: () => showCreateGroupDialog(context, ref),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
+              // بطاقة ترحيبية عصرية مدمجة تجمع الآية وإنجاز اليوم وأزرار المجموعات
+              Container(
+                padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topRight,
+                    end: Alignment.bottomLeft,
+                    colors: isDark
+                        ? const [Color(0xFF16352C), Color(0xFF0E231D)]
+                        : const [Color(0xFF135B4C), Color(0xFF0B3C31)],
                   ),
-                  icon: const Icon(Icons.group_add_outlined, size: 18),
-                  label: const Text('الانضمام برمز'),
-                  onPressed: () => showJoinGroupDialog(context, ref),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(
+                    color: AppColors.gold.withValues(alpha: 0.42),
+                    width: 1.0,
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFF0B3C31).withValues(
+                        alpha: isDark ? 0.35 : 0.18,
+                      ),
+                      blurRadius: 14,
+                      offset: const Offset(0, 6),
+                    ),
+                  ],
+                ),
+                child: Column(
+                  children: [
+                    const Text(
+                      '﴿ وَفِي ذَٰلِكَ فَلْيَتَنَافَسِ الْمُتَنَافِسُونَ ﴾',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontFamily: 'Amiri',
+                        fontSize: 16.5,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.goldSoft,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: FilledButton.icon(
+                            style: FilledButton.styleFrom(
+                              backgroundColor: AppColors.goldSoft,
+                              foregroundColor: const Color(0xFF0C3A30),
+                              padding: const EdgeInsets.symmetric(vertical: 11),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(13),
+                              ),
+                            ),
+                            icon: const Icon(Icons.add_rounded, size: 19),
+                            label: const Text(
+                              'إنشاء مجموعة',
+                              style: TextStyle(fontWeight: FontWeight.w800),
+                            ),
+                            onPressed: () =>
+                                showCreateGroupDialog(context, ref),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: Colors.white,
+                              side: BorderSide(
+                                color: Colors.white.withValues(alpha: 0.42),
+                              ),
+                              padding: const EdgeInsets.symmetric(vertical: 11),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(13),
+                              ),
+                            ),
+                            icon: const Icon(
+                              Icons.group_add_outlined,
+                              size: 18,
+                            ),
+                            label: const Text(
+                              'انضمام برمز',
+                              style: TextStyle(fontWeight: FontWeight.w700),
+                            ),
+                            onPressed: () => showJoinGroupDialog(context, ref),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
               ),
-            ],
-          ),
-          const SizedBox(height: 24),
+              const SizedBox(height: 14),
+
+              // بطاقة إنجاز أعمال اليوم الشخصية
+              MyDeedsCard(deeds: myDeeds, isDark: isDark),
+              const SizedBox(height: 18),
 
           Row(
             children: [
@@ -243,6 +282,8 @@ class _GroupsHubScreenState extends ConsumerState<GroupsHubScreen> {
             ),
           ),
         ],
+        ),
+        ),
       ),
     );
   }

@@ -63,6 +63,7 @@ class HadithDownloadController extends Notifier<HadithDownloadState> {
 
   @override
   HadithDownloadState build() {
+    ref.keepAlive();
     unawaited(_scanExisting());
     ref.onDispose(() => _cancelToken?.cancel());
     return const HadithDownloadState();

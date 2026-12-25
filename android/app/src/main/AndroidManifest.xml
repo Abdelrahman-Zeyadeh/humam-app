@@ -42,6 +42,9 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
     <uses-permission android:name="android.permission.VIBRATE"/>
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
+    <!-- إذن الميكروفون للتسميع الصوتي المحلي (المرحلة ٤) — يُطلب وقت التشغيل
+         عند تفعيل التسميع داخل مصحف الحفظ فقط، وكل المعالجة تتم محلياً بلا إرسال صوت لأي خادم. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
     <application
         android:label="@string/app_name"
         android:name="${applicationName}"
@@ -154,50 +157,49 @@
         <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />
         <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ActionBroadcastReceiver" />
 
-        <!-- ويدجت هُمَام الشامل (آية وصلاة) -->
+        <!-- ويدجت هُمَام الشاملة (مواقيت + آية + ذكر) -->
         <receiver
             android:name=".HumamWidgetProvider"
             android:exported="true"
-            android:label="هُمَام - الشامل">
+            android:label="هُمَام - الشاملة">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+                <action android:name="com.humam.humam_app.HUMAM_WIDGET_REFRESH"/>
+                <action android:name="android.intent.action.TIME_SET"/>
+                <action android:name="android.intent.action.TIMEZONE_CHANGED"/>
+                <action android:name="android.intent.action.DATE_CHANGED"/>
+                <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/humam_widget_info"/>
         </receiver>
 
-        <!-- ويدجت مواقيت الصلاة الشريطي (4×1) -->
+        <!-- ويدجت مواقيت الصلاة الشاملة (4×2) -->
         <receiver
             android:name=".PrayerBarWidgetProvider"
             android:exported="true"
-            android:label="هُمَام - مواقيت الصلاة (4×1)">
+            android:label="هُمَام - مواقيت الصلاة">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+                <action android:name="com.humam.humam_app.PRAYER_BAR_WIDGET_REFRESH"/>
+                <action android:name="android.intent.action.TIME_SET"/>
+                <action android:name="android.intent.action.TIMEZONE_CHANGED"/>
+                <action android:name="android.intent.action.DATE_CHANGED"/>
+                <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/prayer_bar_widget_info"/>
         </receiver>
 
-        <!-- ويدجت الأذكار والتسبيح (2×2) -->
-        <receiver
-            android:name=".DhikrWidgetProvider"
-            android:exported="true"
-            android:label="هُمَام - الأذكار والتسبيح (2×2)">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/dhikr_widget_info"/>
-        </receiver>
-
         <!-- ويدجت الآية والذكر (4×2) -->
         <receiver
             android:name=".AyahDhikrWidgetProvider"
             android:exported="true"
-            android:label="هُمَام - الآية والذكر (4×2)">
+            android:label="هُمَام - الآية والذكر">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
             </intent-filter>

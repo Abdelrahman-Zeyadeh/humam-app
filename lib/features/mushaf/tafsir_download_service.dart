@@ -59,6 +59,7 @@ class TafsirDownloadController extends Notifier<TafsirDownloadState> {
 
   @override
   TafsirDownloadState build() {
+    ref.keepAlive();
     unawaited(_scanExisting());
     ref.onDispose(() => _cancelToken?.cancel());
     return const TafsirDownloadState();

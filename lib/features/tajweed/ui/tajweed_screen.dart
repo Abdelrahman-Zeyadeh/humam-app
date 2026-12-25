@@ -1,12 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:just_audio/just_audio.dart';
 
+import '../../../core/data/quran/quran_providers.dart';
 import '../../../core/data/tajweed/tajweed_data.dart';
+import '../../../core/data/user/audio_prefs.dart';
 import '../../../core/data/user/user_prefs.dart';
+import '../../../core/text/arabic_normalizer.dart' show normalizeArabicSearch;
 import '../../../core/theme/app_card.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/islamic_pattern.dart';
 import '../../../core/theme/soft_ui.dart';
+import '../../audio/reciters.dart'
+    show ayahAudioUrl, reciterById, ReciterAudioMode;
 import '../../learning/learning_tracks_screen.dart';
 import '../../mushaf/mushaf_screen.dart';
 import '../../mushaf/mushaf_settings.dart'
@@ -35,6 +41,10 @@ class _TajweedScreenState extends ConsumerState<TajweedScreen>
   late TabController _tabController;
   final TextEditingController _searchCtrl = TextEditingController();
   String _searchQuery = '';
+  AudioPlayer? _examplePlayer;
+  String? _playingExampleKey;
+  String? _loadingExampleKey;
+  Map<String, int>? _surahIdsByName;
 
   @override
   void initState() {
@@ -44,9 +54,86 @@ class _TajweedScreenState extends ConsumerState<TajweedScreen>
 
   @override
   void dispose() {
+    _examplePlayer?.dispose();
     _tabController.dispose();
     _searchCtrl.dispose();
     super.dispose();
+  }
+
+  String _normalizeSurahKey(String raw) {
+    var s = normalizeArabicSearch(raw).trim();
+    if (s.startsWith('سوره ')) s = s.substring(5).trim();
+    if (s.startsWith('سورة ')) s = s.substring(5).trim();
+    return s;
+  }
+
+  Future<int?> _resolveSurahId(String surahName) async {
+    if (_surahIdsByName == null) {
+      final surahs = await ref.read(quranRepositoryProvider).allSurahs();
+      final map = <String, int>{};
+      for (final s in surahs) {
+        map[_normalizeSurahKey(s.nameAr)] = s.id;
+      }
+      _surahIdsByName = map;
+    }
+    return _surahIdsByName![_normalizeSurahKey(surahName)];
+  }
+
+  Future<void> _togglePlayExample(TajweedExample ex) async {
+    final key = '${ex.surah}:${ex.ayah}:${ex.highlightedWord}';
+    if (_playingExampleKey == key) {
+      await _examplePlayer?.stop();
+      if (mounted) setState(() => _playingExampleKey = null);
+      return;
+    }
+
+    setState(() {
+      _loadingExampleKey = key;
+      _playingExampleKey = null;
+    });
+
+    try {
+      final surahId = await _resolveSurahId(ex.surah);
+      if (surahId == null) {
+        throw StateError('تعذّر تحديد رقم السورة');
+      }
+      final preferredId = ref.read(audioPrefsProvider).reciterId;
+      final reciter = reciterById(preferredId);
+      final effectiveId = reciter.mode == ReciterAudioMode.perAyah
+          ? preferredId
+          : 'ghamadi';
+      final url = ayahAudioUrl(effectiveId, surahId, ex.ayah);
+
+      _examplePlayer ??= AudioPlayer()
+        ..playerStateStream.listen((state) {
+          if (state.processingState == ProcessingState.completed && mounted) {
+            setState(() {
+              _playingExampleKey = null;
+              _loadingExampleKey = null;
+            });
+          }
+        });
+      await _examplePlayer!.stop();
+      await _examplePlayer!.setUrl(url);
+      if (!mounted) return;
+      setState(() {
+        _loadingExampleKey = null;
+        _playingExampleKey = key;
+      });
+      await _examplePlayer!.play();
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _loadingExampleKey = null;
+        _playingExampleKey = null;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          behavior: SnackBarBehavior.floating,
+          content: Text('تعذّر تشغيل صوت المثال — تحقّق من الاتصال بالإنترنت'),
+        ),
+      );
+    }
   }
 
   Color _hexToColor(String hex) => tajweedHexToColor(hex);
@@ -335,17 +422,63 @@ class _TajweedScreenState extends ConsumerState<TajweedScreen>
                                   ),
                                 ),
                               ),
-                                Expanded(
-                                  child: Text(
-                                    'الشاهد: ${ex.highlightedWord}',
-                                    textAlign: TextAlign.end,
-                                    style: TextStyle(
-                                      fontSize: 12.5,
-                                      fontWeight: FontWeight.bold,
-                                      color: ruleColor,
-                                    ),
+                              Expanded(
+                                child: Text(
+                                  'الشاهد: ${ex.highlightedWord}',
+                                  textAlign: TextAlign.end,
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.bold,
+                                    color: ruleColor,
                                   ),
                                 ),
+                              ),
+                              const SizedBox(width: 6),
+                              Builder(
+                                builder: (_) {
+                                  final exKey =
+                                      '${ex.surah}:${ex.ayah}:${ex.highlightedWord}';
+                                  final isLoading =
+                                      _loadingExampleKey == exKey;
+                                  final isPlaying =
+                                      _playingExampleKey == exKey;
+                                  return SizedBox(
+                                    width: 30,
+                                    height: 30,
+                                    child: IconButton(
+                                      padding: EdgeInsets.zero,
+                                      visualDensity: VisualDensity.compact,
+                                      tooltip: isPlaying
+                                          ? 'إيقاف الصوت'
+                                          : 'استماع للمثال',
+                                      style: IconButton.styleFrom(
+                                        backgroundColor: ruleColor.withValues(
+                                          alpha: isPlaying ? 0.22 : 0.12,
+                                        ),
+                                      ),
+                                      onPressed: isLoading
+                                          ? null
+                                          : () => _togglePlayExample(ex),
+                                      icon: isLoading
+                                          ? SizedBox(
+                                              width: 14,
+                                              height: 14,
+                                              child: CircularProgressIndicator(
+                                                strokeWidth: 2,
+                                                color: ruleColor,
+                                              ),
+                                            )
+                                          : Icon(
+                                              isPlaying
+                                                  ? Icons.stop_rounded
+                                                  : Icons.volume_up_rounded,
+                                              size: 16,
+                                              color: ruleColor,
+                                            ),
+                                    ),
+                                  );
+                                },
+                              ),
                             ],
                           ),
                           const SizedBox(height: 8),
@@ -691,7 +824,7 @@ class _TajweedPracticeTabState extends State<_TajweedPracticeTab> {
                 const SizedBox(height: 14),
                 Text(
                   pct >= 80
-                      ? 'ما شاء الله — إتقان واضح 🌟'
+                      ? 'ما شاء الله — إتقان واضح'
                       : pct >= 50
                       ? 'جيد — راجع القواعد وأعد المحاولة'
                       : 'لا بأس — التدرّب يصنع الإتقان',

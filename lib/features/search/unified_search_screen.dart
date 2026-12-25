@@ -46,13 +46,13 @@ class UnifiedSearchScreen extends ConsumerStatefulWidget {
       _UnifiedSearchScreenState();
 }
 
-enum _SearchScopeTab { topics, all, quran, azkar }
+enum _SearchScopeTab { topics, all, quran, hadith, azkar }
 
 class _UnifiedSearchScreenState extends ConsumerState<UnifiedSearchScreen> {
   final _controller = TextEditingController();
   Timer? _debounce;
   String _query = '';
-  _SearchScopeTab _currentScope = _SearchScopeTab.topics;
+  _SearchScopeTab _currentScope = _SearchScopeTab.all;
 
   List<QuranTopic> _matchedTopics = [];
   List<AyahSearchResult> _ayahResults = [];
@@ -97,7 +97,15 @@ class _UnifiedSearchScreenState extends ConsumerState<UnifiedSearchScreen> {
   Future<void> _runSearch(String query, {bool saveToHistory = false}) async {
     final token = ++_searchToken;
     final trimmed = query.trim();
-    if (saveToHistory && trimmed.length >= 2) {
+    if (mounted) {
+      setState(() {
+        _query = query;
+        _isSearching = trimmed.length >= 2;
+        _error = null;
+      });
+    }
+    if (trimmed.length < 2) return;
+    if (saveToHistory) {
       ref
           .read(searchHistoryProvider(SearchScope.unified).notifier)
           .addQuery(trimmed);
@@ -113,19 +121,24 @@ class _UnifiedSearchScreenState extends ConsumerState<UnifiedSearchScreen> {
         hadithRepo.search(trimmed, limit: _kMaxResultsPerSection),
       ]);
 
+      final azkarCategories = await ref
+          .read(azkarLibraryProvider.future)
+          .catchError((_) => <AzkarLibraryCategory>[]);
+
       // نتيجة بحث سباق (المستخدم كتب أسرع من رجوع الاستعلام) — تُهمَل، لا
       // تستبدل نتائج بحث أحدث بأخرى وصلت متأخرة.
       if (!mounted || token != _searchToken) return;
 
-      final azkarCategories = ref.read(azkarLibraryProvider).value ?? const [];
-      final normalizedQuery = normalizeArabicSearch(query);
+      final normalizedQuery = normalizeArabicSearch(trimmed);
       final azkarHits = <_AzkarSearchHit>[];
-      outer:
-      for (final category in azkarCategories) {
-        for (final item in category.items) {
-          if (normalizeArabicSearch(item.text).contains(normalizedQuery)) {
-            azkarHits.add(_AzkarSearchHit(category: category, item: item));
-            if (azkarHits.length >= _kMaxResultsPerSection) break outer;
+      if (normalizedQuery.isNotEmpty) {
+        outer:
+        for (final category in azkarCategories) {
+          for (final item in category.items) {
+            if (normalizeArabicSearch(item.text).contains(normalizedQuery)) {
+              azkarHits.add(_AzkarSearchHit(category: category, item: item));
+              if (azkarHits.length >= _kMaxResultsPerSection) break outer;
+            }
           }
         }
       }
@@ -168,22 +181,30 @@ class _UnifiedSearchScreenState extends ConsumerState<UnifiedSearchScreen> {
 
   void _selectTopic(QuranTopic topic) {
     _saveCurrentQuery();
-    _controller.text = topic.title.split(' ').first;
-    _runSearch(_controller.text, saveToHistory: true);
+    _controller.text = topic.title;
+    _controller.selection = TextSelection.fromPosition(
+      TextPosition(offset: _controller.text.length),
+    );
+    _runSearch(topic.title, saveToHistory: true);
   }
 
   Widget _buildScopeChip(_SearchScopeTab tab, String label) {
     final isSelected = _currentScope == tab;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final accent = themeAccent(context);
+    final onSurface = Theme.of(context).colorScheme.onSurface;
     return GestureDetector(
       onTap: () => setState(() => _currentScope = tab),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 140),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
         decoration: BoxDecoration(
-          color: isSelected ? AppColors.green : Colors.transparent,
+          color: isSelected ? accent : Colors.transparent,
           borderRadius: BorderRadius.circular(99),
           border: Border.all(
-            color: isSelected ? AppColors.green : AppColors.line,
+            color: isSelected
+                ? accent
+                : (isDark ? AppColors.lineDark : AppColors.line),
             width: 1,
           ),
         ),
@@ -193,7 +214,9 @@ class _UnifiedSearchScreenState extends ConsumerState<UnifiedSearchScreen> {
           style: TextStyle(
             fontSize: 11.5,
             fontWeight: FontWeight.w800,
-            color: isSelected ? Colors.white : AppColors.inkSoft,
+            color: isSelected
+                ? Theme.of(context).colorScheme.onPrimary
+                : onSurface.withValues(alpha: 0.72),
           ),
         ),
       ),
@@ -218,7 +241,9 @@ class _UnifiedSearchScreenState extends ConsumerState<UnifiedSearchScreen> {
                 _matchedTopics.isEmpty)) &&
         _ayahResults.isNotEmpty;
     final showHadith =
-        _currentScope == _SearchScopeTab.all && _hadithResults.isNotEmpty;
+        (_currentScope == _SearchScopeTab.hadith ||
+            _currentScope == _SearchScopeTab.all) &&
+        _hadithResults.isNotEmpty;
     // عند البحث عن ذكر في المواضيع أو في تبويب الأذكار يظهر بشكل مناسب
     final showAzkar =
         (_currentScope == _SearchScopeTab.azkar ||
@@ -266,14 +291,14 @@ class _UnifiedSearchScreenState extends ConsumerState<UnifiedSearchScreen> {
                   autofocus: true,
                   textInputAction: TextInputAction.search,
                   decoration: const InputDecoration(
-                    hintText: 'ابحث عن موضوع قرآني أو ذكر...',
+                    hintText: 'ابحث في القرآن، الحديث، أو الأذكار…',
                     hintStyle: TextStyle(
                       fontSize: 12.5,
                       color: AppColors.inkFaint,
                     ),
                     border: InputBorder.none,
                     isDense: true,
-                    contentPadding: EdgeInsets.symmetric(vertical: 8),
+                    contentPadding: EdgeInsets.symmetric(horizontal: 4, vertical: 8),
                   ),
                   onChanged: _onQueryChanged,
                   onSubmitted: (val) =>
@@ -315,13 +340,15 @@ class _UnifiedSearchScreenState extends ConsumerState<UnifiedSearchScreen> {
             child: ListView(
               scrollDirection: Axis.horizontal,
               children: [
-                _buildScopeChip(_SearchScopeTab.topics, 'المواضيع'),
-                const SizedBox(width: 6),
-                _buildScopeChip(_SearchScopeTab.azkar, 'الأذكار'),
+                _buildScopeChip(_SearchScopeTab.all, 'الكل'),
                 const SizedBox(width: 6),
                 _buildScopeChip(_SearchScopeTab.quran, 'الآيات'),
                 const SizedBox(width: 6),
-                _buildScopeChip(_SearchScopeTab.all, 'الكل'),
+                _buildScopeChip(_SearchScopeTab.hadith, 'الحديث'),
+                const SizedBox(width: 6),
+                _buildScopeChip(_SearchScopeTab.azkar, 'الأذكار'),
+                const SizedBox(width: 6),
+                _buildScopeChip(_SearchScopeTab.topics, 'المواضيع'),
               ],
             ),
           ),
@@ -438,7 +465,7 @@ class _UnifiedSearchScreenState extends ConsumerState<UnifiedSearchScreen> {
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(fontSize: 11.5),
                           ),
-                          trailing: const Icon(Icons.chevron_left_rounded, size: 18),
+                          trailing: const Icon(Icons.chevron_right_rounded, size: 18),
                           onTap: () => _selectTopic(topic),
                         ),
                     ],
@@ -631,7 +658,7 @@ class _AyahResultTile extends StatelessWidget {
                 ),
                 const SizedBox(width: 4),
                 Icon(
-                  Icons.chevron_left,
+                  Icons.chevron_right_rounded,
                   size: 16,
                   color: onSurface.withValues(alpha: 0.4),
                 ),
@@ -723,7 +750,7 @@ class _HadithResultTile extends StatelessWidget {
                 ),
                 const Spacer(),
                 Icon(
-                  Icons.chevron_left,
+                  Icons.chevron_right_rounded,
                   size: 16,
                   color: onSurface.withValues(alpha: 0.4),
                 ),
@@ -793,7 +820,7 @@ class _AzkarResultTile extends StatelessWidget {
                 ),
                 const Spacer(),
                 Icon(
-                  Icons.chevron_left,
+                  Icons.chevron_right_rounded,
                   size: 16,
                   color: onSurface.withValues(alpha: 0.4),
                 ),

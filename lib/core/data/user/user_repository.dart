@@ -62,6 +62,9 @@ class UserRepository {
   bool _dndWhileReadingEnabled = false;
   // وضع "الصامت التلقائي وقت الصلاة" — كتم إشعارات وصوت الجهاز وقت الصلاة
   bool _dndDuringPrayerEnabled = false;
+  bool _excusedModeEnabled = false;
+  DateTime? _excusedCurrentStart;
+  List<({DateTime start, DateTime end})> _excusedPeriods = [];
   bool _autoCloudBackupEnabled = true;
   double? _lat;
   double? _lon;
@@ -81,7 +84,7 @@ class UserRepository {
   bool _hifzEnabled = false;
   int? _hifzHour;
   int _hifzMinute = 0;
-  String _adhanVoiceId = 'system';
+  String _adhanVoiceId = 'adhan_ibrahim_madani';
   final Map<String, int> _activityBookmarks = {};
   // نوع → مجموعة معرّفات آيات مصنَّفة بهذا اللون — راجع توثيق
   // `AyahColorTags` بـ`user_tables.dart` لسبب وجود هذا بجانب
@@ -97,7 +100,7 @@ class UserRepository {
   // وعن تنبيه الأذان نفسه (بطلب صريح بالتودو)، بطلق إشعاراً واحداً لكل
   // صلاة بعد دخول وقتها بمدة [_postPrayerAzkarDelayMinutes] القابلة
   // للتخصيص، بغضّ النظر عن تفعيل متابعة "هل صليت؟" من عدمه.
-  bool _postPrayerAzkarEnabled = true;
+  bool _postPrayerAzkarEnabled = false;
   int _postPrayerAzkarDelayMinutes = 5;
   // تذكير "السنن الرواتب" — إعداد مستقل عن أذكار بعد الصلاة أعلاه، معطَّل
   // افتراضياً (خلافاً لأذكار بعد الصلاة) لأنه إضافة جديدة لم يخترها المستخدم
@@ -111,9 +114,9 @@ class UserRepository {
   List<CustomHabit> _customHabits = [];
   String _userName = '';
   String _userAvatar = '';
-  bool _hourlyDhikrEnabled = true;
-  int _hourlyDhikrStartHour = 8;
-  int _hourlyDhikrEndHour = 23;
+  bool _hourlyDhikrEnabled = false;
+  int _hourlyDhikrStartHour = 9;
+  int _hourlyDhikrEndHour = 21;
   // كل كم ساعة يتكرر إشعار الذكر/الدعاء ضمن الفترة أعلاه — بطلب صاحب
   // المشروع "خلي المستخدم يقرر... كل كم يبعث ذكر او اشعار" (كان ثابتاً
   // كل ساعة بلا أي تحكّم).
@@ -167,9 +170,9 @@ class UserRepository {
         final sp = await SharedPreferences.getInstance();
         _userName = sp.getString('user_display_name') ?? '';
         _userAvatar = sp.getString('user_profile_avatar') ?? '';
-        _hourlyDhikrEnabled = sp.getBool('hourly_dhikr_enabled') ?? true;
-        _hourlyDhikrStartHour = sp.getInt('hourly_dhikr_start_hour') ?? 8;
-        _hourlyDhikrEndHour = sp.getInt('hourly_dhikr_end_hour') ?? 23;
+        _hourlyDhikrEnabled = sp.getBool('hourly_dhikr_enabled') ?? false;
+        _hourlyDhikrStartHour = sp.getInt('hourly_dhikr_start_hour') ?? 9;
+        _hourlyDhikrEndHour = sp.getInt('hourly_dhikr_end_hour') ?? 21;
         _hourlyDhikrIntervalMinutes =
             sp.getInt('hourly_dhikr_interval_minutes') ??
             ((sp.getInt('hourly_dhikr_interval_hours') ?? 1) * 60);
@@ -391,7 +394,7 @@ class UserRepository {
       }
 
       final adhanSettings = await adhanSettingsF;
-      _adhanVoiceId = adhanSettings?.voiceId ?? 'system';
+      _adhanVoiceId = adhanSettings?.voiceId ?? 'adhan_ibrahim_madani';
 
       final activityBookmarkRows = await activityBookmarksF;
       for (final row in activityBookmarkRows) {
@@ -445,7 +448,7 @@ class UserRepository {
         final sp = await SharedPreferences.getInstance();
         _preAdhanMinutes = sp.getInt('pre_adhan_minutes') ?? 0;
         _postPrayerAzkarEnabled =
-            sp.getBool('post_prayer_azkar_enabled') ?? true;
+            sp.getBool('post_prayer_azkar_enabled') ?? false;
         _postPrayerAzkarDelayMinutes =
             sp.getInt('post_prayer_azkar_delay_minutes') ?? 5;
         _rawatibEnabled = sp.getBool('rawatib_reminder_enabled') ?? false;
@@ -460,6 +463,29 @@ class UserRepository {
             sp.getBool('dnd_during_prayer_enabled') ?? false;
         _autoCloudBackupEnabled =
             sp.getBool('auto_cloud_backup_enabled') ?? true;
+        _excusedModeEnabled = sp.getBool('excused_mode_enabled') ?? false;
+        final rawExStart = sp.getString('excused_current_start');
+        _excusedCurrentStart = rawExStart != null
+            ? DateTime.tryParse(rawExStart)
+            : null;
+        final rawPeriods = sp.getString('excused_periods_v1');
+        if (rawPeriods != null && rawPeriods.isNotEmpty) {
+          try {
+            final decoded = jsonDecode(rawPeriods) as List<dynamic>;
+            _excusedPeriods = [
+              for (final item in decoded)
+                if (item is Map &&
+                    item['start'] is String &&
+                    item['end'] is String)
+                  if (DateTime.tryParse(item['start'] as String) != null &&
+                      DateTime.tryParse(item['end'] as String) != null)
+                    (
+                      start: _dateOnly(DateTime.parse(item['start'] as String)),
+                      end: _dateOnly(DateTime.parse(item['end'] as String)),
+                    ),
+            ];
+          } catch (_) {}
+        }
         for (final m in ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha']) {
           final iq = sp.getInt('iqamah_minutes_$m');
           if (iq != null) _iqamahMinutes[m] = iq;
@@ -641,7 +667,100 @@ class UserRepository {
 
   int get streakDays => _streakDays;
 
-  /// عدد أيام الاستمرار الفعّالة للورد اليومي (تُرجع 0 إذا انقطعت السلسلة ولم تُنجَز اليوم ولا أمس)
+  /// هل وضع «العذر الشرعي» (الحائض) مفعّل حالياً؟
+  bool get excusedModeEnabled => _excusedModeEnabled;
+
+  DateTime? get excusedStartedAt => _excusedCurrentStart;
+
+  static DateTime _dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
+
+  bool _isDateExcused(DateTime day, {DateTime? now}) {
+    final target = _dateOnly(day);
+    if (_excusedModeEnabled) {
+      final start = _dateOnly(_excusedCurrentStart ?? (now ?? DateTime.now()));
+      final today = _dateOnly(now ?? DateTime.now());
+      if (!target.isBefore(start) && !target.isAfter(today)) {
+        return true;
+      }
+    }
+    for (final p in _excusedPeriods) {
+      if (!target.isBefore(p.start) && !target.isAfter(p.end)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /// عدد الأيام غير المعذورة الفاصلة تماماً بين [lastDate] و[targetDate].
+  /// إن كان `0` فهذا يعني أنه لم ينقطع يوم كامل دون عذر شرعي فتبقى السلسلة متصلة.
+  int _nonExcusedIntermediateDays(
+    DateTime lastDate,
+    DateTime targetDate, {
+    DateTime? now,
+  }) {
+    final last = _dateOnly(lastDate);
+    final target = _dateOnly(targetDate);
+    final diff = target.difference(last).inDays;
+    if (diff <= 1) return 0;
+    if (diff > 3650) return 1;
+    var missed = 0;
+    for (var d = 1; d < diff; d++) {
+      final day = DateTime(last.year, last.month, last.day + d);
+      if (!_isDateExcused(day, now: now)) {
+        missed++;
+        if (missed >= 1) return missed;
+      }
+    }
+    return missed;
+  }
+
+  /// تفعيل أو إيقاف وضع «العذر الشرعي» (الحائض) مع حفظ فترات الإعذار لحماية
+  /// سلاسل الالتزام (Streaks) دون انقطاع طوال مدة التفعيل وعند العودة بعدها.
+  Future<void> setExcusedModeEnabled(bool enabled, {DateTime? now}) async {
+    final current = now ?? DateTime.now();
+    final today = _dateOnly(current);
+    if (enabled == _excusedModeEnabled) return;
+
+    if (enabled) {
+      _excusedModeEnabled = true;
+      _excusedCurrentStart = today;
+    } else {
+      final start = _dateOnly(_excusedCurrentStart ?? today);
+      if (!today.isBefore(start)) {
+        _excusedPeriods = [..._excusedPeriods, (start: start, end: today)];
+        if (_excusedPeriods.length > 24) {
+          _excusedPeriods = _excusedPeriods.sublist(_excusedPeriods.length - 24);
+        }
+      }
+      _excusedModeEnabled = false;
+      _excusedCurrentStart = null;
+    }
+
+    try {
+      final sp = await SharedPreferences.getInstance();
+      await sp.setBool('excused_mode_enabled', _excusedModeEnabled);
+      if (_excusedCurrentStart != null) {
+        await sp.setString(
+          'excused_current_start',
+          _isoDateKey(_excusedCurrentStart!),
+        );
+      } else {
+        await sp.remove('excused_current_start');
+      }
+      await sp.setString(
+        'excused_periods_v1',
+        jsonEncode([
+          for (final p in _excusedPeriods)
+            {
+              'start': _isoDateKey(p.start),
+              'end': _isoDateKey(p.end),
+            },
+        ]),
+      );
+    } catch (_) {}
+  }
+
+  /// عدد أيام الاستمرار الفعّالة للورد اليومي (تُرجع 0 إذا انقطعت السلسلة ولم تُنجَز اليوم ولا أمس دون عذر شرعي)
   int get activeStreakDays {
     if (_streakLastDay == null) return 0;
     final parts = _streakLastDay!.split('-').map(int.parse).toList();
@@ -649,7 +768,9 @@ class UserRepository {
     final last = DateTime(parts[0], parts[1], parts[2]);
     final today = DateTime.now();
     final todayMidnight = DateTime(today.year, today.month, today.day);
-    if (todayMidnight.difference(last).inDays > 1) return 0;
+    if (_nonExcusedIntermediateDays(last, todayMidnight, now: today) > 0) {
+      return 0;
+    }
     return _streakDays;
   }
 
@@ -691,14 +812,20 @@ class UserRepository {
   /// يُستدعى عند كل تغيير صفحة بالمصحف — يزيد السلسلة يوماً واحداً بأول
   /// زيارة كل يوم تقويمي، ويصفّرها لو انقطع يوم كامل أو أكثر بين آخر
   /// زيارة واليوم — لا حساب دقيق بالساعات، فقط تاريخ التقويم المحلي.
-  Future<void> bumpStreakIfNewDay() async {
-    final today = _dateKey(DateTime.now());
+  Future<void> bumpStreakIfNewDay({DateTime? onDay}) async {
+    final now = onDay ?? DateTime.now();
+    final today = _dateKey(now);
     if (_streakLastDay == today) return;
 
-    final yesterday = _dateKey(
-      DateTime.now().subtract(const Duration(days: 1)),
-    );
-    final continued = _streakLastDay == yesterday;
+    bool continued = false;
+    if (_streakLastDay != null) {
+      final parts = _streakLastDay!.split('-').map(int.parse).toList();
+      if (parts.length >= 3) {
+        final last = DateTime(parts[0], parts[1], parts[2]);
+        continued = _nonExcusedIntermediateDays(last, now, now: now) == 0 &&
+            !_dateOnly(now).isBefore(last);
+      }
+    }
     final newCount = continued ? _streakDays + 1 : 1;
 
     _streakDays = newCount;
@@ -735,10 +862,17 @@ class UserRepository {
 
   int streakDaysFor(String category) => _categoryStreakDays[category] ?? 0;
 
-  /// عدد أيام الاستمرار الفعّالة لليوم (تُرجع 0 إذا انقطعت السلسلة ولم تُنجَز اليوم ولا أمس)
-  int activeStreakDaysFor(String category) {
-    final diff = daysSinceLastCompletionFor(category);
-    if (diff == null || diff > 1) return 0;
+  /// عدد أيام الاستمرار الفعّالة لليوم (تُرجع 0 إذا انقطعت السلسلة ولم تُنجَز اليوم ولا أمس دون عذر شرعي)
+  int activeStreakDaysFor(String category, {DateTime? now}) {
+    final lastDay = _categoryStreakLastDay[category];
+    if (lastDay == null) return 0;
+    final parts = lastDay.split('-').map(int.parse).toList();
+    if (parts.length < 3) return 0;
+    final last = DateTime(parts[0], parts[1], parts[2]);
+    final current = now ?? DateTime.now();
+    if (_nonExcusedIntermediateDays(last, current, now: current) > 0) {
+      return 0;
+    }
     return _categoryStreakDays[category] ?? 0;
   }
 
@@ -822,8 +956,15 @@ class UserRepository {
     final lastDay = _categoryStreakLastDay[category];
     if (lastDay == today) return;
 
-    final yesterday = _dateKey(DateTime(day.year, day.month, day.day - 1));
-    final continued = lastDay == yesterday;
+    bool continued = false;
+    if (lastDay != null) {
+      final parts = lastDay.split('-').map(int.parse).toList();
+      if (parts.length >= 3) {
+        final last = DateTime(parts[0], parts[1], parts[2]);
+        continued = _nonExcusedIntermediateDays(last, day, now: day) == 0 &&
+            !_dateOnly(day).isBefore(last);
+      }
+    }
     final newCount = continued ? streakDaysFor(category) + 1 : 1;
 
     _categoryStreakDays[category] = newCount;
@@ -855,6 +996,180 @@ class UserRepository {
     for (final row in rows) {
       _categoryStreakDays[row.category] = row.streakDays;
       _categoryStreakLastDay[row.category] = row.streakLastDay;
+    }
+  }
+
+  /// تصدير جميع سلاسل الفئات (الصباح، المساء، القيام، الضحى، السنن، الصلوات، إلخ) للمزامنة السحابية.
+  Future<Map<String, Map<String, dynamic>>> exportCategoryStreaksForCloud() async {
+    final rows = await _db.select(_db.categoryStreaks).get();
+    return {
+      for (final r in rows)
+        r.category: {
+          'days': r.streakDays,
+          if (r.streakLastDay != null) 'lastDay': r.streakLastDay,
+        },
+    };
+  }
+
+  /// دمج سلاسل الفئات القادمة من السحابة بأمان (تحتفظ دائماً بالأعلى/الأحدث ولا تمحو تقدماً محلياً).
+  Future<void> mergeCategoryStreaksFromCloud(Map<String, dynamic> raw) async {
+    for (final entry in raw.entries) {
+      final value = entry.value;
+      if (value is! Map) continue;
+      final cloudDays = (value['days'] as num?)?.toInt() ?? 0;
+      final cloudLastDay = value['lastDay'] as String?;
+      if (cloudDays <= 0) continue;
+
+      final localDays = _categoryStreakDays[entry.key] ?? 0;
+      final localLastDay = _categoryStreakLastDay[entry.key];
+
+      final cloudIsNewer = localLastDay == null ||
+          (cloudLastDay != null && cloudLastDay.compareTo(localLastDay) > 0);
+      final shouldReplace = cloudIsNewer ||
+          (cloudLastDay == localLastDay && cloudDays > localDays) ||
+          (localDays == 0);
+
+      if (shouldReplace) {
+        final mergedDays = cloudLastDay == localLastDay
+            ? (cloudDays > localDays ? cloudDays : localDays)
+            : cloudDays;
+        _categoryStreakDays[entry.key] = mergedDays;
+        _categoryStreakLastDay[entry.key] = cloudLastDay ?? localLastDay;
+        await _db
+            .into(_db.categoryStreaks)
+            .insertOnConflictUpdate(
+              CategoryStreaksCompanion(
+                category: Value(entry.key),
+                streakDays: Value(mergedDays),
+                streakLastDay: Value(cloudLastDay ?? localLastDay),
+              ),
+            );
+      }
+    }
+  }
+
+  /// تصدير سجل إتمام الفئات اليومي (آخر [maxDays] يوماً) كـ `category|dateKey`.
+  Future<List<String>> exportCategoryDailyLogsForCloud({int maxDays = 120}) async {
+    final cutoff = _dateKey(DateTime.now().subtract(Duration(days: maxDays)));
+    final rows = await (_db.select(_db.categoryDailyLog)
+          ..where((t) => t.dateKey.isBiggerOrEqualValue(cutoff)))
+        .get();
+    return [for (final r in rows) '${r.category}|${r.dateKey}'];
+  }
+
+  /// دمج سجل إتمام الفئات اليومي من السحابة اتحادياً (بلا حذف لأي سجل محلي).
+  Future<void> mergeCategoryDailyLogsFromCloud(List<String> entries) async {
+    if (entries.isEmpty) return;
+    await _db.batch((batch) {
+      for (final item in entries) {
+        final idx = item.indexOf('|');
+        if (idx <= 0 || idx >= item.length - 1) continue;
+        final cat = item.substring(0, idx);
+        final dateKey = item.substring(idx + 1);
+        batch.insert(
+          _db.categoryDailyLog,
+          CategoryDailyLogCompanion(
+            category: Value(cat),
+            dateKey: Value(dateKey),
+          ),
+          mode: InsertMode.insertOrIgnore,
+        );
+      }
+    });
+  }
+
+  /// تصدير العادات الشخصية وسجلاتها (آخر ٩٠ يوماً) للمزامنة السحابية.
+  Future<List<Map<String, dynamic>>> exportCustomHabitsForCloud({
+    int maxDays = 90,
+  }) async {
+    final habits = await _db.select(_db.customHabits).get();
+    final cutoff = _dateKey(DateTime.now().subtract(Duration(days: maxDays)));
+    final logs = await (_db.select(_db.customHabitLogs)
+          ..where((t) => t.dateKey.isBiggerOrEqualValue(cutoff)))
+        .get();
+    final logsByHabit = <int, Map<String, int>>{};
+    for (final l in logs) {
+      (logsByHabit[l.habitId] ??= {})[l.dateKey] = l.count;
+    }
+    return [
+      for (final h in habits)
+        {
+          'title': h.title,
+          'targetDaily': h.targetDaily,
+          'active': h.active,
+          'reminderHour': h.reminderHour,
+          'reminderMinute': h.reminderMinute,
+          'remindersEnabled': h.remindersEnabled,
+          'createdAt': h.createdAt.toIso8601String(),
+          'logs': logsByHabit[h.id] ?? const <String, int>{},
+        },
+    ];
+  }
+
+  /// دمج العادات الشخصية القادمة من السحابة بأمان (بالمعرّف المنطقي: العنوان + تاريخ الإنشاء).
+  Future<void> mergeCustomHabitsFromCloud(
+    List<Map<String, dynamic>> raw,
+  ) async {
+    if (raw.isEmpty) return;
+    final existing = await _db.select(_db.customHabits).get();
+    final byTitle = <String, int>{
+      for (final h in existing) h.title.trim(): h.id,
+    };
+
+    for (final item in raw) {
+      final title = (item['title'] as String?)?.trim() ?? '';
+      if (title.isEmpty) continue;
+      final targetDaily = (item['targetDaily'] as num?)?.toInt() ?? 1;
+      final active = (item['active'] as bool?) ?? true;
+      final reminderHour = (item['reminderHour'] as num?)?.toInt();
+      final reminderMinute = (item['reminderMinute'] as num?)?.toInt() ?? 0;
+      final remindersEnabled = (item['remindersEnabled'] as bool?) ?? false;
+      final createdAt =
+          DateTime.tryParse(item['createdAt'] as String? ?? '') ??
+              DateTime.now();
+
+      final existingId = byTitle[title];
+      final int habitId;
+      if (existingId != null) {
+        habitId = existingId;
+      } else {
+        habitId = await _db.into(_db.customHabits).insert(
+              CustomHabitsCompanion.insert(
+                title: title,
+                targetDaily: Value(targetDaily),
+                active: Value(active),
+                reminderHour: Value(reminderHour),
+                reminderMinute: Value(reminderMinute),
+                remindersEnabled: Value(remindersEnabled),
+                createdAt: createdAt,
+              ),
+            );
+      }
+
+      final logsRaw = item['logs'];
+      if (logsRaw is Map) {
+        for (final entry in logsRaw.entries) {
+          final dateKey = entry.key;
+          final cloudCount = (entry.value as num?)?.toInt() ?? 0;
+          if (dateKey is! String || cloudCount <= 0) continue;
+          final cur = await (_db.select(_db.customHabitLogs)
+                ..where(
+                  (t) => t.habitId.equals(habitId) & t.dateKey.equals(dateKey),
+                ))
+              .getSingleOrNull();
+          if (cur == null || cloudCount > cur.count) {
+            await _db
+                .into(_db.customHabitLogs)
+                .insertOnConflictUpdate(
+                  CustomHabitLogsCompanion(
+                    habitId: Value(habitId),
+                    dateKey: Value(dateKey),
+                    count: Value(cloudCount),
+                  ),
+                );
+          }
+        }
+      }
     }
   }
 
@@ -1382,10 +1697,123 @@ class UserRepository {
     return plan;
   }
 
+  static const String _kDeletedHifzDatesKey = 'deleted_hifz_created_dates';
+
+  Future<List<String>> getDeletedHifzCreatedDates() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      return List<String>.from(
+        prefs.getStringList(_kDeletedHifzDatesKey) ?? const <String>[],
+      );
+    } catch (_) {
+      return const <String>[];
+    }
+  }
+
+  static String _hifzSecKey(DateTime dt, [int? fromAyahId, int? toAyahId]) {
+    final sec = dt.millisecondsSinceEpoch ~/ 1000;
+    if (fromAyahId != null && toAyahId != null) {
+      return 'sec:$sec|$fromAyahId|$toAyahId';
+    }
+    return 'sec:$sec';
+  }
+
+  Future<void> _recordDeletedHifzCreatedAt(
+    DateTime createdAt, {
+    int? fromAyahId,
+    int? toAyahId,
+  }) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final tokens = <String>[
+        createdAt.toIso8601String(),
+        '${createdAt.millisecondsSinceEpoch}',
+        _hifzSecKey(createdAt),
+        if (fromAyahId != null && toAyahId != null) ...[
+          '${createdAt.millisecondsSinceEpoch}|$fromAyahId|$toAyahId',
+          _hifzSecKey(createdAt, fromAyahId, toAyahId),
+        ],
+      ];
+      final list = List<String>.from(
+        prefs.getStringList(_kDeletedHifzDatesKey) ?? const <String>[],
+      );
+      var changed = false;
+      for (final token in tokens) {
+        if (!list.contains(token)) {
+          list.add(token);
+          changed = true;
+        }
+      }
+      if (list.length > 200) {
+        list.removeRange(0, list.length - 200);
+        changed = true;
+      }
+      if (changed) {
+        await prefs.setStringList(_kDeletedHifzDatesKey, list);
+      }
+    } catch (_) {}
+  }
+
+  /// يطبّق قائمة تواريخ خطط الحفظ المحذوفة سحابياً — يمنع عودة أي خطة محذوفة
+  /// عند إعادة فتح التطبيق أو المزامنة عبر الأجهزة.
+  Future<void> applyDeletedHifzDatesFromCloud(List<String> dates) async {
+    if (dates.isEmpty) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final merged = {
+        ...(prefs.getStringList(_kDeletedHifzDatesKey) ?? const <String>[]),
+        ...dates,
+      }.toList();
+      if (merged.length > 200) {
+        merged.removeRange(0, merged.length - 200);
+      }
+      await prefs.setStringList(_kDeletedHifzDatesKey, merged);
+      final deletedSet = merged.toSet();
+      final toDelete = _hifzPlans
+          .where(
+            (p) =>
+                deletedSet.contains(p.createdAt.toIso8601String()) ||
+                deletedSet.contains('${p.createdAt.millisecondsSinceEpoch}') ||
+                deletedSet.contains(_hifzSecKey(p.createdAt)) ||
+                deletedSet.contains(
+                  _hifzSecKey(p.createdAt, p.fromAyahId, p.toAyahId),
+                ) ||
+                deletedSet.contains(
+                  '${p.createdAt.millisecondsSinceEpoch}|${p.fromAyahId}|${p.toAyahId}',
+                ),
+          )
+          .map((p) => p.id)
+          .toList();
+      for (final id in toDelete) {
+        await cancelHifzPlan(id);
+      }
+    } catch (_) {}
+  }
+
   /// حذف خطة واحدة بعينها (`planId`) — الخطط الأخرى تبقى بلا تغيير. حذف
-  /// حقيقي (`active = false`، لا تُقرأ ثانية بـ[preload]) لا مجرّد إخفاء —
-  /// المستخدم اختار الحذف صراحة (زر "حذف الخطة" بـ`HifzScreen` يؤكِّد أولاً).
+  /// حقيقي (`active = false`، لا تُقرأ ثانية بـ[preload]) مع حفظ بصمة
+  /// الحذف لمنع عودتها عند المزامنة السحابية أو إعادة فتح التطبيق.
   Future<void> cancelHifzPlan(int planId) async {
+    final index = _hifzPlans.indexWhere((p) => p.id == planId);
+    if (index != -1) {
+      final plan = _hifzPlans[index];
+      await _recordDeletedHifzCreatedAt(
+        plan.createdAt,
+        fromAyahId: plan.fromAyahId,
+        toAyahId: plan.toAyahId,
+      );
+    } else {
+      final row = await (_db.select(_db.hifzPlans)
+            ..where((t) => t.id.equals(planId)))
+          .getSingleOrNull();
+      if (row != null) {
+        await _recordDeletedHifzCreatedAt(
+          row.createdAt,
+          fromAyahId: row.fromAyahId,
+          toAyahId: row.toAyahId,
+        );
+      }
+    }
     _hifzPlans = _hifzPlans.where((p) => p.id != planId).toList();
     await (_db.update(_db.hifzPlans)..where((t) => t.id.equals(planId))).write(
       const HifzPlansCompanion(active: Value(false)),
@@ -1975,10 +2403,13 @@ class UserRepository {
   // راجع توثيق [AdhanNotificationSettings] بـ`user_tables.dart` وغلاف
   // `AdhanNotificationPrefs` بـ`adhan_notification_prefs.dart`.
 
-  /// `true` افتراضياً (لا صفّ بعد = مفعَّل) — نفس افتراض `SharedPreferences`
-  /// القديم (`_prefs.getBool(...) ?? true`) الذي هُجِر عنه هذا الحقل.
-  bool adhanNotifEnabled(String prayerKey) =>
-      _adhanNotifEnabled[prayerKey] ?? true;
+  /// كل الإشعارات `false` افتراضياً (بما فيها الأذان والسنن) — لا يُرسَل أي
+  /// إشعار تلقائي حتى يفعّل المستخدم بنفسه ما يحتاجه فقط.
+  bool adhanNotifEnabled(String prayerKey) {
+    final saved = _adhanNotifEnabled[prayerKey];
+    if (saved != null) return saved;
+    return false;
+  }
 
   Future<void> setAdhanNotifEnabled(String prayerKey, bool value) async {
     _adhanNotifEnabled[prayerKey] = value;
@@ -2841,6 +3272,22 @@ class UserRepository {
   Future<void> mergeHifzPlansFromCloud(List<Map<String, dynamic>> plans) async {
     if (plans.isEmpty) return;
     try {
+      final deletedSet = (await getDeletedHifzCreatedDates()).toSet();
+      final inactiveRows = await (_db.select(_db.hifzPlans)
+            ..where((t) => t.active.equals(false)))
+          .get();
+      for (final row in inactiveRows) {
+        deletedSet.add(row.createdAt.toIso8601String());
+        deletedSet.add('${row.createdAt.millisecondsSinceEpoch}');
+        deletedSet.add(_hifzSecKey(row.createdAt));
+        deletedSet.add(
+          _hifzSecKey(row.createdAt, row.fromAyahId, row.toAyahId),
+        );
+        deletedSet.add(
+          '${row.createdAt.millisecondsSinceEpoch}|${row.fromAyahId}|${row.toAyahId}',
+        );
+      }
+
       final toInsert = <HifzPlansCompanion>[];
       for (final p in plans) {
         final fromAyahId = (p['fromAyahId'] as num?)?.toInt();
@@ -2852,13 +3299,28 @@ class UserRepository {
             createdAtRaw is! String) {
           continue;
         }
+        if (deletedSet.contains(createdAtRaw)) continue;
         final createdAt = DateTime.tryParse(createdAtRaw);
         if (createdAt == null) continue;
+        if (deletedSet.contains(createdAt.toIso8601String()) ||
+            deletedSet.contains('${createdAt.millisecondsSinceEpoch}') ||
+            deletedSet.contains(_hifzSecKey(createdAt)) ||
+            deletedSet.contains(_hifzSecKey(createdAt, fromAyahId, toAyahId)) ||
+            deletedSet.contains(
+              '${createdAt.millisecondsSinceEpoch}|$fromAyahId|$toAyahId',
+            )) {
+          continue;
+        }
         final cloudAyah = ((p['currentAyahId'] as num?)?.toInt() ?? fromAyahId)
             .clamp(fromAyahId, toAyahId);
 
         final existing = _hifzPlans
-            .where((x) => x.createdAt == createdAt)
+            .where(
+              (x) =>
+                  x.createdAt == createdAt ||
+                  _hifzSecKey(x.createdAt, x.fromAyahId, x.toAyahId) ==
+                      _hifzSecKey(createdAt, fromAyahId, toAyahId),
+            )
             .firstOrNull;
         if (existing == null) {
           toInsert.add(

@@ -244,3 +244,36 @@ DateTime qiyamLogicalDay({
   }
   return current;
 }
+
+/// اليوم المنطقي لتسجيل الصلوات والسنن — يمتد من الفجر حتى فجر اليوم التالي
+/// بدلاً من التصفير عند منتصف الليل (١٢:٠٠ ص).
+DateTime prayerLogicalDay({
+  required double? lat,
+  required double? lon,
+  required String methodKey,
+  DateTime? now,
+}) => qiyamLogicalDay(
+  lat: lat,
+  lon: lon,
+  methodKey: methodKey,
+  now: now,
+);
+
+/// مفتاح تاريخ اليوم المنطقي للصلاة بصيغة `YYYY-MM-DD`.
+String prayerLogicalDateKey({
+  required double? lat,
+  required double? lon,
+  required String methodKey,
+  DateTime? now,
+}) {
+  final dt = prayerLogicalDay(
+    lat: lat,
+    lon: lon,
+    methodKey: methodKey,
+    now: now,
+  );
+  final y = dt.year.toString().padLeft(4, '0');
+  final m = dt.month.toString().padLeft(2, '0');
+  final d = dt.day.toString().padLeft(2, '0');
+  return '$y-$m-$d';
+}

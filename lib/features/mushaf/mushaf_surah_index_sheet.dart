@@ -580,7 +580,6 @@ class _SurahsTabState extends ConsumerState<_SurahsTab> {
               }
 
               final juzStarts = _query.isEmpty ? juzStartsAsync.value : null;
-              int? lastJuz;
               return ListView.builder(
                 controller: _scrollController,
                 padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -592,9 +591,11 @@ class _SurahsTabState extends ConsumerState<_SurahsTab> {
                   Widget? juzDivider;
                   if (juzStarts != null) {
                     final juz = _juzForPage(juzStarts, s.startPage);
-                    if (juz != lastJuz) {
+                    final prevJuz = i == 0
+                        ? null
+                        : _juzForPage(juzStarts, filtered[i - 1].startPage);
+                    if (juz != prevJuz) {
                       juzDivider = _JuzDividerLabel(juz: juz);
-                      lastJuz = juz;
                     }
                   }
 

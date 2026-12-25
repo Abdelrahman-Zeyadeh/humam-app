@@ -11,6 +11,7 @@ import '../../notifications/notifications_screen.dart';
 import '../../prayer/prayer_times_service.dart';
 import '../../search/unified_search_screen.dart';
 import '../../settings/settings_screen.dart';
+import '../dashboard_customize_sheet.dart';
 import 'home_contextual_dhikr.dart';
 
 /// ترويسة «صحيفة اليوم» — تصميم v2
@@ -61,9 +62,9 @@ class HomeV2Masthead extends ConsumerWidget {
     }
 
     return Padding(
-      padding: EdgeInsets.fromLTRB(
+      padding: const EdgeInsets.fromLTRB(
         16,
-        MediaQuery.of(context).padding.top + 8,
+        10,
         16,
         6,
       ),
@@ -153,6 +154,22 @@ class HomeV2Masthead extends ConsumerWidget {
                   ),
                   const SizedBox(width: 6),
                   _HeaderCircleButton(
+                    icon: Icons.dashboard_customize_outlined,
+                    tooltip: 'تخصيص الواجهة الرئيسية',
+                    onTap: () => showModalBottomSheet<void>(
+                      context: context,
+                      isScrollControlled: true,
+                      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+                      shape: const RoundedRectangleBorder(
+                        borderRadius: BorderRadius.vertical(
+                          top: Radius.circular(24),
+                        ),
+                      ),
+                      builder: (_) => const DashboardCustomizeSheet(),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  _HeaderCircleButton(
                     icon: Icons.settings_outlined,
                     tooltip: 'الإعدادات',
                     onTap: () => Navigator.of(context).push(
@@ -210,7 +227,7 @@ class _HeaderCircleButton extends StatelessWidget {
           ),
           boxShadow: [
             BoxShadow(
-              color: const Color(0xFF0B2545).withValues(alpha: isDark ? 0.2 : 0.04),
+              color: Colors.black.withValues(alpha: isDark ? 0.22 : 0.04),
               blurRadius: 6,
               offset: const Offset(0, 2),
             ),

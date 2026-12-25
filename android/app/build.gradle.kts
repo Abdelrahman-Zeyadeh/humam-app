@@ -9,7 +9,8 @@ plugins {
 
 android {
     namespace = "com.humam.humam_app"
-    compileSdk = flutter.compileSdkVersion
+    // `org.goldenquran:tasmee-engine:0.4.9` يشترط compileSdk 37 (بينما targetSdk يبقى كما هو).
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
@@ -30,7 +31,8 @@ android {
         applicationId = "com.humam.humam_app"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
-        minSdk = flutter.minSdkVersion
+        // `org.goldenquran:tasmee-engine` يشترط minSdk 24.
+        minSdk = maxOf(flutter.minSdkVersion, 24)
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
@@ -43,6 +45,11 @@ android {
             signingConfig = signingConfigs.getByName("debug")
         }
     }
+
+    // إبقاء نموذج التسميع (model.tsm) غير مضغوط ليُقرأ مباشرة من الـ APK بلا نسخ.
+    androidResources {
+        noCompress += "tsm"
+    }
 }
 
 flutter {
@@ -51,4 +58,6 @@ flutter {
 
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+    // محرك التسميع الرسمي (Golden-Quran/tasmee-engine): الكود + البيانات + النموذج (24.6 MB).
+    implementation("org.goldenquran:tasmee-engine:0.5.0")
 }

@@ -4,19 +4,118 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/data/user/location_prefs.dart';
+import '../../core/data/user/tasbih_prefs.dart';
 import '../../core/data/user/user_prefs.dart';
 import '../../core/data/user/user_repository.dart' show UserCategories;
 import '../../core/text/time_format.dart';
 import '../../core/theme/app_card.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/islamic_pattern.dart';
 import '../../core/theme/widgets/app_confirmation_dialog.dart';
 import '../prayer/prayer_times_service.dart'
     show PrayerMoment, hasMomentArrivedToday;
+import 'azkar_completion_screen.dart';
 import 'azkar_dhikr_frame.dart';
 import 'azkar_focus_mode_screen.dart';
 import 'azkar_progress.dart';
 import 'azkar_repository.dart';
 import 'azkar_style_prefs.dart';
+
+const _kLifetimeAzkarReadsKey = 'azkar_lifetime_reads_total';
+
+Future<void> _openCompletionSummary(
+  BuildContext context,
+  WidgetRef ref, {
+  required AzkarPeriod period,
+  required List<Dhikr> allAzkar,
+  required List<Dhikr> periodList,
+}) async {
+  final sp = ref.read(sharedPreferencesProvider);
+  final userPrefs = ref.read(userPrefsProvider);
+  final tasbih = ref.read(tasbihPrefsProvider);
+  final progress = ref.read(azkarProgressProvider);
+  final category = period == AzkarPeriod.morning
+      ? UserCategories.morningAzkar
+      : UserCategories.eveningAzkar;
+
+  final morningDone = allAzkar
+      .where((d) =>
+          d.appliesTo(AzkarPeriod.morning) &&
+          (progress[(AzkarPeriod.morning, d.order)] ?? d.count) <= 0)
+      .length;
+  final eveningDone = allAzkar
+      .where((d) =>
+          d.appliesTo(AzkarPeriod.evening) &&
+          (progress[(AzkarPeriod.evening, d.order)] ?? d.count) <= 0)
+      .length;
+  final lifetimeAzkar = sp.getInt(_kLifetimeAzkarReadsKey) ?? 0;
+  final streak = userPrefs.activeStreakDaysFor(category);
+
+  if (!context.mounted) return;
+  await Navigator.of(context).push(
+    MaterialPageRoute(
+      builder: (_) => AzkarCompletionScreen(
+        period: period,
+        azkarReadToday: morningDone + eveningDone,
+        periodTotal: periodList.length,
+        tasbihToday: tasbih.todayCount,
+        lifetimeTotalReads: lifetimeAzkar + tasbih.totalCount,
+        streakDays: streak > 0 ? streak : 1,
+      ),
+    ),
+  );
+}
+
+/// تصنيف درجة صحة الحديث لكل ذكر صباح/مساء وفق المصدر العلمي الموثَّق داخل `assets/azkar/azkar.json`.
+enum DhikrHadithGrade {
+  all('الكل', Color(0xFF0E5244)),
+  sahih('صحيح', Color(0xFF15803D)),
+  hasan('حسن', Color(0xFFB47812)),
+  weak('ضعيف الإسناد', Color(0xFFB91C1C));
+
+  const DhikrHadithGrade(this.label, this.color);
+  final String label;
+  final Color color;
+}
+
+/// تصنيف موثّق مبني حرفياً على نصوص `source` الموجودة في `assets/azkar/azkar.json`.
+DhikrHadithGrade gradeForMorningEveningDhikr(Dhikr d) {
+  final s = d.source ?? '';
+  if (d.order == 30) return DhikrHadithGrade.weak;
+  if (d.order == 45) return DhikrHadithGrade.hasan; // ضعّف الألباني إسناده وحسّنه الأرناؤوط وصححه بشواهده
+  if (d.order == 19) return DhikrHadithGrade.sahih; // صححه الألباني في صحيح ابن ماجه
+  if (d.order == 28) return DhikrHadithGrade.sahih; // صحيح الترمذي وصحيح ابن ماجه
+  if (d.order == 35) return DhikrHadithGrade.hasan; // إسنادين أحدهما جيد / صحيح الترغيب
+  if (d.order == 38) return DhikrHadithGrade.hasan; // حسنه ابن حجر والألباني
+  if (const {1, 11, 12, 13, 14, 15, 20, 22, 23, 27, 29}.contains(d.order)) {
+    return DhikrHadithGrade.hasan;
+  }
+  if (s.contains('البخاري') && !s.contains('الأدب المفرد') ||
+      s.contains('مسلم') ||
+      s.contains('صحيح الترمذي') ||
+      s.contains('صحيح ابن ماجه') ||
+      s.contains('صحيح الترغيب') ||
+      s.contains('صحيح الجامع') ||
+      s.contains('السلسلة الصحيحة') ||
+      s.contains('صحح') ||
+      s.contains('صحّح')) {
+    return DhikrHadithGrade.sahih;
+  }
+  if (s.contains('ضعفه') || s.contains('ضعّف')) return DhikrHadithGrade.weak;
+  if (s.contains('حسنه') || s.contains('حسّن')) return DhikrHadithGrade.hasan;
+  return DhikrHadithGrade.sahih;
+}
+
+class AzkarGradeFilterNotifier extends Notifier<DhikrHadithGrade> {
+  @override
+  DhikrHadithGrade build() => DhikrHadithGrade.all;
+  void select(DhikrHadithGrade g) => state = g;
+}
+
+final azkarGradeFilterProvider =
+    NotifierProvider<AzkarGradeFilterNotifier, DhikrHadithGrade>(
+      AzkarGradeFilterNotifier.new,
+    );
 
 Color _cardBorder(BuildContext c) => Theme.of(c).brightness == Brightness.dark
     ? AppColors.lineDark
@@ -38,18 +137,46 @@ class AzkarScreen extends ConsumerWidget {
     final userPrefs = ref.watch(userPrefsProvider);
     final category = _category;
 
-    // متابعة إتمام أذكار الفترة لتسجيل السلسلة اليومية
+    // متابعة إتمام أذكار الفترة لتسجيل السلسلة اليومية + الإحصاء التراكمي + شاشة التهنئة
     ref.listen(azkarProgressProvider, (prev, next) {
       final list = ref.read(azkarListProvider).value;
       if (list == null) return;
-      final relevant = list.where((d) => d.appliesTo(period));
+      final relevant = list.where((d) => d.appliesTo(period)).toList();
       if (relevant.isEmpty) return;
+
+      // احتساب كل ذكر يكتمل حديثاً ضمن إجمالي القراءة التراكمي في التطبيق
+      if (prev != null) {
+        var newlyDone = 0;
+        for (final d in relevant) {
+          final key = (period, d.order);
+          final before = prev[key] ?? d.count;
+          final after = next[key] ?? d.count;
+          if (before > 0 && after <= 0) newlyDone++;
+        }
+        if (newlyDone > 0) {
+          final sp = ref.read(sharedPreferencesProvider);
+          final current = sp.getInt(_kLifetimeAzkarReadsKey) ?? 0;
+          sp.setInt(_kLifetimeAzkarReadsKey, current + newlyDone);
+        }
+      }
+
+      final wasAllDone = prev != null &&
+          relevant.every((d) => (prev[(period, d.order)] ?? d.count) <= 0);
       final allDone = relevant.every(
         (d) => (next[(period, d.order)] ?? d.count) <= 0,
       );
       if (allDone) {
         userPrefs.bumpCategoryStreakIfNewDay(category).then((_) {
           ref.read(categoryStreakVersionProvider.notifier).bump();
+          if (!wasAllDone && context.mounted) {
+            _openCompletionSummary(
+              context,
+              ref,
+              period: period,
+              allAzkar: list,
+              periodList: relevant,
+            );
+          }
         });
       }
     });
@@ -57,28 +184,30 @@ class AzkarScreen extends ConsumerWidget {
     final azkarAsync = ref.watch(azkarListProvider);
 
     return Scaffold(
-      body: azkarAsync.when(
-        loading: () => const LoadingState(label: 'جارٍ تحميل الأذكار…'),
-        error: (e, _) => ErrorState(
-          title: 'تعذّر تحميل الأذكار',
-          subtitle: 'تأكد من توفر بيانات الأذكار ثم أعد المحاولة.',
-          onRetry: () => ref.invalidate(azkarListProvider),
-        ),
-        data: (all) {
-          final list = all.where((d) => d.appliesTo(period)).toList();
+      body: IslamicPatternBackground(
+        child: azkarAsync.when(
+          loading: () => const LoadingState(label: 'جارٍ تحميل الأذكار…'),
+          error: (e, _) => ErrorState(
+            title: 'تعذّر تحميل الأذكار',
+            subtitle: 'تأكد من توفر بيانات الأذكار ثم أعد المحاولة.',
+            onRetry: () => ref.invalidate(azkarListProvider),
+          ),
+          data: (all) {
+            final periodList = all.where((d) => d.appliesTo(period)).toList();
 
-          return Column(
-            children: [
-              _AzkarHeader(title: _title, period: period, azkarList: list),
-              _AzkarProgressStrip(
-                period: period,
-                category: category,
-                azkarList: list,
-              ),
-              Expanded(child: _PeriodAzkarList(period: period)),
-            ],
-          );
-        },
+            return Column(
+              children: [
+                _AzkarHeader(title: _title, period: period, azkarList: periodList),
+                _AzkarProgressStrip(
+                  period: period,
+                  category: category,
+                  azkarList: periodList,
+                ),
+                Expanded(child: _PeriodAzkarList(period: period)),
+              ],
+            );
+          },
+        ),
       ),
     );
   }
@@ -119,7 +248,7 @@ class _AzkarHeader extends ConsumerWidget {
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('تم تسجيل إتمام جميع أذكار هذه الفترة ✓'),
+          content: Text('تم تسجيل إتمام جميع أذكار هذه الفترة'),
           duration: Duration(seconds: 2),
         ),
       );
@@ -127,15 +256,19 @@ class _AzkarHeader extends ConsumerWidget {
   }
 
   void _openFocus(BuildContext context, WidgetRef ref) {
+    final ordered = [
+      ...azkarList.where((d) => d.count < 10),
+      ...azkarList.where((d) => d.count >= 10),
+    ];
     final progress = ref.read(azkarProgressProvider);
-    var index = azkarList.indexWhere(
+    var index = ordered.indexWhere(
       (d) => (progress[(period, d.order)] ?? d.count) > 0,
     );
     if (index < 0) index = 0;
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => AzkarFocusModeScreen(
-          azkar: azkarList,
+          azkar: ordered,
           period: period,
           initialIndex: index,
         ),
@@ -519,8 +652,8 @@ class _AzkarProgressStrip extends ConsumerWidget {
                     const SizedBox(width: 6),
                     Text(
                       period == AzkarPeriod.morning
-                          ? 'تمت قراءة أذكار الصباح كاملة اليوم ✓'
-                          : 'تمت قراءة أذكار المساء كاملة اليوم ✓',
+                          ? 'تمت قراءة أذكار الصباح كاملة اليوم'
+                          : 'تمت قراءة أذكار المساء كاملة اليوم',
                       style: const TextStyle(
                         fontSize: 11.5,
                         fontWeight: FontWeight.w800,
@@ -532,6 +665,72 @@ class _AzkarProgressStrip extends ConsumerWidget {
               ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _AzkarGradeFilterBar extends StatelessWidget {
+  const _AzkarGradeFilterBar({
+    required this.periodList,
+    required this.selected,
+    required this.onSelect,
+  });
+
+  final List<Dhikr> periodList;
+  final DhikrHadithGrade selected;
+  final ValueChanged<DhikrHadithGrade> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final counts = <DhikrHadithGrade, int>{
+      DhikrHadithGrade.all: periodList.length,
+      DhikrHadithGrade.sahih: periodList
+          .where((d) => gradeForMorningEveningDhikr(d) == DhikrHadithGrade.sahih)
+          .length,
+      DhikrHadithGrade.hasan: periodList
+          .where((d) => gradeForMorningEveningDhikr(d) == DhikrHadithGrade.hasan)
+          .length,
+      DhikrHadithGrade.weak: periodList
+          .where((d) => gradeForMorningEveningDhikr(d) == DhikrHadithGrade.weak)
+          .length,
+    };
+
+    return SizedBox(
+      height: 44,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
+        children: [
+          for (final g in DhikrHadithGrade.values)
+            if (g == DhikrHadithGrade.all || (counts[g] ?? 0) > 0)
+              Padding(
+                padding: const EdgeInsetsDirectional.only(end: 7),
+                child: ChoiceChip(
+                  selected: selected == g,
+                  onSelected: (_) => onSelect(g),
+                  visualDensity: VisualDensity.compact,
+                  selectedColor: g.color,
+                  backgroundColor: AppCard.surface(context),
+                  side: BorderSide(
+                    color: selected == g
+                        ? g.color
+                        : (isDark ? AppColors.lineDark : AppColors.line),
+                  ),
+                  label: Text(
+                    '${g.label} (${toArabicDigits(counts[g] ?? 0)})',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                      color: selected == g
+                          ? Colors.white
+                          : (isDark ? Colors.white70 : g.color),
+                    ),
+                  ),
+                ),
+              ),
+        ],
       ),
     );
   }
@@ -782,9 +981,9 @@ class _PeriodAzkarListState extends ConsumerState<_PeriodAzkarList> {
       ),
       data: (all) {
         final rawList = all.where((d) => d.appliesTo(period)).toList();
-        // ترتيب الأذكار: القصيرة والمتوسطة أولاً، والأذكار ذات التكرارات الطويلة (>= 33) في آخر القائمة
-        final shortMedium = rawList.where((d) => d.count < 33).toList();
-        final longRepetition = rawList.where((d) => d.count >= 33).toList();
+        // ترتيب الأذكار: القصيرة والمتوسطة أولاً (< 10)، والأذكار المطوّلة (10 تكرارات فأكثر) في آخر القائمة
+        final shortMedium = rawList.where((d) => d.count < 10).toList();
+        final longRepetition = rawList.where((d) => d.count >= 10).toList();
         final list = [...shortMedium, ...longRepetition];
 
         final doneCount = list

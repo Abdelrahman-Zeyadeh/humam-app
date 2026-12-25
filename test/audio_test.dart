@@ -2,6 +2,8 @@
 // ولا مشغّل فعلي.
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:humam_app/features/audio/audio_download_service.dart';
+import 'package:humam_app/features/audio/mp3quran_timing_service.dart';
 import 'package:humam_app/features/audio/quran_audio_controller.dart';
 import 'package:humam_app/features/audio/reciters.dart';
 
@@ -15,11 +17,11 @@ void main() {
       'alafasy', 'dossari', 'muaiqly', 'qatami', 'ajamy', 'ghamadi', 'fares_abbad',
       'shuraym', 'sudais', 'juhaynee', 'hudhaify', 'qasim', 'jaber', 'ayyoub', 'basfar',
       'shatri', 'rifai', 'budair', 'tunaiji', 'matroud', 'akhdar',
-      'baleela', 'barhaji', 'talib_hamid', 'qarafi', 'badr_turki', 'buaijan', 'abkar', 'hazza', 'saeedan', 'abdulaziz_turki', 'dhafer_qulaib', 'yahfadh_shanqiti',
+      'khalid_jalil', 'khalid_juhaym', 'baleela', 'barhaji', 'talib_hamid', 'qarafi', 'badr_turki', 'buaijan', 'abkar', 'hazza', 'saeedan', 'abdulaziz_turki', 'dhafer_qulaib', 'yahfadh_shanqiti',
     });
     // القرّاء بنمط سورة كاملة
     for (final id in [
-      'baleela', 'barhaji', 'talib_hamid', 'qarafi', 'badr_turki', 'buaijan', 'abkar', 'hazza', 'saeedan', 'abdulaziz_turki', 'dhafer_qulaib', 'yahfadh_shanqiti',
+      'khalid_jalil', 'khalid_juhaym', 'baleela', 'barhaji', 'talib_hamid', 'qarafi', 'badr_turki', 'buaijan', 'abkar', 'hazza', 'saeedan', 'abdulaziz_turki', 'dhafer_qulaib', 'yahfadh_shanqiti',
     ]) {
       expect(reciterById(id).mode, ReciterAudioMode.perSurahOnly, reason: id);
     }
@@ -56,6 +58,23 @@ void main() {
     expect(() => ayahAudioUrl('baleela', 1, 1), throwsArgumentError);
   });
 
+  test('رابط سورة خالد الجليل وتوقيتات MP3Quran مفعّلة لعشرة قرّاء', () {
+    expect(surahAudioUrl('khalid_jalil', 1), 'https://cdn.mp3quran.net/audio/khalid-jalil/r1/001.mp3');
+    expect(kMp3QuranTimingReadIds['khalid_jalil'], 20);
+    expect(kMp3QuranTimingReadIds.length, 10);
+    expect(supportsAyahRange(reciterById('khalid_jalil')), isTrue);
+    expect(supportsAyahRange(reciterById('baleela')), isTrue);
+  });
+
+  test('رابط سورة خالد يوسف الجهيم من أرشيف زوّد بـ 114 سورة كاملة', () {
+    final fatiha = surahAudioUrl('khalid_juhaym', 1);
+    final nas = surahAudioUrl('khalid_juhaym', 114);
+    expect(fatiha, startsWith('https://archive.org/download/z12_202403xxd/'));
+    expect(fatiha, contains('001'));
+    expect(nas, contains('114'));
+    expect(supportsAyahRange(reciterById('khalid_juhaym')), isFalse);
+  });
+
   test('مضاعفات خيارات التكرار', () {
     expect(RepeatOption.off.multiplier, 1);
     expect(RepeatOption.times2.multiplier, 2);
@@ -67,5 +86,12 @@ void main() {
   test('دورة خيارات التكرار ترجع للبداية بعد الأخير', () {
     expect(RepeatOption.off.nextOption, RepeatOption.times2);
     expect(RepeatOption.infinite.nextOption, RepeatOption.off);
+  });
+
+  test('AudioDownloadState.copyWith يقبل int أو double أو null لـ currentSurahProgress', () {
+    const initial = AudioDownloadState(reciterId: 'husary');
+    expect(initial.copyWith(currentSurahProgress: 0).currentSurahProgress, 0.0);
+    expect(initial.copyWith(currentSurahProgress: 0.5).currentSurahProgress, 0.5);
+    expect(initial.copyWith(currentSurahProgress: null).currentSurahProgress, isNull);
   });
 }

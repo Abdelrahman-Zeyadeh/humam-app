@@ -1,9 +1,4 @@
-/// تحويل عدد إلى أرقام عربية (هندية) — يُستخدم في عرض أرقام الآيات وأرقام
-/// السور بالخط العربي التقليدي بدل الأرقام اللاتينية.
-String toArabicDigits(int num) {
-  const arabicDigits = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
-  return num.toString().split('').map((d) => arabicDigits[int.parse(d)]).join();
-}
+export '../../../core/text/time_format.dart' show toArabicDigits;
 
 /// الاسم المعروض لكتاب التفسير المختار (أو "بدون تفسير" حين لا يوجد اختيار).
 String tafsirDisplayName(String key) {

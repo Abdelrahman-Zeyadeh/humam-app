@@ -48,7 +48,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
     return Scaffold(
       appBar: GradientAppBar(
         title: 'الإشعارات',
-        colors: const [Color(0xFF0F3B32), Color(0xFF08221D)],
+        colors: const [AppColors.green, AppColors.greenDeep],
         actions: [
           IconButton(
             icon: const Icon(Icons.tune_rounded, color: Colors.white, size: 22),
@@ -69,18 +69,27 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
 
           // شريط أزرار الإجراءات العلوية: تمييز الكل / تحديث / حذف الكل
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Row(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  minWidth: MediaQuery.sizeOf(context).width - 24,
+                ),
+                child: Row(
               children: [
                 // حذف الكل
                 _TopActionButton(
                   icon: Icons.delete_outline_rounded,
                   label: 'حذف الكل',
-                  textColor: const Color(0xFFE55353),
-                  bgColor: isDark
-                      ? const Color(0xFF381E1E)
-                      : const Color(0xFFFFEEEE),
-                  borderColor: const Color(0xFFE55353).withValues(alpha: 0.25),
+                  textColor: isDark
+                      ? const Color(0xFFF08A8A)
+                      : const Color(0xFFB3261E),
+                  bgColor: AppCard.surface(context),
+                  borderColor: (isDark
+                          ? const Color(0xFFF08A8A)
+                          : const Color(0xFFB3261E))
+                      .withValues(alpha: 0.25),
                   enabled: allNotifications.isNotEmpty,
                   onTap: () => _confirmClearAll(context),
                 ),
@@ -90,13 +99,9 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                 _TopActionButton(
                   icon: Icons.refresh_rounded,
                   label: 'تحديث',
-                  textColor: isDark
-                      ? const Color(0xFF8CD8B8)
-                      : const Color(0xFF2E8B57),
-                  bgColor: isDark
-                      ? const Color(0xFF183328)
-                      : const Color(0xFFEAF7EE),
-                  borderColor: const Color(0xFF2E8B57).withValues(alpha: 0.25),
+                  textColor: isDark ? AppColors.inkOnDark : AppColors.inkSoft,
+                  bgColor: AppCard.surface(context),
+                  borderColor: AppCard.border(context),
                   onTap: () {
                     ref.read(notificationHistoryProvider.notifier).refresh();
                     ScaffoldMessenger.of(context).showSnackBar(
@@ -113,13 +118,10 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                 _TopActionButton(
                   icon: Icons.done_all_rounded,
                   label: 'تمييز الكل',
-                  textColor: isDark
-                      ? const Color(0xFFDCC89E)
-                      : const Color(0xFF7A5C38),
-                  bgColor: isDark
-                      ? const Color(0xFF2E261B)
-                      : const Color(0xFFF3ECE0),
-                  borderColor: const Color(0xFF7A5C38).withValues(alpha: 0.25),
+                  textColor: isDark ? AppColors.greenOnDark : AppColors.green,
+                  bgColor: AppCard.surface(context),
+                  borderColor: (isDark ? AppColors.greenOnDark : AppColors.green)
+                      .withValues(alpha: 0.28),
                   enabled: allNotifications.any((n) => !n.isRead),
                   onTap: () {
                     ref
@@ -134,6 +136,8 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                   },
                 ),
               ],
+            ),
+              ),
             ),
           ),
           const SizedBox(height: 14),
@@ -204,11 +208,24 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                         ),
                         const SizedBox(height: 12),
                         Text(
-                          'لا توجد إشعارات في هذا القسم',
+                          'لا توجد إشعارات وصلت بعد',
                           style: TextStyle(
                             fontSize: 15,
-                            color: onSurface.withValues(alpha: 0.5),
-                            fontWeight: FontWeight.w600,
+                            color: onSurface.withValues(alpha: 0.6),
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 36),
+                          child: Text(
+                            'تُحفَظ هنا تلقائياً إشعارات الأذان والأذكار والتذكيرات عند حلول وقتها',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: onSurface.withValues(alpha: 0.45),
+                              height: 1.5,
+                            ),
                           ),
                         ),
                       ],
@@ -233,24 +250,33 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                   ),
           ),
 
-          // الملاحظة السفلية: تختفي الإشعارات تلقائياً بعد انقضاء وقتها
+          // الملاحظة السفلية الصادقة: يُحفظ سجل الإشعارات هنا للرجوع إليه
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+            padding: EdgeInsets.fromLTRB(
+              16,
+              8,
+              16,
+              16 + MediaQuery.viewPaddingOf(context).bottom,
+            ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Icon(
-                  Icons.access_time_rounded,
+                  Icons.history_rounded,
                   size: 14,
                   color: onSurface.withValues(alpha: 0.45),
                 ),
                 const SizedBox(width: 6),
-                Text(
-                  'تختفي الإشعارات تلقائياً بعد انقضاء وقتها',
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    color: onSurface.withValues(alpha: 0.5),
-                    fontWeight: FontWeight.w500,
+                Flexible(
+                  child: Text(
+                    'يُحفظ سجل الإشعارات هنا للرجوع إليه متى شئت',
+                    maxLines: 2,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: onSurface.withValues(alpha: 0.5),
+                      fontWeight: FontWeight.w500,
+                    ),
                   ),
                 ),
               ],
@@ -305,8 +331,8 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
   void _showDhikrAtharSheet(BuildContext context, AppNotificationItem item) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final onSurface = Theme.of(context).colorScheme.onSurface;
-    final bg = isDark ? const Color(0xFF0E211C) : const Color(0xFFFAF7F2);
-    final cardBg = isDark ? const Color(0xFF16302A) : const Color(0xFFF1EAE0);
+    final bg = isDark ? AppColors.bgDark : AppColors.paper;
+    final cardBg = isDark ? AppColors.surfaceDark : const Color(0xFFF1EAE0);
     final goldAccent = isDark
         ? const Color(0xFFE4C389)
         : const Color(0xFF8C6D3F);

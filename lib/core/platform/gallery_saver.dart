@@ -48,3 +48,30 @@ Future<GallerySaveResult> savePngToGallery(
     return const GallerySaveResult(saved: false, inGallery: false);
   }
 }
+
+/// يحفظ أي ملف (نسخة احتياطية/تصدير/مستند) في مجلد **`Download/Humam`**
+/// المرئي للمستخدم في مدير الملفات (عبر MediaStore على أندرويد ١٠+ دون
+/// أي أذونات إضافية).
+Future<GallerySaveResult> saveFileToHumamFolder(
+  Uint8List bytes, {
+  required String fileName,
+  String mimeType = 'application/octet-stream',
+}) async {
+  try {
+    final map = await _kChannel.invokeMapMethod<Object?, Object?>(
+      'saveFileToHumamFolder',
+      {'bytes': bytes, 'fileName': fileName, 'mimeType': mimeType},
+    );
+    if (map == null) {
+      return const GallerySaveResult(saved: false, inGallery: false);
+    }
+    return GallerySaveResult(
+      saved: map['saved'] == true,
+      inGallery: map['inGallery'] == true,
+      displayUriOrPath: (map['uri'] ?? map['path']) as String?,
+    );
+  } catch (e) {
+    debugPrint('saveFileToHumamFolder فشل: $e');
+    return const GallerySaveResult(saved: false, inGallery: false);
+  }
+}

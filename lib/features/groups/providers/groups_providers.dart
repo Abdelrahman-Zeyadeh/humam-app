@@ -1,10 +1,14 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/data/user/location_prefs.dart';
 import '../../../core/data/user/tasbih_prefs.dart';
 import '../../../core/data/user/user_prefs.dart';
 import '../../../core/data/user/user_providers.dart';
 import '../../../core/data/user/user_repository.dart';
+import '../../azkar/azkar_progress.dart';
+import '../../azkar/azkar_repository.dart';
 import '../../notifications/adhan_notification_service.dart';
+import '../../prayer/prayer_times_service.dart' show prayerLogicalDay;
 import '../models/faith_group.dart';
 import '../services/groups_service.dart';
 
@@ -93,18 +97,55 @@ final groupNudgesStreamProvider =
 });
 
 /// حساب التقدّم الحالي لأعمال اليوم والليلة للمستخدم من البيانات المحلية
+/// بالمعادلة العادلة: مسجد ٨ / جماعة ٧ / منفرد ٥ / قضاء ٢.٥، قرآن ١ لكل صفحة حتى ٢٠،
+/// أذكار باحتساب جزئي مباشر، سنن ٣ حتى ٥، وتسبيح لليوم فقط.
 final myDailyDeedsProgressProvider = Provider<DailyDeedsProgress>((ref) {
   ref.watch(categoryStreakVersionProvider);
   final repo = ref.watch(userRepositoryProvider);
   final tasbih = ref.watch(tasbihPrefsProvider);
+  final sp = ref.watch(sharedPreferencesProvider);
+  final loc = ref.watch(locationPrefsProvider);
+  final azkarProg = ref.watch(azkarProgressProvider);
+  final allAzkar = ref.watch(azkarListProvider).value ?? const <Dhikr>[];
 
-  // الصلوات الخمس المفروضة
+  final logicalDay = prayerLogicalDay(
+    lat: loc.lat,
+    lon: loc.lon,
+    methodKey: loc.calculationMethod,
+  );
+  final dateKey =
+      '${logicalDay.year.toString().padLeft(4, '0')}-${logicalDay.month.toString().padLeft(2, '0')}-${logicalDay.day.toString().padLeft(2, '0')}';
+
+  // الصلوات الخمس المفروضة بنقاط متفاوتة حسب صفة الأداء
+  final prayers = [
+    ('fajr', UserCategories.fajr),
+    ('dhuhr', UserCategories.dhuhr),
+    ('asr', UserCategories.asr),
+    ('maghrib', UserCategories.maghrib),
+    ('isha', UserCategories.isha),
+  ];
   var prayersCount = 0;
-  if (repo.completedTodayFor(UserCategories.fajr)) prayersCount++;
-  if (repo.completedTodayFor(UserCategories.dhuhr)) prayersCount++;
-  if (repo.completedTodayFor(UserCategories.asr)) prayersCount++;
-  if (repo.completedTodayFor(UserCategories.maghrib)) prayersCount++;
-  if (repo.completedTodayFor(UserCategories.isha)) prayersCount++;
+  var prayerPts = 0.0;
+  for (final p in prayers) {
+    final status = sp.getString('prayer_perf_${p.$1}_$dateKey');
+    final completedFlag = repo.completedTodayFor(p.$2);
+    if (status == 'masjid') {
+      prayersCount++;
+      prayerPts += 8.0;
+    } else if (status == 'jamaah') {
+      prayersCount++;
+      prayerPts += 7.0;
+    } else if (status == 'on_time') {
+      prayersCount++;
+      prayerPts += 5.0;
+    } else if (status == 'qadaa') {
+      prayersCount++;
+      prayerPts += 2.5;
+    } else if (status != 'missed' && completedFlag) {
+      prayersCount++;
+      prayerPts += 5.0;
+    }
+  }
 
   // السنن والنوافل (الرواتب، الضحى، قيام الليل)
   var sunnahCount = 0;
@@ -118,9 +159,19 @@ final myDailyDeedsProgressProvider = Provider<DailyDeedsProgress>((ref) {
   if (repo.completedTodayFor(UserCategories.sunnahIshaBadiyah)) sunnahCount++;
   if (repo.completedTodayFor(UserCategories.qiyam)) sunnahCount++;
 
-  // أذكار الصباح والمساء والنوم
-  final morningDone = repo.completedTodayFor(UserCategories.morningAzkar);
-  final eveningDone = repo.completedTodayFor(UserCategories.eveningAzkar);
+  // الأذكار مع احتساب جزئي فوري أثناء القراءة
+  final morningList = allAzkar.where((d) => d.appliesTo(AzkarPeriod.morning)).toList();
+  final eveningList = allAzkar.where((d) => d.appliesTo(AzkarPeriod.evening)).toList();
+  final morningRead = morningList
+      .where((d) => (azkarProg[(AzkarPeriod.morning, d.order)] ?? d.count) <= 0)
+      .length;
+  final eveningRead = eveningList
+      .where((d) => (azkarProg[(AzkarPeriod.evening, d.order)] ?? d.count) <= 0)
+      .length;
+  final morningDone = repo.completedTodayFor(UserCategories.morningAzkar) ||
+      (morningList.isNotEmpty && morningRead >= morningList.length);
+  final eveningDone = repo.completedTodayFor(UserCategories.eveningAzkar) ||
+      (eveningList.isNotEmpty && eveningRead >= eveningList.length);
   final sleepDone = repo.completedTodayFor(UserCategories.nightAzkar);
 
   // الورد اليومي (صفحات قراءة القرآن الفعلية المسجلة اليوم فقط)
@@ -128,11 +179,16 @@ final myDailyDeedsProgressProvider = Provider<DailyDeedsProgress>((ref) {
 
   return DailyDeedsProgress(
     prayersCompleted: prayersCount,
+    prayerPointsOverride: prayerPts,
     sunnahCount: sunnahCount,
     morningAzkar: morningDone,
     eveningAzkar: eveningDone,
     sleepAzkar: sleepDone,
+    morningAzkarDone: morningRead,
+    morningAzkarTotal: morningList.length,
+    eveningAzkarDone: eveningRead,
+    eveningAzkarTotal: eveningList.length,
     quranPages: actualPagesToday,
-    tasbihCount: tasbih.totalCount,
+    tasbihCount: tasbih.todayCount,
   );
 });

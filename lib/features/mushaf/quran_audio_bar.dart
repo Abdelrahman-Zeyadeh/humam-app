@@ -58,18 +58,18 @@ class QuranAudioBar extends ConsumerWidget {
         margin: const EdgeInsets.fromLTRB(4, 0, 4, 4),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF16302A) : Colors.white,
-          borderRadius: BorderRadius.circular(20),
+          color: isDark ? const Color(0xFF141E1B) : const Color(0xFFFCFAF5),
+          borderRadius: BorderRadius.circular(22),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: isDark ? 0.45 : 0.14),
-              blurRadius: 16,
-              offset: const Offset(0, 4),
+              color: Colors.black.withValues(alpha: isDark ? 0.42 : 0.11),
+              blurRadius: 18,
+              offset: const Offset(0, 5),
             ),
           ],
           border: Border.all(
-            color: isDark ? AppColors.lineDark : const Color(0xFFE8DECF),
-            width: 1.2,
+            color: AppColors.gold.withValues(alpha: isDark ? 0.28 : 0.36),
+            width: 1.0,
           ),
         ),
         child: Column(
@@ -171,12 +171,12 @@ class QuranAudioBar extends ConsumerWidget {
                       children: [
                         SliderTheme(
                           data: SliderTheme.of(context).copyWith(
-                            trackHeight: 3.5,
+                            trackHeight: 3.2,
                             thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
-                            overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
-                            activeTrackColor: const Color(0xFF8D6E63),
-                            inactiveTrackColor: (isDark ? Colors.white : Colors.black).withValues(alpha: 0.1),
-                            thumbColor: const Color(0xFF6D4C41),
+                            overlayShape: const RoundSliderOverlayShape(overlayRadius: 13),
+                            activeTrackColor: accent,
+                            inactiveTrackColor: accent.withValues(alpha: isDark ? 0.22 : 0.16),
+                            thumbColor: isDark ? AppColors.goldOnDark : accent,
                           ),
                           child: Slider(
                             value: curSec,
@@ -262,24 +262,25 @@ class QuranAudioBar extends ConsumerWidget {
                   },
                 ),
 
-                // زر التشغيل / الإيقاف الرئيسي البارز
+                // زر التشغيل / الإيقاف الرئيسي البارز بهوية هُمَام الزمردية
                 if (audio.isLoading)
-                  const SizedBox(
+                  SizedBox(
                     width: 48,
                     height: 48,
                     child: Padding(
-                      padding: EdgeInsets.all(10),
+                      padding: const EdgeInsets.all(10),
                       child: CircularProgressIndicator(
                         strokeWidth: 2.5,
-                        valueColor: AlwaysStoppedAnimation(Color(0xFF6D4C41)),
+                        valueColor: AlwaysStoppedAnimation(accent),
                       ),
                     ),
                   )
                 else
                   Material(
-                    color: const Color(0xFF6D4C41),
+                    color: accent,
                     shape: const CircleBorder(),
-                    elevation: 3,
+                    elevation: 2,
+                    shadowColor: accent.withValues(alpha: 0.35),
                     child: InkWell(
                       customBorder: const CircleBorder(),
                       onTap: controller.togglePlayPause,
@@ -289,7 +290,7 @@ class QuranAudioBar extends ConsumerWidget {
                           audio.isPlaying
                               ? Icons.pause_rounded
                               : Icons.play_arrow_rounded,
-                          color: Colors.white,
+                          color: isDark ? AppColors.bgDark : Colors.white,
                           size: 28,
                         ),
                       ),
@@ -491,7 +492,7 @@ class _ReciterRow extends StatelessWidget {
     return Material(
       color: selected
           ? accent.withValues(alpha: isDark ? 0.18 : 0.1)
-          : (isDark ? const Color(0xFF16302A) : Colors.white),
+          : (isDark ? AppColors.surfaceDark : Colors.white),
       borderRadius: BorderRadius.circular(14),
       child: InkWell(
         borderRadius: BorderRadius.circular(14),
@@ -911,14 +912,15 @@ class _DownloadSurahButton extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final dlState = ref.watch(audioDownloadControllerProvider);
     final controller = ref.read(audioDownloadControllerProvider.notifier);
-    final sameReciter = dlState.reciterId == reciterId;
-    final downloaded =
-        sameReciter && dlState.downloadedSurahs.contains(surahId);
-    final downloading =
-        sameReciter && (dlState.currentSurah == surahId);
+    if (!dlState.downloadedByReciter.containsKey(reciterId)) {
+      Future.microtask(() => controller.ensureReciterScanned(reciterId));
+    }
+    final downloaded = dlState.isSurahDownloaded(reciterId, surahId);
+    final downloading = dlState.isDownloadingSurah(reciterId, surahId);
 
     if (downloading) {
-      final progress = dlState.currentSurahProgress;
+      final task = dlState.progressFor(reciterId, surahId);
+      final progress = task?.progress ?? dlState.currentSurahProgress;
       return Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -948,7 +950,7 @@ class _DownloadSurahButton extends ConsumerWidget {
             icon: Icons.cancel_outlined,
             color: Colors.redAccent,
             tooltip: 'إلغاء التنزيل',
-            onPressed: controller.cancelSingle,
+            onPressed: () => controller.cancelSurah(reciterId, surahId),
           ),
         ],
       );
@@ -961,13 +963,16 @@ class _DownloadSurahButton extends ConsumerWidget {
       onPressed: downloaded
           ? null
           : () async {
-              if (!sameReciter) await controller.switchReciter(reciterId);
-              final success = await controller.downloadSurah(surahId);
+              final success = await controller.downloadSurah(
+                surahId,
+                targetReciterId: reciterId,
+              );
               if (context.mounted) {
                 final errorMsg =
                     ref.read(audioDownloadControllerProvider).errorMessage;
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
+                    behavior: SnackBarBehavior.floating,
                     content: Text(
                       success
                           ? 'نُزِّلت السورة للاستماع بلا إنترنت'

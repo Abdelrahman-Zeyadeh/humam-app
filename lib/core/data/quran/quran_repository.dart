@@ -355,6 +355,48 @@ class QuranRepository {
     }).toList();
   }
 
+  /// استعلام واحد مُجمَّع لكل متشابهات سورة كاملة (يُنهي اختناق N+1 في السور الطويلة مثل البقرة).
+  Future<Map<int, List<SimilarAyahResult>>> similarAyahsMapForSurah(
+    int surahId,
+  ) async {
+    final rows = await _db
+        .customSelect(
+          '''
+          SELECT o.id AS origin_id, s.*, sur.name_ar AS surah_name_ar
+          FROM ayahs o
+          JOIN mutashabihat m ON m.ayah_id = o.id OR m.similar_ayah_id = o.id
+          JOIN ayahs s ON s.id = CASE
+            WHEN m.ayah_id = o.id THEN m.similar_ayah_id
+            ELSE m.ayah_id
+          END
+          JOIN surahs sur ON sur.id = s.surah
+          WHERE o.surah = ? AND s.id != o.id
+          ORDER BY o.id, s.id
+          ''',
+          variables: [Variable.withInt(surahId)],
+          readsFrom: {_db.mutashabihat, _db.ayahs, _db.surahs},
+        )
+        .get();
+
+    final map = <int, List<SimilarAyahResult>>{};
+    final seenByOrigin = <int, Set<int>>{};
+    for (final row in rows) {
+      final originId = row.read<int>('origin_id');
+      final ayah = _db.ayahs.map(row.data);
+      final seen = seenByOrigin.putIfAbsent(originId, () => <int>{});
+      if (!seen.add(ayah.id)) continue;
+      map
+          .putIfAbsent(originId, () => <SimilarAyahResult>[])
+          .add(
+            SimilarAyahResult(
+              ayah: ayah,
+              surahNameAr: row.read<String>('surah_name_ar'),
+            ),
+          );
+    }
+    return map;
+  }
+
   /// كل الآيات المتشابهة لفظاً بهذه الآية (قد تكون بسور مختلفة تماماً)
   Future<List<SimilarAyahResult>> similarAyahsFor(
     int ayahId, {
@@ -467,12 +509,17 @@ class QuranRepository {
     final allMatchedAyahs = rows.map((row) => _db.ayahs.map(row.data)).toList();
     if (allMatchedAyahs.isEmpty) return const [];
 
-    // إذا كانت الآيات تنتمي لمجموعة مشتركة لنص البحث نفسه، نكتفي بالآية الأولى كأصل
-    // وباقي الآيات ستظهر كمواضع متشابهة تحتها منعاً لتكرار نفس المجموعة عدة مرات
-    if (allMatchedAyahs.length > 1) {
-      return [allMatchedAyahs.first];
+    // نعيد جميع الآيات المطابقة (حتى 20 آية أصل موزعة على السور المختلفة) مع
+    // تفضيل أول موضع لكل سورة حتى لا تُدمَج آيات مختلفة تماماً (مثل النجم والرحمن)
+    // قسراً تحت أصل واحد.
+    final seenSurahs = <int>{};
+    final result = <Ayah>[];
+    for (final a in allMatchedAyahs) {
+      if (seenSurahs.add(a.surah)) {
+        result.add(a);
+        if (result.length >= 20) break;
+      }
     }
-
-    return allMatchedAyahs;
+    return result;
   }
 }

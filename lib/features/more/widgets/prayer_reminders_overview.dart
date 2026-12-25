@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/data/user/location_prefs.dart';
 import '../../../core/data/user/user_prefs.dart';
+import '../../../core/theme/app_card.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../notifications/adhan_notification_prefs.dart';
 import '../../notifications/adhan_notification_service.dart';
@@ -33,7 +34,7 @@ class PrayerRemindersOverview extends ConsumerWidget {
 
     return Container(
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF141D28) : Colors.white,
+        color: AppCard.surface(context),
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
           color: (isDark ? AppColors.lineDark : AppColors.line).withValues(alpha: 0.7),
@@ -86,21 +87,24 @@ class PrayerRemindersOverview extends ConsumerWidget {
             const Divider(height: 1),
             // صف الصلوات الخمس للتحكم الفوري
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  for (final p in [
+                  for (final p in const [
                     PrayerMoment.fajr,
                     PrayerMoment.dhuhr,
                     PrayerMoment.asr,
                     PrayerMoment.maghrib,
                     PrayerMoment.isha,
-                  ])
-                    _PrayerQuickPill(
-                      moment: p,
-                      prefs: locationPrefs,
+                  ]) ...[
+                    Expanded(
+                      child: _PrayerQuickPill(
+                        moment: p,
+                        prefs: locationPrefs,
+                      ),
                     ),
+                    if (p != PrayerMoment.isha) const SizedBox(width: 6),
+                  ],
                 ],
               ),
             ),
@@ -319,7 +323,7 @@ class _PrayerQuickPill extends ConsumerWidget {
         }
       },
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
         decoration: BoxDecoration(
           color: isActive
               ? (isSilent
@@ -338,6 +342,8 @@ class _PrayerQuickPill extends ConsumerWidget {
           children: [
             Text(
               moment.nameAr,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.bold,

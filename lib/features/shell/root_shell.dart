@@ -4,8 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:shared_preferences/shared_preferences.dart';
-
+import '../../core/data/user/location_prefs.dart';
+import '../../core/data/user/user_prefs.dart';
 import '../../core/services/github_update_service.dart';
 import '../../core/theme/app_card.dart';
 import '../../core/theme/app_colors.dart';
@@ -18,9 +18,11 @@ import '../home/home_screen.dart';
 import '../more/more_placeholder_screen.dart';
 import '../mushaf/mushaf_screen.dart';
 import '../mushaf/mushaf_settings.dart' show mushafChromeVisibleProvider;
+import '../notifications/adhan_notification_prefs.dart';
 import '../notifications/adhan_notification_service.dart'
     show kPendingOpenPostPrayerAzkarKey, postPrayerAzkarOpenCallback;
 import '../onboarding/onboarding_screen.dart';
+import '../prayer/prayer_location_controller.dart';
 import '../prayer/prayer_screen.dart';
 import '../widget/home_widget_service.dart' show initHomeWidgetLaunchHandler;
 
@@ -58,7 +60,7 @@ final _tabs = <_TabDef>[
   _TabDef(
     label: 'المصحف',
     icon: Icons.menu_book_outlined,
-    builder: (_) => const MushafScreen(),
+    builder: (_) => const MushafScreen(embeddedInShell: true),
   ),
   _TabDef(
     label: 'الصلاة',
@@ -93,13 +95,20 @@ class RootShell extends ConsumerStatefulWidget {
 class _RootShellState extends ConsumerState<RootShell> with WidgetsBindingObserver {
   final _built = List<Widget?>.filled(_tabs.length, null);
   late final PageController _pageController;
+  StreamSubscription<Uri?>? _widgetLaunchSub;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _pageController = PageController(initialPage: ref.read(rootTabIndexProvider));
-    initHomeWidgetLaunchHandler(ref);
+    _widgetLaunchSub = initHomeWidgetLaunchHandler(ref);
+    if (ref.read(rootTabIndexProvider) == _mushafTabIndex) {
+      SystemChrome.setEnabledSystemUIMode(
+        SystemUiMode.manual,
+        overlays: const [SystemUiOverlay.bottom],
+      );
+    }
     // نسخ احتياطي سحابي دوري تلقائي — راجع `CloudSyncController.
     // maybeAutoSync` (فشل صامت تماماً لو غير مسجَّل دخول/بلا إنترنت الآن).
     unawaited(ref.read(cloudSyncControllerProvider.notifier).maybeAutoSync());
@@ -120,6 +129,7 @@ class _RootShellState extends ConsumerState<RootShell> with WidgetsBindingObserv
     _consumePendingPostPrayerAzkarOpen();
     if (widget.startTour) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
         ref.read(tourActiveProvider.notifier).start();
       });
     }
@@ -127,7 +137,7 @@ class _RootShellState extends ConsumerState<RootShell> with WidgetsBindingObserv
 
   Future<void> _consumePendingPostPrayerAzkarOpen() async {
     try {
-      final sp = await SharedPreferences.getInstance();
+      final sp = ref.read(sharedPreferencesProvider);
       final pending = sp.getBool(kPendingOpenPostPrayerAzkarKey) ?? false;
       if (!pending) return;
       await sp.remove(kPendingOpenPostPrayerAzkarKey);
@@ -142,10 +152,21 @@ class _RootShellState extends ConsumerState<RootShell> with WidgetsBindingObserv
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       unawaited(ref.read(cloudSyncControllerProvider.notifier).maybeAutoSync());
+      unawaited(
+        autoRefreshLocationIfMoved(
+          location: ref.read(locationPrefsProvider),
+          notifPrefs: ref.read(adhanNotificationPrefsProvider),
+          userPrefs: ref.read(userPrefsProvider),
+          sharedPreferences: ref.read(sharedPreferencesProvider),
+          onLocationUpdated: () {
+            if (mounted) {
+              ref.read(locationVersionProvider.notifier).bump();
+            }
+          },
+        ),
+      );
     } else if (state == AppLifecycleState.paused) {
-      // رفع مؤجَّل عند مغادرة التطبيق — كانت التغييرات تنتظر حتى ٢٤ ساعة
-      // (فاصل `maybeAutoSync`) أو مزامنة يدوية، فيضيع تقدّم المستخدم على
-      // الأجهزة الأخرى. ندفع الآن بأفضل جهد قبل التجمّد.
+      // رفع مؤجَّل عند مغادرة التطبيق لدفع أي تغييرات جديدة قبل التجمّد.
       ref.read(cloudSyncControllerProvider.notifier).scheduleDebouncedSync(
         delay: const Duration(seconds: 3),
       );
@@ -154,7 +175,9 @@ class _RootShellState extends ConsumerState<RootShell> with WidgetsBindingObserv
 
   @override
   void dispose() {
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     WidgetsBinding.instance.removeObserver(this);
+    _widgetLaunchSub?.cancel();
     _pageController.dispose();
     postPrayerAzkarOpenCallback = null;
     super.dispose();
@@ -175,6 +198,14 @@ class _RootShellState extends ConsumerState<RootShell> with WidgetsBindingObserv
     _tabAt(activeIndex, context);
 
     ref.listen<int>(rootTabIndexProvider, (prev, next) {
+      if (next == _mushafTabIndex) {
+        SystemChrome.setEnabledSystemUIMode(
+          SystemUiMode.manual,
+          overlays: const [SystemUiOverlay.bottom],
+        );
+      } else if (prev == _mushafTabIndex) {
+        SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+      }
       if (_pageController.hasClients && _pageController.page?.round() != next) {
         _pageController.animateToPage(
           next,
@@ -187,16 +218,24 @@ class _RootShellState extends ConsumerState<RootShell> with WidgetsBindingObserv
     final chromeVisible = ref.watch(mushafChromeVisibleProvider);
     final showNav = activeIndex != _mushafTabIndex || chromeVisible;
 
-    return Scaffold(
+    return PopScope(
+      canPop: !isTourActive && activeIndex == 0,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        if (isTourActive) {
+          ref.read(tourActiveProvider.notifier).dismiss();
+        } else if (activeIndex != 0) {
+          ref.read(rootTabIndexProvider.notifier).select(0);
+        }
+      },
+      child: Scaffold(
       extendBody: true,
       resizeToAvoidBottomInset: false,
       body: Stack(
         children: [
           PageView.builder(
             controller: _pageController,
-            physics: activeIndex == _mushafTabIndex
-                ? const NeverScrollableScrollPhysics()
-                : const BouncingScrollPhysics(),
+            physics: const NeverScrollableScrollPhysics(),
             onPageChanged: (index) {
               if (ref.read(rootTabIndexProvider) != index) {
                 ref.read(rootTabIndexProvider.notifier).select(index);
@@ -213,56 +252,71 @@ class _RootShellState extends ConsumerState<RootShell> with WidgetsBindingObserv
             ),
         ],
       ),
-      bottomNavigationBar: SafeArea(
-        top: false,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const GlobalMiniAudioPlayerBar(),
-            AnimatedSlide(
-              duration: _kNavAnim,
-              offset: showNav ? Offset.zero : const Offset(0, 1.5),
-              curve: Curves.easeInOut,
-              child: AnimatedOpacity(
-                duration: _kNavAnim,
-                opacity: showNav ? 1.0 : 0.0,
-                child: Container(
-                  margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: AppCard.surface(context),
-                    borderRadius: BorderRadius.circular(32),
-                    border: Border.all(
-                      color: AppCard.border(context).withValues(alpha: 0.85),
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: isDark ? 0.45 : 0.08),
-                        blurRadius: 18,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceAround,
-                    children: [
-                      for (var i = 0; i < _tabs.length; i++)
-                        _FloatingDockItem(
-                          tab: _tabs[i],
-                          isSelected: i == activeIndex,
-                          onTap: () {
-                            HapticFeedback.selectionClick();
-                            ref.read(rootTabIndexProvider.notifier).select(i);
-                          },
-                        ),
-                    ],
-                  ),
-                ),
+      bottomNavigationBar: AnimatedSlide(
+        duration: _kNavAnim,
+        offset: showNav ? Offset.zero : const Offset(0, 1.5),
+        curve: Curves.easeInOut,
+        child: AnimatedOpacity(
+          duration: _kNavAnim,
+          opacity: showNav ? 1.0 : 0.0,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  Theme.of(context).scaffoldBackgroundColor.withValues(alpha: 0.0),
+                  Theme.of(context).scaffoldBackgroundColor.withValues(alpha: 0.88),
+                  Theme.of(context).scaffoldBackgroundColor,
+                ],
+                stops: const [0.0, 0.52, 1.0],
               ),
             ),
-          ],
+            child: SafeArea(
+              top: false,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const GlobalMiniAudioPlayerBar(),
+                  Container(
+                    margin: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: AppCard.surface(context),
+                      borderRadius: BorderRadius.circular(32),
+                      border: Border.all(
+                        color: AppCard.border(context).withValues(alpha: 0.85),
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: isDark ? 0.45 : 0.08),
+                          blurRadius: 18,
+                          offset: const Offset(0, 4),
+                        ),
+                      ],
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceAround,
+                      children: [
+                        for (var i = 0; i < _tabs.length; i++)
+                          _FloatingDockItem(
+                            tab: _tabs[i],
+                            isSelected: i == activeIndex,
+                            onTap: () {
+                              HapticFeedback.selectionClick();
+                              ref.read(rootTabIndexProvider.notifier).select(i);
+                            },
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
         ),
       ),
+    ),
     );
   }
 }

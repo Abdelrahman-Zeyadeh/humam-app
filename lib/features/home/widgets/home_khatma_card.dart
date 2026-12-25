@@ -190,7 +190,7 @@ class _HomeKhatmaCardState extends ConsumerState<HomeKhatmaCard> {
                           borderRadius: BorderRadius.circular(10),
                         ),
                         textStyle: const TextStyle(
-                          fontFamily: 'Cairo',
+                          fontFamily: 'IBMPlexSansArabic',
                           fontSize: 11,
                           fontWeight: FontWeight.w800,
                         ),
@@ -291,7 +291,7 @@ class _HomeKhatmaCardState extends ConsumerState<HomeKhatmaCard> {
                             RichText(
                               text: TextSpan(
                                 style: TextStyle(
-                                  fontFamily: 'Cairo',
+                                  fontFamily: 'IBMPlexSansArabic',
                                   fontSize: 16,
                                   fontWeight: FontWeight.w900,
                                   color: isDark
@@ -364,7 +364,7 @@ class _HomeKhatmaCardState extends ConsumerState<HomeKhatmaCard> {
                               borderRadius: BorderRadius.circular(12),
                             ),
                             textStyle: const TextStyle(
-                              fontFamily: 'Cairo',
+                              fontFamily: 'IBMPlexSansArabic',
                               fontSize: 12.5,
                               fontWeight: FontWeight.w800,
                             ),
@@ -393,7 +393,7 @@ class _HomeKhatmaCardState extends ConsumerState<HomeKhatmaCard> {
                             borderRadius: BorderRadius.circular(12),
                           ),
                           textStyle: const TextStyle(
-                            fontFamily: 'Cairo',
+                            fontFamily: 'IBMPlexSansArabic',
                             fontSize: 12,
                             fontWeight: FontWeight.w700,
                           ),

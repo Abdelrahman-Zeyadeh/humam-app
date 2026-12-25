@@ -9,6 +9,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/data/user/location_prefs.dart';
 import '../../core/theme/app_card.dart';
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/islamic_pattern.dart';
 import 'manual_city_picker.dart';
 import 'prayer_location_controller.dart';
 
@@ -119,12 +121,14 @@ class QiblaScreen extends ConsumerWidget {
     final distanceKm = _distanceToMakkah(lat, lon);
 
     return Scaffold(
-      backgroundColor: isDark ? const Color(0xFF07090C) : const Color(0xFFF9F7F1),
+      backgroundColor: isDark ? AppColors.bgDark : AppColors.paper,
       appBar: const GradientAppBar(
-        title: 'القبلة الشريفة • الأسطرلاب الأندلسي',
-        colors: [Color(0xFF0F3B32), Color(0xFF0A221C)],
+        title: 'القبلة الشريفة',
+        centerTitle: true,
+        colors: [AppColors.green, AppColors.greenDeep],
       ),
-      body: SingleChildScrollView(
+      body: IslamicPatternBackground(
+        child: SingleChildScrollView(
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
         child: Column(
           children: [
@@ -137,8 +141,8 @@ class QiblaScreen extends ConsumerWidget {
                   end: Alignment.bottomLeft,
                   colors: isDark
                       ? [
-                          const Color(0xFF161C26),
-                          const Color(0xFF0F131A),
+                          AppColors.surfaceDark,
+                          AppColors.bgDark,
                         ]
                       : [
                           Colors.white,
@@ -165,7 +169,7 @@ class QiblaScreen extends ConsumerWidget {
                       icon: Icons.explore_rounded,
                       title: 'زاوية الانحراف',
                       value: '${qiblaBearing.toStringAsFixed(1)}°',
-                      color: const Color(0xFFD4AF37),
+                      color: isDark ? AppColors.goldOnDark : AppColors.goldDeep,
                     ),
                   ),
                   Container(
@@ -178,7 +182,7 @@ class QiblaScreen extends ConsumerWidget {
                       icon: Icons.mosque_rounded,
                       title: 'المسافة إلى مكة',
                       value: '${distanceKm.round()} كم',
-                      color: const Color(0xFF10B981),
+                      color: isDark ? AppColors.greenOnDark : AppColors.green,
                     ),
                   ),
                   Container(
@@ -190,8 +194,8 @@ class QiblaScreen extends ConsumerWidget {
                     child: _AstrolabeInfoItem(
                       icon: Icons.gps_fixed_rounded,
                       title: 'دقة الاتجاه',
-                      value: 'فلكية ✦',
-                      color: const Color(0xFF38BDF8),
+                      value: 'فلكية',
+                      color: isDark ? AppColors.goldOnDark : AppColors.goldDeep,
                     ),
                   ),
                 ],
@@ -203,6 +207,7 @@ class QiblaScreen extends ConsumerWidget {
             _EnhancedCompassDial(qiblaBearing: qiblaBearing),
           ],
         ),
+      ),
       ),
     );
   }
@@ -309,19 +314,19 @@ class _EnhancedCompassDialState extends State<_EnhancedCompassDial> {
     }
   }
 
+  bool _wasAligned = false;
+
   void _checkAlignment(double heading) {
     double diff = (heading - widget.qiblaBearing).abs();
     if (diff > 180) diff = 360 - diff;
 
     final isAligned = diff <= _kQiblaAlignmentThresholdDeg;
-    if (isAligned) {
-      _hapticTimer ??= Timer.periodic(const Duration(milliseconds: 600), (_) {
-        HapticFeedback.mediumImpact();
-      });
-    } else {
-      _hapticTimer?.cancel();
-      _hapticTimer = null;
+    if (isAligned && !_wasAligned) {
+      HapticFeedback.mediumImpact();
     }
+    _wasAligned = isAligned;
+    _hapticTimer?.cancel();
+    _hapticTimer = null;
   }
 
   @override
@@ -420,7 +425,7 @@ class _EnhancedCompassDialState extends State<_EnhancedCompassDial> {
               Flexible(
                 child: Text(
                   isAligned
-                      ? 'أنت باتجاه القبلة المشرفة تماماً 🕋 ✓'
+                      ? 'أنت باتجاه القبلة المشرفة تماماً'
                       : (_compassUnavailable
                           ? 'الزاوية الرقمية: ${widget.qiblaBearing.toStringAsFixed(1)}°'
                           : 'وجّه إبرة الكعبة الذهبية للأعلى'),
@@ -513,7 +518,7 @@ class _EnhancedCompassDialState extends State<_EnhancedCompassDial> {
                         ],
                       ),
                       alignment: Alignment.center,
-                      child: const Text('🕋', style: TextStyle(fontSize: 18)),
+                      child: const Icon(Icons.mosque_rounded, size: 17, color: AppColors.goldSoft),
                     ),
                   ),
                 ),

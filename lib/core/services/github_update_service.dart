@@ -25,7 +25,7 @@ class GithubUpdateService {
   static const String _prefSnoozedTag = 'github_update_snoozed_tag';
   static const String _prefSnoozedAt = 'github_update_snoozed_at_ms';
 
-  static const String fallbackVersion = '1.0.6';
+  static const String fallbackVersion = '1.0.15';
 
   bool _checking = false;
   bool _dialogVisible = false;
@@ -76,6 +76,48 @@ class GithubUpdateService {
         .toList();
   }
 
+  Future<List<String>> getSupportedAbis() async {
+    if (!Platform.isAndroid) return const ['arm64-v8a'];
+    try {
+      final res = await _channel.invokeListMethod<String>('getSupportedAbis');
+      if (res != null && res.isNotEmpty) return res;
+    } catch (_) {}
+    return const ['arm64-v8a'];
+  }
+
+  /// يختار أنسب ملف `.apk` من أصول الإصدار بناءً على معمارية الجهاز (`--split-per-abi`).
+  static Map<String, dynamic>? pickBestApkAsset(
+    List<dynamic> assets,
+    List<String> supportedAbis,
+  ) {
+    final apks = <Map<String, dynamic>>[];
+    for (final rawAsset in assets) {
+      if (rawAsset is Map<String, dynamic>) {
+        final name = (rawAsset['name'] as String? ?? '').toLowerCase();
+        final url = rawAsset['browser_download_url'] as String? ?? '';
+        if (name.endsWith('.apk') && url.isNotEmpty) {
+          apks.add(rawAsset);
+        }
+      }
+    }
+    if (apks.isEmpty) return null;
+
+    for (final abi in supportedAbis) {
+      final abiLower = abi.toLowerCase();
+      for (final asset in apks) {
+        final name = (asset['name'] as String? ?? '').toLowerCase();
+        if (name.contains(abiLower)) return asset;
+      }
+    }
+    for (final asset in apks) {
+      final name = (asset['name'] as String? ?? '').toLowerCase();
+      if (name.contains('universal') || name == 'app-release.apk') {
+        return asset;
+      }
+    }
+    return apks.first;
+  }
+
   Future<void> checkForUpdate(
     BuildContext context, {
     bool manual = false,
@@ -113,25 +155,16 @@ class GithubUpdateService {
         return;
       }
 
-      // لأن المستودع يستضيف أيضاً إصدارات للبيانات (fonts-v1 / hadith-v1 / Tafsir-v1)،
-      // نبحث هنا تحديداً عن أحدث إصدار تطبيقي مستقر يحوي حزمة `.apk` فعلية.
+      // لأن المستودع يستضيف أيضاً إصدارات للبيانات (fonts-v1 / hadith-v1 / Tafsir-v1 / adhan-v1)،
+      // نبحث هنا تحديداً عن أحدث إصدار تطبيقي مستقر يحوي حزمة `.apk` فعلية مناسبة لمعمارية الجهاز.
+      final supportedAbis = await getSupportedAbis();
       Map<String, dynamic>? latestAppRelease;
       Map<String, dynamic>? apkAsset;
       for (final item in releases) {
         if (item is! Map<String, dynamic>) continue;
         if (item['draft'] == true || item['prerelease'] == true) continue;
         final assets = (item['assets'] as List?) ?? const [];
-        Map<String, dynamic>? foundApk;
-        for (final rawAsset in assets) {
-          if (rawAsset is Map<String, dynamic>) {
-            final name = (rawAsset['name'] as String? ?? '').toLowerCase();
-            if (name.endsWith('.apk') &&
-                (rawAsset['browser_download_url'] as String? ?? '').isNotEmpty) {
-              foundApk = rawAsset;
-              if (name.contains('universal') || name.contains('release')) break;
-            }
-          }
-        }
+        final foundApk = pickBestApkAsset(assets, supportedAbis);
         if (foundApk != null) {
           latestAppRelease = item;
           apkAsset = foundApk;
@@ -457,308 +490,279 @@ class _GithubUpdateDialogState extends State<_GithubUpdateDialog> {
       textDirection: TextDirection.rtl,
       child: Dialog(
         backgroundColor: Colors.transparent,
-        insetPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 20),
+        insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(
-            maxWidth: 500,
-            minHeight: 390,
-          ),
-          child: SizedBox(
-            width: double.maxFinite,
-            child: Container(
-              clipBehavior: Clip.antiAlias,
-              decoration: BoxDecoration(
-                color: surface,
-                borderRadius: BorderRadius.circular(28),
-                border: Border.all(
-                  color: AppColors.gold.withValues(alpha: isDark ? 0.45 : 0.55),
-                  width: 1.5,
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: isDark ? 0.55 : 0.2),
-                    blurRadius: 30,
-                    offset: const Offset(0, 14),
-                  ),
-                ],
+          constraints: const BoxConstraints(maxWidth: 380),
+          child: Container(
+            clipBehavior: Clip.antiAlias,
+            decoration: BoxDecoration(
+              color: surface,
+              borderRadius: BorderRadius.circular(28),
+              border: Border.all(
+                color: AppColors.gold.withValues(alpha: isDark ? 0.42 : 0.5),
+                width: 1.3,
               ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // 1. ترويسة أندلسية فخمة كبيرة بتدرج الزمرد والذهب
-                  Container(
-                    padding: const EdgeInsets.fromLTRB(24, 28, 24, 22),
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: AlignmentDirectional.topStart,
-                        end: AlignmentDirectional.bottomEnd,
-                        colors: isDark
-                            ? const [Color(0xFF15382E), Color(0xFF0A201A)]
-                            : const [Color(0xFF135B4C), Color(0xFF0A3A2F)],
-                      ),
-                      border: Border(
-                        bottom: BorderSide(
-                          color: AppColors.gold.withValues(alpha: 0.55),
-                          width: 1.4,
-                        ),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: isDark ? 0.5 : 0.18),
+                  blurRadius: 28,
+                  offset: const Offset(0, 14),
+                ),
+              ],
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // ترويسة زمردية ذهبية أنيقة بدون صندوق ملاحظات الإصدار
+                Container(
+                  padding: const EdgeInsets.fromLTRB(24, 30, 24, 24),
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: AlignmentDirectional.topStart,
+                      end: AlignmentDirectional.bottomEnd,
+                      colors: isDark
+                          ? const [Color(0xFF15382E), Color(0xFF0A201A)]
+                          : const [Color(0xFF135B4C), Color(0xFF0A3A2F)],
+                    ),
+                    border: Border(
+                      bottom: BorderSide(
+                        color: AppColors.gold.withValues(alpha: 0.45),
+                        width: 1.2,
                       ),
                     ),
-                    child: Column(
-                      children: [
-                        Container(
-                          width: 68,
-                          height: 68,
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.12),
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: AppColors.goldSoft.withValues(alpha: 0.8),
-                              width: 1.8,
+                  ),
+                  child: Column(
+                    children: [
+                      Container(
+                        width: 68,
+                        height: 68,
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.12),
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: AppColors.goldSoft.withValues(alpha: 0.78),
+                            width: 1.6,
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: AppColors.goldSoft.withValues(alpha: 0.22),
+                              blurRadius: 18,
+                              spreadRadius: 1,
+                            ),
+                          ],
+                        ),
+                        child: const Icon(
+                          Icons.system_update_rounded,
+                          color: AppColors.goldSoft,
+                          size: 32,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      const Text(
+                        'يتوفر تحديث جديد',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 21,
+                          fontWeight: FontWeight.w900,
+                          color: Colors.white,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        'إصدار أحدث من تطبيق هُمَام جاهز الآن',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w500,
+                          color: Colors.white.withValues(alpha: 0.8),
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 6,
+                        alignment: WrapAlignment.center,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.13),
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(
+                                color: AppColors.goldSoft.withValues(
+                                  alpha: 0.35,
+                                ),
+                              ),
+                            ),
+                            child: Text(
+                              '${widget.currentVersion}  ←  ${widget.latestTag}',
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.goldSoft,
+                              ),
                             ),
                           ),
-                          child: const Icon(
-                            Icons.auto_awesome_rounded,
-                            color: AppColors.goldSoft,
-                            size: 34,
-                          ),
-                        ),
-                        const SizedBox(height: 14),
-                        const Text(
-                          'تحديث جديد لتطبيق هُمَام',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 21,
-                            fontWeight: FontWeight.w900,
-                            color: Colors.white,
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 6,
-                          alignment: WrapAlignment.center,
-                          children: [
+                          if (sizeMb != null)
                             Container(
                               padding: const EdgeInsets.symmetric(
-                                horizontal: 14,
+                                horizontal: 12,
                                 vertical: 5,
                               ),
                               decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: 0.14),
+                                color: Colors.white.withValues(alpha: 0.11),
                                 borderRadius: BorderRadius.circular(20),
-                                border: Border.all(
-                                  color: AppColors.goldSoft.withValues(alpha: 0.35),
-                                ),
                               ),
                               child: Text(
-                                '${widget.currentVersion}  ←  ${widget.latestTag}',
-                                style: const TextStyle(
-                                  fontSize: 13.5,
-                                  fontWeight: FontWeight.w800,
-                                  color: AppColors.goldSoft,
-                                ),
-                              ),
-                            ),
-                            if (sizeMb != null)
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 5,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: Colors.white.withValues(alpha: 0.12),
-                                  borderRadius: BorderRadius.circular(20),
-                                ),
-                                child: Text(
-                                  sizeMb,
-                                  style: TextStyle(
-                                    fontSize: 12.5,
-                                    fontWeight: FontWeight.w700,
-                                    color: Colors.white.withValues(alpha: 0.9),
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  // 2. تفاصيل الإصدار وحالة التحميل بمساحة أوسع
-                  Flexible(
-                    child: SingleChildScrollView(
-                      padding: const EdgeInsets.fromLTRB(22, 20, 22, 12),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          if (widget.releaseNotes.isNotEmpty) ...[
-                            Text(
-                              'ما الجديد في هذا الإصدار:',
-                              style: TextStyle(
-                                fontSize: 14.5,
-                                fontWeight: FontWeight.w800,
-                                color: onSurface,
-                              ),
-                            ),
-                            const SizedBox(height: 10),
-                            ConstrainedBox(
-                              constraints: const BoxConstraints(minHeight: 110),
-                              child: Container(
-                                padding: const EdgeInsets.all(16),
-                                decoration: BoxDecoration(
-                                  color: isDark
-                                      ? Colors.white.withValues(alpha: 0.04)
-                                      : AppColors.paper2,
-                                  borderRadius: BorderRadius.circular(18),
-                                  border: Border.all(
-                                    color: AppColors.gold.withValues(
-                                      alpha: isDark ? 0.28 : 0.35,
-                                    ),
-                                  ),
-                                ),
-                                child: Text(
-                                  widget.releaseNotes,
-                                  style: TextStyle(
-                                    fontSize: 14,
-                                    height: 1.7,
-                                    color: onSurface.withValues(alpha: 0.9),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
-                        if (_readyApkPath != null && !_downloading) ...[
-                          const SizedBox(height: 12),
-                          Container(
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              color: accent.withValues(alpha: 0.12),
-                              borderRadius: BorderRadius.circular(14),
-                              border: Border.all(
-                                color: accent.withValues(alpha: 0.3),
-                              ),
-                            ),
-                            child: Row(
-                              children: [
-                                Icon(
-                                  Icons.download_done_rounded,
-                                  size: 20,
-                                  color: accent,
-                                ),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Text(
-                                    'ملف التحديث محمّل وجاهز للتثبيت مباشرة',
-                                    style: TextStyle(
-                                      fontSize: 12.5,
-                                      fontWeight: FontWeight.w700,
-                                      color: accent,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                        if (_downloading) ...[
-                          const SizedBox(height: 16),
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(10),
-                            child: LinearProgressIndicator(
-                              value: _progress > 0 ? _progress : null,
-                              minHeight: 10,
-                              backgroundColor: isDark
-                                  ? AppColors.lineDark
-                                  : AppColors.line,
-                              valueColor: AlwaysStoppedAnimation(accent),
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text(
-                                '${(_progress * 100).toStringAsFixed(0)}٪',
+                                sizeMb,
                                 style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w800,
-                                  color: accent,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: Colors.white.withValues(alpha: 0.9),
                                 ),
                               ),
-                              if (downloadedMb != null)
-                                Text(
-                                  downloadedMb,
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                    color: onSurface.withValues(alpha: 0.65),
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ],
-                        if (_statusMessage != null) ...[
-                          const SizedBox(height: 12),
-                          Text(
-                            _statusMessage!,
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              color: _needsInstallPerm
-                                  ? AppColors.goldDeep
-                                  : onSurface.withValues(alpha: 0.8),
-                              fontWeight: FontWeight.w700,
                             ),
-                          ),
                         ],
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ),
 
-                  // 3. أزرار الإجراء السفلية الواسعة
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(22, 10, 22, 22),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        AppPrimaryButton(
-                          label: _downloading
-                              ? 'جارٍ التنزيل…'
-                              : (_readyApkPath != null
-                                  ? 'تثبيت التحديث الآن'
-                                  : 'تنزيل وتثبيت التحديث'),
-                          icon: _readyApkPath != null
-                              ? Icons.install_mobile_rounded
-                              : Icons.download_rounded,
-                          loading: _downloading,
-                          onPressed: _downloading ? null : _startOrInstall,
+                // حالة التحميل والأزرار فقط
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(22, 18, 22, 20),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (_readyApkPath != null && !_downloading) ...[
+                        Container(
+                          margin: const EdgeInsets.only(bottom: 14),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 10,
+                          ),
+                          decoration: BoxDecoration(
+                            color: accent.withValues(alpha: 0.1),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: accent.withValues(alpha: 0.28),
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.download_done_rounded,
+                                size: 20,
+                                color: accent,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  'التحديث محمّل وجاهز للتثبيت',
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: accent,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                      if (_downloading) ...[
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(10),
+                          child: LinearProgressIndicator(
+                            value: _progress > 0 ? _progress : null,
+                            minHeight: 9,
+                            backgroundColor: isDark
+                                ? AppColors.lineDark
+                                : AppColors.line,
+                            valueColor: AlwaysStoppedAnimation(accent),
+                          ),
                         ),
                         const SizedBox(height: 8),
-                        TextButton(
-                          onPressed: () {
-                            if (_downloading) {
-                              _cancelToken.cancel();
-                            } else {
-                              GithubUpdateService.markSnoozed(widget.latestTag);
-                            }
-                            Navigator.pop(context);
-                          },
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              '${(_progress * 100).toStringAsFixed(0)}٪',
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w800,
+                                color: accent,
+                              ),
+                            ),
+                            if (downloadedMb != null)
+                              Text(
+                                downloadedMb,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: onSurface.withValues(alpha: 0.65),
+                                ),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 14),
+                      ],
+                      if (_statusMessage != null) ...[
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
                           child: Text(
-                            _downloading ? 'إلغاء التنزيل' : 'تذكيري لاحقاً',
+                            _statusMessage!,
+                            textAlign: TextAlign.center,
                             style: TextStyle(
-                              fontSize: 13.5,
+                              fontSize: 12,
+                              color: _needsInstallPerm
+                                  ? AppColors.goldDeep
+                                  : onSurface.withValues(alpha: 0.78),
                               fontWeight: FontWeight.w700,
-                              color: onSurface.withValues(alpha: 0.65),
                             ),
                           ),
                         ),
                       ],
-                    ),
+                      AppPrimaryButton(
+                        label: _downloading
+                            ? 'جارٍ التنزيل…'
+                            : (_readyApkPath != null
+                                ? 'تثبيت الآن'
+                                : 'تحديث الآن'),
+                        icon: _readyApkPath != null
+                            ? Icons.install_mobile_rounded
+                            : Icons.download_rounded,
+                        loading: _downloading,
+                        onPressed: _downloading ? null : _startOrInstall,
+                      ),
+                      const SizedBox(height: 6),
+                      TextButton(
+                        onPressed: () {
+                          if (_downloading) {
+                            _cancelToken.cancel();
+                          } else {
+                            GithubUpdateService.markSnoozed(widget.latestTag);
+                          }
+                          Navigator.pop(context);
+                        },
+                        child: Text(
+                          _downloading ? 'إلغاء التنزيل' : 'لاحقاً',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: onSurface.withValues(alpha: 0.6),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ),

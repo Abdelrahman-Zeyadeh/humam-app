@@ -11,7 +11,6 @@ import '../../mushaf/font_download_screen.dart';
 import '../../mushaf/font_download_service.dart';
 import '../../mushaf/mushaf_page_provider.dart';
 import '../../mushaf/mushaf_settings.dart';
-import '../../wallpapers/wallpapers_screen.dart';
 import 'settings_section_helpers.dart';
 
 const Map<ThemeMode, String> _kThemeLabels = {
@@ -82,22 +81,14 @@ class AppearanceSettingsSection extends ConsumerWidget {
               const SubHeader('حجم نصوص التطبيق العامة'),
               const _GlobalTextScaleSelector(),
               const Divider(height: 24),
+              const SubHeader('نظام الأرقام في الواجهة'),
+              const _NumeralStyleSelector(),
+              const Divider(height: 24),
               const SubHeader('طبعة خط المصحف'),
               const _MushafFontEditionSection(),
               const Divider(height: 24),
               const SubHeader('حجم خط صفحة المصحف'),
               const _TextSizeSlider(),
-              const Divider(height: 24),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.wallpaper_rounded, color: AppColors.goldDeep),
-                title: const Text('معرض خلفيات هُمَام الإسلامية', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700)),
-                subtitle: const Text('خلفيات قرآنية وإسلامية فاخرة لهاتفك', style: TextStyle(fontSize: 11.5)),
-                trailing: const Icon(Icons.chevron_left_rounded),
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const WallpapersScreen()),
-                ),
-              ),
             ],
           ),
         ),
@@ -229,21 +220,45 @@ class _MushafColorSection extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Wrap(
-          spacing: 10,
-          runSpacing: 10,
+        // صف واحد ثابت لجميع ألوان المصحف الأربعة حتى لا ينكسر أحدها لسطر ثانٍ
+        Row(
           children: [
             for (final palette in kMushafPalettes)
-              _PaletteSwatch(
-                palette: palette,
-                isDark: isDark,
-                isSelected: palette.id == selected,
-                onTap: () async {
-                  await ref
-                      .read(userPrefsProvider)
-                      .setMushafPaletteId(palette.id);
-                  ref.read(mushafPaletteVersionProvider.notifier).bump();
-                },
+              Expanded(
+                child: _PaletteSwatch(
+                  palette: palette,
+                  isDark: isDark,
+                  isSelected: palette.id == selected,
+                  onTap: () async {
+                    final prefs = ref.read(userPrefsProvider);
+                    final prevId = prefs.mushafPaletteId;
+                    await prefs.setMushafPaletteId(palette.id);
+                    if (palette.id == 'amoled') {
+                      await prefs.setMushafNightMode('on');
+                      ref.read(amoledDarkModeProvider.notifier).set(true);
+                      if (ref.read(themeModeProvider) == ThemeMode.light) {
+                        ref
+                            .read(themeModeProvider.notifier)
+                            .set(ThemeMode.dark);
+                      }
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            behavior: SnackBarBehavior.floating,
+                            content: Text(
+                              'تم تفعيل الوضع الليلي الأسود الصافي (AMOLED)',
+                            ),
+                            duration: Duration(seconds: 2),
+                          ),
+                        );
+                      }
+                    } else if (prevId == 'amoled' &&
+                        prefs.mushafNightMode == 'on') {
+                      await prefs.setMushafNightMode('auto');
+                    }
+                    ref.read(mushafPaletteVersionProvider.notifier).bump();
+                  },
+                ),
               ),
           ],
         ),
@@ -339,11 +354,13 @@ class _PaletteSwatch extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final onSurface = Theme.of(context).colorScheme.onSurface;
+    final previewBg = palette.id == 'amoled' ? palette.bgDark : palette.bgLight;
+    final previewFg = palette.id == 'amoled' ? palette.fgDark : palette.fgLight;
     return InkWell(
-      borderRadius: BorderRadius.circular(40),
+      borderRadius: BorderRadius.circular(14),
       onTap: onTap,
       child: SizedBox(
-        width: 60,
+        width: 72,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -352,26 +369,38 @@ class _PaletteSwatch extends StatelessWidget {
               height: 44,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: palette.bg(isDark),
+                color: previewBg,
                 border: Border.all(
-                  color: isSelected ? themeAccent(context) : AppColors.line,
-                  width: isSelected ? 3 : 1,
+                  color: isSelected
+                      ? themeAccent(context)
+                      : (isDark ? AppColors.lineDark : AppColors.line),
+                  width: isSelected ? 3 : 1.2,
                 ),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.06),
+                    blurRadius: 4,
+                    offset: const Offset(0, 1),
+                  ),
+                ],
               ),
               alignment: Alignment.center,
               child: isSelected
-                  ? Icon(Icons.check, size: 18, color: palette.fg(isDark))
+                  ? Icon(Icons.check_rounded, size: 18, color: previewFg)
                   : null,
             ),
             const SizedBox(height: 6),
             Text(
               palette.label,
               textAlign: TextAlign.center,
-              maxLines: 1,
+              maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontSize: 11,
-                color: onSurface.withValues(alpha: 0.7),
+                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                color: isSelected
+                    ? themeAccent(context)
+                    : onSurface.withValues(alpha: 0.78),
               ),
             ),
           ],
@@ -391,29 +420,18 @@ class _MushafFontEditionSection extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SegmentedButton<MushafFontEdition>(
-          segments: [
-            for (final edition in MushafFontEdition.values)
-              ButtonSegment(
-                value: edition,
-                label: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(edition.label, style: const TextStyle(fontSize: 12)),
-                ),
-              ),
-          ],
-          selected: {current},
-          onSelectionChanged: (s) =>
-              ref.read(mushafFontEditionProvider.notifier).set(s.first),
-        ),
-        const SizedBox(height: 10),
-        // معاينة شكل كل طبعة جنب بعض (نفس آية الفاتحة الأولى بكل طبعة) —
-        // لV1/V4 غير المضمَّنتين هذا يُنزِّل خط صفحة ١ فقط مرّة واحدة
-        // بالخلفية (راجع توثيق `mushafEditionPreviewProvider`).
+        // بطاقات معاينة واختيار طبعة المصحف مباشرة (بدون SegmentedButton ممدّد)
         Row(
           children: [
             for (final edition in MushafFontEdition.values)
-              Expanded(child: _FontEditionPreviewCard(edition: edition)),
+              Expanded(
+                child: _FontEditionPreviewCard(
+                  edition: edition,
+                  isSelected: edition == current,
+                  onTap: () =>
+                      ref.read(mushafFontEditionProvider.notifier).set(edition),
+                ),
+              ),
           ],
         ),
         const SizedBox(height: 10),
@@ -443,8 +461,10 @@ class _MushafFontEditionSection extends ConsumerWidget {
                   Expanded(
                     child: Text(
                       isAllDone
-                          ? 'طبعة ${current.label} مكتملة التحميل (${toArabicDigits(downloaded)}/${toArabicDigits(total)})'
-                          : 'المحمّل من هذه الطبعة: ${toArabicDigits(downloaded)} من ${toArabicDigits(total)} صفحة',
+                          ? '${current.label} — مكتملة التحميل (${toArabicDigits(downloaded)}/${toArabicDigits(total)})'
+                          : current == MushafFontEdition.v2
+                              ? 'مضمّن ١–٥٠ محلياً + محمّل ${toArabicDigits(downloaded)} من ${toArabicDigits(total)} صفحة'
+                              : 'المحمّل من هذه الطبعة: ${toArabicDigits(downloaded)} من ${toArabicDigits(total)} صفحة',
                       style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
                     ),
                   ),
@@ -472,78 +492,118 @@ class _MushafFontEditionSection extends ConsumerWidget {
 }
 
 class _FontEditionPreviewCard extends ConsumerWidget {
-  const _FontEditionPreviewCard({required this.edition});
+  const _FontEditionPreviewCard({
+    required this.edition,
+    required this.isSelected,
+    required this.onTap,
+  });
   final MushafFontEdition edition;
+  final bool isSelected;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final previewAsync = ref.watch(mushafEditionPreviewProvider(edition));
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final accent = themeAccent(context);
 
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 4),
-      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
-      decoration: BoxDecoration(
-        border: Border.all(color: AppCard.border(context)),
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Column(
-        children: [
-          SizedBox(
-            height: 44,
-            child: Center(
-              child: previewAsync.when(
-                data: (p) => FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    p.text,
-                    textDirection: TextDirection.rtl,
-                    style: TextStyle(fontFamily: p.fontFamily, fontSize: 22),
+    return InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        margin: const EdgeInsets.symmetric(horizontal: 4),
+        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
+        decoration: BoxDecoration(
+          color: isSelected
+              ? accent.withValues(alpha: isDark ? 0.16 : 0.08)
+              : Colors.transparent,
+          border: Border.all(
+            color: isSelected ? accent : AppCard.border(context),
+            width: isSelected ? 1.8 : 1,
+          ),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Column(
+          children: [
+            SizedBox(
+              height: 44,
+              child: Center(
+                child: previewAsync.when(
+                  data: (p) => FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      p.text,
+                      textDirection: TextDirection.rtl,
+                      style: TextStyle(fontFamily: p.fontFamily, fontSize: 22),
+                    ),
                   ),
-                ),
-                loading: () => const SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
-                error: (_, __) => Icon(
-                  Icons.cloud_off_outlined,
-                  size: 18,
-                  color: isDark ? Colors.white38 : Colors.black38,
+                  loading: () => const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                  error: (_, __) => Text(
+                    'بِسْمِ اللَّهِ',
+                    textDirection: TextDirection.rtl,
+                    style: TextStyle(
+                      fontFamily: 'AmiriQuran',
+                      fontSize: 17,
+                      color: isDark ? Colors.white60 : AppColors.inkSoft,
+                    ),
+                  ),
                 ),
               ),
             ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            switch (edition) {
-              MushafFontEdition.v1 => 'V1',
-              MushafFontEdition.v2 => 'V2',
-              MushafFontEdition.v4Tajweed => 'V4 Tajweed',
-            },
-            style: TextStyle(fontSize: 10, color: isDark ? Colors.white54 : Colors.black45),
-          ),
-          const SizedBox(height: 2),
-          Consumer(
-            builder: (context, ref, _) {
-              final countAsync = ref.watch(fontDownloadedCountProvider(edition));
-              final (first, last) = downloadableRangeFor(edition);
-              final total = last - first + 1;
-              final count = countAsync.value ?? 0;
-              final isComplete = count >= total;
-              return Text(
-                '${toArabicDigits(count)}/${toArabicDigits(total)}',
-                style: TextStyle(
-                  fontSize: 9.5,
-                  fontWeight: FontWeight.w600,
-                  color: isComplete
-                      ? (isDark ? AppColors.greenOnDark : AppColors.green)
-                      : (isDark ? AppColors.inkSoftOnDark : AppColors.inkFaint),
+            const SizedBox(height: 6),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                if (isSelected) ...[
+                  Icon(Icons.check_circle_rounded, size: 12, color: accent),
+                  const SizedBox(width: 3),
+                ],
+                Flexible(
+                  child: Text(
+                    edition.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                      color: isSelected
+                          ? accent
+                          : (isDark ? AppColors.inkSoftOnDark : AppColors.inkSoft),
+                    ),
+                  ),
                 ),
-              );
-            },
-          ),
-        ],
+              ],
+            ),
+            const SizedBox(height: 2),
+            Consumer(
+              builder: (context, ref, _) {
+                final countAsync = ref.watch(fontDownloadedCountProvider(edition));
+                final (first, last) = downloadableRangeFor(edition);
+                final total = last - first + 1;
+                final count = countAsync.value ?? 0;
+                final isComplete = count >= total;
+                final countText = edition == MushafFontEdition.v2
+                    ? 'مضمّن ٥٠ + ${toArabicDigits(count)}/${toArabicDigits(total)}'
+                    : '${toArabicDigits(count)}/${toArabicDigits(total)}';
+                return Text(
+                  countText,
+                  style: TextStyle(
+                    fontSize: 9.5,
+                    fontWeight: FontWeight.w600,
+                    color: isComplete
+                        ? (isDark ? AppColors.greenOnDark : AppColors.green)
+                        : (isDark ? AppColors.inkSoftOnDark : AppColors.inkFaint),
+                  ),
+                );
+              },
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -555,6 +615,30 @@ class _FontEditionPreviewCard extends ConsumerWidget {
 /// `MushafTextSize.values.length` مباشرة — تكبر الشريحة تلقائياً لو زادت
 /// الدرجات لاحقاً بلا تعديل هون. الانزلاق نفسه دوري عبر `cycle()` (لا
 /// اختيار مباشر بالتصميم الأصلي) — يكرّرها حتى يصل الدرجة المطلوبة.
+class _NumeralStyleSelector extends ConsumerWidget {
+  const _NumeralStyleSelector();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final current = ref.watch(numeralStyleProvider);
+    return SegmentedButton<AppNumeralStyle>(
+      segments: const [
+        ButtonSegment(
+          value: AppNumeralStyle.western,
+          label: Text('غربية (0-9)'),
+        ),
+        ButtonSegment(
+          value: AppNumeralStyle.eastern,
+          label: Text('مشرقية (٠-٩)'),
+        ),
+      ],
+      selected: {current},
+      onSelectionChanged: (s) =>
+          ref.read(numeralStyleProvider.notifier).set(s.first),
+    );
+  }
+}
+
 class _TextSizeSlider extends ConsumerWidget {
   const _TextSizeSlider();
 
@@ -583,8 +667,9 @@ class _TextSizeSlider extends ConsumerWidget {
             onChanged: (v) {
               final target = MushafTextSize.values[v.round()];
               var current = ref.read(mushafTextSizeProvider);
-              // `cycle()` دوري فقط — لا اختيار مباشر، الدورة كافية بـ٣ خيارات.
-              while (current != target) {
+              for (var step = 0;
+                  step < MushafTextSize.values.length && current != target;
+                  step++) {
                 ref.read(mushafTextSizeProvider.notifier).cycle();
                 current = ref.read(mushafTextSizeProvider);
               }

@@ -37,6 +37,14 @@ class HomeGroupsCompetitionCard extends ConsumerWidget {
     final members = membersAsync?.value ?? const [];
     final myUid = GroupsService.instance.currentUserId;
     var myRank = 0;
+    var azkarDoneToday = 0;
+    if (members.isNotEmpty) {
+      azkarDoneToday = members
+          .where((m) =>
+              m.isProgressFromToday &&
+              (m.progress.morningAzkar || m.progress.eveningAzkar))
+          .length;
+    }
     if (myUid != null && members.isNotEmpty) {
       final sorted = [...members]
         ..sort((a, b) => b.progress.scorePercentage.compareTo(
@@ -173,9 +181,11 @@ class HomeGroupsCompetitionCard extends ConsumerWidget {
                           const SizedBox(height: 3),
                           Text(
                             hasGroup
-                                ? 'إنجازك اليوم ${toArabicDigits(myDeeds.scorePercentage)}٪ · ${members.isNotEmpty ? '${toArabicDigits(members.length)} متنافسين' : 'افتح لوحة الصدارة والتحديات'}'
+                                ? (azkarDoneToday > 0
+                                    ? '${toArabicDigits(azkarDoneToday)} من صحبتك أتمّوا أذكارهم اليوم · إنجازك ${toArabicDigits(myDeeds.scorePercentage)}٪'
+                                    : 'إنجازك اليوم ${toArabicDigits(myDeeds.scorePercentage)}٪ · ${members.isNotEmpty ? '${toArabicDigits(members.length)} متنافسين' : 'افتح لوحة الصدارة والتحديات'}')
                                 : '﴿ وَفِي ذَٰلِكَ فَلْيَتَنَافَسِ الْمُتَنَافِسُونَ ﴾ · نافس أصدقاءك في الطاعات',
-                            maxLines: 1,
+                            maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               fontSize: 11,
@@ -229,7 +239,7 @@ class HomeGroupsCompetitionCard extends ConsumerWidget {
                             borderRadius: BorderRadius.circular(11),
                           ),
                           textStyle: const TextStyle(
-                            fontFamily: 'Cairo',
+                            fontFamily: 'IBMPlexSansArabic',
                             fontSize: 12,
                             fontWeight: FontWeight.w900,
                           ),

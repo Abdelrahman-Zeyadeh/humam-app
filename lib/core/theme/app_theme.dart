@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'app_accent_colors.dart';
 import 'app_colors.dart';
 
-const String _kCairoFamily = 'Cairo';
+const String _kCairoFamily = 'IBMPlexSansArabic';
 
 abstract final class AppTheme {
   static ThemeData light({AppAccentColor accent = kDefaultAppAccentColor}) {
@@ -55,8 +55,8 @@ abstract final class AppTheme {
         type: BottomNavigationBarType.fixed,
         elevation: 4,
       ),
-      dividerTheme: DividerThemeData(
-        color: accent.color.withValues(alpha: 0.16),
+      dividerTheme: const DividerThemeData(
+        color: AppColors.line,
         space: 1,
       ),
       cardTheme: base.cardTheme.copyWith(
@@ -64,7 +64,23 @@ abstract final class AppTheme {
         elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(18),
-          side: BorderSide(color: accent.color.withValues(alpha: 0.18)),
+          side: const BorderSide(color: AppColors.line),
+        ),
+      ),
+      popupMenuTheme: PopupMenuThemeData(
+        color: AppColors.paper,
+        elevation: 8,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: const BorderSide(color: AppColors.line),
+        ),
+        iconColor: AppColors.ink,
+        textStyle: const TextStyle(
+          fontFamily: _kCairoFamily,
+          fontSize: 13.5,
+          fontWeight: FontWeight.w600,
+          color: AppColors.ink,
         ),
       ),
     );
@@ -138,6 +154,22 @@ abstract final class AppTheme {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(18),
           side: cardBorder,
+        ),
+      ),
+      popupMenuTheme: PopupMenuThemeData(
+        color: surfaceColor,
+        elevation: 10,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: cardBorder,
+        ),
+        iconColor: AppColors.inkOnDark,
+        textStyle: const TextStyle(
+          fontFamily: _kCairoFamily,
+          fontSize: 13.5,
+          fontWeight: FontWeight.w600,
+          color: AppColors.inkOnDark,
         ),
       ),
     );

@@ -175,19 +175,17 @@ const List<DuroosSource> kDuroosSources = [
     category: DuroosCategoryIds.scholars,
     kind: DuroosSourceKind.islamweb,
     sid: 159,
-    imageAsset: 'assets/images/scholars/binbaz.png',
+    imageAsset: 'assets/images/scholars/binbaz.webp',
   ),
   DuroosSource(
     id: 'nour_aladdarb',
     title: 'نور على الدرب',
     subtitle: 'سلسلة فتاوى نور على الدرب لسماحة الشيخ ابن باز',
-    icon: Icons.lightbulb_outline,
+    icon: Icons.radio_rounded,
     category: DuroosCategoryIds.seerahGeneral,
     kind: DuroosSourceKind.islamweb,
     sid: 159,
     initialLg: 451,
-    // نفس شخص "binbaz" أعلاه (سلسلته هو) — لا صورة منفصلة مطلوبة.
-    imageAsset: 'assets/images/scholars/binbaz.png',
   ),
   DuroosSource(
     id: 'albadr',
@@ -197,7 +195,7 @@ const List<DuroosSource> kDuroosSources = [
     category: DuroosCategoryIds.mutoon,
     kind: DuroosSourceKind.islamweb,
     sid: 2735,
-    imageAsset: 'assets/images/scholars/albadr.jpg',
+    imageAsset: 'assets/images/scholars/albadr.webp',
   ),
   DuroosSource(
     id: 'osaimi',
@@ -217,7 +215,7 @@ const List<DuroosSource> kDuroosSources = [
     category: DuroosCategoryIds.mutoon,
     kind: DuroosSourceKind.islamweb,
     sid: 1326,
-    imageAsset: 'assets/images/scholars/qasim.jpg',
+    imageAsset: 'assets/images/scholars/qasim.webp',
   ),
   DuroosSource(
     id: 'shuwaier',
@@ -239,7 +237,7 @@ const List<DuroosSource> kDuroosSources = [
     category: DuroosCategoryIds.scholars,
     kind: DuroosSourceKind.islamweb,
     sid: 162,
-    imageAsset: 'assets/images/scholars/othaymeen.png',
+    imageAsset: 'assets/images/scholars/othaymeen.webp',
   ),
   DuroosSource(
     id: 'seerah',

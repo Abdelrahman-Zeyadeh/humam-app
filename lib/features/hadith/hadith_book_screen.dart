@@ -6,6 +6,7 @@ import '../../core/data/hadith/hadith_providers.dart';
 import '../../core/data/hadith/hadith_repository.dart';
 import '../../core/theme/app_card.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/islamic_pattern.dart';
 import 'hadith_chapter_screen.dart';
 
 final _chaptersForBookProvider =
@@ -50,9 +51,10 @@ class _HadithBookScreenState extends ConsumerState<HadithBookScreen> {
       child: Scaffold(
         appBar: GradientAppBar(
           title: widget.bookNameAr,
-          colors: const [AppColors.blue, AppColors.navy],
+          colors: const [AppColors.green, AppColors.greenDeep],
         ),
-        body: Column(
+        body: IslamicPatternBackground(
+          child: Column(
           children: [
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
@@ -60,7 +62,7 @@ class _HadithBookScreenState extends ConsumerState<HadithBookScreen> {
               child: Container(
                 height: 42,
                 decoration: BoxDecoration(
-                  color: isDark ? AppColors.navyDeep : const Color(0xFFF4EFE6),
+                  color: isDark ? AppColors.bgDark : const Color(0xFFF4EFE6),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: TextField(
@@ -186,7 +188,7 @@ class _HadithBookScreenState extends ConsumerState<HadithBookScreen> {
                               ),
                             ),
                             Icon(
-                              Icons.chevron_left,
+                              Icons.chevron_right,
                               color: onSurface.withValues(alpha: 0.4),
                               size: 20,
                             ),
@@ -199,6 +201,7 @@ class _HadithBookScreenState extends ConsumerState<HadithBookScreen> {
               ),
             ),
           ],
+        ),
         ),
       ),
     );

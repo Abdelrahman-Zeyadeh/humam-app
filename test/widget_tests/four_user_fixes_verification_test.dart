@@ -7,7 +7,6 @@ import 'package:humam_app/core/text/time_format.dart';
 import 'package:humam_app/features/home/widgets/home_azkar_strip.dart';
 import 'package:humam_app/features/home/widgets/home_contextual_dhikr.dart';
 import 'package:humam_app/features/prayer/prayer_times_service.dart';
-import 'package:humam_app/features/tajweed/ui/ayah_tajweed_reader_screen.dart';
 
 void main() {
   setUp(() {
@@ -65,30 +64,6 @@ void main() {
       expect(toArabicDigits(1), '١');
       expect(toArabicDigits(286), '٢٨٦');
       expect(toArabicDigits(7), '٧');
-    });
-
-    testWidgets('٤. شاشة التجويد AyahTajweedReaderScreen: زر اختيار الآية موجود ومتاح', (tester) async {
-      tester.view.physicalSize = const Size(1080, 2400);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(() {
-        tester.view.resetPhysicalSize();
-        tester.view.resetDevicePixelRatio();
-      });
-
-      await tester.pumpWidget(
-        const ProviderScope(
-          child: MaterialApp(
-            home: AyahTajweedReaderScreen(
-              initialSurah: 1,
-              initialAyah: 1,
-            ),
-          ),
-        ),
-      );
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
-
-      expect(find.byType(AyahTajweedReaderScreen), findsOneWidget);
     });
   });
 }

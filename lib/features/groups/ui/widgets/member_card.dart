@@ -5,9 +5,22 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/data/user/user_prefs.dart';
+import '../../../../core/text/time_format.dart' show toArabicDigits;
 import '../../../../core/theme/app_colors.dart';
 import '../../models/faith_group.dart';
 import '../../models/group_avatars.dart';
+
+String _lastUpdatedLabel(DateTime dt) {
+  final diff = DateTime.now().difference(dt);
+  if (diff.inMinutes < 2) return 'حدّث الآن';
+  if (diff.inMinutes < 60) return 'قبل ${toArabicDigits(diff.inMinutes)} د';
+  if (diff.inHours < 24 && dt.day == DateTime.now().day) {
+    return 'قبل ${toArabicDigits(diff.inHours)} س';
+  }
+  if (diff.inDays == 1) return 'آخر تحديث: أمس';
+  if (diff.inDays < 7) return 'منذ ${toArabicDigits(diff.inDays)} أيام';
+  return 'قبل أسبوع+';
+}
 
 /// بطاقة عضو واحد بلوحة التنافس: الرتبة، الصورة الشخصية أو الأفاتار، الاسم، إنجاز اليوم،
 /// أركان اليوم، وزر التشجيع (لغير المستخدم الحالي).
@@ -60,30 +73,60 @@ class MemberCard extends ConsumerWidget {
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
+        gradient: isMe
+            ? LinearGradient(
+                begin: Alignment.topRight,
+                end: Alignment.bottomLeft,
+                colors: isDark
+                    ? [
+                        accent.withValues(alpha: 0.18),
+                        const Color(0xFF14211D),
+                      ]
+                    : [
+                        accent.withValues(alpha: 0.09),
+                        const Color(0xFFFBF8F0),
+                      ],
+              )
+            : null,
         color: isMe
-            ? accent.withValues(alpha: isDark ? 0.12 : 0.06)
+            ? null
             : (isDark ? AppColors.surfaceDark : Colors.white),
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(20),
         border: Border.all(
           color: isMe
-              ? accent.withValues(alpha: 0.8)
+              ? accent.withValues(alpha: 0.75)
               : (showRankBadge && rank <= 3
-                  ? rankColor.withValues(alpha: 0.4)
+                  ? rankColor.withValues(alpha: 0.55)
                   : (isDark ? AppColors.lineDark : AppColors.line)),
-          width: isMe ? 1.6 : 1.2,
+          width: isMe ? 1.5 : 1.1,
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.03),
-            blurRadius: 8,
+            color: (showRankBadge && rank == 1
+                    ? rankColor
+                    : Colors.black)
+                .withValues(alpha: isDark ? 0.22 : (rank == 1 ? 0.1 : 0.04)),
+            blurRadius: rank == 1 ? 12 : 8,
             offset: const Offset(0, 3),
           ),
         ],
       ),
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
+      child: Column(
+        children: [
+          if (showRankBadge && rank <= 3)
+            Container(
+              height: 3,
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [rankColor, rankColor.withValues(alpha: 0.35)],
+                ),
+              ),
+            ),
+          Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
           children: [
             Row(
               children: [
@@ -216,13 +259,20 @@ class MemberCard extends ConsumerWidget {
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           Text(
-                            'إنجاز اليوم: $score%',
+                            'إنجاز اليوم: ${toArabicDigits(score)}٪',
                             style: TextStyle(
                               fontSize: 11.5,
                               color: score >= 80
                                   ? const Color(0xFF2E7D32)
                                   : (isDark ? Colors.white60 : Colors.black54),
                               fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          Text(
+                            _lastUpdatedLabel(member.lastUpdated),
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              color: isDark ? Colors.white38 : Colors.black45,
                             ),
                           ),
                           // سلسلة استمرار حقيقية (يومان متتاليان فأكثر — لا تُعرض
@@ -380,15 +430,15 @@ class MemberCard extends ConsumerWidget {
                 Expanded(
                   child: _MiniPillar(
                     icon: Icons.touch_app_outlined,
-                    label: member.progress.morningAzkar &&
-                            member.progress.eveningAzkar
-                        ? 'الأذكار كاملة'
-                        : (member.progress.morningAzkar ||
-                                member.progress.eveningAzkar
-                            ? 'أذكار جزئية'
-                            : 'الأذكار'),
-                    done: member.progress.morningAzkar ||
-                        member.progress.eveningAzkar,
+                    label: 'الأذكار ${member.progress.azkarPoints.round()}/20',
+                    done: member.progress.azkarPoints > 0,
+                  ),
+                ),
+                Expanded(
+                  child: _MiniPillar(
+                    icon: Icons.menu_book_outlined,
+                    label: '${member.progress.quranPages} ص',
+                    done: member.progress.quranPages > 0,
                   ),
                 ),
               ],
@@ -563,7 +613,9 @@ class MemberCard extends ConsumerWidget {
               ),
             ],
           ],
-        ),
+            ),
+          ),
+        ],
       ),
     );
   }

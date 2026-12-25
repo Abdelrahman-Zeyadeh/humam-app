@@ -4,18 +4,18 @@ import 'package:flutter/material.dart';
 /// راجع "تصميم-النظام.md" و"تصميم هُمَام الأولي" (الكانفاس المعتمد) قبل أي تعديل.
 abstract final class AppColors {
   // الألوان الأساسية — هوية زمردية متوازنة بطابع أندلسي هادئ
-  static const cream = Color(0xFFF3F7F4); // خلفية شاشات التطبيق العامة (عاجي مائل للخضرة الهادئة)
-  static const paper = Color(0xFFFFFFFF); // خلفية البطاقات النقية الفاتحة
-  static const paper2 = Color(0xFFEDF5F0); // تدرّج ثانوي أخضر ناعم للبطاقات
-  static const green = Color(0xFF135B4C); // الأخضر الأساسي للعبادة والقراءة
-  static const greenDeep = Color(0xFF0B3D32); // ظل المِحراب وحالات الضغط
-  static const greenMid = Color(0xFF1B6B58); // التدرج المتوسط للأخضر
-  static const tealSoft = Color(0xFFDDF0E8); // خلفيات الأيقونات الخضراء الفاتحة
+  static const cream = Color(0xFFF7F5F0); // خلفية عاجية بيضاء دافئة ومريحة
+  static const paper = Color(0xFFFFFFFF); // سطح البطاقات الأبيض النقي
+  static const paper2 = Color(0xFFF1F5F2); // تدرّج ثانوي أخضر ناعم جداً
+  static const green = Color(0xFF0E5244); // الزمردي الملكي المتوازن
+  static const greenDeep = Color(0xFF09392F); // ظل الزمرد الداكن
+  static const greenMid = Color(0xFF176B59); // درجة الزمرد المتوسطة
+  static const tealSoft = Color(0xFFE5F0EB); // خلفيات الأيقونات الهادئة
 
-  static const gold = Color(0xFFC9A24B); // ذهبي اللمسات والزخارف الهادئة
-  static const goldSoft = Color(0xFFE7D2A0);
-  static const goldDeep = Color(0xFFA9822F); // نص أو أيقونة ذهبية على فاتح (تباين ≥ ٤٫٥)
-  static const goldPale = Color(0xFFE6F0EB); // خلفية الشرائح والشارات الخضراء الفاتحة
+  static const gold = Color(0xFFC8A24D); // ذهبي عتيق للّمسات الخفيفة فقط
+  static const goldSoft = Color(0xFFE7D3A2);
+  static const goldDeep = Color(0xFF9E7A2A); // نص أو أيقونة ذهبية متباينة
+  static const goldPale = Color(0xFFEDF3F0); // خلفية شارات خفيفة متوازنة
 
   static const navy = Color(0xFF0B2545); // شريط التطبيق في شاشات الأدوات والكتب
   static const navyDeep = Color(0xFF071A33);
@@ -32,7 +32,7 @@ abstract final class AppColors {
   static const purple = Color(0xFF6E5B95);
   static const tealDeep = Color(0xFF005B52);
   static const infoBlue = Color(0xFF386892);
-  static const line = Color(0xFFC5DDD1); // حدود ١px زمردية ناعمة
+  static const line = Color(0xFFE2DDD2); // حدود دافئة ناعمة بلا طابع فضي مزعج
 
   // الوضع الليلي — رمادي فحمي هادئ بمسحة زمردية خفيفة ومريحة للعين
   static const bgDark = Color(0xFF0E1312); // خلفية الشاشة الليلية الهادئة

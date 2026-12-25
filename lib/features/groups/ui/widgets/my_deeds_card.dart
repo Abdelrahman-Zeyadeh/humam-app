@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/data/user/user_prefs.dart';
+import '../../../../core/text/time_format.dart' show toArabicDigits;
+import '../../../../core/theme/app_card.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../models/faith_group.dart';
 
@@ -14,6 +16,65 @@ class MyDeedsCard extends ConsumerWidget {
 
   final DailyDeedsProgress deeds;
   final bool isDark;
+
+  void _showScoreBreakdown(BuildContext context, DailyDeedsProgress deeds) {
+    final accent = themeAccent(context);
+
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: AppCard.surface(context),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: Container(
+                    width: 36,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: Colors.grey.withValues(alpha: 0.3),
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                const Text(
+                  'كيف تُحسب نسبة اليوم (من ١٠٠٪)؟',
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 10),
+                _ScoreLine('الصلوات (مسجد ٨ · جماعة ٧ · منفرد ٥ · قضاء ٢.٥)', deeds.prayerPoints, 40, accent),
+                _ScoreLine('الأذكار (صباح ٨ · مساء ٨ · نوم ٤ — جزئي تلقائي)', deeds.azkarPoints, 20, accent),
+                _ScoreLine('القرآن اليومي (١ لكل صفحة حتى ٢٠)', deeds.quranPoints, 20, accent),
+                _ScoreLine('السنن والنوافل (٣ لكل سنة حتى ٥)', deeds.sunnahPoints, 15, accent),
+                _ScoreLine('تسبيح اليوم فقط (١٠٠ تسبيحة = ٥)', deeds.tasbihPoints, 5, accent),
+                const SizedBox(height: 10),
+                Text(
+                  'تُحدَّث نسبة الأذكار تلقائياً أثناء قراءتك، وتُظهر لوحة المجموعة النسبة وآخر وقت تحديث لكل عضو.',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    height: 1.4,
+                    color: Theme.of(ctx)
+                        .colorScheme
+                        .onSurface
+                        .withValues(alpha: 0.64),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -79,35 +140,44 @@ class MyDeedsCard extends ConsumerWidget {
                   children: [
                     Row(
                       children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 3,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppColors.gold.withValues(alpha: 0.15),
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: const Text(
-                            'اليوم والليلة',
-                            style: TextStyle(
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.goldDeep,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
                         Expanded(
                           child: Text(
-                            'إنجازك الإيماني اليومي',
+                            'إنجازك اليومي',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontFamily: 'Amiri',
-                              fontSize: 16.5,
+                              fontSize: 15,
                               fontWeight: FontWeight.w800,
                               color: isDark ? Colors.white : AppColors.ink,
+                            ),
+                          ),
+                        ),
+                        InkWell(
+                          borderRadius: BorderRadius.circular(99),
+                          onTap: () => _showScoreBreakdown(context, deeds),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.info_outline_rounded,
+                                  size: 13.5,
+                                  color: accent,
+                                ),
+                                const SizedBox(width: 3),
+                                Text(
+                                  'كيف تُحسب؟',
+                                  style: TextStyle(
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: accent,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ),
@@ -182,12 +252,52 @@ class MyDeedsCard extends ConsumerWidget {
               ),
               _DeedStatus(
                 icon: Icons.touch_app_outlined,
-                label: deeds.morningAzkar && deeds.eveningAzkar
-                    ? 'الأذكار كاملة'
-                    : 'الأذكار',
-                done: deeds.morningAzkar || deeds.eveningAzkar,
+                label: 'الأذكار ${deeds.azkarPoints.round()}/20',
+                done: deeds.morningAzkar && deeds.eveningAzkar,
+              ),
+              _DeedStatus(
+                icon: Icons.menu_book_outlined,
+                label: '${deeds.quranPages} صفحات',
+                done: deeds.quranPages > 0,
               ),
             ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ScoreLine extends StatelessWidget {
+  const _ScoreLine(this.label, this.earned, this.max, this.accent);
+
+  final String label;
+  final double earned;
+  final int max;
+  final Color accent;
+
+  @override
+  Widget build(BuildContext context) {
+    final earnedStr = earned == earned.roundToDouble()
+        ? toArabicDigits(earned.round())
+        : earned.toStringAsFixed(1);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              label,
+              style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+            ),
+          ),
+          Text(
+            '$earnedStr / ${toArabicDigits(max)}',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w800,
+              color: earned > 0 ? accent : Colors.grey,
+            ),
           ),
         ],
       ),

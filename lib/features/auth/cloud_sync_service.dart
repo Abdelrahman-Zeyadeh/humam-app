@@ -395,6 +395,12 @@ class CloudSyncController extends Notifier<CloudSyncState> {
               if (p is Map) Map<String, dynamic>.from(p),
           ]);
         }
+        final cloudDeletedHifzDates = existingData?['deletedHifzDates'];
+        if (cloudDeletedHifzDates is List && cloudDeletedHifzDates.isNotEmpty) {
+          await userPrefs.applyDeletedHifzDatesFromCloud(
+            cloudDeletedHifzDates.whereType<String>().toList(),
+          );
+        }
         final cloudHifzPlans = existingData?['hifzPlans'];
         if (cloudHifzPlans is List && cloudHifzPlans.isNotEmpty) {
           await userPrefs.mergeHifzPlansFromCloud([
@@ -405,6 +411,25 @@ class CloudSyncController extends Notifier<CloudSyncState> {
       } catch (e) {
         debugPrint('تعذّر دمج خطط السحابة قبل الرفع (نُكمل بالمحلي كما هو): $e');
       }
+
+      final userRepo = ref.read(userRepositoryProvider);
+      final sp = await SharedPreferences.getInstance();
+      final prayerCutoff = DateTime.now().subtract(const Duration(days: 120));
+      final prayerPerfLogs = <String, String>{};
+      for (final key in sp.getKeys()) {
+        if (!key.startsWith('prayer_perf_')) continue;
+        final val = sp.getString(key);
+        if (val == null || val.isEmpty) continue;
+        // الاحتفاظ بآخر ١٢٠ يوماً فقط لتفادي تضخم مستند Firestore (حد ١ ميجا).
+        final parts = key.split('_');
+        final datePart = parts.isNotEmpty ? parts.last : '';
+        final parsedDate = DateTime.tryParse(datePart);
+        if (parsedDate != null && parsedDate.isBefore(prayerCutoff)) continue;
+        prayerPerfLogs[key] = val;
+      }
+      final loggedFasts = sp.getStringList('humam_logged_fasts_v1') ?? const <String>[];
+      final qadaaTotal = sp.getInt('qadaa_fasting_total') ?? 0;
+      final qadaaDone = sp.getInt('qadaa_fasting_done') ?? 0;
 
       final payload = <String, dynamic>{
         'lastSyncedAt': FieldValue.serverTimestamp(),
@@ -466,7 +491,14 @@ class CloudSyncController extends Notifier<CloudSyncState> {
         // --- عضويات المجموعات (بالأكواد، لأن معرّف المجموعة وحده لا يكفي
         // للانضمام من جهاز جديد: القواعد تمنع قراءة مجموعة لسنا أعضاء بها) ---
         'joinedGroupCodes': await GroupsService.instance.getMyGroupCodes(),
-        'version': 3,
+        'categoryStreaks': await userRepo.exportCategoryStreaksForCloud(),
+        'categoryDailyLogs': await userRepo.exportCategoryDailyLogsForCloud(),
+        'prayerPerfLogs': prayerPerfLogs,
+        'loggedFasts': loggedFasts,
+        'qadaaFastingTotal': qadaaTotal,
+        'qadaaFastingDone': qadaaDone,
+        'customHabits': await userRepo.exportCustomHabitsForCloud(),
+        'version': 5,
         // لقطة كاملة (ختمة/حفظ/علامات/أذكار) — راجع توثيق [syncNow] لآلية
         // last-write-wins للحقول المفردة، وتوثيق [UserRepository.
         // mergeKhatmaPlansFromCloud]/[mergeHifzPlansFromCloud] لدمج الخطط
@@ -487,6 +519,7 @@ class CloudSyncController extends Notifier<CloudSyncState> {
             },
         ],
         'deletedKhatmaDates': await userPrefs.getDeletedKhatmaStartDates(),
+        'deletedHifzDates': await userPrefs.getDeletedHifzCreatedDates(),
         'hifzPlans': [
           for (final plan in hifzPrefs.plans)
             {
@@ -626,6 +659,13 @@ class CloudSyncController extends Notifier<CloudSyncState> {
       ]);
     }
 
+    final cloudDeletedHifzDates = data['deletedHifzDates'];
+    if (cloudDeletedHifzDates is List && cloudDeletedHifzDates.isNotEmpty) {
+      await userPrefs.applyDeletedHifzDatesFromCloud(
+        cloudDeletedHifzDates.whereType<String>().toList(),
+      );
+    }
+
     final hifzPlans = data['hifzPlans'];
     if (hifzPlans is List && hifzPlans.isNotEmpty) {
       await userPrefs.mergeHifzPlansFromCloud([
@@ -646,6 +686,70 @@ class CloudSyncController extends Notifier<CloudSyncState> {
       await userPrefs.mergeAzkarFavoritesFromCloud(
         azkarIds.whereType<num>().map((e) => e.toInt()).toList(),
       );
+    }
+
+    // --- استعادة سلاسل وسجلات الفئات (أذكار الصباح/المساء/النوم/القيام/الضحى/السنن/الصلوات) ---
+    final userRepo = ref.read(userRepositoryProvider);
+    final cloudCategoryStreaks = data['categoryStreaks'];
+    if (cloudCategoryStreaks is Map) {
+      await userRepo.mergeCategoryStreaksFromCloud(
+        Map<String, dynamic>.from(cloudCategoryStreaks),
+      );
+    }
+    final cloudCategoryDailyLogs = data['categoryDailyLogs'];
+    if (cloudCategoryDailyLogs is List && cloudCategoryDailyLogs.isNotEmpty) {
+      await userRepo.mergeCategoryDailyLogsFromCloud(
+        cloudCategoryDailyLogs.whereType<String>().toList(),
+      );
+    }
+
+    // --- استعادة سجل الصلوات الخمس اليومي/الأسبوعي والصيام والقضاء ---
+    final sp = await SharedPreferences.getInstance();
+    final cloudPrayerPerf = data['prayerPerfLogs'];
+    if (cloudPrayerPerf is Map) {
+      for (final entry in cloudPrayerPerf.entries) {
+        final key = entry.key;
+        final val = entry.value;
+        if (key is String &&
+            key.startsWith('prayer_perf_') &&
+            val is String &&
+            val.isNotEmpty) {
+          if (!sp.containsKey(key)) {
+            await sp.setString(key, val);
+          }
+        }
+      }
+    }
+    final cloudFasts = data['loggedFasts'];
+    if (cloudFasts is List && cloudFasts.isNotEmpty) {
+      final merged = <String>{
+        ...(sp.getStringList('humam_logged_fasts_v1') ?? const <String>[]),
+        ...cloudFasts.whereType<String>(),
+      };
+      await sp.setStringList('humam_logged_fasts_v1', merged.toList()..sort());
+    }
+    final cloudQadaaTotal = data['qadaaFastingTotal'];
+    if (cloudQadaaTotal is num) {
+      final local = sp.getInt('qadaa_fasting_total') ?? 0;
+      if (cloudQadaaTotal.toInt() > local) {
+        await sp.setInt('qadaa_fasting_total', cloudQadaaTotal.toInt());
+      }
+    }
+    final cloudQadaaDone = data['qadaaFastingDone'];
+    if (cloudQadaaDone is num) {
+      final local = sp.getInt('qadaa_fasting_done') ?? 0;
+      if (cloudQadaaDone.toInt() > local) {
+        await sp.setInt('qadaa_fasting_done', cloudQadaaDone.toInt());
+      }
+    }
+
+    // --- استعادة العادات الإيمانية الشخصية وسجلاتها ---
+    final cloudHabits = data['customHabits'];
+    if (cloudHabits is List && cloudHabits.isNotEmpty) {
+      await userRepo.mergeCustomHabitsFromCloud([
+        for (final h in cloudHabits)
+          if (h is Map) Map<String, dynamic>.from(h),
+      ]);
     }
 
     if (data.containsKey('photoBase64')) {
@@ -897,7 +1001,7 @@ class CloudSyncController extends Notifier<CloudSyncState> {
   /// لهذا الجهاز (يُعاد استخدام نفس نقطة تفتيش `syncNow` — أي تزامن يدوي
   /// حديث يؤجّل هذا التلقائي أيضاً، لا ازدواجية).
   Future<void> maybeAutoSync({
-    Duration interval = const Duration(hours: 24),
+    Duration interval = const Duration(minutes: 15),
   }) async {
     if (!state.isSignedIn) return;
     try {

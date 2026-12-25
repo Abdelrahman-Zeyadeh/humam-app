@@ -31,7 +31,7 @@ class DailyHadithNavigationBar extends StatelessWidget {
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         IconButton.filledTonal(
-          icon: const Icon(Icons.chevron_right),
+          icon: const Icon(Icons.chevron_left),
           tooltip: 'الحديث السابق',
           onPressed: onPrevious,
         ),
@@ -71,7 +71,7 @@ class DailyHadithNavigationBar extends StatelessWidget {
           ),
         ),
         IconButton.filledTonal(
-          icon: const Icon(Icons.chevron_left),
+          icon: const Icon(Icons.chevron_right),
           tooltip: 'الحديث التالي',
           onPressed: onNext,
         ),

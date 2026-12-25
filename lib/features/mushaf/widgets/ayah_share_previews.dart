@@ -850,7 +850,7 @@ class _OrnateShareSurahBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final glyphs = 'surah${surahId.toString().padLeft(3, '0')}';
     final nameStyle = TextStyle(
-      color: isDarkCard ? const Color(0xFFF6E2A8) : const Color(0xFF4F380C),
+      color: isDarkCard ? const Color(0xFFF6E2A8) : const Color(0xFF0E4D40),
       fontSize: 20,
       height: 1.05,
       fontFamily: 'SurahNameV4',
@@ -863,23 +863,23 @@ class _OrnateShareSurahBanner extends StatelessWidget {
         fit: StackFit.expand,
         children: [
           Opacity(
-            opacity: isDarkCard ? 0.55 : 0.92,
+            opacity: isDarkCard ? 0.65 : 0.94,
             child: Directionality(
               textDirection: TextDirection.ltr,
               child: Row(
                 children: [
                   Image.asset(
-                    'assets/images/surah_frame_end_l.png',
+                    'assets/images/surah_frame_end_l_emerald.webp',
                     fit: BoxFit.fitHeight,
                   ),
                   Expanded(
                     child: Image.asset(
-                      'assets/images/surah_frame_mid.png',
+                      'assets/images/surah_frame_mid_emerald.png',
                       fit: BoxFit.fill,
                     ),
                   ),
                   Image.asset(
-                    'assets/images/surah_frame_end_r.png',
+                    'assets/images/surah_frame_end_r_emerald.webp',
                     fit: BoxFit.fitHeight,
                   ),
                 ],

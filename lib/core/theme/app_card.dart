@@ -28,15 +28,14 @@ class AppCard extends StatelessWidget {
   final double borderRadius;
 
   static Color surface(BuildContext c) =>
-      Theme.of(c).cardTheme.color ??
-      (Theme.of(c).brightness == Brightness.dark
+      Theme.of(c).brightness == Brightness.dark
           ? AppColors.surfaceDark
-          : AppColors.paper);
+          : AppColors.paper;
 
   static Color border(BuildContext c) =>
       Theme.of(c).brightness == Brightness.dark
-          ? AppColors.lineDark.withValues(alpha: 0.9)
-          : Theme.of(c).colorScheme.primary.withValues(alpha: 0.16);
+          ? AppColors.lineDark
+          : AppColors.line;
 
   static List<BoxShadow> shadow(BuildContext c) => [
         BoxShadow(
@@ -44,48 +43,111 @@ class AppCard extends StatelessWidget {
                   ? Colors.black
                   : AppColors.green)
               .withValues(
-            alpha: Theme.of(c).brightness == Brightness.dark ? 0.32 : 0.055,
+            alpha: Theme.of(c).brightness == Brightness.dark ? 0.36 : 0.075,
           ),
-          blurRadius: 12,
-          offset: const Offset(0, 3),
+          blurRadius: 16,
+          offset: const Offset(0, 5),
         ),
+        if (Theme.of(c).brightness != Brightness.dark)
+          BoxShadow(
+            color: AppColors.gold.withValues(alpha: 0.05),
+            blurRadius: 4,
+            offset: const Offset(0, 1),
+          ),
       ];
+
+  static Gradient surfaceGradient(BuildContext c) {
+    final isDark = Theme.of(c).brightness == Brightness.dark;
+    return LinearGradient(
+      begin: Alignment.topRight,
+      end: Alignment.bottomLeft,
+      colors: isDark
+          ? const [Color(0xFF1A2421), AppColors.surfaceDark]
+          : const [Color(0xFFFFFFFF), Color(0xFFFAF8F3)],
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final radius = BorderRadius.circular(borderRadius);
-    final content = Container(
-      margin: margin,
-      padding: padding,
-      decoration: BoxDecoration(
-        color: surface(context),
-        borderRadius: radius,
-        border: Border.all(color: borderColor ?? border(context)),
-        boxShadow: shadow(context),
-      ),
-      child: Material(type: MaterialType.transparency, child: child),
+    final decoration = BoxDecoration(
+      gradient: surfaceGradient(context),
+      borderRadius: radius,
+      border: Border.all(color: borderColor ?? border(context)),
+      boxShadow: shadow(context),
     );
 
-    if (onTap == null) return content;
+    if (onTap == null) {
+      return Container(
+        margin: margin,
+        padding: padding,
+        decoration: decoration,
+        child: Material(type: MaterialType.transparency, child: child),
+      );
+    }
 
-    return Container(
+    return _InteractiveAppCard(
       margin: margin,
-      decoration: BoxDecoration(borderRadius: radius),
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: radius,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: radius,
-          child: Container(
-            padding: padding,
-            decoration: BoxDecoration(
-              color: surface(context),
-              borderRadius: radius,
-              border: Border.all(color: borderColor ?? border(context)),
-              boxShadow: shadow(context),
+      padding: padding,
+      borderRadius: radius,
+      decoration: decoration,
+      onTap: onTap!,
+      child: child,
+    );
+  }
+}
+
+/// بطاقة تفاعلية بنبضة لمس ناعمة (micro-interaction) تضفي حيوية لطيفة دون إزعاج.
+class _InteractiveAppCard extends StatefulWidget {
+  const _InteractiveAppCard({
+    required this.margin,
+    required this.padding,
+    required this.borderRadius,
+    required this.decoration,
+    required this.onTap,
+    required this.child,
+  });
+
+  final EdgeInsetsGeometry? margin;
+  final EdgeInsetsGeometry padding;
+  final BorderRadius borderRadius;
+  final BoxDecoration decoration;
+  final VoidCallback onTap;
+  final Widget child;
+
+  @override
+  State<_InteractiveAppCard> createState() => _InteractiveAppCardState();
+}
+
+class _InteractiveAppCardState extends State<_InteractiveAppCard> {
+  bool _pressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: widget.margin,
+      child: AnimatedScale(
+        scale: _pressed ? 0.985 : 1.0,
+        duration: const Duration(milliseconds: 110),
+        curve: Curves.easeOutCubic,
+        child: DecoratedBox(
+          decoration: widget.decoration,
+          child: Material(
+            color: Colors.transparent,
+            borderRadius: widget.borderRadius,
+            child: InkWell(
+              borderRadius: widget.borderRadius,
+              onTap: widget.onTap,
+              onHighlightChanged: (v) {
+                if (mounted && _pressed != v) {
+                  setState(() => _pressed = v);
+                }
+              },
+              child: Padding(
+                padding: widget.padding,
+                child: widget.child,
+              ),
             ),
-            child: child,
           ),
         ),
       ),
@@ -100,7 +162,7 @@ class GradientAppBar extends StatelessWidget implements PreferredSizeWidget {
   const GradientAppBar({
     super.key,
     required this.title,
-    this.colors = const [Color(0xFF1B6E53), Color(0xFF114B3A)],
+    this.colors = const [AppColors.green, AppColors.greenDeep],
     this.centerTitle = false,
     this.actions,
     this.leading,
@@ -177,12 +239,41 @@ class GradientAppBar extends StatelessWidget implements PreferredSizeWidget {
                 ),
               ),
             ),
-            IgnorePointer(
-              child: CustomPaint(
-                painter: AndalusiPatternPainter(
-                  color: Colors.white.withValues(alpha: 0.065),
-                  tileSize: 54,
-                  strokeWidth: 0.8,
+            Positioned.fill(
+              child: IgnorePointer(
+                child: CustomPaint(
+                  painter: AndalusiPatternPainter(
+                    color: AppColors.goldSoft.withValues(alpha: 0.06),
+                    accentColor: Colors.white.withValues(alpha: 0.04),
+                    tileSize: 78,
+                    strokeWidth: 0.65,
+                  ),
+                ),
+              ),
+            ),
+            const PositionedDirectional(
+              top: -32,
+              end: -28,
+              child: IslamicRosetteWatermark(
+                size: 108,
+                color: AppColors.goldSoft,
+                opacity: 0.075,
+              ),
+            ),
+            Positioned(
+              left: 24,
+              right: 24,
+              bottom: 0,
+              child: Container(
+                height: 0.8,
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [
+                      Colors.transparent,
+                      const Color(0xFFD4AF67).withValues(alpha: 0.42),
+                      Colors.transparent,
+                    ],
+                  ),
                 ),
               ),
             ),

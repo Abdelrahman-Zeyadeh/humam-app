@@ -158,7 +158,8 @@ class SunnahRemindersSection extends ConsumerWidget {
     Future<void> applyFasting({int? hour, int? minute, bool? enabled}) async {
       final h = hour ?? fastingHour;
       final m = minute ?? fastingMinute;
-      final en = enabled ?? prefs.sunnahFastingEnabled;
+      final en = (enabled ?? prefs.sunnahFastingEnabled) &&
+          !userPrefs.excusedModeEnabled;
       await notifService.requestPermissions();
       await notifService.scheduleFastingReminders(
         enabled: en,
@@ -170,7 +171,8 @@ class SunnahRemindersSection extends ConsumerWidget {
     Future<void> applyWhiteDays({int? hour, int? minute, bool? enabled}) async {
       final h = hour ?? whiteDaysHour;
       final m = minute ?? whiteDaysMinute;
-      final en = enabled ?? prefs.sunnahWhiteDaysEnabled;
+      final en = (enabled ?? prefs.sunnahWhiteDaysEnabled) &&
+          !userPrefs.excusedModeEnabled;
       await notifService.requestPermissions();
       await notifService.scheduleWhiteDaysReminder(
         enabled: en,
@@ -215,7 +217,7 @@ class SunnahRemindersSection extends ConsumerWidget {
                   color: onSurface.withValues(alpha: 0.7),
                 ),
               ),
-              trailing: const Icon(Icons.chevron_left, size: 18),
+              trailing: const Icon(Icons.chevron_right, size: 18),
               onTap: () async {
                 final picked = await showTimePicker(
                   context: context,
@@ -284,7 +286,7 @@ class SunnahRemindersSection extends ConsumerWidget {
                   color: onSurface.withValues(alpha: 0.7),
                 ),
               ),
-              trailing: const Icon(Icons.chevron_left, size: 18),
+              trailing: const Icon(Icons.chevron_right, size: 18),
               onTap: () async {
                 final picked = await showTimePicker(
                   context: context,
@@ -334,7 +336,7 @@ class SunnahRemindersSection extends ConsumerWidget {
                   color: onSurface.withValues(alpha: 0.7),
                 ),
               ),
-              trailing: const Icon(Icons.chevron_left, size: 18),
+              trailing: const Icon(Icons.chevron_right, size: 18),
               onTap: () async {
                 final picked = await showTimePicker(
                   context: context,
@@ -407,7 +409,7 @@ class SunnahRemindersSection extends ConsumerWidget {
                   color: onSurface.withValues(alpha: 0.7),
                 ),
               ),
-              trailing: const Icon(Icons.chevron_left, size: 18),
+              trailing: const Icon(Icons.chevron_right, size: 18),
               onTap: () async {
                 final picked = await showTimePicker(
                   context: context,
@@ -462,7 +464,7 @@ class SunnahRemindersSection extends ConsumerWidget {
                   color: onSurface.withValues(alpha: 0.7),
                 ),
               ),
-              trailing: const Icon(Icons.chevron_left, size: 18),
+              trailing: const Icon(Icons.chevron_right, size: 18),
               onTap: () async {
                 final picked = await showTimePicker(
                   context: context,

@@ -1,5 +1,7 @@
+import 'package:flutter/foundation.dart' show VoidCallback, debugPrint, kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/data/user/location_prefs.dart';
 import '../../core/data/user/user_prefs.dart';
@@ -8,6 +10,13 @@ import '../fasting/data/fasting_prefs.dart';
 import '../notifications/adhan_notification_prefs.dart';
 import '../notifications/adhan_notification_service.dart';
 import 'manual_cities.dart';
+
+const String kPrayerLocationManualOverrideKey =
+    'prayer_location_manual_override';
+const double kAutoLocationMinDistanceMeters = 3000.0;
+
+DateTime? _lastAutoLocationCheckAt;
+bool _autoLocationRefreshRunning = false;
 
 /// نصوص GPS الثابتة القديمة — أي موقع محفوظ بأحد هذه الأسماء حرفياً معناه
 /// لم يُحلَّل باسم منطقة حقيقي بعد (إما اتحدَّد **قبل** إضافة الـReverse
@@ -86,6 +95,9 @@ class LocationController extends Notifier<AsyncValue<void>> {
             lon: position.longitude,
             cityName: resolvedName ?? 'الموقع الحالي (GPS)',
           );
+      await ref
+          .read(sharedPreferencesProvider)
+          .setBool(kPrayerLocationManualOverrideKey, false);
       ref.read(locationVersionProvider.notifier).bump();
       await _rescheduleAdhanNotifications();
       state = const AsyncValue.data(null);
@@ -100,6 +112,9 @@ class LocationController extends Notifier<AsyncValue<void>> {
     await ref
         .read(locationPrefsProvider)
         .setLocation(lat: city.lat, lon: city.lon, cityName: city.nameAr);
+    await ref
+        .read(sharedPreferencesProvider)
+        .setBool(kPrayerLocationManualOverrideKey, true);
     ref.read(locationVersionProvider.notifier).bump();
     await _rescheduleAdhanNotifications();
   }
@@ -155,6 +170,17 @@ Future<void> rescheduleAdhanNotificationsFromPrefs({
   required AdhanNotificationPrefs notifPrefs,
   required UserPrefs userPrefs,
 }) async {
+  if (userPrefs.excusedModeEnabled) {
+    final svc = AdhanNotificationService.instance;
+    await svc.cancelAll();
+    await svc.cancelAllPreAdhanReminders();
+    await svc.cancelAllPrayerCheckins();
+    await svc.cancelAllPostPrayerAzkarReminders();
+    await svc.cancelAllRawatibReminders();
+    await svc.cancelAllImsakReminders();
+    await svc.cancelAllIqamahReminders();
+    return;
+  }
   if (!location.hasLocation) return;
   // مفتاح "تنبيه السحور والإمساك" من مساعد الصيام (بند ٤-٢) — يُقرأ هنا كي
   // تمرّ كل مسارات الجدولة (الإقلاع/تغيير الموقع/تبديل المفتاح) به فعلياً.
@@ -179,4 +205,138 @@ Future<void> rescheduleAdhanNotificationsFromPrefs({
     getPreAdhanMinutesFor: (m) => userPrefs.preAdhanMinutesFor(m.name),
     getOffsetMinutesFor: (m) => userPrefs.prayerOffsetFor(m.name),
   );
+}
+
+/// يتحقق بصمت عند فتح التطبيق أو عودته من الخلفية ممّا إذا انتقل المستخدم
+/// لموقع جديد (بمسافة لا تقل عن [kAutoLocationMinDistanceMeters]) فيحدّث
+/// الإحداثيات واسم المدينة ويعيد جدولة الأذان تلقائياً — بدون طلب إذن موقع
+/// قسرياً، وبدون المساس باختيار المدينة اليدوية الصريح.
+Future<bool> autoRefreshLocationIfMoved({
+  required LocationPrefs location,
+  required AdhanNotificationPrefs notifPrefs,
+  required UserPrefs userPrefs,
+  SharedPreferences? sharedPreferences,
+  VoidCallback? onLocationUpdated,
+  bool force = false,
+}) async {
+  if (kIsWeb || _autoLocationRefreshRunning) return false;
+  final now = DateTime.now();
+  if (!force &&
+      _lastAutoLocationCheckAt != null &&
+      now.difference(_lastAutoLocationCheckAt!) < const Duration(minutes: 15)) {
+    return false;
+  }
+
+  _autoLocationRefreshRunning = true;
+  _lastAutoLocationCheckAt = now;
+  try {
+    final sp = sharedPreferences ?? await SharedPreferences.getInstance();
+    if (sp.getBool(kPrayerLocationManualOverrideKey) == true) {
+      return false;
+    }
+
+    final serviceEnabled = await Geolocator.isLocationServiceEnabled();
+    if (!serviceEnabled) return false;
+
+    final permission = await Geolocator.checkPermission();
+    if (permission != LocationPermission.whileInUse &&
+        permission != LocationPermission.always) {
+      return false;
+    }
+
+    Position? position;
+    try {
+      position = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.low,
+          timeLimit: Duration(seconds: 8),
+        ),
+      );
+    } catch (_) {
+      position = await Geolocator.getLastKnownPosition();
+    }
+    if (position == null) return false;
+
+    final moved =
+        !location.hasLocation ||
+        Geolocator.distanceBetween(
+              location.lat!,
+              location.lon!,
+              position.latitude,
+              position.longitude,
+            ) >=
+            kAutoLocationMinDistanceMeters;
+    if (!moved) return false;
+
+    final resolvedName = await reverseGeocodeCityName(
+      position.latitude,
+      position.longitude,
+    );
+    await location.setLocation(
+      lat: position.latitude,
+      lon: position.longitude,
+      cityName: resolvedName ?? location.cityName ?? 'الموقع الحالي (GPS)',
+    );
+    onLocationUpdated?.call();
+
+    await rescheduleAdhanNotificationsFromPrefs(
+      location: location,
+      notifPrefs: notifPrefs,
+      userPrefs: userPrefs,
+    );
+    return true;
+  } catch (e) {
+    debugPrint('تحديث الموقع التلقائي تعذّر بصمت: $e');
+    return false;
+  } finally {
+    _autoLocationRefreshRunning = false;
+  }
+}
+
+/// يبدّل وضع «العذر الشرعي» ويُحدّث إشعارات الصلاة والصيام فوراً.
+Future<void> toggleExcusedModeAndSync(
+  WidgetRef ref, {
+  required bool enabled,
+}) async {
+  final userPrefs = ref.read(userPrefsProvider);
+  await userPrefs.setExcusedModeEnabled(enabled);
+  ref.read(excusedModeVersionProvider.notifier).bump();
+  ref.read(adhanNotificationVersionProvider.notifier).bump();
+  ref.read(categoryStreakVersionProvider.notifier).bump();
+
+  final notifPrefs = ref.read(adhanNotificationPrefsProvider);
+  final loc = ref.read(locationPrefsProvider);
+  final svc = AdhanNotificationService.instance;
+  try {
+    await rescheduleAdhanNotificationsFromPrefs(
+      location: loc,
+      notifPrefs: notifPrefs,
+      userPrefs: userPrefs,
+    );
+    if (enabled) {
+      await svc.scheduleFastingReminders(enabled: false);
+      await svc.scheduleWhiteDaysReminder(enabled: false);
+    } else {
+      if (notifPrefs.sunnahFastingEnabled) {
+        final fHour = userPrefs.reminderHourFor('sunnah_fasting_hour') ?? 20;
+        final fMin = userPrefs.reminderMinuteFor('sunnah_fasting_hour');
+        await svc.scheduleFastingReminders(
+          enabled: true,
+          hour: fHour,
+          minute: fMin,
+        );
+      }
+      if (notifPrefs.sunnahWhiteDaysEnabled) {
+        final wHour = userPrefs.reminderHourFor('sunnah_white_days_hour') ?? 20;
+        final wMin = userPrefs.reminderMinuteFor('sunnah_white_days_hour');
+        await svc.scheduleWhiteDaysReminder(
+          enabled: true,
+          hour: wHour,
+          minute: wMin,
+        );
+      }
+    }
+  } catch (e) {
+    debugPrint('مزامنة إشعارات العذر الشرعي تعذّرت: $e');
+  }
 }

@@ -8,9 +8,9 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/foundation.dart' show kDebugMode, kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show MissingPluginException;
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:geolocator/geolocator.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'core/data/hadith/hadith_providers.dart';
@@ -151,15 +151,20 @@ void _startApp(SharedPreferences prefs, UserRepository userRepo) {
   // windows`) وتأكّدنا أن غيابه هون لا يرمي استثناء غير مُمسَك — راجع أيضاً
   // `_toggleNotifications` بـ`prayer_screen.dart` لنفس الحماية عند التبديل اليدوي.
   if (!kIsWeb && (Platform.isAndroid || Platform.isIOS)) {
-    unawaited(_initAdhanNotificationsInBackground(container));
+    // نؤجّل جدولة الإشعارات الثقيلة إلى ما بعد أول إطار حتى لا تتزاحم مع
+    // رسم البداية ولا تُستدعى قبل ربط الـActivity بالكامل.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(
+        Future<void>.delayed(const Duration(milliseconds: 900)).then(
+          (_) => _initAdhanNotificationsInBackground(container),
+        ),
+      );
+    });
   }
 
-  // Firebase — بذرة بنية تحتية فقط حتى الآن (لا ميزة بالتطبيق تستهلكها
-  // بعد، راجع تعليق `backup_service.dart` عن "مجموعة الأصدقاء" المخطَّطة).
-  // `google-services.json` موجود بـ`android/app/` فقط حالياً (لا إعداد
-  // iOS/ويب بعد) — راجع `Firebase.apps` بأي كود مستقبلي قبل استخدامه
-  // بمنصّة غير مُعدَّة، لا تفترض نجاحه. بالخلفية بلا حظر `runApp` بنفس
-  // فلسفة `AudioService.init`/إشعارات الأذان أعلاه.
+  // Firebase — يُستخدم للمصادقة، مجموعات الصحبة (Firestore)، والمزامنة السحابية،
+  // مع Crashlytics وApp Check. `google-services.json` معدّ لـAndroid حالياً،
+  // لذا يُهيَّأ بالخلفية بلا حظر `runApp`.
   if (!kIsWeb && Platform.isAndroid) {
     unawaited(_initFirebaseInBackground());
   }
@@ -174,6 +179,7 @@ void _startApp(SharedPreferences prefs, UserRepository userRepo) {
   // صمام أمان الأخطاء المرئية (Visual Error Boundary) — يمنع ظهور الشاشة
   // الرمادية في وضع الإصدار عند حدوث أي استثناء عارض أثناء بناء أي ودجت.
   ErrorWidget.builder = (FlutterErrorDetails details) {
+    debugPrint('ErrorWidget caught: ${details.exceptionAsString()}\n${details.stack}');
     return Material(
       color: Colors.transparent,
       child: Center(
@@ -189,20 +195,20 @@ void _startApp(SharedPreferences prefs, UserRepository userRepo) {
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
-                  fontFamily: 'Cairo',
+                  fontFamily: 'IBMPlexSansArabic',
                 ),
                 textAlign: TextAlign.center,
               ),
-              if (kDebugMode) ...[
-                const SizedBox(height: 4),
-                Text(
-                  details.exceptionAsString(),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 10, color: Colors.grey),
-                  textAlign: TextAlign.center,
-                ),
-              ],
+              const SizedBox(height: 4),
+              Text(
+                kDebugMode
+                    ? details.exceptionAsString()
+                    : details.exception.runtimeType.toString(),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 10, color: Colors.grey),
+                textAlign: TextAlign.center,
+              ),
             ],
           ),
         ),
@@ -358,27 +364,19 @@ Future<void> _initAdhanNotificationsInBackground(
     // ونستخدم موقعاً محفوظاً، أو نقرأ موقعاً سريعاً إن كان إذن الموقع
     // ممنوحاً مسبقاً بالفعل.
     final loc = container.read(locationPrefsProvider);
-    if (!loc.hasLocation) {
-      try {
-        final permission = await Geolocator.checkPermission();
-        if (permission == LocationPermission.whileInUse ||
-            permission == LocationPermission.always) {
-          final position = await Geolocator.getLastKnownPosition();
-          if (position != null) {
-            await loc.setLocation(
-              lat: position.latitude,
-              lon: position.longitude,
-              cityName: 'الموقع الحالي (GPS)',
-            );
-            container.read(locationVersionProvider.notifier).bump();
-          }
-        }
-      } catch (e) {
-        debugPrint('قراءة الموقع المحفوظ عند الإقلاع تعذّرت: $e');
-      }
-    }
+    final prefs = container.read(sharedPreferencesProvider);
+    final updatedLocation = await autoRefreshLocationIfMoved(
+      location: loc,
+      notifPrefs: container.read(adhanNotificationPrefsProvider),
+      userPrefs: container.read(userPrefsProvider),
+      sharedPreferences: prefs,
+      force: true,
+      onLocationUpdated: () {
+        container.read(locationVersionProvider.notifier).bump();
+      },
+    );
 
-    if (loc.hasLocation) {
+    if (loc.hasLocation && !updatedLocation) {
       await rescheduleAdhanNotificationsFromPrefs(
         location: loc,
         notifPrefs: container.read(adhanNotificationPrefsProvider),
@@ -547,7 +545,7 @@ Future<void> _initAdhanNotificationsInBackground(
         await svc.cancelRepeatingReminder('sunnah_salawat_friday');
       }
     }
-    if (notifPrefs.sunnahFastingEnabled) {
+    if (notifPrefs.sunnahFastingEnabled && !userPrefs.excusedModeEnabled) {
       final fHour = userPrefs.reminderHourFor('sunnah_fasting_hour') ?? 20;
       final fMin = userPrefs.reminderMinuteFor('sunnah_fasting_hour');
       await AdhanNotificationService.instance.scheduleFastingReminders(
@@ -555,8 +553,10 @@ Future<void> _initAdhanNotificationsInBackground(
         hour: fHour,
         minute: fMin,
       );
+    } else if (userPrefs.excusedModeEnabled) {
+      await AdhanNotificationService.instance.scheduleFastingReminders(enabled: false);
     }
-    if (notifPrefs.sunnahWhiteDaysEnabled) {
+    if (notifPrefs.sunnahWhiteDaysEnabled && !userPrefs.excusedModeEnabled) {
       final wHour = userPrefs.reminderHourFor('sunnah_white_days_hour') ?? 20;
       final wMin = userPrefs.reminderMinuteFor('sunnah_white_days_hour');
       await AdhanNotificationService.instance.scheduleWhiteDaysReminder(
@@ -564,6 +564,8 @@ Future<void> _initAdhanNotificationsInBackground(
         hour: wHour,
         minute: wMin,
       );
+    } else if (userPrefs.excusedModeEnabled) {
+      await AdhanNotificationService.instance.scheduleWhiteDaysReminder(enabled: false);
     }
   } catch (e) {
     debugPrint('إعادة جدولة تذكيرات قيام الليل/الحفظ/السنن/الصيام فشلت: $e');
@@ -635,11 +637,30 @@ Future<void> _initFirebaseInBackground() async {
   // محلياً ويكمل التطبيق عادي). فشل تفعيل Crashlytics نفسه لا يوقف التطبيق،
   // بنفس فلسفة بقية التهيئات بالخلفية هون.
   try {
-    FlutterError.onError = FirebaseCrashlytics.instance.recordFlutterFatalError;
-    PlatformDispatcher.instance.onError = (error, stack) {
-      FirebaseCrashlytics.instance.recordError(error, stack, fatal: true);
-      return true;
-    };
+    await FirebaseCrashlytics.instance.setCrashlyticsCollectionEnabled(
+      !kDebugMode,
+    );
+    if (!kDebugMode) {
+      FlutterError.onError = (details) {
+        if (_isBenignFirestoreTransactionCancel(details.exception)) {
+          FirebaseCrashlytics.instance.recordFlutterError(
+            details,
+            fatal: false,
+          );
+          return;
+        }
+        FirebaseCrashlytics.instance.recordFlutterFatalError(details);
+      };
+      PlatformDispatcher.instance.onError = (error, stack) {
+        final isBenign = _isBenignFirestoreTransactionCancel(error);
+        FirebaseCrashlytics.instance.recordError(
+          error,
+          stack,
+          fatal: !isBenign,
+        );
+        return true;
+      };
+    }
   } catch (e) {
     debugPrint('تفعيل Crashlytics فشل/تعذّر: $e');
   }
@@ -687,6 +708,7 @@ class HumamApp extends ConsumerWidget {
     final themeMode = ref.watch(themeModeProvider);
     final isAmoled = ref.watch(amoledDarkModeProvider);
     final textScale = ref.watch(appTextScaleProvider);
+    ref.watch(numeralStyleProvider);
     ref.watch(accentColorVersionProvider);
     final accent = appAccentColorById(
       ref.read(userPrefsProvider).accentColorId,
@@ -715,6 +737,42 @@ class HumamApp extends ConsumerWidget {
         ),
       ),
       home: const SplashScreen(),
+      // الروابط العميقة تُعالَج عبر DeepLinkService + app_links؛ إذا دفعها
+      // النظام أيضاً كمسار غير معروف عبر didPushRouteInformation نتفادى
+      // انهيار _WidgetsAppState._onUnknownRoute بإغلاق المسار الفارغ أو
+      // العودة للشاشة الابتدائية عند الإقلاع البارد.
+      onUnknownRoute: (settings) => PageRouteBuilder<void>(
+        settings: settings,
+        opaque: false,
+        transitionDuration: Duration.zero,
+        reverseTransitionDuration: Duration.zero,
+        pageBuilder: (ctx, _, _) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!ctx.mounted) return;
+            final nav = Navigator.of(ctx);
+            if (nav.canPop()) {
+              nav.pop();
+            } else {
+              nav.pushReplacement(
+                MaterialPageRoute<void>(builder: (_) => const SplashScreen()),
+              );
+            }
+          });
+          return const SizedBox.shrink();
+        },
+      ),
     );
   }
+}
+
+/// سباق معروف في `cloud_firestore`: إلغاء قناة `EventChannel` لـ transaction
+/// بعدما تكون القناة الـ native أُغلقت بالفعل. لا يُسقط التطبيق فعلياً لذا
+/// يُسجَّل كخطأ غير حرج بدل انهيار قاتل.
+bool _isBenignFirestoreTransactionCancel(Object error) {
+  if (error is MissingPluginException) {
+    final msg = error.message ?? '';
+    return msg.contains('plugins.flutter.io/firebase_firestore/transaction/') &&
+        msg.contains('cancel');
+  }
+  return false;
 }

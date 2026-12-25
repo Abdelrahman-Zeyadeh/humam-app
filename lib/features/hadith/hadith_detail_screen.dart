@@ -8,7 +8,10 @@ import '../../core/data/hadith/hadith_database.dart';
 import '../../core/data/hadith/hadith_providers.dart';
 import '../../core/theme/app_card.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/islamic_pattern.dart';
 import '../mushaf/mushaf_settings.dart';
+import '../favorites/favorite_button.dart';
+import '../favorites/favorites_providers.dart';
 import '../hadith_verification/ui/hadith_verification_screen.dart';
 import '../shared/native_template_share_sheet.dart';
 import '../story_maker/models/story_content.dart';
@@ -59,7 +62,8 @@ class HadithDetailScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final hadithAsync = ref.watch(_hadithByIdProvider((bookId, hadithId)));
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final fontSize = ref.watch(tafsirFontSizeProvider) + 1.0;
+    final baseFontSize = ref.watch(tafsirFontSizeProvider);
+    final fontSize = baseFontSize + 1.0;
     final book = hadithBookCatalogById(bookId);
 
     return Directionality(
@@ -69,15 +73,27 @@ class HadithDetailScreen extends ConsumerWidget {
         appBar: GradientAppBar(
           title: 'الحديث الشريف',
           centerTitle: true,
-          colors: const [AppColors.tealDeep, AppColors.navy],
+          colors: const [AppColors.green, AppColors.greenDeep],
           actions: [
+            if (hadithAsync.value case final h?)
+              FavoriteToggleButton(
+                itemType: FavoriteItemTypes.localHadith,
+                itemKey: 'local_${bookId}_${h.id}',
+                title: '${book.nameAr} · حديث ${h.hadithNumber}',
+                bodyText: h.content,
+                sourceMeta: book.nameAr,
+                refId: bookId,
+                refSubId: h.id,
+                activeColor: AppColors.goldSoft,
+                inactiveColor: Colors.white,
+              ),
             IconButton(
               icon: const Icon(Icons.text_decrease_rounded, size: 20),
               tooltip: 'تصغير الخط',
               onPressed: () {
                 ref
                     .read(tafsirFontSizeProvider.notifier)
-                    .setSize(fontSize - 1.5);
+                    .setSize(baseFontSize - 1.5);
               },
             ),
             IconButton(
@@ -86,16 +102,17 @@ class HadithDetailScreen extends ConsumerWidget {
               onPressed: () {
                 ref
                     .read(tafsirFontSizeProvider.notifier)
-                    .setSize(fontSize + 1.5);
+                    .setSize(baseFontSize + 1.5);
               },
             ),
           ],
         ),
-        body: hadithAsync.when(
+        body: IslamicPatternBackground(
+          child: hadithAsync.when(
           loading: () => const LoadingState(label: 'جارٍ تحميل الحديث…'),
           error: (e, _) => ErrorState(
             title: 'تعذّر تحميل الحديث',
-            subtitle: 'تأكد من اتصالك بالإنترنت وحاول مرة أخرى.',
+            subtitle: 'تعذّرت قراءة الحديث من قاعدة البيانات المحلية، حاول مجدداً.',
             onRetry: () =>
                 ref.invalidate(_hadithByIdProvider((bookId, hadithId))),
           ),
@@ -158,16 +175,15 @@ class HadithDetailScreen extends ConsumerWidget {
                         onTap: () => NativeTemplateShareSheet.showHadith(
                           context,
                           hadithText: hadith.content,
-                          narrator: 'حديث ${hadith.hadithNumber}',
-                          sourceBook: book.nameAr,
+                          sourceBook: '${book.nameAr} · حديث ${hadith.hadithNumber}',
                           shareText: '${hadith.content}\n\n[${book.nameAr} - حديث ${hadith.hadithNumber}]\nتطبيق هُمَام',
                           onOpenStoryMaker: () => Navigator.of(context).push(
                             MaterialPageRoute(
                               builder: (_) => AyahStoryMakerScreen(
                                 initialContent: HadithContent(
                                   hadithText: hadith.content,
-                                  narrator: 'حديث ${hadith.hadithNumber}',
-                                  sourceBook: book.nameAr,
+                                  narrator: '',
+                                  sourceBook: '${book.nameAr} · حديث ${hadith.hadithNumber}',
                                 ),
                               ),
                             ),
@@ -225,6 +241,7 @@ class HadithDetailScreen extends ConsumerWidget {
               ],
             );
           },
+        ),
         ),
       ),
     );
@@ -352,7 +369,7 @@ class _HadithPaper extends StatelessWidget {
                   const Text(
                     '— قَالَ رَسُولُ اللَّهِ ﷺ —',
                     style: TextStyle(
-                      fontFamily: 'Cairo',
+                      fontFamily: 'IBMPlexSansArabic',
                       fontSize: 10.5,
                       fontWeight: FontWeight.w800,
                       color: AppColors.goldDeep,

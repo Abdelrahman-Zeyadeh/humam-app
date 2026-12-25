@@ -11,18 +11,18 @@ import '../../../core/text/time_format.dart';
 import '../../../core/theme/app_card.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/widgets/app_confirmation_dialog.dart';
+import '../../auth/cloud_sync_service.dart';
 import '../../azkar/streak_status_row.dart';
 import '../../mushaf/mushaf_screen.dart';
 import '../../mushaf/mushaf_settings.dart' show hifzPickerProvider;
 import '../../notifications/adhan_notification_service.dart';
 import '../../notifications/reminder_messages.dart' show hifzReminderMessages;
-import '../hifz_heatmap_screen.dart';
+import '../clean_tasmee_screen.dart';
 import '../hifz_mushaf_screen.dart';
-import '../hifz_quiz_screen.dart';
 import '../hifz_range_picker_sheet.dart';
 import '../hifz_review_screen.dart';
 import '../hifz_schedule_store.dart';
-import '../mutashabihat_screen.dart';
+import '../hifz_spaced_repetition.dart';
 import 'hifz_schedule_setup_sheet.dart';
 
 final _hifzScheduleMetaProvider =
@@ -39,22 +39,32 @@ const _kHifzVirtueHadiths = [
   (
     bookId: 1,
     number: 4937,
-    narrator: 'عَنْ عَائِشَةَ رضي الله عنها',
+    narrator: 'عَنْ عَائِشَةَ رضي الله عنها، عَنِ النَّبِيِّ ﷺ قَالَ',
     source: 'رواه البخاري (٤٩٣٧)',
   ),
   (
     bookId: 1,
     number: 5033,
-    narrator: 'عَنْ أَبِي مُوسَى رضي الله عنه',
+    narrator: 'عَنْ أَبِي مُوسَى رضي الله عنه، عَنِ النَّبِيِّ ﷺ قَالَ',
     source: 'رواه البخاري (٥٠٣٣)',
   ),
   (
     bookId: 2,
     number: 1844,
-    narrator: 'عَنْ أَبِي مُوسَى رضي الله عنه',
+    narrator: 'عَنْ أَبِي مُوسَى رضي الله عنه، عَنِ النَّبِيِّ ﷺ قَالَ',
     source: 'رواه مسلم (١٨٤٤)',
   ),
 ];
+
+String _cleanHadithQuoteForDisplay(String raw) {
+  return hadithMatnOnly(raw)
+      .replaceAll(RegExp(r'[\u200E\u200F\u202A-\u202E\u2066-\u2069]'), '')
+      .replaceAll('"', '')
+      .replaceFirst(RegExp(r'\s*وَلَفْظُ الْحَدِيثِ.*$'), '')
+      .replaceFirst(RegExp(r'^\s*\.\s*'), '')
+      .replaceFirst(RegExp(r'\s*\.\s*$'), '')
+      .trim();
+}
 
 final _hifzVirtueHadithProvider =
     FutureProvider<({Hadith? hadith, String narrator, String source})>((
@@ -92,135 +102,144 @@ class HifzPlansOverview extends ConsumerWidget {
 
   final void Function(int tabIndex)? onNavigateTab;
 
+  void _showReminderSheet(BuildContext context) {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: AppCard.surface(context),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 38,
+                height: 4,
+                margin: const EdgeInsets.only(bottom: 12),
+                decoration: BoxDecoration(
+                  color: AppCard.border(ctx),
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+              const _ReminderSection(),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     ref.watch(hifzVersionProvider);
     final hifzPrefs = ref.watch(hifzPrefsProvider);
     final plans = hifzPrefs.plans;
+    final reminderOn = hifzPrefs.reminderEnabled;
+    final accent = themeAccent(context);
 
     return ListView(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
       children: [
+        // ١. بطاقة الحديث النبوي بأعلى الصفحة بشكل مضغوط وأنيق
         const _HifzVirtueCard(),
-        const SizedBox(height: 16),
-        const StreakStatusRow(category: UserCategories.hifz),
-        const SizedBox(height: 16),
+        const SizedBox(height: 10),
 
-        // بطاقتان رئيسيتان لأدوات الحفظ: إختبر حفظك + المتشابهات
+        // ٢. صف السلسلة المدمج + زر جرس التذكير اليومي
         Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            Expanded(
-              child: AppCard(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-                borderColor: AppColors.purple.withValues(alpha: 0.35),
-                onTap: () {
-                  if (onNavigateTab != null) {
-                    onNavigateTab!(2);
-                  } else {
-                    Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => const HifzQuizScreen()),
-                    );
-                  }
-                },
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const CircleAvatar(
-                      backgroundColor: AppColors.purple,
-                      radius: 17,
-                      child: Icon(Icons.psychology_rounded, color: Colors.white, size: 19),
-                    ),
-                    const SizedBox(height: 8),
-                    const Text(
-                      'إختبر حفظك',
-                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      'اختبار الآيات وإكمالها',
-                      style: TextStyle(fontSize: 11, color: _textSoft(context)),
-                    ),
-                  ],
-                ),
-              ),
+            const Expanded(
+              child: StreakStatusRow(category: UserCategories.hifz),
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: AppCard(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-                borderColor: AppColors.teal.withValues(alpha: 0.35),
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const MutashabihatScreen()),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const CircleAvatar(
-                      backgroundColor: AppColors.teal,
-                      radius: 17,
-                      child: Icon(Icons.compare_arrows_rounded, color: Colors.white, size: 19),
+            const SizedBox(width: 8),
+            Material(
+              color: reminderOn
+                  ? accent.withValues(alpha: 0.14)
+                  : AppCard.surface(context),
+              borderRadius: BorderRadius.circular(14),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(14),
+                onTap: () => _showReminderSheet(context),
+                child: Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: reminderOn
+                          ? accent.withValues(alpha: 0.45)
+                          : AppCard.border(context),
                     ),
-                    const SizedBox(height: 8),
-                    const Text(
-                      'المتشابهات',
-                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      'ضبط وتثبيت المتشابه',
-                      style: TextStyle(fontSize: 11, color: _textSoft(context)),
-                    ),
-                  ],
+                  ),
+                  child: Icon(
+                    reminderOn
+                        ? Icons.notifications_active_rounded
+                        : Icons.notifications_outlined,
+                    size: 20,
+                    color: reminderOn ? accent : _textSoft(context),
+                  ),
                 ),
               ),
             ),
           ],
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 10),
 
-        // بطاقة خريطة إتقان الحفظ
+        // ٣. اختصار التسميع الصوتي المباشر من صفحة المصحف (دون تكرار المتشابهات الموجودة في «أدواتي»)
         AppCard(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          borderColor: AppColors.green.withValues(alpha: 0.3),
-          onTap: () {
-            if (onNavigateTab != null) {
-              onNavigateTab!(3);
-            } else {
-              Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const HifzHeatmapScreen()),
-              );
-            }
-          },
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          borderColor: AppColors.green.withValues(alpha: 0.28),
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => const CleanTasmeeScreen(),
+            ),
+          ),
           child: Row(
             children: [
-              const CircleAvatar(
-                backgroundColor: AppColors.green,
+              CircleAvatar(
+                backgroundColor: AppColors.green.withValues(alpha: 0.14),
                 radius: 17,
-                child: Icon(Icons.grid_on_rounded, color: Colors.white, size: 19),
+                child: Icon(
+                  Icons.mic_rounded,
+                  color: Theme.of(context).brightness == Brightness.dark
+                      ? AppColors.greenOnDark
+                      : AppColors.green,
+                  size: 18,
+                ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 10),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Text(
-                      'خريطة إتقان الحفظ',
-                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
+                      'التسميع الصوتي من المصحف',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
                     ),
-                    const SizedBox(height: 2),
                     Text(
-                      'خريطة تفاعلية للسور والأجزاء وتتبع مستوى الإتقان',
+                      'يُخفي آيات الصفحة ويكشف كل كلمة أثناء تلاوتك',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(fontSize: 11, color: _textSoft(context)),
                     ),
                   ],
                 ),
               ),
-              Icon(Icons.arrow_forward_ios_rounded, size: 14, color: _textSoft(context)),
+              Icon(
+                Icons.chevron_right_rounded,
+                size: 20,
+                color: _textSoft(context),
+              ),
             ],
           ),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 12),
 
+        // ٤. بطاقات الخطط + مراجعة اليوم (بمسافات مدمجة ومريحة)
         if (plans.isEmpty)
           _EmptyState(onStart: () => _startNewPlan(context, ref))
         else ...[
@@ -230,16 +249,26 @@ class HifzPlansOverview extends ConsumerWidget {
               onContinue: () => _continue(context, ref, plan),
               onDelete: () => _confirmDelete(context, ref, plan),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 10),
           ],
           OutlinedButton.icon(
-            icon: const Icon(Icons.add),
+            icon: const Icon(Icons.add, size: 18),
             label: const Text('خطة حفظ جديدة'),
             onPressed: () => _startNewPlan(context, ref),
           ),
+          const SizedBox(height: 10),
+          TodayReviewSectionCard(
+            compact: true,
+            onOpenPage: (page) => Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => HifzMushafScreen(
+                  initialMode: HifzMushafMode.review,
+                  initialPage: page,
+                ),
+              ),
+            ),
+          ),
         ],
-        const Divider(height: 44),
-        const _ReminderSection(),
       ],
     );
   }
@@ -361,6 +390,7 @@ class HifzPlansOverview extends ConsumerWidget {
     await ref.read(hifzPrefsProvider).cancel(plan.id);
     await HifzScheduleStore.delete(plan.id);
     ref.read(hifzVersionProvider.notifier).bump();
+    ref.read(cloudSyncControllerProvider.notifier).scheduleDebouncedSync();
   }
 }
 
@@ -370,54 +400,57 @@ class _HifzVirtueCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final onSurface = Theme.of(context).colorScheme.onSurface;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final accent = isDark ? AppColors.greenOnDark : AppColors.green;
     final pick = ref.watch(_hifzVirtueHadithProvider).value;
     final hadith = pick?.hadith;
     if (hadith == null) return const SizedBox.shrink();
 
-    return Card(
-      color: AppColors.purple.withValues(alpha: 0.08),
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                const Icon(
-                  Icons.auto_awesome_outlined,
-                  color: AppColors.purple,
-                  size: 16,
-                ),
-                const SizedBox(width: 6),
-                Text(
-                  'فضل حفظ القرآن ومراجعته',
-                  style: TextStyle(
-                    color: onSurface,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Text(
-              '${pick!.narrator}، عَنِ النَّبِيِّ صلى الله عليه وسلم:\n${hadithMatnOnly(hadith.content)}',
-              textDirection: TextDirection.rtl,
-              style: TextStyle(
-                color: onSurface.withValues(alpha: 0.85),
-                fontSize: 13.5,
-                height: 1.7,
-              ),
-            ),
-            Text(
-              pick.source,
-              style: TextStyle(
-                color: onSurface.withValues(alpha: 0.5),
-                fontSize: 11,
-              ),
-            ),
-          ],
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF151E1B) : const Color(0xFFFAF6EC),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: AppColors.gold.withValues(alpha: isDark ? 0.28 : 0.36),
         ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.auto_stories_outlined, color: accent, size: 15),
+              const SizedBox(width: 6),
+              Text(
+                'حديث اليوم في فضل الحفظ',
+                style: TextStyle(
+                  color: accent,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const Spacer(),
+              Text(
+                pick!.source,
+                style: TextStyle(
+                  color: onSurface.withValues(alpha: 0.55),
+                  fontSize: 10.5,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            '${pick.narrator}: «${_cleanHadithQuoteForDisplay(hadith.content)}».',
+            textDirection: TextDirection.rtl,
+            style: TextStyle(
+              color: onSurface.withValues(alpha: 0.9),
+              fontSize: 12.5,
+              height: 1.65,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -443,7 +476,7 @@ class _EmptyState extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           const Text(
-            'اختر نطاق آيات تريد حفظه — من سورة مباشرة، أو حدّده بنفسك من المصحف. تقدر تبدأ أكثر من خطة بنفس الوقت لاحقاً.',
+            'اختر نطاق آيات تريد حفظه — من سورة مباشرة، أو حدّده بنفسك من المصحف. يمكنك بدء أكثر من خطة في الوقت نفسه لاحقاً.',
             textAlign: TextAlign.center,
             style: TextStyle(color: AppColors.inkSoft, fontSize: 13),
           ),
@@ -810,7 +843,7 @@ class _ReminderSection extends ConsumerWidget {
                   )
                 : 'اختر الساعة',
           ),
-          trailing: const Icon(Icons.chevron_left),
+          trailing: const Icon(Icons.chevron_right),
           onTap: () => _pickTime(context, ref),
         ),
       ],

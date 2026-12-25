@@ -56,7 +56,8 @@ void main() {
         child: const MaterialApp(home: PrayerScreen()),
       ),
     );
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump();
 
     // التحقق من عنوان الشاشة
     expect(find.text('مواقيت الصلاة'), findsOneWidget);
@@ -85,17 +86,22 @@ void main() {
         child: const MaterialApp(home: PrayerScreen()),
       ),
     );
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 300));
     // النافذة تُفتح بعد تأخير قصير حتى يظهر جدول المواقيت أولاً.
     await tester.pump(const Duration(seconds: 1));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 300));
 
     expect(find.text('طريقة حساب المواقيت'), findsOneWidget);
 
-    await tester.tap(find.text('الهيئة المصرية العامة للمساحة'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('اعتماد وحفظ الطريقة'));
-    await tester.pumpAndSettle();
+    final egyptFinder = find.text('الهيئة المصرية العامة للمساحة');
+    await tester.ensureVisible(egyptFinder);
+    await tester.tap(egyptFinder);
+    await tester.pump(const Duration(milliseconds: 300));
+    final saveFinder = find.text('اعتماد وحفظ الطريقة');
+    await tester.ensureVisible(saveFinder);
+    await tester.tap(saveFinder);
+    await tester.pump(const Duration(milliseconds: 800));
+    await tester.pump(const Duration(milliseconds: 400));
 
     expect(find.text('طريقة حساب المواقيت'), findsNothing);
     expect(repo.calculationMethod, 'egyptian');

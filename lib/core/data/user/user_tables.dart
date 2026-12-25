@@ -445,3 +445,34 @@ class TasbihLog extends Table {
   IntColumn get count => integer().withDefault(const Constant(0))();
   DateTimeColumn get completedAt => dateTime()();
 }
+
+/// مجلدات المفضلة الشاملة (آيات، سور، أحاديث الدرر السنية، أحاديث الكتب
+/// المحلية، تفاسير — بالإضافة لمجلدات مخصّصة ينشئها المستخدم).
+class FavoriteFolders extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get folderKey => text().unique()();
+  TextColumn get nameAr => text()();
+  TextColumn get itemType => text().nullable()();
+  BoolColumn get isDefault => boolean().withDefault(const Constant(false))();
+  DateTimeColumn get createdAt => dateTime()();
+}
+
+/// عناصر المفضلة المحفوظة محلياً (تعمل بدون إنترنت بالكامل، بما في ذلك
+/// أحاديث الدرر السنية ونصوص التفاسير).
+class Favorites extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get itemType => text()(); // ayah | surah | dorar_hadith | local_hadith | tafsir
+  TextColumn get itemKey => text()();
+  IntColumn get folderId => integer().nullable()();
+  TextColumn get title => text()();
+  TextColumn get bodyText => text()();
+  TextColumn get sourceMeta => text().nullable()();
+  IntColumn get refId => integer().nullable()();
+  IntColumn get refSubId => integer().nullable()();
+  DateTimeColumn get createdAt => dateTime()();
+
+  @override
+  List<Set<Column>> get uniqueKeys => [
+    {itemType, itemKey},
+  ];
+}

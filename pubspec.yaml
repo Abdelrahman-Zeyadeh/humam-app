@@ -16,10 +16,10 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 1.0.13+4010
+version: 1.0.15+4012
 
 environment:
-  sdk: ^3.9.2
+  sdk: ^3.10.0
 
 # Dependencies specify other packages that your package needs in order to work.
 # To automatically upgrade your package dependencies to the latest versions
@@ -70,6 +70,7 @@ dependencies:
   firebase_app_check: ^0.4.8
   firebase_messaging: ^16.7.0
   archive: ^4.5.2
+  record: ^7.2.0
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -158,7 +159,21 @@ flutter:
   # خط الواجهة (Cairo) — مضمّن محلياً، لا جلب شبكي عند الإقلاع. خط متغيّر
   # الوزن واحد (SIL OFL 1.1، من google/fonts) يغطي كل الأوزان المستخدمة
   # (400-700) بلا الحاجة لملفات ثابتة منفصلة لكل وزن.
+  # خط الواجهة الأساسي (IBM Plex Sans Arabic) — مضمّن محلياً بلا جلب شبكي
+  # (SIL OFL 1.1، راجع assets/fonts/IBMPlexSansArabic-OFL.txt).
+  # خط عربي عصري واضح ومتوازن الأوزان (400-700) يليق بهوية هُمَام.
   fonts:
+
+    - family: IBMPlexSansArabic
+      fonts:
+        - asset: assets/fonts/IBMPlexSansArabic-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/IBMPlexSansArabic-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/IBMPlexSansArabic-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/IBMPlexSansArabic-Bold.ttf
+          weight: 700
 
     - family: Amiri
       fonts:

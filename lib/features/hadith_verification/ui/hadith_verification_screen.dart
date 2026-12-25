@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/theme/app_card.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/islamic_pattern.dart';
 import '../../../core/data/user/search_history_prefs.dart';
 import '../../../core/widgets/search_history_chips.dart';
 import '../models/dorar_hadith_result.dart';
@@ -240,43 +241,50 @@ class _HadithVerificationScreenState
     final accent = themeAccent(context);
 
     return Scaffold(
-      backgroundColor: isDark ? AppColors.navyDeep : AppColors.cream,
-      appBar: AppBar(
-        title: const Text(
-          'التحقق من صحة الحديث',
-          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17),
-        ),
+      appBar: GradientAppBar(
+        title: 'التحقق من صحة الحديث',
+        centerTitle: true,
+        colors: isDark
+            ? const [AppColors.surfaceDark, AppColors.bgDark]
+            : const [AppColors.green, AppColors.greenDeep],
       ),
-      body: Column(
-        children: [
-          // بحجم صفر عمداً — يجلب HTML صفحة النتائج فقط، بلا عرض على
-          // المستخدم (راجع `DorarWebViewFetcher`).
-          DorarWebViewFetcher(controller: _fetcherController),
-          _buildHeader(accent, isDark),
-          Expanded(child: _buildBody(accent, isDark)),
-        ],
+      body: IslamicPatternBackground(
+        child: Column(
+          children: [
+            // بحجم صفر عمداً — يجلب HTML صفحة النتائج فقط، بلا عرض على
+            // المستخدم (راجع `DorarWebViewFetcher`).
+            DorarWebViewFetcher(controller: _fetcherController),
+            _buildHeader(accent, isDark),
+            Expanded(child: _buildBody(accent, isDark)),
+          ],
+        ),
       ),
     );
   }
 
   Widget _buildHeader(Color accent, bool isDark) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topRight,
-          end: Alignment.bottomLeft,
-          colors: isDark
-              ? [AppColors.navyDeep, AppColors.surfaceDark]
-              : [accent.withValues(alpha: 0.12), AppColors.cream],
-        ),
-        border: Border(
-          bottom: BorderSide(
-            color: isDark ? AppColors.lineDark : AppColors.line,
+    return Stack(
+      children: [
+        Container(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topRight,
+              end: Alignment.bottomLeft,
+              colors: isDark
+                  ? [AppColors.surfaceDark, AppColors.bgDark]
+                  : [accent.withValues(alpha: 0.08), AppColors.cream],
+            ),
+            border: Border(
+              bottom: BorderSide(
+                color: isDark
+                    ? AppColors.goldOnDark.withValues(alpha: 0.22)
+                    : AppColors.gold.withValues(alpha: 0.32),
+                width: 0.85,
+              ),
+            ),
           ),
-        ),
-      ),
-      child: Column(
+          child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
@@ -408,6 +416,17 @@ class _HadithVerificationScreenState
           ),
         ],
       ),
+        ),
+        PositionedDirectional(
+          top: -32,
+          end: -28,
+          child: IslamicRosetteWatermark(
+            size: 112,
+            color: isDark ? AppColors.goldOnDark : AppColors.green,
+            opacity: isDark ? 0.08 : 0.06,
+          ),
+        ),
+      ],
     );
   }
 
@@ -810,7 +829,7 @@ class _HadithVerificationScreenState
       selected: isSelected,
       selectedColor: color,
       backgroundColor: isDark
-          ? const Color(0xFF16302A)
+          ? AppColors.surfaceDark
           : color.withValues(alpha: 0.08),
       side: BorderSide(
         color: isSelected

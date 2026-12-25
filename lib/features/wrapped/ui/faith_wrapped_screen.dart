@@ -11,6 +11,7 @@ import 'package:share_plus/share_plus.dart';
 import '../../../core/data/user/user_prefs.dart';
 import '../../../core/theme/app_card.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/islamic_pattern.dart';
 import '../models/wrapped_data.dart';
 
 class FaithWrappedScreen extends ConsumerStatefulWidget {
@@ -27,10 +28,12 @@ class _FaithWrappedScreenState extends ConsumerState<FaithWrappedScreen>
   late AnimationController _animCtrl;
   final GlobalKey _shareCardKey = GlobalKey();
   bool _isSharing = false;
+  late final Future<FaithWrappedData> _wrappedFuture;
 
   @override
   void initState() {
     super.initState();
+    _wrappedFuture = FaithWrappedData.compute(ref.read(userPrefsProvider));
     _animCtrl = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 4500),
@@ -112,12 +115,13 @@ class _FaithWrappedScreenState extends ConsumerState<FaithWrappedScreen>
 
   @override
   Widget build(BuildContext context) {
-    final prefs = ref.watch(userPrefsProvider);
-
     return Scaffold(
-      backgroundColor: const Color(0xFF091118),
-      body: FutureBuilder<FaithWrappedData>(
-        future: FaithWrappedData.compute(prefs),
+      backgroundColor: AppColors.bgDark,
+      body: IslamicPatternBackground(
+        color: AppColors.goldOnDark,
+        opacity: 0.05,
+        child: FutureBuilder<FaithWrappedData>(
+        future: _wrappedFuture,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator(color: AppColors.gold));
@@ -236,6 +240,7 @@ class _FaithWrappedScreenState extends ConsumerState<FaithWrappedScreen>
           );
         },
       ),
+      ),
     );
   }
 
@@ -259,7 +264,7 @@ class _FaithWrappedScreenState extends ConsumerState<FaithWrappedScreen>
     return Container(
       decoration: const BoxDecoration(
         gradient: LinearGradient(
-          colors: [Color(0xFF0D1B2A), Color(0xFF1B263B), Color(0xFF415A77)],
+          colors: [AppColors.bgDark, AppColors.surfaceDark, AppColors.greenDeep],
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
         ),
@@ -280,7 +285,7 @@ class _FaithWrappedScreenState extends ConsumerState<FaithWrappedScreen>
           ),
           const SizedBox(height: 28),
           Text(
-            'مرحباً بك يا ${data.userName} ✨',
+            'مرحباً بك يا ${data.userName}',
             textAlign: TextAlign.center,
             style: const TextStyle(
               fontSize: 24,
@@ -347,7 +352,7 @@ class _FaithWrappedScreenState extends ConsumerState<FaithWrappedScreen>
           ),
           const SizedBox(height: 24),
           const Text(
-            'نور القرآن الكريم 📖',
+            'نور القرآن الكريم',
             style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Colors.white),
           ),
           const SizedBox(height: 20),
@@ -407,7 +412,7 @@ class _FaithWrappedScreenState extends ConsumerState<FaithWrappedScreen>
           ),
           const SizedBox(height: 24),
           const Text(
-            'الصلوات المكتوبة والسنن 🕌',
+            'الصلوات المكتوبة والسنن',
             style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Colors.white),
           ),
           const SizedBox(height: 20),
@@ -458,7 +463,7 @@ class _FaithWrappedScreenState extends ConsumerState<FaithWrappedScreen>
           ),
           const SizedBox(height: 24),
           const Text(
-            'الأذكار وقيام الليل 📿',
+            'الأذكار وقيام الليل',
             style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Colors.white),
           ),
           const SizedBox(height: 20),
@@ -478,7 +483,7 @@ class _FaithWrappedScreenState extends ConsumerState<FaithWrappedScreen>
           if (data.qiyamNights > 0) ...[
             const SizedBox(height: 14),
             Text(
-              'وقمت الليل في ${data.qiyamNights} ليالٍ مباركة 🌙',
+              'وقمت الليل في ${data.qiyamNights} ليالٍ مباركة',
               style: const TextStyle(fontSize: 14, color: AppColors.gold, fontWeight: FontWeight.bold),
             ),
           ],
@@ -491,7 +496,7 @@ class _FaithWrappedScreenState extends ConsumerState<FaithWrappedScreen>
     return Container(
       decoration: const BoxDecoration(
         gradient: LinearGradient(
-          colors: [Color(0xFF0F172A), Color(0xFF1E293B), Color(0xFF334155)],
+          colors: [AppColors.surfaceDark, AppColors.greenDeep, AppColors.bgDark],
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
         ),
@@ -555,14 +560,14 @@ class _FaithWrappedScreenState extends ConsumerState<FaithWrappedScreen>
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceAround,
                     children: [
-                      _buildStatPill('🕌 الصلوات', '${data.totalPrayers}'),
-                      _buildStatPill('📖 القرآن', '${data.totalQuranPages} ص'),
-                      _buildStatPill('📿 الأذكار', '${data.azkarCompletedDays} أيام'),
+                      _buildStatPill('الصلوات', '${data.totalPrayers}'),
+                      _buildStatPill('القرآن', '${data.totalQuranPages} ص'),
+                      _buildStatPill('الأذكار', '${data.azkarCompletedDays} أيام'),
                     ],
                   ),
                   const SizedBox(height: 16),
                   Text(
-                    'تطبيق هُمَام • حصاد الأسبوع المبارك ✨',
+                    'تطبيق هُمَام • حصاد الأسبوع المبارك',
                     style: TextStyle(
                       fontSize: 10.5,
                       color: Colors.white.withValues(alpha: 0.5),
@@ -577,7 +582,7 @@ class _FaithWrappedScreenState extends ConsumerState<FaithWrappedScreen>
 
           // زر مشاركة البطاقة
           AppPrimaryButton(
-            label: _isSharing ? 'جارٍ التجهيز...' : 'مشاركة بطاقة الإنجاز 🚀',
+            label: _isSharing ? 'جارٍ التجهيز...' : 'مشاركة بطاقة الإنجاز',
             icon: Icons.share_rounded,
             color: AppColors.gold,
             foregroundColor: Colors.black,

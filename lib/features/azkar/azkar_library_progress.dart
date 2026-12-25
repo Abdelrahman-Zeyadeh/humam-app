@@ -20,6 +20,14 @@ class AzkarLibraryProgressNotifier extends Notifier<Map<String, int>> {
     state = {...state, key: current - 1};
   }
 
+  void resetCategory(int categoryId) {
+    final prefix = '$categoryId:';
+    state = {
+      for (final entry in state.entries)
+        if (!entry.key.startsWith(prefix)) entry.key: entry.value,
+    };
+  }
+
   void resetAll() => state = const {};
 }
 

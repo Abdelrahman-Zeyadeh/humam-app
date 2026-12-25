@@ -11,15 +11,16 @@ import '../group_details_screen.dart';
 /// حوار "إنشاء مجموعة صحبة صالحة" — يُفتح من زر الإنشاء بأعلى مركز
 /// المجموعات.
 Future<void> showCreateGroupDialog(BuildContext context, WidgetRef ref) async {
-  final nameCtrl = TextEditingController();
-  final descCtrl = TextEditingController();
-  var isLoading = false;
   // يُقرأ قبل فتح الحوار — آخر أفاتار اختاره المستخدم بمجموعة سابقة،
   // بدل البدء دائماً من نفس الخيار الأول.
   var selectedAvatarIndex = await GroupsService.instance.getMyAvatarIndex();
   if (!context.mounted) return;
+  final nameCtrl = TextEditingController();
+  final descCtrl = TextEditingController();
+  var isLoading = false;
 
-  showDialog(
+  try {
+    await showDialog(
     context: context,
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, setDlgState) {
@@ -97,6 +98,7 @@ Future<void> showCreateGroupDialog(BuildContext context, WidgetRef ref) async {
                   const SizedBox(height: 6),
                   TextField(
                     controller: nameCtrl,
+                    maxLength: 60,
                     textDirection: TextDirection.rtl,
                     style: TextStyle(fontSize: 14, color: onSurface),
                     decoration: InputDecoration(
@@ -153,6 +155,7 @@ Future<void> showCreateGroupDialog(BuildContext context, WidgetRef ref) async {
                   const SizedBox(height: 6),
                   TextField(
                     controller: descCtrl,
+                    maxLength: 200,
                     textDirection: TextDirection.rtl,
                     maxLines: 2,
                     style: TextStyle(fontSize: 13.5, color: onSurface),
@@ -230,7 +233,15 @@ Future<void> showCreateGroupDialog(BuildContext context, WidgetRef ref) async {
                           onPressed: isLoading
                               ? null
                               : () async {
-                                  if (nameCtrl.text.trim().isEmpty) return;
+                                  if (nameCtrl.text.trim().isEmpty) {
+                                    ScaffoldMessenger.of(ctx).showSnackBar(
+                                      const SnackBar(
+                                        content: Text('يرجى إدخال اسم المجموعة'),
+                                        behavior: SnackBarBehavior.floating,
+                                      ),
+                                    );
+                                    return;
+                                  }
                                   setDlgState(() => isLoading = true);
                                   try {
                                     final myProgress = ref.read(
@@ -326,4 +337,8 @@ Future<void> showCreateGroupDialog(BuildContext context, WidgetRef ref) async {
       },
     ),
   );
+  } finally {
+    nameCtrl.dispose();
+    descCtrl.dispose();
+  }
 }

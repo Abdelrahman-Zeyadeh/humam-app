@@ -387,7 +387,7 @@ class _NativeHadithTemplateCard extends StatelessWidget {
               Text(
                 '— قَالَ رَسُولُ اللَّهِ ﷺ —',
                 style: TextStyle(
-                  fontFamily: 'Cairo',
+                  fontFamily: 'IBMPlexSansArabic',
                   fontSize: 10.5,
                   fontWeight: FontWeight.w800,
                   color: goldColor,
@@ -449,12 +449,16 @@ class _NativeHadithTemplateCard extends StatelessWidget {
             ),
             child: Column(
               children: [
-                if (narrator != null && narrator!.trim().isNotEmpty)
+                if (narrator != null &&
+                    narrator!.trim().isNotEmpty &&
+                    !narrator!.trim().startsWith('حديث '))
                   Text(
-                    'رواه ${narrator!} رضي الله عنه',
+                    narrator!.contains('رضي الله')
+                        ? narrator!.trim()
+                        : 'عن ${narrator!.trim()}',
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                      fontFamily: 'Cairo',
+                      fontFamily: 'IBMPlexSansArabic',
                       fontSize: 11,
                       fontWeight: FontWeight.w800,
                       color: goldColor,

@@ -14,9 +14,6 @@ const String kHumamWidgetQualifiedAndroidName = 'com.humam.humam_app.HumamWidget
 const String kPrayerBarWidgetAndroidName = 'PrayerBarWidgetProvider';
 const String kPrayerBarWidgetQualifiedAndroidName = 'com.humam.humam_app.PrayerBarWidgetProvider';
 
-const String kDhikrWidgetAndroidName = 'DhikrWidgetProvider';
-const String kDhikrWidgetQualifiedAndroidName = 'com.humam.humam_app.DhikrWidgetProvider';
-
 const String kAyahDhikrWidgetAndroidName = 'AyahDhikrWidgetProvider';
 const String kAyahDhikrWidgetQualifiedAndroidName = 'com.humam.humam_app.AyahDhikrWidgetProvider';
 
@@ -33,17 +30,20 @@ Future<void> updateHumamHomeWidget({
   int? nextPrayerTargetEpochMs,
   String? timeFajr,
   String? timeSunrise,
+  String? timeDuha,
   String? timeDhuhr,
   String? timeAsr,
   String? timeMaghrib,
   String? timeIsha,
   int? timeFajrMs,
   int? timeSunriseMs,
+  int? timeDuhaMs,
   int? timeDhuhrMs,
   int? timeAsrMs,
   int? timeMaghribMs,
   int? timeIshaMs,
   int? timeTomorrowFajrMs,
+  String? cityName,
   String? activeMoment,
   int? iqamahFajrMin,
   int? iqamahDhuhrMin,
@@ -73,13 +73,18 @@ Future<void> updateHumamHomeWidget({
 
     if (timeFajr != null) await HomeWidget.saveWidgetData<String>('time_fajr', timeFajr);
     if (timeSunrise != null) await HomeWidget.saveWidgetData<String>('time_sunrise', timeSunrise);
+    if (timeDuha != null) await HomeWidget.saveWidgetData<String>('time_duha', timeDuha);
     if (timeDhuhr != null) await HomeWidget.saveWidgetData<String>('time_dhuhr', timeDhuhr);
     if (timeAsr != null) await HomeWidget.saveWidgetData<String>('time_asr', timeAsr);
     if (timeMaghrib != null) await HomeWidget.saveWidgetData<String>('time_maghrib', timeMaghrib);
     if (timeIsha != null) await HomeWidget.saveWidgetData<String>('time_isha', timeIsha);
+    if (cityName != null && cityName.isNotEmpty) {
+      await HomeWidget.saveWidgetData<String>('city_name', cityName);
+    }
 
     if (timeFajrMs != null) await HomeWidget.saveWidgetData<int>('time_fajr_ms', timeFajrMs);
     if (timeSunriseMs != null) await HomeWidget.saveWidgetData<int>('time_sunrise_ms', timeSunriseMs);
+    if (timeDuhaMs != null) await HomeWidget.saveWidgetData<int>('time_duha_ms', timeDuhaMs);
     if (timeDhuhrMs != null) await HomeWidget.saveWidgetData<int>('time_dhuhr_ms', timeDhuhrMs);
     if (timeAsrMs != null) await HomeWidget.saveWidgetData<int>('time_asr_ms', timeAsrMs);
     if (timeMaghribMs != null) await HomeWidget.saveWidgetData<int>('time_maghrib_ms', timeMaghribMs);
@@ -108,18 +113,11 @@ Future<void> updateHumamHomeWidget({
       qualifiedAndroidName: kHumamWidgetQualifiedAndroidName,
     );
 
-    // تحديث ودجت مواقيت الصلاة الشريطي (4×1)
+    // تحديث ودجت مواقيت الصلاة الشاملة (4×2)
     await HomeWidget.updateWidget(
       name: kPrayerBarWidgetAndroidName,
       androidName: kPrayerBarWidgetAndroidName,
       qualifiedAndroidName: kPrayerBarWidgetQualifiedAndroidName,
-    );
-
-    // تحديث ودجت الأذكار والتسبيح (2×2)
-    await HomeWidget.updateWidget(
-      name: kDhikrWidgetAndroidName,
-      androidName: kDhikrWidgetAndroidName,
-      qualifiedAndroidName: kDhikrWidgetQualifiedAndroidName,
     );
 
     // تحديث ودجت الآية والذكر (4×2)

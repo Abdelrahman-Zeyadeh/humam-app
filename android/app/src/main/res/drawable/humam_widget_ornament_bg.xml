@@ -1,0 +1,69 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="340dp"
+    android:height="190dp"
+    android:viewportWidth="340"
+    android:viewportHeight="190">
+    <!-- خلفية عاجية دافئة — الشفافية مدمجة مباشرة في hex لكل path (بدون group alpha لضمان التوافق التام على كل اللانشرات) -->
+    <path
+        android:fillColor="#FAF6EE"
+        android:pathData="M20,0 L320,0 Q340,0 340,20 L340,170 Q340,190 320,190 L20,190 Q0,190 0,170 L0,20 Q0,0 20,0 Z" />
+
+    <!-- تدرج لوني جانبي هادئ بالزوايا فقط -->
+    <path
+        android:fillColor="#080E5244"
+        android:pathData="M0,20 Q0,0 20,0 L95,0 Q42,18 0,72 Z" />
+    <path
+        android:fillColor="#07C8A24D"
+        android:pathData="M340,170 Q340,190 320,190 L245,190 Q298,172 340,118 Z" />
+
+    <!-- زخرفة هندسية أندلسية ناعمة محصورة تماماً بالزوايا الخارجية الأربع (منطقة النصوص الوسطية نظيفة ١٠٠٪) -->
+    <!-- الزاوية العلوية اليسرى -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#229E7A2A"
+        android:strokeWidth="0.75"
+        android:pathData="M-8,-8 L28,-8 L28,28 L-8,28 Z M10,-15 L35,10 L10,35 L-15,10 Z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#1A0E5244"
+        android:strokeWidth="0.65"
+        android:pathData="M1,1 L19,1 L19,19 L1,19 Z" />
+
+    <!-- الزاوية العلوية اليمنى -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#229E7A2A"
+        android:strokeWidth="0.75"
+        android:pathData="M312,-8 L348,-8 L348,28 L312,28 Z M330,-15 L355,10 L330,35 L305,10 Z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#1A0E5244"
+        android:strokeWidth="0.65"
+        android:pathData="M321,1 L339,1 L339,19 L321,19 Z" />
+
+    <!-- الزاوية السفلية اليسرى -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#200E5244"
+        android:strokeWidth="0.75"
+        android:pathData="M-8,162 L28,162 L28,198 L-8,198 Z M10,155 L35,180 L10,205 L-15,180 Z" />
+
+    <!-- الزاوية السفلية اليمنى -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#229E7A2A"
+        android:strokeWidth="0.75"
+        android:pathData="M312,162 L348,162 L348,198 L312,198 Z M330,155 L355,180 L330,205 L305,180 Z" />
+
+    <!-- إطار داخلي مزدوج دقيق -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M20,1 L320,1 Q339,1 339,20 L339,170 Q339,189 320,189 L20,189 Q1,189 1,170 L1,20 Q1,1 20,1 Z"
+        android:strokeWidth="1.0"
+        android:strokeColor="#5CC8A24D" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M22,4 L318,4 Q336,4 336,22 L336,168 Q336,186 318,186 L22,186 Q4,186 4,168 L4,22 Q4,4 22,4 Z"
+        android:strokeWidth="0.45"
+        android:strokeColor="#260E5244" />
+</vector>

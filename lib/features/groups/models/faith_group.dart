@@ -17,7 +17,7 @@ class FaithGroup {
     required this.code,
     required this.creatorId,
     required this.description,
-    this.emoji = '🌿',
+    this.emoji = '',
     required this.membersCount,
     required this.createdAt,
   });
@@ -30,7 +30,7 @@ class FaithGroup {
       code: data['code'] as String? ?? '',
       creatorId: data['creatorId'] as String? ?? '',
       description: data['description'] as String? ?? '',
-      emoji: data['emoji'] as String? ?? '🌿',
+      emoji: data['emoji'] as String? ?? '',
       membersCount: (data['membersCount'] as num?)?.toInt() ?? 1,
       createdAt: (data['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
     );
@@ -52,64 +52,103 @@ class FaithGroup {
 /// نموذج بيانات تقدّم العضو في أعمال اليوم والليلة
 class DailyDeedsProgress {
   final int prayersCompleted; // 0..5
+  final double? prayerPointsOverride; // حساب دقيق حسب نوع كل صلاة (مسجد 8 / جماعة 7 / منفرد 5 / قضاء 2.5)
   final int sunnahCount; // عدد ركعات أو صلوات السنن (ضحى، وتر، رواتب، قيام)
   final bool morningAzkar;
   final bool eveningAzkar;
   final bool sleepAzkar;
+  final int morningAzkarDone;
+  final int morningAzkarTotal;
+  final int eveningAzkarDone;
+  final int eveningAzkarTotal;
   final int quranPages;
-  final int tasbihCount;
+  final int tasbihCount; // تسبيحات اليوم فقط (لا التراكمي)
+  final int? storedScorePercentage;
 
   const DailyDeedsProgress({
     this.prayersCompleted = 0,
+    this.prayerPointsOverride,
     this.sunnahCount = 0,
     this.morningAzkar = false,
     this.eveningAzkar = false,
     this.sleepAzkar = false,
+    this.morningAzkarDone = 0,
+    this.morningAzkarTotal = 0,
+    this.eveningAzkarDone = 0,
+    this.eveningAzkarTotal = 0,
     this.quranPages = 0,
     this.tasbihCount = 0,
+    this.storedScorePercentage,
   });
+
+  double get prayerPoints =>
+      (prayerPointsOverride ?? (prayersCompleted.clamp(0, 5) * 5.0))
+          .clamp(0.0, 40.0);
+
+  double get azkarPoints {
+    final morningPts = morningAzkar
+        ? 8.0
+        : (morningAzkarTotal > 0
+            ? (morningAzkarDone / morningAzkarTotal).clamp(0.0, 1.0) * 8.0
+            : 0.0);
+    final eveningPts = eveningAzkar
+        ? 8.0
+        : (eveningAzkarTotal > 0
+            ? (eveningAzkarDone / eveningAzkarTotal).clamp(0.0, 1.0) * 8.0
+            : 0.0);
+    final sleepPts = sleepAzkar ? 4.0 : 0.0;
+    return (morningPts + eveningPts + sleepPts).clamp(0.0, 20.0);
+  }
+
+  double get quranPoints => quranPages.clamp(0, 20) * 1.0;
+
+  double get sunnahPoints => sunnahCount.clamp(0, 5) * 3.0;
+
+  double get tasbihPoints =>
+      tasbihCount >= 100 ? 5.0 : (tasbihCount / 20.0).clamp(0.0, 5.0);
 
   /// حساب النسبة المئوية لإنجاز أعمال اليوم (0 إلى 100%)
   int get scorePercentage {
-    var points = 0.0;
-    const maxPoints = 100.0;
-
-    // الصلوات الخمس: 50 نقطة (10 لكل صلاة)
-    points += (prayersCompleted.clamp(0, 5) * 10);
-
-    // أذكار الصباح والمساء والنوم: 25 نقطة
-    if (morningAzkar) points += 10;
-    if (eveningAzkar) points += 10;
-    if (sleepAzkar) points += 5;
-
-    // السنن والنوافل: 20 نقطة
-    if (sunnahCount > 0) points += (sunnahCount.clamp(0, 5) * 4);
-
-    // التسبيح والأذكار العامة: 5 نقاط
-    if (tasbihCount > 0) points += (tasbihCount >= 100 ? 5 : 2.5);
-
-    return points.clamp(0.0, maxPoints).round();
+    final total =
+        prayerPoints + azkarPoints + quranPoints + sunnahPoints + tasbihPoints;
+    final computed = total.clamp(0.0, 100.0).round();
+    // إذا وصل مستند من نسخة أقدم أو مع وضع خصوصية يحمل نسبة مخزّنة فقط، نظهرها بوضوح
+    if (computed == 0 && (storedScorePercentage ?? 0) > 0) {
+      return storedScorePercentage!.clamp(0, 100);
+    }
+    return computed;
   }
 
   factory DailyDeedsProgress.fromMap(Map<String, dynamic> map) {
     return DailyDeedsProgress(
       prayersCompleted: (map['prayersCompleted'] as num?)?.toInt() ?? 0,
+      prayerPointsOverride: (map['prayerPoints'] as num?)?.toDouble(),
       sunnahCount: (map['sunnahCount'] as num?)?.toInt() ?? 0,
       morningAzkar: map['morningAzkar'] as bool? ?? false,
       eveningAzkar: map['eveningAzkar'] as bool? ?? false,
       sleepAzkar: map['sleepAzkar'] as bool? ?? false,
+      morningAzkarDone: (map['morningAzkarDone'] as num?)?.toInt() ?? 0,
+      morningAzkarTotal: (map['morningAzkarTotal'] as num?)?.toInt() ?? 0,
+      eveningAzkarDone: (map['eveningAzkarDone'] as num?)?.toInt() ?? 0,
+      eveningAzkarTotal: (map['eveningAzkarTotal'] as num?)?.toInt() ?? 0,
       quranPages: (map['quranPages'] as num?)?.toInt() ?? 0,
       tasbihCount: (map['tasbihCount'] as num?)?.toInt() ?? 0,
+      storedScorePercentage: (map['scorePercentage'] as num?)?.toInt(),
     );
   }
 
   Map<String, dynamic> toMap() {
     return {
       'prayersCompleted': prayersCompleted,
+      'prayerPoints': prayerPoints,
       'sunnahCount': sunnahCount,
       'morningAzkar': morningAzkar,
       'eveningAzkar': eveningAzkar,
       'sleepAzkar': sleepAzkar,
+      'morningAzkarDone': morningAzkarDone,
+      'morningAzkarTotal': morningAzkarTotal,
+      'eveningAzkarDone': eveningAzkarDone,
+      'eveningAzkarTotal': eveningAzkarTotal,
       'quranPages': quranPages,
       'tasbihCount': tasbihCount,
       'scorePercentage': scorePercentage,
@@ -138,6 +177,19 @@ class GroupMember {
     required this.progress,
     required this.lastUpdated,
   });
+
+  /// هل آخر تحديث لتقدّم العضو كان اليوم؟ يمنع بقاء نتيجة ١٠٠٪ من أيام
+  /// سابقة متصدّرة لقائمة اليوم للأبد.
+  bool get isProgressFromToday {
+    final now = DateTime.now();
+    return lastUpdated.year == now.year &&
+        lastUpdated.month == now.month &&
+        lastUpdated.day == now.day;
+  }
+
+  /// نتيجة اليوم الفعلية — ترجع `0` لو كان آخر تحديث من يوم سابق.
+  int get todayScorePercentage =>
+      isProgressFromToday ? progress.scorePercentage : 0;
 
   factory GroupMember.fromFirestore(DocumentSnapshot doc) {
     final data = doc.data() as Map<String, dynamic>? ?? {};

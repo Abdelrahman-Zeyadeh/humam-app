@@ -140,9 +140,14 @@ class _PrayerDetailSheetContentState
           ]
         : [widget.moment];
 
+    final selectedVoiceId = userPrefs.adhanVoiceFor(widget.moment.name);
+
     for (final m in prayersToUpdate) {
       if (!_applyToAllPrayers || m == widget.moment) {
         await userPrefs.setPrayerOffsetFor(m.name, _offset);
+      }
+      if (_applyToAllPrayers) {
+        await userPrefs.setAdhanVoiceFor(m.name, selectedVoiceId);
       }
       await notifPrefs.setNotificationModeFor(
         m,
@@ -153,9 +158,14 @@ class _PrayerDetailSheetContentState
       await userPrefs.setIqamahMinutesFor(m.name, _iqamahMins);
     }
 
+    if (_applyToAllPrayers) {
+      await userPrefs.setAdhanVoiceId(selectedVoiceId);
+      ref.read(adhanVoiceVersionProvider.notifier).bump();
+    }
+
     ref.read(adhanNotificationVersionProvider.notifier).bump();
     if (widget.prefs.hasLocation) {
-      unawaited(rescheduleAdhanNotifications(ref, widget.prefs));
+      await rescheduleAdhanNotifications(ref, widget.prefs);
       final dashboard = ref.read(homeDashboardDataProvider).asData?.value;
       if (dashboard != null) {
         final dayTimes = computeDayTimes(
@@ -509,7 +519,7 @@ class _PrayerDetailSheetContentState
                                     ),
                                     const SizedBox(width: 4),
                                     Icon(
-                                      Icons.chevron_left_rounded,
+                                      Icons.chevron_right_rounded,
                                       size: 18,
                                       color: green,
                                     ),
@@ -689,7 +699,7 @@ class _PrayerDetailSheetContentState
                             color: onSurface.withValues(alpha: 0.6),
                           ),
                         ),
-                        trailing: const Icon(Icons.chevron_left_rounded, size: 20),
+                        trailing: const Icon(Icons.chevron_right_rounded, size: 20),
                       ),
                     ),
                     const SizedBox(height: 14),

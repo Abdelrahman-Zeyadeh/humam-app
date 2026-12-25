@@ -16,7 +16,7 @@ class SplashScreen extends StatefulWidget {
 }
 
 class _SplashScreenState extends State<SplashScreen> {
-  static const _logoProvider = AssetImage('assets/images/splash_emblem.png');
+  static const _logoProvider = AssetImage('assets/images/splash_emblem.webp');
 
   @override
   void initState() {
@@ -28,8 +28,7 @@ class _SplashScreenState extends State<SplashScreen> {
   }
 
   Future<void> _startQuickLaunch() async {
-    // مهلة بصرية سريعة جداً وأنيقة (150ms) لإبراز الشعار دون تعطيل المستخدم
-    await Future<void>.delayed(const Duration(milliseconds: 150));
+    // انتقال فوري بدون تأخير مصطنع لتقليل زمن بقاء شاشة الإقلاع الخضراء
     if (!mounted) return;
     await _navigate();
   }
@@ -122,7 +121,7 @@ class _SplashScreenState extends State<SplashScreen> {
                 Text(
                   'رفيق المسلم اليومي',
                   style: TextStyle(
-                    fontFamily: 'Cairo',
+                    fontFamily: 'IBMPlexSansArabic',
                     fontSize: 12.5,
                     fontWeight: FontWeight.w600,
                     color: AppColors.goldSoft.withValues(alpha: 0.78),

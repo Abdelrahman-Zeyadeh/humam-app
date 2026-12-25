@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../core/theme/app_card.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/islamic_pattern.dart';
 
 /// شاشة سياسة الخصوصية — توثّق بشفافية ومصداقية كاملة طبيعة البيانات
 /// المحلية والسحابية والخدمات الخارجية المستخدَمة فعلياً في تطبيق هُمَام.
@@ -12,42 +14,48 @@ class PrivacyPolicyScreen extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final onSurface = Theme.of(context).colorScheme.onSurface;
 
+    final goldColor = isDark ? AppColors.goldOnDark : AppColors.goldDeep;
+
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
-        appBar: AppBar(
-          title: const Text('سياسة الخصوصية'),
+        appBar: const GradientAppBar(
+          title: 'سياسة الخصوصية',
           centerTitle: true,
+          colors: [AppColors.green, AppColors.greenDeep],
         ),
-        body: ListView(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-          children: [
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF1B2430) : const Color(0xFFF6F3EE),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(
-                  color: isDark ? AppColors.lineDark : AppColors.line,
-                ),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      const Icon(Icons.security_rounded, color: AppColors.goldDeep, size: 22),
-                      const SizedBox(width: 8),
-                      Text(
-                        'ميثاق الخصوصية والشفافية في هُمَام',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w800,
-                          color: onSurface,
-                        ),
-                      ),
-                    ],
+        body: IslamicPatternBackground(
+          child: ListView(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+            children: [
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: isDark ? AppColors.surface2Dark : AppColors.paper2,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(
+                    color: isDark ? AppColors.lineDark : AppColors.line,
                   ),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(Icons.security_rounded, color: goldColor, size: 22),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'ميثاق الخصوصية والشفافية في هُمَام',
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w800,
+                              color: onSurface,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   const SizedBox(height: 10),
                   Text(
                     'تطبيق هُمَام صُمّم بمبدأ "المحلي أولاً" ليكون رفيقك الإيماني الآمن. نحترم خصوصيتك احتراماً تاماً ولا نبيع بياناتك ولا نستخدم أي شبكات إعلانية أو متعقبات تجارية إطلاقاً.',
@@ -76,7 +84,8 @@ class PrivacyPolicyScreen extends StatelessWidget {
               content:
                   '• كافة سجلات القراءة والتسبيح والخطط والملاحظات تُخزن محلياً في قاعدة بيانات SQLite داخل هاتفك.\n'
                   '• حساب مواقيت الصلاة والقبلة يتم محلياً بالكامل (عبر adhan_dart) دون إرسال إحداثياتك الجغرافية لأي خادم.\n'
-                  '• البحث في المصحف والأدوات يعمل محلياً بلا اتصال بالإنترنت.',
+                  '• البحث في المصحف والأدوات يعمل محلياً بلا اتصال بالإنترنت.\n'
+                  '• صوت الميكروفون في التسميع الصوتي يُعالج محلياً بالكامل على جهازك عبر محرك التسميع المدمج ولا يُحفظ أو يُرفع لأي خادم.',
             ),
             _PolicySection(
               number: '٣',
@@ -90,7 +99,8 @@ class PrivacyPolicyScreen extends StatelessWidget {
               content:
                   '• Firebase Authentication: للتحقق الآمن من الهوية وحماية حسابك.\n'
                   '• Cloud Firestore: لقواعد بيانات المزامنة السحابية ومجموعات التنافس.\n'
-                  '• Firebase Crashlytics: لتتبع أعطال التطبيق المفاجئة برمجياً وتحسين استقرار التطبيق دون جمع أي بيانات شخصية.',
+                  '• Firebase Crashlytics: لتتبع أعطال التطبيق المفاجئة برمجياً وتحسين استقرار التطبيق دون جمع أي بيانات شخصية.\n'
+                  '• Firebase Cloud Messaging (FCM): لإرسال التنبيهات والإشعارات العامة الاختيارية.',
             ),
             _PolicySection(
               number: '٥',
@@ -110,6 +120,8 @@ class PrivacyPolicyScreen extends StatelessWidget {
               content:
                   '• التحقق من صحة الحديث: يرسل الاستعلام لموسوعة الدرر السنية الموثوقة (dorar.net) لجلب التخريج والحكم.\n'
                   '• التلاوات الصوتية: يتم بث الصوت مباشرة من خوادم EveryAyah و Mp3Quran المفتوحة.\n'
+                  '• الدروس والمحاضرات: تُجلب من إسلام ويب ومداد عند التشغيل.\n'
+                  '• الملفات الاختيارية والتحديثات: تُنزّل الخطوط والتفاسير وأصوات الأذان وتحديثات التطبيق من GitHub Releases.\n'
                   '• لا توجد أي خدمات تتبع إعلاني أو تسويقي طرف ثالث.',
             ),
             _PolicySection(
@@ -117,7 +129,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
               title: 'حذف الحساب وإدارة البيانات',
               content:
                   '• البيانات المحلية: يمكنك حذفها أو إعادة ضبطها في أي وقت عبر إعدادات التطبيق أو مسح بيانات التطبيق.\n'
-                  '• حذف الحساب السحابي: يمكنك حذف حسابك وبياناتك السحابية بالكامل وبشكل فوري ونهائي عبر زر "حذف الحساب والبيانات" في إعدادات الخصوصية داخل التطبيق، أو عبر صفحة الويب المخصصة لطلب الحذف.',
+                  '• حذف الحساب السحابي: يمكنك حذف حسابك وبياناتك السحابية بالكامل وبشكل فوري ونهائي عبر زر "حذف الحساب والبيانات" في إعدادات الخصوصية داخل التطبيق، أو عبر مراسلتنا على contact@humam-app.com.',
             ),
             _PolicySection(
               number: '٩',
@@ -127,6 +139,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
             ),
             const SizedBox(height: 20),
           ],
+        ),
         ),
       ),
     );
@@ -148,15 +161,16 @@ class _PolicySection extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final onSurface = Theme.of(context).colorScheme.onSurface;
+    final goldColor = isDark ? AppColors.goldOnDark : AppColors.goldDeep;
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Material(
-        color: isDark ? const Color(0xFF1E2630) : Colors.white,
+        color: AppCard.surface(context),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14),
           side: BorderSide(
-            color: isDark ? AppColors.lineDark : AppColors.line,
+            color: AppCard.border(context),
           ),
         ),
         child: Padding(
@@ -168,23 +182,25 @@ class _PolicySection extends StatelessWidget {
                 children: [
                   CircleAvatar(
                     radius: 12,
-                    backgroundColor: AppColors.gold.withValues(alpha: 0.18),
+                    backgroundColor: goldColor.withValues(alpha: 0.18),
                     child: Text(
                       number,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.bold,
-                        color: AppColors.goldDeep,
+                        color: goldColor,
                       ),
                     ),
                   ),
                   const SizedBox(width: 8),
-                  Text(
-                    title,
-                    style: TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w700,
-                      color: onSurface,
+                  Expanded(
+                    child: Text(
+                      title,
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                        color: onSurface,
+                      ),
                     ),
                   ),
                 ],

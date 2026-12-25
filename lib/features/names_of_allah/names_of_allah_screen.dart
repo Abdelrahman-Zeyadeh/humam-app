@@ -414,7 +414,8 @@ class _FeaturedNameCard extends StatelessWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Container(
+                  Flexible(
+                    child: Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 10,
                       vertical: 3.5,
@@ -438,6 +439,8 @@ class _FeaturedNameCard extends StatelessWidget {
                         SizedBox(width: 4),
                         Text(
                           'اسم اليوم للتدبر',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w800,
@@ -447,6 +450,8 @@ class _FeaturedNameCard extends StatelessWidget {
                       ],
                     ),
                   ),
+                  ),
+                  const SizedBox(width: 6),
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -476,7 +481,7 @@ class _FeaturedNameCard extends StatelessWidget {
                       ),
                       const SizedBox(width: 2),
                       const Icon(
-                        Icons.chevron_left_rounded,
+                        Icons.chevron_right_rounded,
                         size: 16,
                         color: goldColor,
                       ),

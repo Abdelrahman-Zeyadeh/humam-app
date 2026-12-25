@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/platform/floating_dhikr_service.dart';
+import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/widgets/app_confirmation_dialog.dart';
 
 /// كبسولة/بطاقة تفعيل عداد الذكر والتسبيح العائم فوق التطبيقات
@@ -82,7 +83,7 @@ class _FloatingDhikrBannerState extends ConsumerState<FloatingDhikrBanner>
     }
     _showSnack(
       activeNow
-          ? 'تم تفعيل عداد الذكر العائم على شاشتك ✨'
+          ? 'تم تفعيل عداد الذكر العائم على شاشتك'
           : 'تم إيقاف عداد الذكر العائم',
     );
   }
@@ -99,7 +100,7 @@ class _FloatingDhikrBannerState extends ConsumerState<FloatingDhikrBanner>
       final grant = await AppConfirmationDialog.show(
         context,
         title: 'الذكر العائم فوق التطبيقات',
-        message: 'لعرض عداد التسبيح العائم على شاشة هاتفك أثناء تصفح التطبيقات الأخرى (مثل واتساب والإنترنت)، يرجى منح إذن "الظهور فوق التطبيقات الأخرى".',
+        message: 'لعرض عدّاد التسبيح العائم على شاشة هاتفك أثناء تصفّح التطبيقات الأخرى، يُرجى منح إذن "الظهور فوق التطبيقات الأخرى".',
         icon: Icons.picture_in_picture_alt_rounded,
         iconColor: const Color(0xFFC5A059),
         confirmLabel: 'منح الإذن',
@@ -144,7 +145,7 @@ class _FloatingDhikrBannerState extends ConsumerState<FloatingDhikrBanner>
       child: Material(
         color: isFloatingActive
             ? accent.withValues(alpha: isDark ? 0.22 : 0.12)
-            : (isDark ? const Color(0xFF1E2630) : Colors.white),
+            : (isDark ? AppColors.surfaceDark : Colors.white),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14),
           side: BorderSide(
@@ -219,7 +220,7 @@ class _FloatingDhikrBannerState extends ConsumerState<FloatingDhikrBanner>
                       Text(
                         isFloatingActive
                             ? 'اضغط للإيقاف • يظهر على الشاشة أثناء التصفح'
-                            : 'سبّح أثناء استخدام واتساب والتطبيقات الأخرى',
+                            : 'سبّح أثناء تصفّح التطبيقات الأخرى',
                         style: TextStyle(
                           fontSize: 11,
                           color: Theme.of(

@@ -2,7 +2,10 @@ package com.humam.humam_app
 
 import android.app.NotificationManager
 import android.content.ContentValues
+import android.content.Context
 import android.content.Intent
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
@@ -25,8 +28,12 @@ import java.io.File
 // ٢) SqliteException "database is locked" عند فتح user.db، لأن نسختي
 //    main() يفتحان نفس الملف بترقية مخطط متزامنة.
 class MainActivity : AudioServiceActivity() {
+    private var tasmeeChannel: TasmeeChannel? = null
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        tasmeeChannel?.dispose()
+        tasmeeChannel = TasmeeChannel(this, flutterEngine.dartExecutor.binaryMessenger)
         // قناة حفظ الصور بالمعرض عبر MediaStore (أندرويد 10+ التخزين
         // المقصّى Scoped Storage). كانت الكتابة المباشرة لمسار
         // `/storage/emulated/0/Pictures/Humam` تفشل على كل الأجهزة الحديثة
@@ -46,6 +53,17 @@ class MainActivity : AudioServiceActivity() {
                     return@setMethodCallHandler
                 }
                 result.success(saveImageToGallery(bytes, displayName))
+            } else if (call.method == "saveFileToHumamFolder") {
+                val bytes = call.argument<ByteArray>("bytes")
+                val fileName = call.argument<String>("fileName")
+                    ?: "humam_file_${System.currentTimeMillis()}"
+                val mimeType = call.argument<String>("mimeType")
+                    ?: "application/octet-stream"
+                if (bytes == null) {
+                    result.error("bad_arguments", "bytes is null", null)
+                    return@setMethodCallHandler
+                }
+                result.success(saveFileToHumamFolder(bytes, fileName, mimeType))
             } else {
                 result.notImplemented()
             }
@@ -203,6 +221,34 @@ class MainActivity : AudioServiceActivity() {
             }
         }
 
+        // قناة فحص نوع الشبكة لسياسة «التنزيل عبر Wi-Fi فقط»
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "com.humam.humam_app/network",
+        ).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "isWifiOrUnmetered" -> {
+                    try {
+                        val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+                        val network = cm?.activeNetwork
+                        val caps = if (network != null) cm.getNetworkCapabilities(network) else null
+                        val allowed = if (caps == null) {
+                            false
+                        } else {
+                            caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
+                                caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) ||
+                                caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
+                        }
+                        result.success(allowed)
+                    } catch (e: Exception) {
+                        Log.e(TAG, "فحص حالة شبكة Wi-Fi فشل", e)
+                        result.success(true)
+                    }
+                }
+                else -> result.notImplemented()
+            }
+        }
+
         // قناة إبقاء الشاشة مضاءة أثناء القراءة (Wakelock)
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
@@ -253,6 +299,9 @@ class MainActivity : AudioServiceActivity() {
                 }
                 "getAppCacheDir" -> {
                     result.success(cacheDir.absolutePath)
+                }
+                "getSupportedAbis" -> {
+                    result.success(Build.SUPPORTED_ABIS.toList())
                 }
                 "installApk" -> {
                     val path = call.argument<String>("path")
@@ -353,6 +402,55 @@ class MainActivity : AudioServiceActivity() {
         }
     }
 
+    /// حفظ ملف عام في `Download/Humam` عبر MediaStore (أندرويد ١٠+) بلا إذن تخزين.
+    private fun saveFileToHumamFolder(
+        bytes: ByteArray,
+        fileName: String,
+        mimeType: String,
+    ): Map<String, Any?> {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val resolver = applicationContext.contentResolver
+            val values = ContentValues().apply {
+                put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
+                put(MediaStore.MediaColumns.MIME_TYPE, mimeType)
+                put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Humam")
+                put(MediaStore.MediaColumns.IS_PENDING, 1)
+            }
+            val uri = try {
+                resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+            } catch (e: Exception) {
+                Log.w(TAG, "Downloads insert failed", e)
+                null
+            } ?: return mapOf("saved" to false, "inGallery" to false)
+            return try {
+                resolver.openOutputStream(uri)?.use { it.write(bytes) }
+                    ?: return mapOf("saved" to false, "inGallery" to false)
+                values.clear()
+                values.put(MediaStore.MediaColumns.IS_PENDING, 0)
+                resolver.update(uri, values, null, null)
+                mapOf("saved" to true, "inGallery" to true, "uri" to uri.toString())
+            } catch (e: Exception) {
+                try { resolver.delete(uri, null, null) } catch (_: Exception) {}
+                Log.w(TAG, "Downloads write failed", e)
+                mapOf("saved" to false, "inGallery" to false)
+            }
+        } else {
+            val dir = File(
+                Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
+                "Humam",
+            )
+            try {
+                dir.mkdirs()
+                val out = File(dir, fileName)
+                out.writeBytes(bytes)
+                mapOf("saved" to true, "inGallery" to true, "path" to out.absolutePath)
+            } catch (e: Exception) {
+                Log.w(TAG, "Legacy Download/Humam write failed", e)
+                mapOf("saved" to false, "inGallery" to false)
+            }
+        }
+    }
+
     /// حفظ عبر MediaStore على أندرويد ١٠+ — يظهر بالمعرض فوراً، ويسجّل
     /// في `Pictures/Humam` بلا أي إذن. `IS_PENDING` يخفي الصورة أثناء
     /// الكتابة، ويُرفع عند الاكتمال حتى لا يظهر مقطوع بمعرض المستخدم.
@@ -419,6 +517,12 @@ class MainActivity : AudioServiceActivity() {
                 mapOf("saved" to false, "inGallery" to false, "path" to "")
             }
         }
+    }
+
+    override fun onDestroy() {
+        tasmeeChannel?.dispose()
+        tasmeeChannel = null
+        super.onDestroy()
     }
 
     private companion object {

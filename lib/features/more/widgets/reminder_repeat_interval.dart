@@ -52,7 +52,7 @@ class RepeatIntervalTile extends StatelessWidget {
         'التكرار: ${repeatIntervalLabel(minutes)}',
         style: TextStyle(fontSize: 12, color: onSurface.withValues(alpha: 0.7)),
       ),
-      trailing: const Icon(Icons.chevron_left, size: 18),
+      trailing: const Icon(Icons.chevron_right, size: 18),
       onTap: onTap,
     );
   }

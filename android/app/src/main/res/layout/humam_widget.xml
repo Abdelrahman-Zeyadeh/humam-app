@@ -5,13 +5,14 @@
     android:layout_height="match_parent"
     android:orientation="vertical"
     android:layoutDirection="rtl"
-    android:background="@drawable/humam_widget_background"
+    android:gravity="center_vertical"
+    android:background="@drawable/humam_widget_ornament_bg"
     android:paddingStart="12dp"
     android:paddingEnd="12dp"
-    android:paddingTop="10dp"
-    android:paddingBottom="10dp">
+    android:paddingTop="6dp"
+    android:paddingBottom="6dp">
 
-    <!-- 1. شريط التاريخ الهجري والتطبيق -->
+    <!-- ١. صف علوي مطابق لكرت الصلاة: المدينة يميناً والتاريخ الهجري يساراً -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -19,323 +20,182 @@
         android:gravity="center_vertical">
 
         <TextView
-            android:id="@+id/widget_hijri_date"
+            android:id="@+id/widget_city_name"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="السبت 09 ربيع الأول 1448"
-            android:textColor="#F5D78E"
-            android:textSize="11sp"
+            android:text="عمان"
+            android:textColor="@color/hw_hero_text"
+            android:textSize="11.5sp"
             android:textStyle="bold"
-            android:gravity="start" />
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:ellipsize="end" />
 
         <TextView
-            android:id="@+id/widget_app_brand"
+            android:id="@+id/widget_hijri_date"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="✦ هُمَام"
-            android:textColor="#F5D78E"
+            android:text="١١ رجب ١٤٤٨ هـ"
+            android:textColor="@color/hw_hero_sub"
             android:textSize="10.5sp"
             android:textStyle="bold"
-            android:paddingStart="8dp"
-            android:paddingEnd="8dp"
-            android:paddingTop="2dp"
-            android:paddingBottom="2dp"
-            android:background="@drawable/humam_widget_pill_gold" />
+            android:includeFontPadding="false"
+            android:maxLines="1" />
     </LinearLayout>
 
-    <!-- 2. الصلاة القادمة والعد التنازلي -->
+    <!-- ٢. اسم الصلاة القادمة والعدّاد بالمنتصف بخط بارز وواضح -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
-        android:gravity="center_vertical"
-        android:layout_marginTop="4dp">
+        android:gravity="center"
+        android:layout_marginTop="2dp"
+        android:layout_marginBottom="2dp">
 
-        <LinearLayout
-            android:layout_width="0dp"
+        <TextView
+            android:id="@+id/widget_hero_prayer_name"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:orientation="horizontal"
-            android:gravity="center_vertical">
+            android:text="العشاء"
+            android:textColor="@color/hw_hero_text"
+            android:textSize="16.5sp"
+            android:textStyle="bold"
+            android:includeFontPadding="false" />
 
-            <TextView
-                android:id="@+id/widget_hero_prayer_name"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="الفجر"
-                android:textColor="#F5D78E"
-                android:textSize="19sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/widget_hero_prayer_time"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
-                android:text="04:43"
-                android:textColor="#FFFFFF"
-                android:textSize="19sp"
-                android:textStyle="bold" />
-        </LinearLayout>
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="  ·  "
+            android:textColor="@color/hw_gold"
+            android:textSize="13sp"
+            android:textStyle="bold"
+            android:includeFontPadding="false" />
 
         <Chronometer
             android:id="@+id/widget_hero_countdown"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="متبقي 04:40"
-            android:textColor="#F5D78E"
-            android:textSize="11sp"
+            android:text="متبقي ٠٤:٤٥:٠٦"
+            android:textColor="@color/hw_countdown"
+            android:textSize="16.5sp"
             android:textStyle="bold"
-            android:paddingStart="10dp"
-            android:paddingEnd="10dp"
-            android:paddingTop="3dp"
-            android:paddingBottom="3dp"
-            android:background="@drawable/humam_widget_pill_gold" />
+            android:includeFontPadding="false" />
     </LinearLayout>
 
-    <!-- 3. شريط مواقيت الصلاة الستة ككبسولات أنيقة متطابقة مع بطاقة الصلاة بالتطبيق -->
+    <!-- فاصل ذهبي رفيع -->
+    <ImageView
+        android:layout_width="match_parent"
+        android:layout_height="0.7dp"
+        android:layout_marginStart="4dp"
+        android:layout_marginEnd="4dp"
+        android:background="@color/hw_border_soft"
+        android:importantForAccessibility="no" />
+
+    <!-- ٣. صف الصلوات الخمس بخط واضح ومقروء -->
     <LinearLayout
         android:id="@+id/widget_prayers_row"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
         android:gravity="center_vertical"
-        android:layout_marginTop="6dp"
-        android:layout_marginBottom="6dp">
+        android:layout_marginTop="2dp"
+        android:layout_marginBottom="2dp">
 
-        <!-- الفجر -->
-        <LinearLayout
-            android:id="@+id/p_box_fajr"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:layout_marginEnd="3dp"
-            android:paddingTop="4dp"
-            android:paddingBottom="4dp"
-            android:background="@drawable/humam_widget_prayer_active"
-            android:orientation="vertical"
-            android:gravity="center">
-            <TextView
-                android:id="@+id/p_name_fajr"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="الفجر"
-                android:textColor="#F5D78E"
-                android:textSize="9.5sp"
-                android:textStyle="bold" />
-            <TextView
-                android:id="@+id/p_time_fajr"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="4:42"
-                android:textColor="#FFFFFF"
-                android:textSize="10sp"
-                android:textStyle="bold" />
+        <LinearLayout android:id="@+id/p_box_fajr" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:gravity="center" android:paddingTop="2dp" android:paddingBottom="2dp" android:layout_marginEnd="1dp">
+            <TextView android:id="@+id/p_name_fajr" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="الفجر" android:textColor="@color/hw_ink_soft" android:textSize="10.5sp" android:includeFontPadding="false" android:maxLines="1" />
+            <TextView android:id="@+id/p_time_fajr" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="٦:٠٢" android:textColor="@color/hw_ink" android:textSize="12sp" android:textStyle="bold" android:includeFontPadding="false" android:maxLines="1" />
         </LinearLayout>
 
-        <!-- الشروق -->
-        <LinearLayout
-            android:id="@+id/p_box_sunrise"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:layout_marginEnd="3dp"
-            android:paddingTop="4dp"
-            android:paddingBottom="4dp"
-            android:background="@drawable/humam_widget_prayer_inactive"
-            android:orientation="vertical"
-            android:gravity="center">
-            <TextView
-                android:id="@+id/p_name_sunrise"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="الشروق"
-                android:textColor="#B3FFFFFF"
-                android:textSize="9.5sp" />
-            <TextView
-                android:id="@+id/p_time_sunrise"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="6:07"
-                android:textColor="#CCFFFFFF"
-                android:textSize="10sp" />
+        <LinearLayout android:id="@+id/p_box_dhuhr" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:gravity="center" android:paddingTop="2dp" android:paddingBottom="2dp" android:layout_marginEnd="1dp">
+            <TextView android:id="@+id/p_name_dhuhr" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="الظهر" android:textColor="@color/hw_ink_soft" android:textSize="10.5sp" android:includeFontPadding="false" android:maxLines="1" />
+            <TextView android:id="@+id/p_time_dhuhr" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="١٢:٣٥" android:textColor="@color/hw_ink" android:textSize="12sp" android:textStyle="bold" android:includeFontPadding="false" android:maxLines="1" />
         </LinearLayout>
 
-        <!-- الظهر -->
-        <LinearLayout
-            android:id="@+id/p_box_dhuhr"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:layout_marginEnd="3dp"
-            android:paddingTop="4dp"
-            android:paddingBottom="4dp"
-            android:background="@drawable/humam_widget_prayer_inactive"
-            android:orientation="vertical"
-            android:gravity="center">
-            <TextView
-                android:id="@+id/p_name_dhuhr"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="الظهر"
-                android:textColor="#B3FFFFFF"
-                android:textSize="9.5sp" />
-            <TextView
-                android:id="@+id/p_time_dhuhr"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="12:40"
-                android:textColor="#CCFFFFFF"
-                android:textSize="10sp" />
+        <LinearLayout android:id="@+id/p_box_asr" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:gravity="center" android:paddingTop="2dp" android:paddingBottom="2dp" android:layout_marginEnd="1dp">
+            <TextView android:id="@+id/p_name_asr" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="العصر" android:textColor="@color/hw_ink_soft" android:textSize="10.5sp" android:includeFontPadding="false" android:maxLines="1" />
+            <TextView android:id="@+id/p_time_asr" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="٣:٢١" android:textColor="@color/hw_ink" android:textSize="12sp" android:textStyle="bold" android:includeFontPadding="false" android:maxLines="1" />
         </LinearLayout>
 
-        <!-- العصر -->
-        <LinearLayout
-            android:id="@+id/p_box_asr"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:layout_marginEnd="3dp"
-            android:paddingTop="4dp"
-            android:paddingBottom="4dp"
-            android:background="@drawable/humam_widget_prayer_inactive"
-            android:orientation="vertical"
-            android:gravity="center">
-            <TextView
-                android:id="@+id/p_name_asr"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="العصر"
-                android:textColor="#B3FFFFFF"
-                android:textSize="9.5sp" />
-            <TextView
-                android:id="@+id/p_time_asr"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="4:17"
-                android:textColor="#CCFFFFFF"
-                android:textSize="10sp" />
+        <LinearLayout android:id="@+id/p_box_maghrib" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:gravity="center" android:paddingTop="2dp" android:paddingBottom="2dp" android:layout_marginEnd="1dp">
+            <TextView android:id="@+id/p_name_maghrib" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="المغرب" android:textColor="@color/hw_ink_soft" android:textSize="10.5sp" android:includeFontPadding="false" android:maxLines="1" />
+            <TextView android:id="@+id/p_time_maghrib" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="٥:٣٩" android:textColor="@color/hw_ink" android:textSize="12sp" android:textStyle="bold" android:includeFontPadding="false" android:maxLines="1" />
         </LinearLayout>
 
-        <!-- المغرب -->
-        <LinearLayout
-            android:id="@+id/p_box_maghrib"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:layout_marginEnd="3dp"
-            android:paddingTop="4dp"
-            android:paddingBottom="4dp"
-            android:background="@drawable/humam_widget_prayer_inactive"
-            android:orientation="vertical"
-            android:gravity="center">
-            <TextView
-                android:id="@+id/p_name_maghrib"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="المغرب"
-                android:textColor="#B3FFFFFF"
-                android:textSize="9.5sp" />
-            <TextView
-                android:id="@+id/p_time_maghrib"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="7:13"
-                android:textColor="#CCFFFFFF"
-                android:textSize="10sp" />
-        </LinearLayout>
-
-        <!-- العشاء -->
-        <LinearLayout
-            android:id="@+id/p_box_isha"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:paddingTop="4dp"
-            android:paddingBottom="4dp"
-            android:background="@drawable/humam_widget_prayer_inactive"
-            android:orientation="vertical"
-            android:gravity="center">
-            <TextView
-                android:id="@+id/p_name_isha"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="العشاء"
-                android:textColor="#B3FFFFFF"
-                android:textSize="9.5sp" />
-            <TextView
-                android:id="@+id/p_time_isha"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="8:38"
-                android:textColor="#CCFFFFFF"
-                android:textSize="10sp" />
+        <LinearLayout android:id="@+id/p_box_isha" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:gravity="center" android:paddingTop="2dp" android:paddingBottom="2dp">
+            <TextView android:id="@+id/p_name_isha" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="العشاء" android:textColor="@color/hw_ink_soft" android:textSize="10.5sp" android:includeFontPadding="false" android:maxLines="1" />
+            <TextView android:id="@+id/p_time_isha" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="٧:٠٩" android:textColor="@color/hw_ink" android:textSize="12sp" android:textStyle="bold" android:includeFontPadding="false" android:maxLines="1" />
         </LinearLayout>
     </LinearLayout>
 
-    <!-- 4. بطاقة داخلية ناعمة لآية اليوم والذكر -->
+    <!-- فاصل ذهبي رفيع -->
+    <ImageView
+        android:layout_width="match_parent"
+        android:layout_height="0.7dp"
+        android:layout_marginStart="4dp"
+        android:layout_marginEnd="4dp"
+        android:background="@color/hw_border_soft"
+        android:importantForAccessibility="no" />
+
+    <!-- ٤. الآية الكريمة بمساحة مرنة مريحة وخط كبير وواضح -->
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
+        android:layout_height="0dp"
+        android:layout_weight="1"
         android:orientation="vertical"
-        android:background="@drawable/humam_widget_inner_card"
-        android:paddingStart="10dp"
-        android:paddingEnd="10dp"
-        android:paddingTop="6dp"
-        android:paddingBottom="6dp">
+        android:gravity="center"
+        android:paddingStart="4dp"
+        android:paddingEnd="4dp"
+        android:paddingTop="2dp"
+        android:paddingBottom="2dp">
 
         <TextView
             android:id="@+id/widget_ayah_text"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="﴿ أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ ﴾"
-            android:textColor="#FFFFFF"
-            android:textSize="12sp"
+            android:textColor="@color/hw_ayah_text"
+            android:textSize="13.5sp"
             android:textStyle="bold"
             android:gravity="center"
             android:maxLines="2"
-            android:ellipsize="end" />
+            android:ellipsize="end"
+            android:includeFontPadding="false"
+            android:lineSpacingMultiplier="1.0" />
 
         <TextView
             android:id="@+id/widget_ayah_ref"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="سورة الرعد · آية 28"
-            android:textColor="#F5D78E"
-            android:textSize="9.5sp"
+            android:text="سورة الرعد · آية ٢٨"
+            android:textColor="@color/hw_gold"
+            android:textSize="10.5sp"
+            android:textStyle="bold"
+            android:maxLines="1"
+            android:ellipsize="end"
+            android:includeFontPadding="false"
             android:gravity="center"
-            android:layout_marginTop="1dp"
-            android:layout_marginBottom="3dp" />
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:gravity="center_vertical">
-
-            <TextView
-                android:id="@+id/widget_dhikr_label"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="📿 ذكر الفترة:"
-                android:textColor="#F5D78E"
-                android:textSize="9.5sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/widget_dhikr_text"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:layout_marginStart="6dp"
-                android:text="سُبْحَانَ اللَّهِ وَبِحَمْدِهِ"
-                android:textColor="#E6FFFFFF"
-                android:textSize="9.5sp"
-                android:gravity="start"
-                android:maxLines="1"
-                android:ellipsize="end" />
-        </LinearLayout>
+            android:layout_marginTop="2dp" />
     </LinearLayout>
 
+    <!-- ٥. شريط الذكر اليومي متوازن وبارز بخط أكبر وواضح (لا يطغى عليه شيء ولا يُقصّ) -->
+    <TextView
+        android:id="@+id/widget_dhikr_text"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:paddingStart="10dp"
+        android:paddingEnd="10dp"
+        android:paddingTop="4dp"
+        android:paddingBottom="4dp"
+        android:background="@drawable/humam_widget_dhikr_bg"
+        android:text="أستغفر الله العظيم وأتوب إليه"
+        android:textColor="@color/hw_hero_text"
+        android:textSize="11.5sp"
+        android:textStyle="bold"
+        android:gravity="center"
+        android:maxLines="2"
+        android:ellipsize="end"
+        android:includeFontPadding="false"
+        android:lineSpacingMultiplier="0.98" />
 </LinearLayout>

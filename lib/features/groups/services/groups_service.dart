@@ -237,7 +237,7 @@ class GroupsService {
     required String name,
     required String description,
     required String creatorName,
-    String emoji = '🌿',
+    String emoji = '',
     required int avatarIndex,
     String? photoBase64,
     required DailyDeedsProgress initialProgress,
@@ -633,7 +633,7 @@ class GroupsService {
     required String displayName,
     required int avatarIndex,
   }) async {
-    final user = _auth?.currentUser;
+    final user = await ensureAuthenticated();
     if (user == null || addValue <= 0) return;
 
     final validation = ProgressValidator.validateChallengeContribution(
@@ -732,18 +732,84 @@ class GroupsService {
         );
   }
 
-  /// الاستماع المباشر لآخر رسائل التشجيع في المجموعة
+  /// الاستماع المباشر لآخر رسائل التشجيع في المجموعة (حتى 50 رسالة)
   Stream<List<GroupNudge>> streamNudges(String groupId) {
     return _firestore
         .collection('groups')
         .doc(groupId)
         .collection('nudges')
         .orderBy('sentAt', descending: true)
-        .limit(25)
+        .limit(50)
         .snapshots()
         .map(
           (snap) =>
               snap.docs.map((doc) => GroupNudge.fromFirestore(doc)).toList(),
         );
+  }
+
+  String _nudgesClearedKey(String groupId) => 'groups_nudges_cleared_at_$groupId';
+
+  /// وقت آخر تنظيف محلي لسجل التواصي لهذه المجموعة (يضمن تنظيف العرض فوراً
+  /// حتى إن منعت قواعد Firestore حذف رسائل الأعضاء الآخرين).
+  Future<DateTime?> getNudgesClearedAt(String groupId) async {
+    final prefs = await SharedPreferences.getInstance();
+    final ms = prefs.getInt(_nudgesClearedKey(groupId));
+    return ms == null ? null : DateTime.fromMillisecondsSinceEpoch(ms);
+  }
+
+  /// حذف رسالة تواصل واحدة (من السيرفر للمُرسِل أو إخفائها محلياً عند عدم الصلاحية).
+  Future<bool> deleteNudge({
+    required String groupId,
+    required String nudgeId,
+  }) async {
+    try {
+      await _firestore
+          .collection('groups')
+          .doc(groupId)
+          .collection('nudges')
+          .doc(nudgeId)
+          .delete();
+      return true;
+    } catch (e) {
+      debugPrint('deleteNudge error: $e');
+      return false;
+    }
+  }
+
+  /// تنظيف سجل رسائل التواصي: يحذف من Firestore كل الرسائل المسموح بحذفها
+  /// ويحفظ علامة تنظيف محلية لإخفاء الرسائل الأقدم فوراً على هذا الجهاز.
+  Future<int> clearGroupNudges({
+    required String groupId,
+    required List<GroupNudge> nudges,
+  }) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(
+      _nudgesClearedKey(groupId),
+      DateTime.now().millisecondsSinceEpoch,
+    );
+
+    final uid = currentUserId;
+    if (uid == null || nudges.isEmpty) return 0;
+
+    final col = _firestore.collection('groups').doc(groupId).collection('nudges');
+    var deletedCount = 0;
+    final batch = _firestore.batch();
+    var ops = 0;
+    for (final n in nudges) {
+      if (n.fromUserId == uid || n.toUserId == uid) {
+        batch.delete(col.doc(n.id));
+        ops++;
+      }
+    }
+    if (ops > 0) {
+      try {
+        await batch.commit();
+        deletedCount = ops;
+      } catch (e) {
+        // لو رفضت قواعد السيرفر دفعة واحدة (مثلاً رسالة لعضو آخر)، نكتفي بالتنظيف المحلي
+        debugPrint('clearGroupNudges batch skipped: $e');
+      }
+    }
+    return deletedCount;
   }
 }

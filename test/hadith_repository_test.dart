@@ -46,11 +46,12 @@ void main() {
     }
   });
 
-  test('تسعة كتب بالكتالوج: البخاري ومسلم والأربعون النووية وستّة أخرى', () {
+  test('خمسة عشر كتاباً بالكتالوج: الكتب التسعة السابقة وستّة كتب إضافية معتمدة', () {
     final books = repo.allBooks();
-    expect(books.length, 9);
+    expect(books.length, 15);
     expect(books.map((b) => b.key).toSet(), {
       'bukhari', 'muslim', 'nawawi', 'abudawud', 'tirmidhi', 'nasai', 'ibnmajah', 'malik', 'qudsi',
+      'ahmad', 'darimi', 'riyad', 'adab', 'bulugh', 'shamail',
     });
   });
 

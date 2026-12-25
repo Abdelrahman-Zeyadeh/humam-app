@@ -4,6 +4,8 @@ import 'package:flutter/services.dart';
 import '../../../../core/theme/app_card.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/search_highlight_text.dart';
+import '../../../favorites/favorite_button.dart';
+import '../../../favorites/favorites_providers.dart';
 import '../../../shared/native_template_share_sheet.dart';
 import '../../../story_maker/models/story_content.dart';
 import '../../../story_maker/ui/ayah_story_maker_screen.dart';
@@ -408,6 +410,24 @@ class _DorarResultCardState extends State<DorarResultCard> {
                                 tooltip: 'مشاركة البطاقة كصورة',
                               ),
                               const SizedBox(width: 8),
+                              FavoriteToggleButton(
+                                itemType: FavoriteItemTypes.dorarHadith,
+                                itemKey: 'dorar_${result.matn.hashCode}_${result.source.hashCode}',
+                                title: result.grade != null
+                                    ? 'حديث (${result.grade})'
+                                    : 'حديث من الدرر السنية',
+                                bodyText: result.matn,
+                                sourceMeta: [
+                                  if (result.narrator != null && result.narrator!.isNotEmpty)
+                                    'الراوي: ${result.narrator}',
+                                  if (result.source != null && result.source!.isNotEmpty)
+                                    result.source!,
+                                  if (result.grade != null && result.grade!.isNotEmpty)
+                                    result.grade!,
+                                ].join(' · '),
+                                iconSize: 19,
+                              ),
+                              const SizedBox(width: 4),
                               IconButton.filledTonal(
                                 onPressed: widget.onShare,
                                 icon: const Icon(Icons.share_rounded, size: 18),
@@ -453,7 +473,7 @@ class _DorarResultCardState extends State<DorarResultCard> {
             TextSpan(
               text: '$label ',
               style: TextStyle(
-                fontFamily: 'Cairo',
+                fontFamily: 'IBMPlexSansArabic',
                 fontSize: 11.5,
                 fontWeight: FontWeight.w800,
                 color: isDark ? Colors.white70 : AppColors.ink,
@@ -462,7 +482,7 @@ class _DorarResultCardState extends State<DorarResultCard> {
             TextSpan(
               text: value,
               style: TextStyle(
-                fontFamily: 'Cairo',
+                fontFamily: 'IBMPlexSansArabic',
                 fontSize: 11.5,
                 fontWeight: FontWeight.w600,
                 color: isDark ? Colors.white60 : AppColors.inkSoft,

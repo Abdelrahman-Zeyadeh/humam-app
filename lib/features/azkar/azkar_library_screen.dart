@@ -10,6 +10,7 @@ import '../../core/text/arabic_normalizer.dart' show normalizeArabicSearch;
 import '../../core/text/time_format.dart';
 import '../../core/theme/app_card.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/islamic_pattern.dart';
 import '../../core/widgets/search_highlight_text.dart';
 import '../onboarding/onboarding_target_keys.dart';
 import 'azkar_full_repository.dart';
@@ -207,8 +208,9 @@ class _AzkarLibraryScreenState extends ConsumerState<AzkarLibraryScreen> {
     final usageMap = ref.watch(azkarUsageProvider);
 
     return Scaffold(
-      body: Column(
-        children: [
+      body: IslamicPatternBackground(
+        child: Column(
+          children: [
           // هيدر بتدرّج كحلي مع حقل البحث مدمَجاً بداخله
           ClipRRect(
             borderRadius: const BorderRadius.vertical(
@@ -244,10 +246,14 @@ class _AzkarLibraryScreenState extends ConsumerState<AzkarLibraryScreen> {
                       ),
                       const Spacer(),
                       Tooltip(
-                        message: 'أذكاري الخاصة',
+                        message: 'المسبحة',
                         child: InkWell(
                           borderRadius: BorderRadius.circular(17),
-                          onTap: _openCustomAzkarScreen,
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => const TasbihScreen(),
+                            ),
+                          ),
                           child: Container(
                             width: 34,
                             height: 34,
@@ -257,9 +263,9 @@ class _AzkarLibraryScreenState extends ConsumerState<AzkarLibraryScreen> {
                             ),
                             alignment: Alignment.center,
                             child: const Icon(
-                              Icons.bookmark_add_outlined,
+                              Icons.fingerprint_rounded,
                               color: Colors.white,
-                              size: 19,
+                              size: 18,
                             ),
                           ),
                         ),
@@ -287,30 +293,6 @@ class _AzkarLibraryScreenState extends ConsumerState<AzkarLibraryScreen> {
                               color: Colors.white,
                               size: 18,
                             ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      InkWell(
-                        key: azkarTasbihButtonKey,
-                        borderRadius: BorderRadius.circular(17),
-                        onTap: () => Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => const TasbihScreen(),
-                          ),
-                        ),
-                        child: Container(
-                          width: 34,
-                          height: 34,
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.14),
-                            shape: BoxShape.circle,
-                          ),
-                          alignment: Alignment.center,
-                          child: const Icon(
-                            Icons.fingerprint,
-                            color: Colors.white,
-                            size: 18,
                           ),
                         ),
                       ),
@@ -497,6 +479,7 @@ class _AzkarLibraryScreenState extends ConsumerState<AzkarLibraryScreen> {
                     onTap: _openCustomAzkarScreen,
                   ),
                   _QuickChip(
+                    key: azkarTasbihButtonKey,
                     label: 'المسبحة',
                     icon: Icons.fingerprint,
                     onTap: () => Navigator.of(context).push(
@@ -797,6 +780,7 @@ class _AzkarLibraryScreenState extends ConsumerState<AzkarLibraryScreen> {
             ),
           ),
         ],
+        ),
       ),
     );
   }
@@ -840,14 +824,14 @@ class _AzkarLibraryScreenState extends ConsumerState<AzkarLibraryScreen> {
               padding: const EdgeInsets.symmetric(vertical: 12),
               child: Row(
                 children: [
-                  if (item.isSpecial) ...[
-                    Icon(
-                      item.icon,
-                      size: 16,
-                      color: const Color(0xFFC5A059),
-                    ),
-                    const SizedBox(width: 6),
-                  ],
+                  Icon(
+                    item.isSpecial ? item.icon : Icons.auto_stories_outlined,
+                    size: 16,
+                    color: item.isSpecial
+                        ? AppColors.goldDeep
+                        : themeAccent(context).withValues(alpha: 0.72),
+                  ),
+                  const SizedBox(width: 8),
                   Flexible(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -903,7 +887,7 @@ class _AzkarLibraryScreenState extends ConsumerState<AzkarLibraryScreen> {
               ),
             ),
           ),
-          const Icon(Icons.chevron_left),
+          const Icon(Icons.chevron_right),
           IconButton(
             icon: Icon(
               isFav ? Icons.favorite : Icons.favorite_border,
@@ -923,6 +907,7 @@ class _AzkarLibraryScreenState extends ConsumerState<AzkarLibraryScreen> {
 
 class _QuickChip extends StatelessWidget {
   const _QuickChip({
+    super.key,
     required this.label,
     required this.icon,
     required this.onTap,
@@ -942,8 +927,17 @@ class _QuickChip extends StatelessWidget {
     return Material(
       color: selected
           ? const Color(0xFFC5A059)
-          : (isDark ? const Color(0xFF1E2632) : const Color(0xFF135B4C)),
-      borderRadius: BorderRadius.circular(12),
+          : (isDark ? AppColors.surfaceDark : AppColors.green),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(
+          color: selected
+              ? const Color(0xFFC5A059)
+              : (isDark
+                  ? AppColors.goldOnDark.withValues(alpha: 0.24)
+                  : Colors.transparent),
+        ),
+      ),
       child: InkWell(
         borderRadius: BorderRadius.circular(12),
         onTap: onTap,

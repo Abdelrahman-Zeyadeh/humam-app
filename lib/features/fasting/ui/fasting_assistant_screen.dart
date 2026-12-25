@@ -13,6 +13,7 @@ import '../../../core/theme/app_card.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/islamic_pattern.dart';
 import '../../notifications/adhan_notification_prefs.dart';
+import '../../auth/cloud_sync_service.dart';
 import '../../notifications/adhan_notification_service.dart';
 import '../../prayer/prayer_location_controller.dart';
 import '../data/fasting_prefs.dart';
@@ -232,6 +233,8 @@ class _FastingAssistantScreenState extends ConsumerState<FastingAssistantScreen>
   @override
   Widget build(BuildContext context) {
     ref.watch(fastingVersionProvider);
+    ref.watch(excusedModeVersionProvider);
+    final isExcused = ref.watch(userPrefsProvider).excusedModeEnabled;
     _refreshUpcoming();
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final now = DateTime.now();
@@ -252,6 +255,35 @@ class _FastingAssistantScreenState extends ConsumerState<FastingAssistantScreen>
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
           children: [
+            if (isExcused) ...[
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: themeAccent(context).withValues(alpha: isDark ? 0.16 : 0.08),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: themeAccent(context).withValues(alpha: 0.4),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.spa_rounded, color: themeAccent(context), size: 22),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'وضع العذر الشرعي مفعّل — تنبيهات ومطالبة الصيام متوقفة مؤقتاً مع الحفاظ على سلاسل الالتزام، والأذكار والتسبيح متاحة كالمعتاد.',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          height: 1.45,
+                          color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.82),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
             // 1. حديث فضل صيام التطوع في الصدارة
             _buildVirtueHadithCard(context, isDark, goldColor),
             const SizedBox(height: 12),
@@ -566,28 +598,43 @@ class _FastingAssistantScreenState extends ConsumerState<FastingAssistantScreen>
           ),
         ],
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      child: Stack(
         children: [
+          PositionedDirectional(
+            top: -36,
+            start: -32,
+            child: IslamicRosetteWatermark(
+              size: 118,
+              color: goldColor,
+              opacity: 0.055,
+            ),
+          ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: goldColor.withValues(alpha: 0.18),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: goldColor.withValues(alpha: 0.4),
-                    width: 0.8,
+              Flexible(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: goldColor.withValues(alpha: 0.18),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: goldColor.withValues(alpha: 0.4),
+                      width: 0.8,
+                    ),
                   ),
-                ),
-                child: Text(
-                  '${toArabicDigits(todayHijri.hDay)} ${todayHijri.longMonthName} ${toArabicDigits(todayHijri.hYear)} هـ',
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w800,
-                    color: goldColor,
+                  child: Text(
+                    '${toArabicDigits(todayHijri.hDay)} ${todayHijri.longMonthName} ${toArabicDigits(todayHijri.hYear)} هـ',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w800,
+                      color: goldColor,
+                    ),
                   ),
                 ),
               ),
@@ -698,12 +745,16 @@ class _FastingAssistantScreenState extends ConsumerState<FastingAssistantScreen>
                         size: 20,
                       ),
                       const SizedBox(width: 8),
-                      Text(
-                        isFasted ? 'تقبل الله صيامك اليوم' : 'أنا صائم اليوم (اضغط للتسجيل)',
-                        style: TextStyle(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w800,
-                          color: isFasted ? goldColor : Colors.white,
+                      Flexible(
+                        child: Text(
+                          isFasted ? 'تقبل الله صيامك اليوم' : 'أنا صائم اليوم (اضغط للتسجيل)',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w800,
+                            color: isFasted ? goldColor : Colors.white,
+                          ),
                         ),
                       ),
                     ],
@@ -712,6 +763,8 @@ class _FastingAssistantScreenState extends ConsumerState<FastingAssistantScreen>
               );
             },
           ),
+        ],
+      ),
         ],
       ),
     );
@@ -853,7 +906,7 @@ class _FastingAssistantScreenState extends ConsumerState<FastingAssistantScreen>
             ),
             subtitle: Text(
               '${toArabicDigits(day.date.day)}/${toArabicDigits(day.date.month)}/${toArabicDigits(day.date.year)} م • ${day.description}',
-              maxLines: 1,
+              maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontSize: 11,
@@ -872,6 +925,7 @@ class _FastingAssistantScreenState extends ConsumerState<FastingAssistantScreen>
               onPressed: () async {
                 await ref.read(fastingPrefsProvider).toggleFast(day.date);
                 ref.read(fastingVersionProvider.notifier).bump();
+                ref.read(cloudSyncControllerProvider.notifier).scheduleDebouncedSync();
               },
             ),
           );

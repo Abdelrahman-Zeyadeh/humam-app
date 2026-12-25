@@ -47,3 +47,19 @@ const String kTafsirEditionsBaseUrl =
 
 String tafsirEditionDownloadUrl(String editionKey) => '$kTafsirEditionsBaseUrl/tafsir_$editionKey.db.zip';
 
+/// رابط استضافة أصوات الأذان غير الافتراضية (تُحمَّل عند الطلب لتقليل حجم الـ APK).
+/// GitHub Releases، مستودع `humam-app`، وسم `adhan-v1`.
+const String kAdhanVoicesBaseUrl =
+    'https://github.com/Abdelrahman-Zeyadeh/humam-app/releases/download/adhan-v1';
+
+String adhanVoiceDownloadUrl(String fileName) => '$kAdhanVoicesBaseUrl/$fileName';
+
+/// رابط استضافة نموذج التسميع الصوتي المحلي (`tarteel-ai/whisper-base-ar-quran`
+/// و`whisper-tiny-ar-quran` بصيغة `sherpa-onnx` int8، ترخيص Apache-2.0) —
+/// يُحمَّل لمرة واحدة عند الطلب عبر `download_helper.dart` ويُشغَّل محلياً بلا إنترنت.
+const String kQuranAsrModelBaseUrl =
+    'https://huggingface.co/Synthesium/quran-whisper-sherpa-onnx/resolve/main';
+
+String quranAsrModelFileUrl(String fileName) => '$kQuranAsrModelBaseUrl/$fileName';
+
+

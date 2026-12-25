@@ -3,16 +3,43 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../core/data/hadith/hadith_providers.dart';
 import '../../core/theme/app_card.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/islamic_pattern.dart';
 import 'learning_track_data.dart';
 import 'learning_track_models.dart';
 
-/// حالة تقدّم المستخدم في مسار تعليمي
-final _trackProgressProvider =
-    FutureProvider.family<int, String>((ref, trackId) async {
+/// حالة تقدّم المستخدم في مسار تعليمي (مجموعة الأيام المكتملة)
+final _trackCompletedDaysProvider =
+    FutureProvider.family<Set<int>, String>((ref, trackId) async {
   final sp = await SharedPreferences.getInstance();
-  return sp.getInt('track_progress_$trackId') ?? 1;
+  final raw = sp.getStringList('track_completed_$trackId');
+  if (raw != null) {
+    return raw.map((e) => int.tryParse(e) ?? 0).where((e) => e > 0).toSet();
+  }
+  final legacy = sp.getInt('track_progress_$trackId') ?? 1;
+  return {for (var d = 1; d < legacy; d++) d};
+});
+
+/// تحميل أحاديث الأربعين النووية الكاملة (٤٢ حديثاً موثقاً) من قاعدة البيانات المحلية hadith.db
+final _nawawiTrackLessonsProvider =
+    FutureProvider<List<LearningLesson>>((ref) async {
+  final repo = ref.watch(hadithRepositoryProvider);
+  final hadiths = await repo.hadithsForBook(3, limit: 60);
+  if (hadiths.isEmpty) return const [];
+  return [
+    for (var i = 0; i < hadiths.length; i++)
+      LearningLesson(
+        dayNumber: i + 1,
+        title: 'الحديث ${i + 1} من الأربعين النووية',
+        subtitle: 'الأربعون النووية · نص الحديث الكامل',
+        mainContent: hadiths[i].content.replaceAll('<br>', '\n').trim(),
+        practicalTakeaway:
+            'تأمّل معاني هذا الحديث النبوي الشريف واختر عملاً واحداً تطبّقه اليوم في حياتك.',
+        proofOrReference: 'الأربعون النووية (حديث رقم ${hadiths[i].hadithNumber})',
+      ),
+  ];
 });
 
 /// شاشة مسارات التعلم القصيرة (30 يوماً في السيرة، أسماء الله، الأربعين، التجويد)
@@ -28,42 +55,44 @@ class LearningTracksScreen extends ConsumerWidget {
     return Scaffold(
       appBar: const GradientAppBar(
         title: 'مسارات التعلم اليومية',
-        colors: [Color(0xFF0F3B32), Color(0xFF08221D)],
+        colors: [AppColors.green, AppColors.greenDeep],
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-        children: [
-          // رأس توضيحي هادئ
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: isDark
-                    ? [const Color(0xFF13362E), const Color(0xFF0F1E24)]
-                    : [const Color(0xFFE8F5F1), const Color(0xFFF9FBF8)],
-                begin: Alignment.topRight,
-                end: Alignment.bottomLeft,
-              ),
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(
-                color: (isDark ? AppColors.lineDark : AppColors.line)
-                    .withValues(alpha: 0.8),
-              ),
-            ),
-            child: Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: AppColors.tealDeep.withValues(alpha: 0.15),
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(
-                    Icons.school_outlined,
-                    color: AppColors.tealDeep,
-                    size: 24,
-                  ),
+      body: IslamicPatternBackground(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+          children: [
+            // رأس توضيحي هادئ
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: isDark
+                      ? [AppColors.surface2Dark, AppColors.surfaceDark]
+                      : [AppColors.paper2, AppColors.paper],
+                  begin: Alignment.topRight,
+                  end: Alignment.bottomLeft,
                 ),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color: (isDark ? AppColors.lineDark : AppColors.line)
+                      .withValues(alpha: 0.8),
+                ),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: (isDark ? AppColors.greenOnDark : AppColors.tealDeep)
+                          .withValues(alpha: 0.15),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      Icons.school_outlined,
+                      color: isDark ? AppColors.greenOnDark : AppColors.tealDeep,
+                      size: 24,
+                    ),
+                  ),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Column(
@@ -101,6 +130,7 @@ class LearningTracksScreen extends ConsumerWidget {
           ],
         ],
       ),
+      ),
     );
   }
 }
@@ -111,9 +141,16 @@ class _TrackCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final currentDayAsync = ref.watch(_trackProgressProvider(track.id));
-    final currentDay = currentDayAsync.value ?? 1;
-    final progressPct = (currentDay / track.totalDays).clamp(0.0, 1.0);
+    final completedAsync = ref.watch(_trackCompletedDaysProvider(track.id));
+    final completedDays = completedAsync.value ?? const <int>{};
+    final completedCount = completedDays.length;
+    final nextDay = completedDays.isEmpty
+        ? 1
+        : List.generate(track.totalDays, (i) => i + 1).firstWhere(
+            (d) => !completedDays.contains(d),
+            orElse: () => track.totalDays,
+          );
+    final progressPct = (completedCount / track.totalDays).clamp(0.0, 1.0);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final onSurface = Theme.of(context).colorScheme.onSurface;
 
@@ -126,7 +163,7 @@ class _TrackCard extends ConsumerWidget {
             MaterialPageRoute(
               builder: (_) => LearningLessonScreen(
                 track: track,
-                initialDay: currentDay,
+                initialDay: nextDay,
               ),
             ),
           );
@@ -195,7 +232,7 @@ class _TrackCard extends ConsumerWidget {
                   ),
                   const SizedBox(width: 12),
                   Text(
-                    'اليوم $currentDay من ${track.totalDays}',
+                    '$completedCount / ${track.totalDays} يوم',
                     style: TextStyle(
                       fontSize: 11.5,
                       fontWeight: FontWeight.w700,
@@ -237,29 +274,42 @@ class _LearningLessonScreenState extends ConsumerState<LearningLessonScreen> {
     _selectedDay = widget.initialDay.clamp(1, widget.track.totalDays);
   }
 
-  LearningLesson get _currentLesson {
-    final idx = (_selectedDay - 1).clamp(0, widget.track.lessons.length - 1);
-    return widget.track.lessons[idx];
+  List<LearningLesson> _effectiveLessons(WidgetRef ref) {
+    if (widget.track.id == 'nawawi_40') {
+      final dbLessons = ref.watch(_nawawiTrackLessonsProvider).asData?.value;
+      if (dbLessons != null && dbLessons.isNotEmpty) return dbLessons;
+    }
+    return widget.track.lessons;
   }
 
-  Future<void> _completeCurrentLesson() async {
+  LearningLesson _lessonFrom(List<LearningLesson> lessons) {
+    final idx = (_selectedDay - 1).clamp(0, lessons.length - 1);
+    return lessons[idx];
+  }
+
+  Future<void> _completeCurrentLesson(int totalDays) async {
     final sp = await SharedPreferences.getInstance();
-    final next = (_selectedDay + 1).clamp(1, widget.track.totalDays);
-    await sp.setInt('track_progress_${widget.track.id}', next);
-    ref.invalidate(_trackProgressProvider(widget.track.id));
+    final key = 'track_completed_${widget.track.id}';
+    final existing = (sp.getStringList(key) ?? const [])
+        .map((e) => int.tryParse(e) ?? 0)
+        .where((e) => e > 0)
+        .toSet()
+      ..add(_selectedDay);
+    await sp.setStringList(key, existing.map((e) => '$e').toList());
+    ref.invalidate(_trackCompletedDaysProvider(widget.track.id));
 
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            _selectedDay < widget.track.totalDays
-                ? 'أحسنت! أكملت درس اليوم بنجاح'
+            existing.length < totalDays
+                ? 'أحسنت! تم تسجيل إتمام اليوم $_selectedDay (${existing.length} من $totalDays)'
                 : 'مبارك! أتممت هذا المسار المبارك كاملاً',
           ),
           backgroundColor: widget.track.color,
         ),
       );
-      if (_selectedDay < widget.track.totalDays) {
+      if (_selectedDay < totalDays) {
         setState(() {
           _selectedDay++;
         });
@@ -267,8 +317,7 @@ class _LearningLessonScreenState extends ConsumerState<LearningLessonScreen> {
     }
   }
 
-  void _shareLesson() {
-    final lesson = _currentLesson;
+  void _shareLesson(LearningLesson lesson) {
     final text = 'من مسار «${widget.track.title}» في تطبيق هُمَام:\n'
         '${lesson.title}\n\n'
         '${lesson.mainContent}\n\n'
@@ -279,23 +328,25 @@ class _LearningLessonScreenState extends ConsumerState<LearningLessonScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final lesson = _currentLesson;
+    final lessons = _effectiveLessons(ref);
+    final lesson = _lessonFrom(lessons);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final onSurface = Theme.of(context).colorScheme.onSurface;
 
     return Scaffold(
       appBar: GradientAppBar(
         title: widget.track.title,
-        colors: const [Color(0xFF0F3B32), Color(0xFF08221D)],
+        colors: const [AppColors.green, AppColors.greenDeep],
         actions: [
           IconButton(
             icon: const Icon(Icons.share_outlined, color: Colors.white),
             tooltip: 'مشاركة الدرس',
-            onPressed: _shareLesson,
+            onPressed: () => _shareLesson(lesson),
           ),
         ],
       ),
-      body: Column(
+      body: IslamicPatternBackground(
+        child: Column(
         children: [
           // شريط اختيار اليوم (أفقي سريع)
           Container(
@@ -304,7 +355,7 @@ class _LearningLessonScreenState extends ConsumerState<LearningLessonScreen> {
             child: ListView.builder(
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 16),
-              itemCount: widget.track.totalDays,
+              itemCount: lessons.length,
               itemBuilder: (context, idx) {
                 final day = idx + 1;
                 final isSelected = day == _selectedDay;
@@ -357,7 +408,7 @@ class _LearningLessonScreenState extends ConsumerState<LearningLessonScreen> {
                               borderRadius: BorderRadius.circular(10),
                             ),
                             child: Text(
-                              'اليوم ${_currentLesson.dayNumber} من ${widget.track.totalDays}',
+                              'اليوم ${lesson.dayNumber} من ${lessons.length}',
                               style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w800,
@@ -426,29 +477,30 @@ class _LearningLessonScreenState extends ConsumerState<LearningLessonScreen> {
                 Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF16302A) : const Color(0xFFF9F7F1),
+                    color: isDark ? AppColors.surface2Dark : AppColors.paper2,
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(
-                      color: AppColors.gold.withValues(alpha: 0.4),
+                      color: (isDark ? AppColors.goldOnDark : AppColors.goldDeep)
+                          .withValues(alpha: 0.4),
                     ),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Row(
+                      Row(
                         children: [
                           Icon(
                             Icons.lightbulb_outline_rounded,
-                            color: AppColors.gold,
+                            color: isDark ? AppColors.goldOnDark : AppColors.goldDeep,
                             size: 18,
                           ),
-                          SizedBox(width: 6),
+                          const SizedBox(width: 6),
                           Text(
                             'فائدة وتطبيق اليوم',
                             style: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w800,
-                              color: AppColors.gold,
+                              color: isDark ? AppColors.goldOnDark : AppColors.goldDeep,
                             ),
                           ),
                         ],
@@ -488,15 +540,16 @@ class _LearningLessonScreenState extends ConsumerState<LearningLessonScreen> {
                   ),
                   icon: const Icon(Icons.check_circle_outline, size: 20),
                   label: const Text(
-                    'أكملت درس اليوم ✓',
+                    'أكملت درس اليوم',
                     style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
                   ),
-                  onPressed: _completeCurrentLesson,
+                  onPressed: () => _completeCurrentLesson(lessons.length),
                 ),
               ],
             ),
           ),
         ],
+      ),
       ),
     );
   }

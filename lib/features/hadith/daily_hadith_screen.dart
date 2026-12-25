@@ -8,6 +8,7 @@ import '../../core/data/user/user_prefs.dart' show sharedPreferencesProvider;
 import '../../core/text/time_format.dart' show toArabicDigits;
 import '../../core/theme/app_card.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/islamic_pattern.dart';
 import 'data/daily_hadith_data.dart';
 import 'hadith_books_screen.dart';
 import 'hadith_download_service.dart';
@@ -305,11 +306,6 @@ class _DailyHadithScreenState extends ConsumerState<DailyHadithScreen> {
         colors: const [AppColors.tealDeep, AppColors.greenDeep],
         actions: [
           IconButton(
-            icon: const Icon(Icons.shuffle_rounded),
-            tooltip: 'حديث آخر',
-            onPressed: _pickRandomHadith,
-          ),
-          IconButton(
             icon: const Icon(Icons.format_size_rounded),
             tooltip: 'حجم الخط',
             onPressed: _showFontSizeDialog,
@@ -326,9 +322,15 @@ class _DailyHadithScreenState extends ConsumerState<DailyHadithScreen> {
           ),
         ],
       ),
-      body: ListView(
+      body: IslamicPatternBackground(
+        child: ListView(
         controller: _scrollController,
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+        padding: EdgeInsets.fromLTRB(
+          16,
+          8,
+          16,
+          28 + MediaQuery.viewPaddingOf(context).bottom,
+        ),
         children: [
           if (!hasDownloadedAnyBook && !_varietyBannerDismissed) ...[
             _HadithVarietyBanner(onDismiss: _dismissVarietyBanner),
@@ -417,26 +419,10 @@ class _DailyHadithScreenState extends ConsumerState<DailyHadithScreen> {
           DailyHadithFawaidCard(fawaid: hadith.fawaid),
           const SizedBox(height: 16),
 
-          // زر استكشاف حديث آخر
-          Center(
-            child: OutlinedButton.icon(
-              onPressed: _pickRandomHadith,
-              icon: const Icon(Icons.shuffle_rounded, size: 18),
-              label: const Text(
-                'حديث آخر (استكشاف عشوائي)',
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
-              ),
-              style: OutlinedButton.styleFrom(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-              ),
-            ),
-          ),
-          const SizedBox(height: 20),
-
           // كرت ضبط إشعار حديث اليوم
           const DailyHadithNotificationCard(),
         ],
+      ),
       ),
     );
   }
@@ -454,17 +440,18 @@ class _HadithVarietyBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final goldColor = isDark ? AppColors.goldOnDark : AppColors.goldDeep;
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
       decoration: BoxDecoration(
-        color: AppColors.goldDeep.withValues(alpha: isDark ? 0.16 : 0.09),
+        color: goldColor.withValues(alpha: isDark ? 0.14 : 0.09),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.goldDeep.withValues(alpha: 0.35)),
+        border: Border.all(color: goldColor.withValues(alpha: 0.35)),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(Icons.auto_stories_outlined, color: AppColors.goldDeep, size: 22),
+          Icon(Icons.auto_stories_outlined, color: goldColor, size: 22),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
@@ -489,9 +476,9 @@ class _HadithVarietyBanner extends StatelessWidget {
                   onPressed: () => Navigator.of(context).push(
                     MaterialPageRoute(builder: (_) => const HadithBooksScreen()),
                   ),
-                  child: const Text(
+                  child: Text(
                     'تصفّح كتب الحديث ونزّل واحداً ←',
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.goldDeep),
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: goldColor),
                   ),
                 ),
               ],

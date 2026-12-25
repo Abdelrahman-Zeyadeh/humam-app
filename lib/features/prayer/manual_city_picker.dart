@@ -111,7 +111,7 @@ Future<void> showPrayerLocationOptionsSheet(
                 'يقرأ إحداثياتك الحالية ويحدّث اسم المنطقة والمواقيت',
                 style: TextStyle(fontSize: 12),
               ),
-              trailing: const Icon(Icons.chevron_left_rounded),
+              trailing: const Icon(Icons.chevron_right_rounded),
               onTap: () async {
                 Navigator.of(ctx).pop();
                 await ref.read(locationControllerProvider.notifier).useGps();
@@ -156,7 +156,7 @@ Future<void> showPrayerLocationOptionsSheet(
                 'تغيير المنطقة من قائمة المدن بدون الحاجة لـ GPS',
                 style: TextStyle(fontSize: 12),
               ),
-              trailing: const Icon(Icons.chevron_left_rounded),
+              trailing: const Icon(Icons.chevron_right_rounded),
               onTap: () {
                 Navigator.of(ctx).pop();
                 showManualCityPicker(context, ref);
@@ -176,7 +176,7 @@ Future<void> showPrayerLocationOptionsSheet(
                 'أم القرى، رابطة العالم الإسلامي، المصرية، وغيرها',
                 style: TextStyle(fontSize: 12),
               ),
-              trailing: const Icon(Icons.chevron_left_rounded),
+              trailing: const Icon(Icons.chevron_right_rounded),
               onTap: () {
                 Navigator.of(ctx).pop();
                 showPrayerCalculationMethodDialog(

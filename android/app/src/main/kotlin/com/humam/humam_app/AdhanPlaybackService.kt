@@ -109,12 +109,18 @@ class AdhanPlaybackService : Service() {
 
         requestAudioFocus()
 
+        val downloadedFile = findDownloadedVoiceFile(voiceId)
         val rawResId = resources.getIdentifier(voiceId, "raw", packageName)
-        val audioUri: Uri = if (rawResId != 0) {
-            Uri.parse("android.resource://$packageName/$rawResId")
-        } else {
-            Log.w(TAG, "Raw resource not found for voiceId=$voiceId, falling back to default ringtone")
-            RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+        val audioUri: Uri = when {
+            downloadedFile != null -> Uri.fromFile(downloadedFile)
+            rawResId != 0 -> Uri.parse("android.resource://$packageName/$rawResId")
+            else -> {
+                // لا نسقط بصمت لصوت مؤذن قديم/آخر (adhan_aqsa) إذا اختار المستخدم
+                // مؤذناً مختلفاً ثم حذفه أو لم يكتمل تنزيله — نستخدم نغمة النظام
+                // حتى لا يتكرر صوت الأذان القديم خطأً.
+                Log.w(TAG, "Voice $voiceId not found locally or in raw resources, falling back to default notification tone")
+                RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+            }
         }
 
         try {
@@ -192,6 +198,21 @@ class AdhanPlaybackService : Service() {
             if (wakeLock?.isHeld == true) wakeLock?.release()
         } catch (_: Exception) {}
         wakeLock = null
+    }
+
+    private fun findDownloadedVoiceFile(voiceId: String): java.io.File? {
+        return try {
+            val flutterDocsDir = java.io.File(filesDir.parentFile, "app_flutter/adhan_voices")
+            for (ext in arrayOf("mp3", "m4a")) {
+                val candidate = java.io.File(flutterDocsDir, "$voiceId.$ext")
+                if (candidate.exists() && candidate.length() > 1000L) {
+                    return candidate
+                }
+            }
+            null
+        } catch (_: Exception) {
+            null
+        }
     }
 
     private fun stopPlaybackAndNotification(cancelNotification: Boolean) {

@@ -5,6 +5,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../../core/text/time_format.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/islamic_pattern.dart';
 import 'azkar_progress.dart';
 import 'azkar_repository.dart';
 
@@ -170,7 +171,7 @@ class _AzkarFocusModeScreenState extends ConsumerState<AzkarFocusModeScreen>
                 Text(
                   'سياق الحديث والفضل والتخريج',
                   style: TextStyle(
-                    fontFamily: 'Cairo',
+                    fontFamily: 'IBMPlexSansArabic',
                     fontSize: 15,
                     fontWeight: FontWeight.w800,
                     color: isDark ? Colors.white : AppColors.navy,
@@ -201,7 +202,7 @@ class _AzkarFocusModeScreenState extends ConsumerState<AzkarFocusModeScreen>
                           Text(
                             'فضل الذكر المبارك:',
                             style: TextStyle(
-                              fontFamily: 'Cairo',
+                              fontFamily: 'IBMPlexSansArabic',
                               fontSize: 13,
                               fontWeight: FontWeight.w800,
                               color: isDark ? AppColors.goldPale : AppColors.goldDeep,
@@ -230,7 +231,7 @@ class _AzkarFocusModeScreenState extends ConsumerState<AzkarFocusModeScreen>
                           const Text(
                             'سِيَاقُ الحَدِيثِ الشَّرِيف:',
                             style: TextStyle(
-                              fontFamily: 'Cairo',
+                              fontFamily: 'IBMPlexSansArabic',
                               fontSize: 13,
                               fontWeight: FontWeight.w800,
                               color: AppColors.tealDeep,
@@ -353,7 +354,7 @@ class _AzkarFocusModeScreenState extends ConsumerState<AzkarFocusModeScreen>
             Text(
               title,
               style: TextStyle(
-                fontFamily: 'Cairo',
+                fontFamily: 'IBMPlexSansArabic',
                 fontSize: 16,
                 fontWeight: FontWeight.w800,
                 color: isDark ? Colors.white : AppColors.navy,
@@ -404,7 +405,9 @@ class _AzkarFocusModeScreenState extends ConsumerState<AzkarFocusModeScreen>
             colors: bgGradientColors,
           ),
         ),
-        child: SafeArea(
+        child: IslamicPatternBackground(
+          opacity: isDark ? 0.045 : 0.036,
+          child: SafeArea(
           child: Column(
             children: [
               // شريط تقدم الورد العلوي
@@ -488,7 +491,7 @@ class _AzkarFocusModeScreenState extends ConsumerState<AzkarFocusModeScreen>
                                         const Text(
                                           'ذِكْرٌ مَأْثُورٌ عَنِ النَّبِيِّ ﷺ',
                                           style: TextStyle(
-                                            fontFamily: 'Cairo',
+                                            fontFamily: 'IBMPlexSansArabic',
                                             fontSize: 10.5,
                                             fontWeight: FontWeight.w800,
                                             color: AppColors.goldDeep,
@@ -605,7 +608,7 @@ class _AzkarFocusModeScreenState extends ConsumerState<AzkarFocusModeScreen>
                                             Text(
                                               'سياق الحديث الشريف وفضله وتخريجه',
                                               style: TextStyle(
-                                                fontFamily: 'Cairo',
+                                                fontFamily: 'IBMPlexSansArabic',
                                                 fontSize: 12,
                                                 fontWeight: FontWeight.w700,
                                                 color: isDark ? AppColors.goldPale : AppColors.goldDeep,
@@ -793,7 +796,7 @@ class _AzkarFocusModeScreenState extends ConsumerState<AzkarFocusModeScreen>
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 Icon(
-                                  Icons.chevron_right_rounded,
+                                  Icons.chevron_left_rounded,
                                   size: 18,
                                   color: onSurface.withValues(
                                     alpha: _currentIndex > 0 ? 0.9 : 0.25,
@@ -861,7 +864,7 @@ class _AzkarFocusModeScreenState extends ConsumerState<AzkarFocusModeScreen>
                                 ),
                                 const SizedBox(width: 2),
                                 Icon(
-                                  Icons.chevron_left_rounded,
+                                  Icons.chevron_right_rounded,
                                   size: 18,
                                   color: onSurface.withValues(
                                     alpha: _currentIndex < widget.azkar.length - 1
@@ -880,6 +883,7 @@ class _AzkarFocusModeScreenState extends ConsumerState<AzkarFocusModeScreen>
               ),
             ],
           ),
+        ),
         ),
       ),
     );

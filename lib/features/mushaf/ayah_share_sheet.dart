@@ -216,7 +216,7 @@ class _AyahShareSheetState extends ConsumerState<AyahShareSheet> {
   Future<Uint8List?> _captureCardBytes() async {
     final boundary = _cardPreviewKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
     if (boundary == null) return null;
-    final image = await boundary.toImage(pixelRatio: 4.5); // دقة فائقة UHD
+    final image = await boundary.toImage(pixelRatio: 3.0); // حاد وآمن للذاكرة
     final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
     return byteData?.buffer.asUint8List();
   }
@@ -272,10 +272,8 @@ class _AyahShareSheetState extends ConsumerState<AyahShareSheet> {
     final isFull = _scopeMode == ShareScopeMode.fullPage;
     final ayahs = isFull ? _pageAyahs : _selectedAyahs;
 
-    if (reciter.mode == ReciterAudioMode.perSurahOnly || isFull) {
-      final targetReciterId = reciter.mode == ReciterAudioMode.perSurahOnly
-          ? _selectedReciterId
-          : 'alafasy';
+    if (reciter.mode == ReciterAudioMode.perSurahOnly) {
+      final targetReciterId = _selectedReciterId;
       final local = await localSurahAudioFile(targetReciterId, _surahId);
       if (local != null) return local;
 
@@ -285,10 +283,7 @@ class _AyahShareSheetState extends ConsumerState<AyahShareSheet> {
       if (await outFile.exists() && await outFile.length() > 0) return outFile;
       final dio = createDownloadDio();
       try {
-        final effectiveUrl =
-            reciterById(targetReciterId).mode == ReciterAudioMode.perSurahOnly
-            ? surahAudioUrl(targetReciterId, _surahId)
-            : surahAudioUrl('baleela', _surahId);
+        final effectiveUrl = surahAudioUrl(targetReciterId, _surahId);
         final res = await downloadResumable(
           dio: dio,
           url: effectiveUrl,
@@ -303,8 +298,9 @@ class _AyahShareSheetState extends ConsumerState<AyahShareSheet> {
       }
     }
 
-    // وضع perAyah: جمع آية واحدة أو عدة آيات (بحد أقصى ٢٠ آية للمقطع السريع)
-    final targetAyahs = ayahs.take(20).toList();
+    // وضع perAyah: جمع آيات النطاق أو الصفحة بصوت القارئ المختار فعلياً
+    // (لا نبدّل القارئ صمتاً لسورة كاملة لقارئ آخر أبداً).
+    final targetAyahs = ayahs.take(isFull ? 40 : 20).toList();
     if (targetAyahs.isEmpty) return null;
 
     final outFile = File(
@@ -372,21 +368,27 @@ class _AyahShareSheetState extends ConsumerState<AyahShareSheet> {
     }
   }
 
+  String _buildShareText() {
+    final isFull = _scopeMode == ShareScopeMode.fullPage;
+    final ayahsToShare = isFull ? _pageAyahs : _selectedAyahs;
+    if (ayahsToShare.isEmpty) return '';
+    final buffer = StringBuffer();
+    for (final a in ayahsToShare) {
+      buffer.write('${a.textUthmani} ﴿${toArabicDigits(a.ayah)}﴾ ');
+    }
+    final info = isFull
+        ? '[ القرآن الكريم — صفحة $_currentPageNumber — الجزء ${toArabicDigits(_juzNumber ?? 1)} ]'
+        : '[ سورة $_cleanSurahName : $_fromAyah - $_toAyah ]';
+    return '﴿ ${buffer.toString().trim()} ﴾\n\n$info\nبواسطة تطبيق هُمَام';
+  }
+
   Future<void> _executeShare() async {
     final isFull = _scopeMode == ShareScopeMode.fullPage;
     final ayahsToShare = isFull ? _pageAyahs : _selectedAyahs;
     if (ayahsToShare.isEmpty) return;
 
     if (_selectedTab == ShareTab.text) {
-      final buffer = StringBuffer();
-      for (final a in ayahsToShare) {
-        buffer.write('${a.textUthmani} ﴿${toArabicDigits(a.ayah)}﴾ ');
-      }
-      final info = isFull
-          ? '[ القرآن الكريم — صفحة $_currentPageNumber — الجزء ${toArabicDigits(_juzNumber ?? 1)} ]'
-          : '[ سورة $_cleanSurahName : $_fromAyah - $_toAyah ]';
-      final shareText = '﴿ ${buffer.toString().trim()} ﴾\n\n$info\nبواسطة تطبيق هُمَام';
-
+      final shareText = _buildShareText();
       await SharePlus.instance.share(ShareParams(text: shareText));
       if (mounted) Navigator.pop(context);
       return;
@@ -599,7 +601,7 @@ class _AyahShareSheetState extends ConsumerState<AyahShareSheet> {
                         'مشاركة',
                         textAlign: TextAlign.center,
                         style: TextStyle(
-                          fontFamily: 'Cairo',
+                          fontFamily: 'IBMPlexSansArabic',
                           color: Colors.white,
                           fontSize: 16,
                           fontWeight: FontWeight.w800,
@@ -705,7 +707,7 @@ class _AyahShareSheetState extends ConsumerState<AyahShareSheet> {
                           children: [
                             IconButton.filledTonal(
                               visualDensity: VisualDensity.compact,
-                              icon: const Icon(Icons.chevron_right_rounded, size: 18),
+                              icon: const Icon(Icons.chevron_left_rounded, size: 18),
                               tooltip: 'الصفحة السابقة',
                               onPressed: _currentPageNumber > 1
                                   ? () => _loadPageData(_currentPageNumber - 1)
@@ -740,7 +742,7 @@ class _AyahShareSheetState extends ConsumerState<AyahShareSheet> {
                             ),
                             IconButton.filledTonal(
                               visualDensity: VisualDensity.compact,
-                              icon: const Icon(Icons.chevron_left_rounded, size: 18),
+                              icon: const Icon(Icons.chevron_right_rounded, size: 18),
                               tooltip: 'الصفحة التالية',
                               onPressed: _currentPageNumber < 604
                                   ? () => _loadPageData(_currentPageNumber + 1)
@@ -1045,7 +1047,39 @@ class _AyahShareSheetState extends ConsumerState<AyahShareSheet> {
                 ),
                 child: Row(
                   children: [
-                    if (_selectedTab == ShareTab.image || _selectedTab == ShareTab.audio) ...[
+                    if (_selectedTab == ShareTab.text) ...[
+                      OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: accent,
+                          side: BorderSide(color: accent, width: 1.3),
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                        icon: const Icon(Icons.copy_rounded, size: 18),
+                        label: const Text(
+                          'نسخ',
+                          style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800),
+                        ),
+                        onPressed: _isProcessing
+                            ? null
+                            : () async {
+                                final messenger = ScaffoldMessenger.of(context);
+                                final text = _buildShareText();
+                                await Clipboard.setData(ClipboardData(text: text));
+                                if (!mounted) return;
+                                messenger.showSnackBar(
+                                  const SnackBar(
+                                    behavior: SnackBarBehavior.floating,
+                                    content: Text('تم نسخ النص بنجاح'),
+                                    duration: Duration(seconds: 2),
+                                  ),
+                                );
+                              },
+                      ),
+                      const SizedBox(width: 10),
+                    ] else if (_selectedTab == ShareTab.image || _selectedTab == ShareTab.audio) ...[
                       OutlinedButton.icon(
                         style: OutlinedButton.styleFrom(
                           foregroundColor: accent,
@@ -1118,7 +1152,7 @@ class _AyahShareSheetState extends ConsumerState<AyahShareSheet> {
             Text(
               label,
               style: TextStyle(
-                fontFamily: 'Cairo',
+                fontFamily: 'IBMPlexSansArabic',
                 fontSize: 12.5,
                 fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
                 color: selected ? Colors.white : (isDark ? Colors.white70 : accent),

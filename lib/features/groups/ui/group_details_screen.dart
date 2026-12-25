@@ -4,9 +4,8 @@ import 'package:share_plus/share_plus.dart';
 
 import '../../../core/theme/app_card.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/islamic_pattern.dart';
 import '../../../core/theme/widgets/app_confirmation_dialog.dart';
-import '../../notifications/adhan_notification_service.dart';
-import '../models/faith_group.dart';
 import '../providers/groups_providers.dart';
 import '../services/groups_service.dart';
 import 'widgets/challenge_tab.dart';
@@ -76,39 +75,8 @@ class _GroupDetailsScreenState extends ConsumerState<GroupDetailsScreen>
     final membersAsync = ref.watch(groupMembersStreamProvider(widget.groupId));
     final nudgesAsync = ref.watch(groupNudgesStreamProvider(widget.groupId));
 
-    ref.listen<AsyncValue<List<GroupNudge>>>(
-      groupNudgesStreamProvider(widget.groupId),
-      (prev, next) {
-        final currentUid = GroupsService.instance.currentUserId;
-        final list = next.value ?? [];
-        if (list.isNotEmpty) {
-          final latest = list.first;
-          if (latest.toUserId == currentUid &&
-              DateTime.now().difference(latest.sentAt).inMinutes < 5) {
-            final prevLatestId = prev?.value?.isNotEmpty == true
-                ? prev!.value!.first.id
-                : null;
-            if (latest.id != prevLatestId) {
-              if (latest.scheduledHour != null && latest.scheduledMinute != null) {
-                AdhanNotificationService.instance.scheduleGroupMemberReminder(
-                  key: 'nudge_${latest.id}',
-                  title: 'تذكير من ${latest.fromUserName}',
-                  body: latest.message,
-                  hour: latest.scheduledHour!,
-                  minute: latest.scheduledMinute!,
-                );
-              } else {
-                AdhanNotificationService.instance.showInstantAlert(
-                  id: 888000 + latest.id.hashCode.abs() % 1000,
-                  title: 'تشجيع من ${latest.fromUserName}',
-                  body: latest.message,
-                );
-              }
-            }
-          }
-        }
-      },
-    );
+    // ملاحظة: يتولّى `globalNudgesListenerProvider` عرض تنبيهات التواصي
+    // على مستوى التطبيق لتجنّب إطلاق نفس الإشعار مرتين.
 
     return Scaffold(
       // هيدر بتدرّج كحلي موحَّد مع بقية الأقسام ([AppColors.blue, AppColors.navy])
@@ -116,7 +84,7 @@ class _GroupDetailsScreenState extends ConsumerState<GroupDetailsScreen>
       // الأخرى (كان تيل بالاثنين، يكسر الهوية اللونية الموحّدة بين الأقسام).
       appBar: GradientAppBar(
         title: widget.groupName,
-        colors: const [AppColors.blue, AppColors.navy],
+        colors: const [AppColors.green, AppColors.greenDeep],
         actions: [
           IconButton(
             tooltip: 'إرسال تذكير للصحبة',
@@ -189,7 +157,8 @@ class _GroupDetailsScreenState extends ConsumerState<GroupDetailsScreen>
           ],
         ),
       ),
-      body: groupAsync.when(
+      body: IslamicPatternBackground(
+        child: groupAsync.when(
         data: (group) {
           if (group == null) {
             return const Center(child: Text('المجموعة غير متوفرة أو تم حذفها'));
@@ -267,6 +236,7 @@ class _GroupDetailsScreenState extends ConsumerState<GroupDetailsScreen>
             ),
           ),
         ),
+      ),
       ),
     );
   }

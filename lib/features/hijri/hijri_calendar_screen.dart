@@ -93,7 +93,7 @@ class _HijriCalendarScreenState extends ConsumerState<HijriCalendarScreen> {
     return Scaffold(
       appBar: GradientAppBar(
         title: 'التقويم الهجري',
-        colors: const [Color(0xFF0F3B32), Color(0xFF08221D)],
+        colors: const [AppColors.green, AppColors.greenDeep],
         actions: [
           IconButton(
             icon: const Icon(Icons.today_outlined, color: Colors.white),
@@ -118,7 +118,7 @@ class _HijriCalendarScreenState extends ConsumerState<HijriCalendarScreen> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   IconButton(
-                    icon: const Icon(Icons.chevron_right_rounded),
+                    icon: const Icon(Icons.chevron_left_rounded),
                     tooltip: 'الشهر السابق',
                     onPressed: _prevMonth,
                   ),
@@ -143,7 +143,7 @@ class _HijriCalendarScreenState extends ConsumerState<HijriCalendarScreen> {
                     ],
                   ),
                   IconButton(
-                    icon: const Icon(Icons.chevron_left_rounded),
+                    icon: const Icon(Icons.chevron_right_rounded),
                     tooltip: 'الشهر القادم',
                     onPressed: _nextMonth,
                   ),
@@ -315,6 +315,8 @@ class _SelectedDayCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final onSurface = Theme.of(context).colorScheme.onSurface;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final goldColor = isDark ? AppColors.goldOnDark : AppColors.goldDeep;
     final occasion = hijriOccasionFor(date);
     final hCal = HijriCalendar.fromDate(date);
     final isWhiteDay = hCal.hDay == 13 || hCal.hDay == 14 || hCal.hDay == 15;
@@ -366,7 +368,7 @@ class _SelectedDayCard extends StatelessWidget {
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.star_outline, color: AppColors.goldDeep, size: 18),
+                    Icon(Icons.star_outline, color: goldColor, size: 18),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Column(
@@ -374,7 +376,7 @@ class _SelectedDayCard extends StatelessWidget {
                         children: [
                           Text(
                             occasion?.title ?? 'من الأيام البيض المباركة (يُستحب صيامها)',
-                            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppColors.goldDeep),
+                            style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: goldColor),
                           ),
                           if (occasion != null)
                             Text(
@@ -398,18 +400,32 @@ class _SelectedDayCard extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   for (final t in dayTimes)
-                    Column(
-                      children: [
-                        Text(t.moment.nameAr, style: TextStyle(fontSize: 11, color: onSurface.withValues(alpha: 0.6))),
-                        const SizedBox(height: 2),
-                        Text(
-                          formatTimeOfDay(t.time.hour, t.time.minute),
-                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: onSurface),
-                        ),
-                      ],
+                    Expanded(
+                      child: Column(
+                        children: [
+                          Text(
+                            t.moment.nameAr,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: onSurface.withValues(alpha: 0.6),
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            formatTimeOfDay(t.time.hour, t.time.minute),
+                            maxLines: 1,
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                              color: onSurface,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                 ],
               ),

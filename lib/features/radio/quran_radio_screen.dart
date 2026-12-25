@@ -4,8 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:just_audio/just_audio.dart';
 
+import '../../core/text/time_format.dart' show toArabicDigits;
 import '../../core/theme/app_card.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/islamic_pattern.dart';
 import '../audio/quran_audio_handler.dart';
 import '../audio/services/app_audio_coordinator.dart';
 import 'radio_audio_providers.dart';
@@ -41,7 +43,7 @@ const List<QuranRadioStation> kQuranRadioStations = [
     category: 'scholars',
     streamUrl: 'https://qurango.net/radio/fatwa',
     icon: Icons.school_outlined,
-    imageAsset: 'assets/images/scholars/othaymeen.png',
+    imageAsset: 'assets/images/scholars/othaymeen.webp',
   ),
   QuranRadioStation(
     id: 'seerah_zilal_radio',
@@ -376,13 +378,13 @@ const List<QuranRadioStation> kQuranRadioStations = [
 /// المحطة، بدل استخدام نفس لون التمييز (`themeAccent`) للجميع (بطلب صاحب
 /// المشروع "القوائم كثير بدائية").
 Color _categoryColor(String category) => switch (category) {
-  'scholars' => AppColors.purple,
+  'scholars' => AppColors.greenDeep,
   'haramain' => AppColors.goldDeep,
   'reciters' => AppColors.tealDeep,
-  'live' => const Color(0xFFE74C3C),
-  'general' => const Color(0xFF2E7D32),
-  'sunnah' => AppColors.blue,
-  _ => AppColors.navy,
+  'live' => AppColors.green,
+  'general' => AppColors.teal,
+  'sunnah' => AppColors.goldDeep,
+  _ => AppColors.green,
 };
 
 String _categoryLabel(String category) => switch (category) {
@@ -411,11 +413,14 @@ class QuranRadioScreen extends ConsumerStatefulWidget {
 }
 
 class _QuranRadioScreenState extends ConsumerState<QuranRadioScreen> {
+  // مؤقت نوم مشترك بعمر التطبيق حتى لا يُلغى عند مغادرة شاشة الإذاعة
+  static Timer? _sleepFireTimer;
+  static Timer? _sleepTickTimer;
+  static DateTime? _globalSleepEndsAt;
+
   late final AudioPlayer _player;
   StreamSubscription<PlayerState>? _playerStateSub;
-  Timer? _sleepFireTimer;
-  Timer? _sleepTickTimer;
-  DateTime? _sleepEndsAt;
+  DateTime? get _sleepEndsAt => _globalSleepEndsAt;
   bool _isPlaying = false;
   bool _isLoading = false;
   String _searchQuery = '';
@@ -433,6 +438,13 @@ class _QuranRadioScreenState extends ConsumerState<QuranRadioScreen> {
     // `ref` غير متاح بمُهيِّئ حقل — لازم تُقرأ القيمة من الـprovider هون
     // بـinitState، لا بتعريف الحقل مباشرة (نفس تحفّظ duroos_lectures_screen.dart).
     _player = ref.read(radioAudioPlayerProvider);
+    if (_globalSleepEndsAt != null &&
+        _globalSleepEndsAt!.isAfter(DateTime.now())) {
+      _sleepTickTimer?.cancel();
+      _sleepTickTimer = Timer.periodic(const Duration(minutes: 1), (_) {
+        if (mounted) setState(() {});
+      });
+    }
     // المشغّل مشترك بعمر التطبيق (راجع radioAudioPlayerProvider) — حالته
     // الحالية قد تعكس محطة بدأت تشغيلها زيارة سابقة لهذه الشاشة واستمرت
     // بالخلفية، لذا نقرأها فوراً بدل انتظار أول حدث بالبث فقط.
@@ -455,8 +467,10 @@ class _QuranRadioScreenState extends ConsumerState<QuranRadioScreen> {
 
   @override
   void dispose() {
-    _sleepFireTimer?.cancel();
+    // نُبقي `_sleepFireTimer` حياً بعمر التطبيق لإيقاف البث بالوقت المحدد
+    // حتى بعد مغادرة الشاشة، ونلغي مؤقّت تحديث الواجهة فقط.
     _sleepTickTimer?.cancel();
+    _sleepTickTimer = null;
     // لا نتخلّص من `_player` هنا — مشغّل مشترك بعمر التطبيق (راجع
     // radioAudioPlayerProvider) يستمر بالتشغيل بالخلفية حتى لو أُغلقت هذه
     // الشاشة بالذات؛ يُتخلَّص منه مرة واحدة فقط عبر `ref.onDispose` بذاك
@@ -468,11 +482,17 @@ class _QuranRadioScreenState extends ConsumerState<QuranRadioScreen> {
   void _startSleepTimer(int minutes) {
     _sleepFireTimer?.cancel();
     _sleepTickTimer?.cancel();
-    setState(() => _sleepEndsAt = DateTime.now().add(Duration(minutes: minutes)));
+    final player = ref.read(radioAudioPlayerProvider);
+    setState(
+      () => _globalSleepEndsAt = DateTime.now().add(Duration(minutes: minutes)),
+    );
 
     _sleepFireTimer = Timer(Duration(minutes: minutes), () {
-      ref.read(radioAudioPlayerProvider).pause();
-      if (mounted) setState(() => _sleepEndsAt = null);
+      player.pause();
+      _globalSleepEndsAt = null;
+      _sleepTickTimer?.cancel();
+      _sleepTickTimer = null;
+      if (mounted) setState(() {});
     });
 
     _sleepTickTimer = Timer.periodic(const Duration(minutes: 1), (_) {
@@ -483,7 +503,9 @@ class _QuranRadioScreenState extends ConsumerState<QuranRadioScreen> {
   void _cancelSleepTimer() {
     _sleepFireTimer?.cancel();
     _sleepTickTimer?.cancel();
-    setState(() => _sleepEndsAt = null);
+    _sleepFireTimer = null;
+    _sleepTickTimer = null;
+    setState(() => _globalSleepEndsAt = null);
   }
 
   void _showSleepTimerSheet() {
@@ -567,7 +589,10 @@ class _QuranRadioScreenState extends ConsumerState<QuranRadioScreen> {
       return;
     }
 
-    final isNewStation = active?.id != station.id;
+    final needsSetUrl =
+        active?.id != station.id ||
+        _player.audioSource == null ||
+        _player.processingState == ProcessingState.idle;
     setState(() => _isLoading = true);
     await ref.read(appAudioCoordinatorProvider).prepareForPlayback(AudioCategory.radio);
     activeNotifier.set(station);
@@ -589,7 +614,7 @@ class _QuranRadioScreenState extends ConsumerState<QuranRadioScreen> {
       if (ref.read(activeRadioStationProvider)?.id != station.id) return;
 
       try {
-        if (isNewStation) {
+        if (needsSetUrl) {
           await _player.setUrl(url);
         }
         if (mounted) {
@@ -686,8 +711,8 @@ class _QuranRadioScreenState extends ConsumerState<QuranRadioScreen> {
                 begin: Alignment.topRight,
                 end: Alignment.bottomLeft,
                 colors: isDark
-                    ? [const Color(0xFF1A2634), const Color(0xFF0F172A)]
-                    : [AppColors.navy.withValues(alpha: 0.08), AppColors.tealDeep.withValues(alpha: 0.08)],
+                    ? [AppColors.surface2Dark, AppColors.surfaceDark]
+                    : [AppColors.green.withValues(alpha: 0.08), AppColors.tealDeep.withValues(alpha: 0.08)],
               ),
               border: Border.all(
                 color: (isDark ? AppColors.lineDark : AppColors.tealDeep.withValues(alpha: 0.2)),
@@ -700,7 +725,7 @@ class _QuranRadioScreenState extends ConsumerState<QuranRadioScreen> {
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     gradient: const LinearGradient(
-                      colors: [AppColors.tealDeep, AppColors.navy],
+                      colors: [AppColors.green, AppColors.greenDeep],
                     ),
                     boxShadow: [
                       BoxShadow(
@@ -728,19 +753,23 @@ class _QuranRadioScreenState extends ConsumerState<QuranRadioScreen> {
                             ),
                           ),
                           const SizedBox(width: 6),
-                          Text(
-                            'إذاعات القرآن الكريم المباشرة',
-                            style: TextStyle(
-                              fontWeight: FontWeight.w800,
-                              fontSize: 13.5,
-                              color: onSurface,
+                          Expanded(
+                            child: Text(
+                              'إذاعات القرآن الكريم المباشرة',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontWeight: FontWeight.w800,
+                                fontSize: 13.5,
+                                color: onSurface,
+                              ),
                             ),
                           ),
                         ],
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        'أكثر من 30 إذاعة وبث حي من الحرمين الشريفين وكبار القراء',
+                        '${toArabicDigits(kQuranRadioStations.length)} إذاعة وبث حي من الحرمين الشريفين وكبار القراء',
                         style: TextStyle(
                           fontSize: 11,
                           color: onSurface.withValues(alpha: 0.65),
@@ -805,7 +834,7 @@ class _QuranRadioScreenState extends ConsumerState<QuranRadioScreen> {
                   color: isCurrent
                       ? themeAccent(context).withValues(alpha: 0.18)
                       : (Theme.of(context).cardTheme.color ??
-                            (isDark ? const Color(0xFF16302A) : Colors.white)),
+                            (isDark ? AppColors.surfaceDark : Colors.white)),
                   borderRadius: BorderRadius.circular(14),
                   child: InkWell(
                     borderRadius: BorderRadius.circular(14),
@@ -868,7 +897,7 @@ class _QuranRadioScreenState extends ConsumerState<QuranRadioScreen> {
                   : null,
               contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               filled: true,
-              fillColor: isDark ? const Color(0xFF1E293B) : Colors.grey.shade100,
+              fillColor: isDark ? AppColors.surface2Dark : AppColors.paper2,
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(16),
                 borderSide: BorderSide.none,
@@ -886,7 +915,7 @@ class _QuranRadioScreenState extends ConsumerState<QuranRadioScreen> {
               _CategoryChip(
                 label: 'الكل (${kQuranRadioStations.length})',
                 icon: Icons.all_inclusive_rounded,
-                color: AppColors.navy,
+                color: AppColors.green,
                 isSelected: _selectedCategory == 'all',
                 onTap: () => setState(() => _selectedCategory = 'all'),
               ),
@@ -951,7 +980,7 @@ class _QuranRadioScreenState extends ConsumerState<QuranRadioScreen> {
                     return Material(
                       color: isActive
                           ? catColor.withValues(alpha: isDark ? 0.18 : 0.08)
-                          : (isDark ? const Color(0xFF1B2430) : Colors.white),
+                          : (isDark ? AppColors.surfaceDark : Colors.white),
                       borderRadius: BorderRadius.circular(18),
                       child: InkWell(
                         borderRadius: BorderRadius.circular(18),
@@ -1106,11 +1135,15 @@ class _QuranRadioScreenState extends ConsumerState<QuranRadioScreen> {
                                     : 'إضافة للمفضلة',
                                 onPressed: () => _toggleFavorite(station.id),
                               ),
-                              IconButton.filledTonal(
+                              IconButton(
                                 tooltip: (isActive && _isPlaying) ? 'إيقاف مؤقت' : 'تشغيل',
                                 style: IconButton.styleFrom(
-                                  backgroundColor: isActive ? catColor : null,
-                                  foregroundColor: isActive ? Colors.white : null,
+                                  backgroundColor: isActive
+                                      ? catColor
+                                      : onSurface.withValues(alpha: 0.06),
+                                  foregroundColor: isActive
+                                      ? Colors.white
+                                      : onSurface.withValues(alpha: 0.78),
                                 ),
                                 icon: isActive && _isLoading
                                     ? const SizedBox(
@@ -1120,7 +1153,7 @@ class _QuranRadioScreenState extends ConsumerState<QuranRadioScreen> {
                                       )
                                     : Icon(
                                         isActive && _isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
-                                        size: 24,
+                                        size: 22,
                                       ),
                                 onPressed: () => _togglePlay(station),
                               ),
@@ -1138,24 +1171,41 @@ class _QuranRadioScreenState extends ConsumerState<QuranRadioScreen> {
     final scaffold = Scaffold(
       appBar: widget.isStandalone
           ? GradientAppBar(
-              title: 'إذاعة القرآن الكريم (مباشر)',
-              colors: const [AppColors.tealDeep, AppColors.navy],
+              title: 'إذاعة القرآن الكريم',
+              centerTitle: true,
+              colors: const [AppColors.green, AppColors.greenDeep],
               actions: [
-                IconButton(
-                  tooltip: 'مؤقّت النوم',
+                TextButton.icon(
                   onPressed: _showSleepTimerSheet,
-                  icon: remainingMinutes == null
-                      ? const Icon(Icons.bedtime_outlined)
-                      : Badge(
-                          label: Text('$remainingMinutes'),
-                          backgroundColor: AppColors.gold,
-                          child: const Icon(Icons.bedtime),
-                        ),
+                  style: TextButton.styleFrom(
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                  ),
+                  icon: Icon(
+                    remainingMinutes == null
+                        ? Icons.timer_outlined
+                        : Icons.timer_rounded,
+                    size: 18,
+                    color: remainingMinutes == null
+                        ? Colors.white
+                        : AppColors.goldOnDark,
+                  ),
+                  label: Text(
+                    remainingMinutes == null
+                        ? 'مؤقّت النوم'
+                        : '${toArabicDigits(remainingMinutes)} د',
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                 ),
               ],
             )
           : null,
-      body: content,
+      body: widget.isStandalone
+          ? IslamicPatternBackground(child: content)
+          : content,
     );
 
     return scaffold;
@@ -1183,7 +1233,7 @@ class _CategoryChip extends StatelessWidget {
     return Material(
       color: isSelected
           ? color
-          : (isDark ? const Color(0xFF1A2330) : Colors.white),
+          : (isDark ? AppColors.surfaceDark : Colors.white),
       borderRadius: BorderRadius.circular(14),
       child: InkWell(
         borderRadius: BorderRadius.circular(14),

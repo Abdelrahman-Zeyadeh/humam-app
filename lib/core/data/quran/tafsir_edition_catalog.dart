@@ -97,6 +97,50 @@ const List<TafsirEditionCatalogEntry> kTafsirEditionCatalog = [
     embedded: false,
     approxDownloadBytes: 12268000,
   ),
+  TafsirEditionCatalogEntry(
+    key: 'aysar_al_tafasir',
+    nameAr: 'أيسر التفاسير (الجزائري)',
+    embedded: false,
+    approxDownloadBytes: 2388664,
+  ),
+  TafsirEditionCatalogEntry(
+    key: 'tadabbur_amal',
+    nameAr: 'القرآن تدبر وعمل',
+    embedded: false,
+    approxDownloadBytes: 1734964,
+  ),
+  TafsirEditionCatalogEntry(
+    key: 'zad_al_masir',
+    nameAr: 'زاد المسير (ابن الجوزي)',
+    embedded: false,
+    approxDownloadBytes: 3426053,
+  ),
+  TafsirEditionCatalogEntry(
+    key: 'fath_al_qadir',
+    nameAr: 'فتح القدير (الشوكاني)',
+    embedded: false,
+    approxDownloadBytes: 23591777,
+  ),
+  TafsirEditionCatalogEntry(
+    key: 'ma_thoor',
+    nameAr: 'موسوعة التفسير المأثور (مركز تفسير)',
+    embedded: false,
+    approxDownloadBytes: 11535225,
+  ),
+  TafsirEditionCatalogEntry(
+    key: 'ibn_abi_hatim',
+    nameAr: 'تفسير ابن أبي حاتم',
+    embedded: false,
+    approxDownloadBytes: 1749545,
+    coverageNote: 'تغطية جزئية من المصدر الأصلي (نحو ٣٥٪ من آيات القرآن — ٢٢١١ آية).',
+  ),
+  TafsirEditionCatalogEntry(
+    key: 'ibn_al_qayyim',
+    nameAr: 'التفسير القيّم (ابن القيم)',
+    embedded: false,
+    approxDownloadBytes: 6611819,
+    coverageNote: 'تفسير منتقى من مؤلفات ابن القيم رحمه الله (نحو ٣٣٪ من آيات القرآن — ٢٠٦٤ آية).',
+  ),
 
   // إعراب القرآن الكريم
   TafsirEditionCatalogEntry(
@@ -127,6 +171,13 @@ const List<TafsirEditionCatalogEntry> kTafsirEditionCatalog = [
     nameAr: 'معاني الكلمات وغريب القرآن',
     embedded: false,
     approxDownloadBytes: 367000,
+    category: 'words',
+  ),
+  TafsirEditionCatalogEntry(
+    key: 'seraj_gharib',
+    nameAr: 'السراج في بيان غريب القرآن (الخضيري)',
+    embedded: false,
+    approxDownloadBytes: 179635,
     category: 'words',
   ),
 ];

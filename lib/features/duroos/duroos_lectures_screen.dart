@@ -8,6 +8,7 @@ import '../../core/data/user/duroos_prefs.dart';
 import '../../core/text/arabic_normalizer.dart';
 import '../../core/theme/app_card.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/islamic_pattern.dart';
 import '../audio/quran_audio_handler.dart';
 import '../audio/services/app_audio_coordinator.dart';
 import 'duroos_audio_providers.dart';
@@ -55,6 +56,7 @@ class _DuroosLecturesScreenState extends ConsumerState<DuroosLecturesScreen> {
   late final AudioPlayer _player;
   late Future<void> _future;
   StreamSubscription<PlayerState>? _playerStateSub;
+  int _lastRecordedSec = -1;
   StreamSubscription<Duration>? _positionSub;
   bool _isPlaying = false;
   bool _isLoading = false;
@@ -125,7 +127,10 @@ class _DuroosLecturesScreenState extends ConsumerState<DuroosLecturesScreen> {
       if (active == null) return;
       final durationSecs = _player.duration?.inSeconds ?? 0;
       final currentSecs = pos.inSeconds;
-      if (currentSecs > 3 && currentSecs % 4 == 0) {
+      if (currentSecs > 3 &&
+          currentSecs != _lastRecordedSec &&
+          currentSecs % 4 == 0) {
+        _lastRecordedSec = currentSecs;
         ref
             .read(duroosHistoryProvider.notifier)
             .recordProgress(
@@ -460,7 +465,7 @@ class _DuroosLecturesScreenState extends ConsumerState<DuroosLecturesScreen> {
     return Scaffold(
       appBar: GradientAppBar(
         title: widget.title,
-        colors: const [AppColors.tealDeep, AppColors.navy],
+        colors: const [AppColors.green, AppColors.greenDeep],
         bottomRadius: 20,
         actions: [
           IconButton(
@@ -476,7 +481,8 @@ class _DuroosLecturesScreenState extends ConsumerState<DuroosLecturesScreen> {
           ),
         ],
       ),
-      body: FutureBuilder<void>(
+      body: IslamicPatternBackground(
+        child: FutureBuilder<void>(
         future: _future,
         builder: (context, snapshot) {
           if (snapshot.connectionState != ConnectionState.done) {
@@ -650,7 +656,7 @@ class _DuroosLecturesScreenState extends ConsumerState<DuroosLecturesScreen> {
                           subtitle: category.count != null
                               ? '${category.count} محاضرة'
                               : null,
-                          trailing: const Icon(Icons.chevron_left, size: 20),
+                          trailing: const Icon(Icons.chevron_right, size: 20),
                           onTap: () => Navigator.of(context).push(
                             MaterialPageRoute(
                               builder: (_) => DuroosLecturesScreen(
@@ -757,6 +763,7 @@ class _DuroosLecturesScreenState extends ConsumerState<DuroosLecturesScreen> {
             ],
           );
         },
+      ),
       ),
       bottomSheet: activeLecture == null
           ? null

@@ -1,3 +1,5 @@
+import 'khalid_juhaym_urls.dart';
+
 /// نمط ملفات القارئ: `perAyah` = ملف منفصل لكل آية (يسمح بالتظليل المتزامن
 /// وتكرار آية/مقطع بدقة)، `perSurahOnly` = ملف واحد للسورة كاملة (لا يوجد
 /// مصدر تقسيم بالآية موثّق لهذا القارئ بعد — لا تظليل متزامن ولا تكرار
@@ -54,6 +56,8 @@ const List<Reciter> kReciters = [
   Reciter(id: 'tunaiji', nameAr: 'خليفة الطنيجي', mode: ReciterAudioMode.perAyah),
   Reciter(id: 'matroud', nameAr: 'عبد الله مطرود', mode: ReciterAudioMode.perAyah),
   Reciter(id: 'akhdar', nameAr: 'إبراهيم الأخضر', mode: ReciterAudioMode.perAyah),
+  Reciter(id: 'khalid_jalil', nameAr: 'خالد الجليل', mode: ReciterAudioMode.perSurahOnly),
+  Reciter(id: 'khalid_juhaym', nameAr: 'خالد يوسف الجهيم', mode: ReciterAudioMode.perSurahOnly),
   Reciter(id: 'baleela', nameAr: 'بندر بليلة (إمام المسجد الحرام)', mode: ReciterAudioMode.perSurahOnly),
   Reciter(id: 'barhaji', nameAr: 'محمد برهجي (تلاوة حجازية خاشعة)', mode: ReciterAudioMode.perSurahOnly),
   Reciter(id: 'talib_hamid', nameAr: 'أحمد بن طالب بن حميد (إمام المسجد النبوي)', mode: ReciterAudioMode.perSurahOnly),
@@ -120,6 +124,7 @@ String ayahAudioUrl(String reciterId, int surah, int ayah) {
 
 /// مسار السيرفر السحابي لقراء السورة الكاملة (شبكة التوزيع المباشرة Mp3Quran CDN)
 String _surahAudioBaseUrl(String reciterId) => switch (reciterId) {
+  'khalid_jalil' => 'https://cdn.mp3quran.net/audio/khalid-jalil/r1',
   'qarafi' => 'https://cdn.mp3quran.net/audio/abdullah-qarafi/r1',
   'barhaji' => 'https://cdn.mp3quran.net/audio/muhammad-burhaji/r1',
   'talib_hamid' => 'https://cdn.mp3quran.net/audio/ahmad-humaid/r1',
@@ -139,6 +144,7 @@ String _surahAudioBaseUrl(String reciterId) => switch (reciterId) {
 
 /// رابط ملف سورة كاملة واحد — راجع [_surahAudioBaseUrl].
 String surahAudioUrl(String reciterId, int surah) {
+  if (reciterId == 'khalid_juhaym') return khalidJuhaymSurahUrl(surah);
   final s = surah.toString().padLeft(3, '0');
   return '${_surahAudioBaseUrl(reciterId)}/$s.mp3';
 }

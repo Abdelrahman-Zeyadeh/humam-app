@@ -10,7 +10,7 @@ import '../../core/theme/app_colors.dart';
 ///
 /// [dateKey]: يوم منطقي مخصّص (`yyyy-M-d`) بدل اليوم التقويمي — شاشة قيام
 /// الليل تمرّره (ليلة أمس المنطقية في ساعات ما بعد منتصف الليل) كي لا
-/// يتناقض "تمّ اليوم/لسا اليوم" مع زر التسجيل بنفس الشاشة (بند ٥-٤).
+/// يتناقض "تمّ اليوم/لم يُنجَز اليوم" مع زر التسجيل بنفس الشاشة (بند ٥-٤).
 class StreakStatusRow extends ConsumerWidget {
   const StreakStatusRow({super.key, required this.category, this.dateKey});
   final String category;
@@ -36,15 +36,25 @@ class StreakStatusRow extends ConsumerWidget {
             color: themeAccent(context),
           ),
           const SizedBox(width: 4),
-          Text(
-            '$days يوم متتالي بهذه الخانة',
-            style: TextStyle(
-              fontSize: 12,
-              color: onSurface.withValues(alpha: 0.6),
-              fontWeight: FontWeight.w600,
+          Expanded(
+            child: Text(
+              days == 1
+                  ? 'يوم واحد متتالٍ في هذا الورد'
+                  : days == 2
+                      ? 'يومان متتاليان في هذا الورد'
+                      : (days >= 3 && days <= 10)
+                          ? '$days أيام متتالية في هذا الورد'
+                          : '$days يوماً متتالياً في هذا الورد',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 12,
+                color: onSurface.withValues(alpha: 0.6),
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
-          const Spacer(),
+          const SizedBox(width: 8),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
             decoration: BoxDecoration(
@@ -65,7 +75,7 @@ class StreakStatusRow extends ConsumerWidget {
                 ),
                 const SizedBox(width: 4),
                 Text(
-                  doneToday ? 'تمّ اليوم' : 'لسا اليوم',
+                  doneToday ? 'أُنجز اليوم' : 'لم يُنجَز اليوم',
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w700,

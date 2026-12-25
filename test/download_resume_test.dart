@@ -168,7 +168,8 @@ void main() {
 
   test('عميل التنزيل المُوحَّد يضبط مهل الاتصال والاستقبال (٦-١)', () {
     final dio = createDownloadDio();
-    expect(dio.options.connectTimeout, const Duration(seconds: 20));
-    expect(dio.options.receiveTimeout, const Duration(seconds: 45));
+    expect(dio.options.connectTimeout, const Duration(seconds: 12));
+    expect(dio.options.receiveTimeout, const Duration(seconds: 20));
+    expect(dio.options.sendTimeout, const Duration(seconds: 15));
   });
 }

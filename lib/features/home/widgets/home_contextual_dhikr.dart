@@ -300,7 +300,7 @@ class _HomeContextualDhikrState extends ConsumerState<HomeContextualDhikr> {
           colors: isDark
               ? [
                   color.withValues(alpha: 0.22),
-                  const Color(0xFF0F172A).withValues(alpha: 0.95),
+                  AppColors.surfaceDark.withValues(alpha: 0.95),
                 ]
               : [
                   color.withValues(alpha: 0.12),

@@ -8,6 +8,7 @@ import '../../core/data/user/user_repository.dart';
 import '../../core/text/time_format.dart';
 import '../../core/theme/app_card.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/islamic_pattern.dart';
 import '../home/weekly_report_screen.dart';
 
 /// درجة إنجاز واحدة — من الأدنى للأعلى
@@ -98,10 +99,11 @@ class AchievementsScreen extends ConsumerWidget {
           title: 'الأوسمة والإنجازات',
           centerTitle: true,
           colors: isDark
-              ? const [Color(0xFF132E27), AppColors.bgDark]
+              ? const [AppColors.surfaceDark, AppColors.bgDark]
               : const [AppColors.green, AppColors.greenDeep],
         ),
-        body: ListView(
+        body: IslamicPatternBackground(
+          child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 36),
           children: [
             // 1. شريط المعالم العامة الثلاثة الفاخر
@@ -110,7 +112,7 @@ class AchievementsScreen extends ConsumerWidget {
                 Expanded(
                   child: _StatTile(
                     icon: Icons.local_fire_department_rounded,
-                    color: const Color(0xFFE65100),
+                    color: isDark ? AppColors.goldOnDark : AppColors.goldDeep,
                     value: toArabicDigits(bestStreak),
                     label: 'أقوى سلسلة',
                     isDark: isDark,
@@ -120,7 +122,7 @@ class AchievementsScreen extends ConsumerWidget {
                 Expanded(
                   child: _StatTile(
                     icon: Icons.bookmark_rounded,
-                    color: const Color(0xFF0288D1),
+                    color: isDark ? AppColors.greenOnDark : AppColors.green,
                     value: toArabicDigits(completedKhatmas),
                     label: 'ختمات مكتملة',
                     isDark: isDark,
@@ -130,7 +132,7 @@ class AchievementsScreen extends ConsumerWidget {
                 Expanded(
                   child: _StatTile(
                     icon: Icons.menu_book_rounded,
-                    color: const Color(0xFF7B1FA2),
+                    color: isDark ? AppColors.greenOnDark : AppColors.tealDeep,
                     value: toArabicDigits(completedHifzPlans),
                     label: 'خطط الحفظ',
                     isDark: isDark,
@@ -211,12 +213,17 @@ class AchievementsScreen extends ConsumerWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 4),
-            Text(
-              '«أَحَبُّ الْأَعْمَالِ إِلَى اللَّهِ أَدْوَمُهَا وَإِنْ قَلَّ» — داوم على طاعتك لترتقي بالوسام',
-              style: TextStyle(
-                fontSize: 11.5,
-                color: onSurface.withValues(alpha: 0.6),
+            const SizedBox(height: 6),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Text(
+                '«أَحَبُّ الْأَعْمَالِ إِلَى اللَّهِ أَدْوَمُهَا وَإِنْ قَلَّ» — داوم على طاعتك لترتقي بالوسام',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  height: 1.5,
+                  color: onSurface.withValues(alpha: 0.65),
+                ),
               ),
             ),
             const SizedBox(height: 14),
@@ -244,6 +251,7 @@ class AchievementsScreen extends ConsumerWidget {
               },
             ),
           ],
+        ),
         ),
       ),
     );
@@ -289,7 +297,7 @@ class _StatTile extends StatelessWidget {
               fontSize: 20,
               fontWeight: FontWeight.w900,
               color: onSurface,
-              fontFamily: 'Cairo',
+              fontFamily: 'IBMPlexSansArabic',
               height: 1,
             ),
           ),
@@ -391,7 +399,7 @@ class _CrestCard extends StatelessWidget {
           Text(
             tier.nextThreshold == null
                 ? '${toArabicDigits(days)} يوماً — أعلى وسام'
-                : '${toArabicDigits(days)} / ${toArabicDigits(tier.nextThreshold)} يوماً',
+                : '${toArabicDigits(days)} من ${toArabicDigits(tier.nextThreshold)} يوماً',
             style: TextStyle(
               fontSize: 10,
               fontWeight: FontWeight.w600,

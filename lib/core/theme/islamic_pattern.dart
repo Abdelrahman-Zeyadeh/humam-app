@@ -3,15 +3,15 @@ import 'package:flutter/material.dart';
 
 import 'app_colors.dart';
 
-/// خلفية معمارية أندلسية أصيلة — شبيكة هندسية دقيقة هادئة، مع قوس محرابي
-/// متقن وسماء نجوم طبيعية واقعية (نقاط ضوئية متفاوتة اللمعان وهلال رقيق)
-/// بعيداً عن الأشكال الهندسية الحادة المتناثرة.
+/// خلفية معمارية أندلسية أصيلة — شبيكة خاتم أندلسي متصلة ثنائية اللون
+/// (زمردي + ذهبي)، تتصدّرها طاقة محرابية مقنطرة وشَمْسَتَان متوازنتان
+/// بوضوح بصري غني لا يطغى على قراءة المحتوى.
 class IslamicPatternBackground extends StatelessWidget {
   const IslamicPatternBackground({
     super.key,
     required this.child,
     this.opacity,
-    this.tileSize = 104,
+    this.tileSize = 116,
     this.color,
     this.showTopArchGlow = true,
   });
@@ -25,66 +25,70 @@ class IslamicPatternBackground extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final primaryAccent = Theme.of(context).colorScheme.primary;
-    final patternColor =
-        color ?? (isDark ? AppColors.greenOnDark : primaryAccent);
-    final archAccent =
-        color ?? (isDark ? AppColors.greenOnDark : AppColors.green);
-    final tileOpacity = opacity ?? (isDark ? 0.03 : 0.06);
-    final archOpacity = isDark ? 0.10 : 0.22;
+    final primaryAccent =
+        color ?? (isDark ? AppColors.goldOnDark : AppColors.green);
+    final secondaryAccent =
+        isDark ? AppColors.greenOnDark : AppColors.goldDeep;
+    final effectiveOpacity = opacity ?? (isDark ? 0.048 : 0.040);
 
     return Stack(
       fit: StackFit.passthrough,
       children: [
-        // 1. نسيج الفسيفساء الأندلسية المتشابكة بخطوط رفيعة زمردية هادئة
+        // عزل الطبقة الزخرفية الثابتة في RepaintBoundary لمنع إعادة رسمها
+        // مع كل تمرير أو حركة داخل الشاشة.
         Positioned.fill(
           child: IgnorePointer(
             child: RepaintBoundary(
-              child: CustomPaint(
-                painter: AndalusiPatternPainter(
-                  color: patternColor.withValues(alpha: tileOpacity),
-                  tileSize: tileSize,
-                  strokeWidth: 0.7,
-                ),
-              ),
-            ),
-          ),
-        ),
-        // 2. توهّج محرابي زمردي هادئ في أعلى الشاشة
-        if (showTopArchGlow)
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            height: 270,
-            child: IgnorePointer(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: RadialGradient(
-                    center: const Alignment(0, -1.05),
-                    radius: 1.4,
-                    colors: [
-                      archAccent.withValues(alpha: isDark ? 0.07 : 0.10),
-                      Colors.transparent,
-                    ],
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  // ١. شبكة خاتم أندلسي رقيقة وهادئة لا تزاحم المحتوى ولا تجهد العين
+                  CustomPaint(
+                    isComplex: true,
+                    willChange: false,
+                    painter: AndalusiPatternPainter(
+                      color: primaryAccent.withValues(alpha: effectiveOpacity),
+                      accentColor: secondaryAccent.withValues(
+                        alpha: effectiveOpacity * 0.72,
+                      ),
+                      tileSize: tileSize,
+                      strokeWidth: isDark ? 0.7 : 0.75,
+                    ),
                   ),
-                ),
-              ),
-            ),
-          ),
-        // 3. قوس محرابي أندلسي رشيق مع نجوم سماوية طبيعية وهلال دقيق
-        Positioned(
-          top: 0,
-          left: 0,
-          right: 0,
-          height: 230,
-          child: IgnorePointer(
-            child: RepaintBoundary(
-              child: CustomPaint(
-                painter: _SereneMihrabArchPainter(
-                  color: archAccent.withValues(alpha: archOpacity),
-                  isDark: isDark,
-                ),
+                  // ٢. إضاءة علوية دافئة شديدة اللطف دون خطوط أو أقواس مزعجة
+                  if (showTopArchGlow)
+                    Positioned(
+                      top: 0,
+                      left: 0,
+                      right: 0,
+                      height: 220,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: RadialGradient(
+                            center: const Alignment(0, -1.1),
+                            radius: 1.25,
+                            colors: [
+                              (isDark ? AppColors.goldOnDark : AppColors.gold)
+                                  .withValues(alpha: isDark ? 0.055 : 0.06),
+                              (isDark ? AppColors.greenOnDark : AppColors.green)
+                                  .withValues(alpha: isDark ? 0.025 : 0.02),
+                              Colors.transparent,
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  // ٣. شمسة واحدة خفيفة جداً بالزاوية العلوية تمنح الهوية دون تكرار مبالغ
+                  PositionedDirectional(
+                    top: -54,
+                    start: -52,
+                    child: IslamicRosetteWatermark(
+                      size: 168,
+                      color: isDark ? AppColors.goldOnDark : AppColors.goldDeep,
+                      opacity: isDark ? 0.045 : 0.04,
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -95,276 +99,105 @@ class IslamicPatternBackground extends StatelessWidget {
   }
 }
 
-class _SereneMihrabArchPainter extends CustomPainter {
-  const _SereneMihrabArchPainter({
-    required this.color,
-    required this.isDark,
-  });
-
-  final Color color;
-  final bool isDark;
-
-  // نقاط نجوم طبيعية موزّعة بشكل فلكي غير متماثل (xFraction, yFraction, radius, brightness)
-  static const List<(double, double, double, double)> _skyStars = [
-    (0.08, 0.14, 1.15, 0.85),
-    (0.13, 0.08, 0.70, 0.55),
-    (0.17, 0.21, 0.90, 0.65),
-    (0.23, 0.11, 1.35, 0.95),
-    (0.28, 0.05, 0.65, 0.50),
-    (0.32, 0.17, 0.80, 0.60),
-    (0.38, 0.07, 1.05, 0.78),
-    (0.43, 0.13, 0.60, 0.45),
-    (0.58, 0.06, 0.95, 0.70),
-    (0.63, 0.14, 1.25, 0.88),
-    (0.69, 0.09, 0.65, 0.48),
-    (0.74, 0.19, 0.85, 0.62),
-    (0.80, 0.11, 1.40, 0.92),
-    (0.87, 0.16, 0.75, 0.55),
-    (0.92, 0.07, 1.00, 0.72),
-    (0.11, 0.34, 0.75, 0.45),
-    (0.89, 0.32, 0.80, 0.48),
-    (0.20, 0.29, 0.60, 0.38),
-    (0.77, 0.28, 0.65, 0.40),
-  ];
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width;
-    final h = size.height;
-
-    final archShader = LinearGradient(
-      begin: Alignment.topCenter,
-      end: Alignment.bottomCenter,
-      colors: [
-        color,
-        color.withValues(alpha: color.a * 0.45),
-        color.withValues(alpha: 0.0),
-      ],
-      stops: const [0.0, 0.65, 1.0],
-    ).createShader(Rect.fromLTWH(0, 0, w, h));
-
-    final primaryStroke = Paint()
-      ..shader = archShader
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.35
-      ..strokeCap = StrokeCap.round;
-
-    final secondaryStroke = Paint()
-      ..shader = archShader
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 0.85
-      ..strokeCap = StrokeCap.round;
-
-    // 1. القوس الأندلسي الخارجي المتصل بتلاشي ناعم للأسفل
-    final outerArch = Path()
-      ..moveTo(0, h * 0.74)
-      ..cubicTo(w * 0.12, h * 0.28, w * 0.34, h * 0.14, w * 0.5, h * 0.09)
-      ..cubicTo(w * 0.66, h * 0.14, w * 0.88, h * 0.28, w, h * 0.74);
-    canvas.drawPath(outerArch, primaryStroke);
-
-    // 2. القوس الداخلي المفصّص (Alhambra Scalloped Arch)
-    final lobedArch = Path();
-    const lobes = 9;
-    for (var i = 0; i < lobes; i++) {
-      final t0 = i / lobes;
-      final t1 = (i + 1) / lobes;
-      final tm = (t0 + t1) * 0.5;
-      Offset archPt(double t) {
-        final x = w * (0.06 + 0.88 * t);
-        final norm = (t - 0.5) * 2;
-        final y = h * (0.17 + 0.58 * norm * norm);
-        return Offset(x, y);
-      }
-
-      final p0 = archPt(t0);
-      final p1 = archPt(t1);
-      final pm = archPt(tm);
-      final dx = pm.dx - w * 0.5;
-      final dip = Offset(
-        pm.dx - dx * 0.055,
-        pm.dy + (i == lobes ~/ 2 ? 8.5 : 7.0),
-      );
-      if (i == 0) lobedArch.moveTo(p0.dx, p0.dy);
-      lobedArch.quadraticBezierTo(dip.dx, dip.dy, p1.dx, p1.dy);
-    }
-    canvas.drawPath(lobedArch, secondaryStroke);
-
-    // 3. قنديل أندلسي رقيق متدلٍ عند ذروة المحراب (بدون نجوم مربّعة مصطنعة)
-    final apexX = w * 0.5;
-    final apexY = h * 0.09;
-    final finialPaint = Paint()
-      ..color = color.withValues(alpha: (color.a * 1.15).clamp(0.0, 1.0))
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.05
-      ..strokeCap = StrokeCap.round;
-
-    // سلسلة تعليق رقيقة من القمة
-    canvas.drawLine(
-      Offset(apexX, apexY),
-      Offset(apexX, apexY + 13),
-      finialPaint,
-    );
-    // حلقة زخرفية وهلال دقيق
-    canvas.drawCircle(Offset(apexX, apexY + 15.5), 2.5, finialPaint);
-    final lanternBody = Path()
-      ..moveTo(apexX, apexY + 18)
-      ..quadraticBezierTo(apexX + 5.5, apexY + 23, apexX, apexY + 30)
-      ..quadraticBezierTo(apexX - 5.5, apexY + 23, apexX, apexY + 18);
-    canvas.drawPath(
-      lanternBody,
-      Paint()
-        ..color = color.withValues(alpha: color.a * 0.25)
-        ..style = PaintingStyle.fill,
-    );
-    canvas.drawPath(lanternBody, finialPaint);
-    // نقطة ضوء ناعمة داخل القنديل
-    canvas.drawCircle(
-      Offset(apexX, apexY + 23.5),
-      4.5,
-      Paint()
-        ..color = color.withValues(alpha: color.a * 0.35)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4.0),
-    );
-
-    // 4. نجوم سماوية طبيعية واقعية (نقاط ضوئية متدرّجة اللمعان + هلال نحيل هادئ)
-    final starBaseColor = isDark ? const Color(0xFFFFF4D6) : color;
-    for (final (xf, yf, r, alphaMul) in _skyStars) {
-      final pos = Offset(w * xf, h * yf);
-      final baseAlpha = (isDark ? 0.55 : 0.36) * alphaMul;
-
-      // هالة ضوئية طبيعية ناعمة حول النجم
-      canvas.drawCircle(
-        pos,
-        r * 2.6,
-        Paint()
-          ..color = starBaseColor.withValues(alpha: baseAlpha * 0.22)
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.5),
-      );
-
-      // نواة النجم الدقيقة
-      canvas.drawCircle(
-        pos,
-        r,
-        Paint()..color = starBaseColor.withValues(alpha: baseAlpha),
-      );
-
-      // بريق بصري دقيق جداً لألمع 3 نجوم فقط (تأثير عدسة طبيعي غير حاد)
-      if (r >= 1.25) {
-        final glintPaint = Paint()
-          ..color = starBaseColor.withValues(alpha: baseAlpha * 0.42)
-          ..strokeWidth = 0.65
-          ..strokeCap = StrokeCap.round;
-        final arm = r * 3.4;
-        canvas.drawLine(
-          Offset(pos.dx - arm, pos.dy),
-          Offset(pos.dx + arm, pos.dy),
-          glintPaint,
-        );
-        canvas.drawLine(
-          Offset(pos.dx, pos.dy - arm),
-          Offset(pos.dx, pos.dy + arm),
-          glintPaint,
-        );
-      }
-    }
-
-    // هلال سماوي دقيق وواقعي في الزاوية العليا اليمنى
-    final moonCenter = Offset(w * 0.84, h * 0.11);
-    const moonR = 8.5;
-    final outerCircle = Path()
-      ..addOval(Rect.fromCircle(center: moonCenter, radius: moonR));
-    final innerCut = Path()
-      ..addOval(
-        Rect.fromCircle(
-          center: Offset(moonCenter.dx - 3.6, moonCenter.dy - 1.8),
-          radius: moonR * 0.86,
-        ),
-      );
-    final crescent = Path.combine(PathOperation.difference, outerCircle, innerCut);
-    canvas.drawPath(
-      crescent,
-      Paint()
-        ..color = starBaseColor.withValues(alpha: isDark ? 0.40 : 0.28)
-        ..style = PaintingStyle.fill,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _SereneMihrabArchPainter oldDelegate) =>
-      oldDelegate.color != color || oldDelegate.isDark != isDark;
-}
-
-/// رسّام النمط الهندسي الإسلامي الأندلسي — شبيكة نجوم ثمانية متشابكة دقيقة
-/// مستوحاة من الزليج الأندلسي الأصيل بخطوط رفيعة لا تزاحم المحتوى.
+/// رسّام النمط الهندسي الإسلامي الأندلسي — شبيكة خاتم ثماني مترابطة مع
+/// نجوم بينية ووصلات لوزية مستوحاة من الزليج والجبص الأندلسي.
 class AndalusiPatternPainter extends CustomPainter {
   const AndalusiPatternPainter({
     required this.color,
-    this.tileSize = 104,
-    this.strokeWidth = 0.8,
+    this.accentColor,
+    this.tileSize = 86,
+    this.strokeWidth = 0.95,
   });
 
   final Color color;
+  final Color? accentColor;
   final double tileSize;
   final double strokeWidth;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final paint = Paint()
+    final mainPaint = Paint()
       ..color = color
       ..style = PaintingStyle.stroke
-      ..strokeWidth = strokeWidth;
+      ..strokeWidth = strokeWidth
+      ..strokeJoin = StrokeJoin.round;
 
-    final innerPaint = Paint()
-      ..color = color.withValues(alpha: color.a * 0.62)
+    final finePaint = Paint()
+      ..color = color.withValues(alpha: color.a * 0.68)
       ..style = PaintingStyle.stroke
-      ..strokeWidth = strokeWidth * 0.78;
+      ..strokeWidth = strokeWidth * 0.72
+      ..strokeJoin = StrokeJoin.round;
+
+    final secondary = accentColor ?? color;
+    final accentStroke = Paint()
+      ..color = secondary
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = strokeWidth * 0.85
+      ..strokeJoin = StrokeJoin.round;
+
+    final accentDot = Paint()
+      ..color = secondary.withValues(alpha: (secondary.a * 1.15).clamp(0.0, 1.0))
+      ..style = PaintingStyle.fill;
 
     final cols = (size.width / tileSize).ceil() + 2;
-    final rows = (size.height / tileSize).ceil() + 2;
+    final rows = (size.height / (tileSize * 0.5)).ceil() + 2;
     final half = tileSize * 0.5;
-    final starR = tileSize * 0.21;
-    final innerDotPaint = Paint()
-      ..color = color.withValues(alpha: color.a * 0.5)
-      ..style = PaintingStyle.fill;
+    final khatamR = tileSize * 0.25;
+    final crossR = tileSize * 0.125;
+
+    final mainPath = Path();
+    final finePath = Path();
+    final accentPath = Path();
+    final dotPath = Path();
+
+    void addSquare(Path target, Offset c, double r, double angle) {
+      for (var i = 0; i < 4; i++) {
+        final a = angle + i * math.pi / 2;
+        final x = c.dx + r * math.cos(a);
+        final y = c.dy + r * math.sin(a);
+        if (i == 0) {
+          target.moveTo(x, y);
+        } else {
+          target.lineTo(x, y);
+        }
+      }
+      target.close();
+    }
 
     for (var row = -1; row < rows; row++) {
       for (var col = -1; col < cols; col++) {
         final cx = col * tileSize + (row.isOdd ? half : 0.0);
         final cy = row * tileSize * 0.5;
+        final center = Offset(cx, cy);
 
-        // 1. المعيّن الهندسي الشبكي المتصل
-        final outer = Path()
+        // ١. المعيّن الشبكي المتصل الرشيق
+        mainPath
           ..moveTo(cx, cy - half)
           ..lineTo(cx + half, cy)
           ..lineTo(cx, cy + half)
           ..lineTo(cx - half, cy)
           ..close();
-        canvas.drawPath(outer, paint);
 
-        // 2. وريدة ثمانية أندلسية (8-pointed girih rosette) متناسقة بلا مربعات حادة
-        final rosette = Path();
-        const points = 16;
-        for (var i = 0; i < points; i++) {
-          final angle = (i * math.pi) / 8;
-          final r = i.isEven ? starR : starR * 0.58;
-          final px = cx + r * math.cos(angle);
-          final py = cy + r * math.sin(angle);
-          if (i == 0) {
-            rosette.moveTo(px, py);
-          } else {
-            rosette.lineTo(px, py);
-          }
-        }
-        rosette.close();
-        canvas.drawPath(rosette, innerPaint);
-        canvas.drawCircle(Offset(cx, cy), 1.3, innerDotPaint);
+        // ٢. نجمة خاتم ثمانية نقية بدون ازدحام خطوط داخلية
+        addSquare(mainPath, center, khatamR, 0);
+        addSquare(accentPath, center, khatamR, math.pi / 4);
+
+        // ٣. معين بيني صغير عند الوصلات فقط
+        addSquare(finePath, Offset(cx + half, cy), crossR * 0.58, math.pi / 4);
+        dotPath.addOval(Rect.fromCircle(center: center, radius: 1.25));
       }
     }
+
+    canvas.drawPath(mainPath, mainPaint);
+    canvas.drawPath(finePath, finePaint);
+    canvas.drawPath(accentPath, accentStroke);
+    canvas.drawPath(dotPath, accentDot);
   }
 
   @override
   bool shouldRepaint(covariant AndalusiPatternPainter oldDelegate) =>
       oldDelegate.color != color ||
+      oldDelegate.accentColor != accentColor ||
       oldDelegate.tileSize != tileSize ||
       oldDelegate.strokeWidth != strokeWidth;
 }
@@ -491,6 +324,265 @@ class StaggeredEntrance extends StatelessWidget {
         );
       },
       child: child,
+    );
+  }
+}
+
+/// نجمة ثمانية هندسية إسلامية رقيقة توضَع في زاوية البطاقة بهدوء
+/// لإضفاء روح «هُمَام» دون ازدحام بصري.
+class IslamicRosetteWatermark extends StatelessWidget {
+  const IslamicRosetteWatermark({
+    super.key,
+    this.size = 112,
+    this.color,
+    this.opacity,
+  });
+
+  final double size;
+  final Color? color;
+  final double? opacity;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final strokeColor =
+        color ?? (isDark ? AppColors.goldOnDark : AppColors.green);
+    final effectiveOpacity = opacity ?? (isDark ? 0.042 : 0.035);
+    return IgnorePointer(
+      child: RepaintBoundary(
+        child: SizedBox(
+          width: size,
+          height: size,
+          child: CustomPaint(
+            isComplex: true,
+            willChange: false,
+            painter: _EightPointRosettePainter(
+              color: strokeColor.withValues(alpha: effectiveOpacity),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _EightPointRosettePainter extends CustomPainter {
+  const _EightPointRosettePainter({required this.color});
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final cx = size.width / 2;
+    final cy = size.height / 2;
+    final r = math.min(cx, cy) * 0.94;
+    final mainPaint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.15
+      ..strokeJoin = StrokeJoin.round;
+    final finePaint = Paint()
+      ..color = color.withValues(alpha: color.a * 0.72)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0.85;
+    final dotPaint = Paint()
+      ..color = color.withValues(alpha: (color.a * 1.15).clamp(0.0, 1.0))
+      ..style = PaintingStyle.fill;
+
+    // دوائر متحدة المركز
+    canvas.drawCircle(Offset(cx, cy), r, mainPaint);
+    canvas.drawCircle(Offset(cx, cy), r * 0.90, finePaint);
+    canvas.drawCircle(Offset(cx, cy), r * 0.64, mainPaint);
+    canvas.drawCircle(Offset(cx, cy), r * 0.36, finePaint);
+    canvas.drawCircle(Offset(cx, cy), r * 0.14, mainPaint);
+
+    // شمسة نجمية ذات ١٢ شعبة + بتلات داخلية
+    final star = Path();
+    const rays = 24;
+    for (var i = 0; i < rays; i++) {
+      final a = i * (2 * math.pi / rays);
+      final rad = i.isEven ? r * 0.88 : r * 0.62;
+      final px = cx + rad * math.cos(a);
+      final py = cy + rad * math.sin(a);
+      if (i == 0) {
+        star.moveTo(px, py);
+      } else {
+        star.lineTo(px, py);
+      }
+    }
+    star.close();
+    canvas.drawPath(star, mainPaint);
+
+    // مربّعان متداخلان (خاتم ثماني أندلسي) وسط الشمسة
+    void drawSquare(double radius, double angle, Paint p) {
+      final path = Path();
+      for (var i = 0; i < 4; i++) {
+        final a = angle + i * math.pi / 2;
+        final x = cx + radius * math.cos(a);
+        final y = cy + radius * math.sin(a);
+        if (i == 0) {
+          path.moveTo(x, y);
+        } else {
+          path.lineTo(x, y);
+        }
+      }
+      path.close();
+      canvas.drawPath(path, p);
+    }
+
+    drawSquare(r * 0.56, 0, finePaint);
+    drawSquare(r * 0.56, math.pi / 4, finePaint);
+
+    // أشعة شعاعية ونقاط لؤلؤية على المحيط الخارجي
+    for (var i = 0; i < 12; i++) {
+      final a = i * (2 * math.pi / 12);
+      canvas.drawLine(
+        Offset(cx + r * 0.14 * math.cos(a), cy + r * 0.14 * math.sin(a)),
+        Offset(cx + r * 0.88 * math.cos(a), cy + r * 0.88 * math.sin(a)),
+        finePaint,
+      );
+      canvas.drawCircle(
+        Offset(cx + r * 0.95 * math.cos(a), cy + r * 0.95 * math.sin(a)),
+        1.6,
+        dotPaint,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _EightPointRosettePainter old) =>
+      old.color != color;
+}
+
+/// فاصل أفقي ذهبي شعري يتوسطه معين هندسي صغير.
+class GoldHairlineDivider extends StatelessWidget {
+  const GoldHairlineDivider({
+    super.key,
+    this.horizontalPadding = 0,
+    this.opacity,
+  });
+
+  final double horizontalPadding;
+  final double? opacity;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final gold = isDark ? AppColors.goldOnDark : AppColors.goldDeep;
+    final lineAlpha = opacity ?? (isDark ? 0.28 : 0.34);
+
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
+      child: Row(
+        children: [
+          Expanded(
+            child: Container(
+              height: 0.7,
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [
+                    Colors.transparent,
+                    gold.withValues(alpha: lineAlpha),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Transform.rotate(
+              angle: math.pi / 4,
+              child: Container(
+                width: 6,
+                height: 6,
+                decoration: BoxDecoration(
+                  color: gold.withValues(alpha: lineAlpha * 0.55),
+                  border: Border.all(
+                    color: gold.withValues(alpha: (lineAlpha + 0.18).clamp(0, 1)),
+                    width: 0.85,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Expanded(
+            child: Container(
+              height: 0.7,
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [
+                    gold.withValues(alpha: lineAlpha),
+                    Colors.transparent,
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// بطاقة هُمَام المزخرفة بهدوء: سطح عاجي/فحمي دافئ + إطار ذهبي شعري رفيع
+/// + نجمة ثمانية خفيفة بالزاوية العلوية.
+class HumamOrnamentCard extends StatelessWidget {
+  const HumamOrnamentCard({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.all(16),
+    this.radius = 20,
+    this.showRosette = false,
+    this.rosetteSize = 96,
+    this.borderColor,
+    this.backgroundColor,
+    this.onTap,
+  });
+
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+  final double radius;
+  final bool showRosette;
+  final double rosetteSize;
+  final Color? borderColor;
+  final Color? backgroundColor;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final bg = backgroundColor ??
+        (isDark ? AppColors.surfaceDark : const Color(0xFFFDFBF6));
+    final border = borderColor ??
+        (isDark
+            ? AppColors.goldOnDark.withValues(alpha: 0.24)
+            : AppColors.gold.withValues(alpha: 0.40));
+
+    final content = Stack(
+      children: [
+        if (showRosette)
+          PositionedDirectional(
+            top: -rosetteSize * 0.28,
+            end: -rosetteSize * 0.26,
+            child: IslamicRosetteWatermark(size: rosetteSize),
+          ),
+        Padding(padding: padding, child: child),
+      ],
+    );
+
+    return Material(
+      color: bg,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(radius),
+        side: BorderSide(color: border, width: 0.9),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: onTap == null
+          ? content
+          : InkWell(
+              onTap: onTap,
+              borderRadius: BorderRadius.circular(radius),
+              child: content,
+            ),
     );
   }
 }

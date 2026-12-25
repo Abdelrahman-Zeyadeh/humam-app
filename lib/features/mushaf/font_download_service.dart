@@ -97,6 +97,7 @@ class FontDownloadController extends Notifier<FontDownloadState> {
 
   @override
   FontDownloadState build() {
+    ref.keepAlive();
     _disposed = false;
     unawaited(_scanExisting(MushafFontEdition.v2));
     ref.onDispose(() {

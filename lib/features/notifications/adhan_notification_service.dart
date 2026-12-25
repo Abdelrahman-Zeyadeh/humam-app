@@ -17,6 +17,8 @@ import '../../core/data/user/user_repository.dart'
 import '../../core/hijri/hijri_occasions.dart' show isRamadan;
 import '../prayer/adhan_voices.dart';
 import '../prayer/prayer_times_service.dart';
+import 'notification_history_service.dart';
+import 'quiet_hours.dart';
 
 part 'adhan_notification_handlers.dart';
 
@@ -400,6 +402,7 @@ class AdhanNotificationService {
   final _plugin = FlutterLocalNotificationsPlugin();
   bool _initialized = false;
   Future<void>? _initFuture;
+  Future<void> _rescheduleChain = Future<void>.value();
 
   /// ينشئ القناة أو يحدّث اسمها/وصفها بشكل متكرر آمن دون حذفها في كل إقلاع.
   /// حذف القنوات في كل إقلاع على أندرويد 8+ يعيد استعادة حالة القنوات المحذوفة
@@ -626,9 +629,10 @@ class AdhanNotificationService {
   /// يلغي كل إشعارات الأذان المجدولة حالياً — يُستخدم مباشرة عند تعطيل
   /// الإشعارات كلياً، وداخلياً أول كل [rescheduleUpcoming].
   Future<void> cancelAll() async {
-    for (var i = 0; i < _kMaxScheduledPerCall; i++) {
+    for (var i = 0; i < 50; i++) {
       await _plugin.cancel(id: _kNotifIdBase + i);
     }
+    await _plugin.cancel(id: 9099);
     if (!kIsWeb && Platform.isAndroid) {
       try {
         await _adhanAlarmChannel.invokeMethod<bool>('cancelAllAlarms');
@@ -636,6 +640,7 @@ class AdhanNotificationService {
         debugPrint('cancelAllAlarms native channel error: $e');
       }
     }
+    unawaited(NotificationHistoryStore.removeFutureScheduledAdhans(DateTime.now()));
   }
 
   /// جدولة أذان تجريبي بعد [delaySeconds] ثوانٍ للتأكد من عمل الصوت والإشعار بالخلفية.
@@ -755,6 +760,8 @@ class AdhanNotificationService {
     final step = stepMin < 15 ? 15 : stepMin;
 
     final now = DateTime.now();
+    final quietHours = await loadQuietHoursConfig();
+    unawaited(NotificationHistoryStore.removeFutureByPrefix('dhikr_', now));
     var slotIndex = 0;
 
     for (var dayOffset = 0; dayOffset <= 1; dayOffset++) {
@@ -774,6 +781,7 @@ class AdhanNotificationService {
         );
         currentMinuteOfDay += step;
         if (targetTime.isBefore(now.add(const Duration(minutes: 2)))) continue;
+        if (quietHours.containsHour(hour)) continue;
         if (slotIndex >= _kMaxHourlySlots) break;
 
         final notifId = _kHourlyDhikrNotifIdBase + slotIndex;
@@ -804,6 +812,16 @@ class AdhanNotificationService {
               ),
             ),
             androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+          );
+          unawaited(
+            NotificationHistoryStore.record(
+              id: 'dhikr_${targetTime.year}_${targetTime.month}_${targetTime.day}_${hour}_$minute',
+              title: item.title,
+              body: item.body,
+              category: 'azkar',
+              timestamp: targetTime,
+              payload: 'azkar',
+            ),
           );
           slotIndex++;
         } catch (e) {
@@ -846,6 +864,7 @@ class AdhanNotificationService {
     await cancelRepeatingReminder(category);
 
     final now = DateTime.now();
+    unawaited(NotificationHistoryStore.removeFutureByPrefix('rem_${category}_', now));
     var slotIndex = 0;
     final step = intervalMinutes < 1 ? 1 : intervalMinutes;
 
@@ -878,6 +897,22 @@ class AdhanNotificationService {
                 iOS: const DarwinNotificationDetails(),
               ),
               androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+            );
+            final historyCategory = switch (category) {
+              'khatma' || 'hifz' || 'kahf' => 'quran',
+              'qiyam' || 'duha' || 'rawatib' || 'prayer' => 'prayer',
+              'hadith' || 'name_of_allah' || 'fasting' => 'occasions',
+              _ => 'azkar',
+            };
+            unawaited(
+              NotificationHistoryStore.record(
+                id: 'rem_${category}_${t.year}_${t.month}_${t.day}_${t.hour}_${t.minute}',
+                title: meta.title,
+                body: body,
+                category: historyCategory,
+                timestamp: t,
+                payload: category,
+              ),
             );
           } catch (e) {
             debugPrint(
@@ -916,6 +951,54 @@ class AdhanNotificationService {
   /// الصلاة" — **مستقل تماماً** عن متابعة "هل صليت؟" أعلاه (لا يحتاجها ولا
   /// يتأثر بها)، واحد فقط لكل صلاة قادمة بعد دخول وقتها بالمدة المختارة.
   Future<void> rescheduleUpcoming({
+    required double lat,
+    required double lon,
+    required String methodKey,
+    required bool Function(PrayerMoment) isEnabled,
+    String voiceId = 'system',
+    String Function(PrayerMoment)? getVoiceIdFor,
+    String Function(PrayerMoment)? getModeFor,
+    int preAdhanMinutes = 0,
+    bool checkinEnabled = false,
+    int checkinFirstDelayMinutes = 15,
+    bool postPrayerAzkarEnabled = false,
+    int postPrayerAzkarDelayMinutes = 5,
+    bool rawatibEnabled = false,
+    bool suhoorReminderEnabled = true,
+    int Function(PrayerMoment)? getIqamahMinutesFor,
+    bool Function(PrayerMoment)? isIqamahEnabledFor,
+    int Function(PrayerMoment)? getPreAdhanMinutesFor,
+    int Function(PrayerMoment)? getOffsetMinutesFor,
+  }) {
+    // تسلسل استدعاءات إعادة الجدولة يمنع تداخل cancelAll و scheduleAlarms
+    // الذي كان يترك منبّهات قديمة بصوت المؤذن السابق عند التبديل السريع.
+    final next = _rescheduleChain.catchError((_) {}).then(
+      (_) => _rescheduleUpcomingInternal(
+        lat: lat,
+        lon: lon,
+        methodKey: methodKey,
+        isEnabled: isEnabled,
+        voiceId: voiceId,
+        getVoiceIdFor: getVoiceIdFor,
+        getModeFor: getModeFor,
+        preAdhanMinutes: preAdhanMinutes,
+        checkinEnabled: checkinEnabled,
+        checkinFirstDelayMinutes: checkinFirstDelayMinutes,
+        postPrayerAzkarEnabled: postPrayerAzkarEnabled,
+        postPrayerAzkarDelayMinutes: postPrayerAzkarDelayMinutes,
+        rawatibEnabled: rawatibEnabled,
+        suhoorReminderEnabled: suhoorReminderEnabled,
+        getIqamahMinutesFor: getIqamahMinutesFor,
+        isIqamahEnabledFor: isIqamahEnabledFor,
+        getPreAdhanMinutesFor: getPreAdhanMinutesFor,
+        getOffsetMinutesFor: getOffsetMinutesFor,
+      ),
+    );
+    _rescheduleChain = next;
+    return next;
+  }
+
+  Future<void> _rescheduleUpcomingInternal({
     required double lat,
     required double lon,
     required String methodKey,
@@ -1030,6 +1113,18 @@ class AdhanNotificationService {
         } else {
           await _scheduleOne(notifId, p.moment, p.time, prayerVoice, mode: mode);
         }
+        unawaited(
+          NotificationHistoryStore.record(
+            id: 'adhan_${p.time.year}_${p.time.month}_${p.time.day}_${p.moment.name}',
+            title: 'حان وقت صلاة ${p.moment.nameAr}',
+            body: mode == 'adhan'
+                ? 'دخل وقت صلاة ${p.moment.nameAr} — حيّ على الصلاة'
+                : 'تذكير بدخول وقت صلاة ${p.moment.nameAr}',
+            category: 'prayer',
+            timestamp: p.time,
+            payload: 'prayer:${p.moment.name}',
+          ),
+        );
       }
 
       // 2. تذكير قبل الأذان (الاستعداد والوضوء)
@@ -1900,6 +1995,48 @@ class AdhanNotificationService {
   /// متعمَّد**: النص عام يشجّع على الإنجاز بلا فحص تحقّق فعلي وقت الإطلاق
   /// (لا قدرة على استعلام Firestore من دالة استدعاء الإشعار بخلفية معزولة)
   /// — لا ضرر حقيقي بتذكير عضو أنجز هدفه أصلاً بأن "تحدياً ينتهي غداً".
+  /// يجدول إشعاراً عبر `exactAllowWhileIdle` مع تراجع آمن لـ
+  /// `inexactAllowWhileIdle` عند رفض إذن المنبّهات الدقيقة (Android 14+)،
+  /// وحراسة ضد فصل الـ`Activity` أو أخطاء القناة.
+  Future<void> _zonedScheduleWithFallback({
+    required int id,
+    required String title,
+    required String body,
+    required tz.TZDateTime scheduledDate,
+    required NotificationDetails notificationDetails,
+    DateTimeComponents? matchDateTimeComponents,
+    String label = 'إشعار',
+    bool respectQuietHours = false,
+  }) async {
+    if (respectQuietHours) {
+      final quiet = await loadQuietHoursConfig();
+      if (quiet.containsHour(scheduledDate.hour)) {
+        debugPrint('تخطّي "$label" لوقوعه ضمن أوقات الهدوء');
+        return;
+      }
+    }
+    Future<void> run(AndroidScheduleMode mode) => _plugin.zonedSchedule(
+          id: id,
+          title: title,
+          body: body,
+          scheduledDate: scheduledDate,
+          notificationDetails: notificationDetails,
+          androidScheduleMode: mode,
+          matchDateTimeComponents: matchDateTimeComponents,
+        );
+
+    try {
+      await run(AndroidScheduleMode.exactAllowWhileIdle);
+    } catch (e) {
+      debugPrint('جدولة دقيقة لـ"$label" فشلت، تراجع لجدولة تقريبية: $e');
+      try {
+        await run(AndroidScheduleMode.inexactAllowWhileIdle);
+      } catch (inner) {
+        debugPrint('جدولة تقريبية لـ"$label" فشلت: $inner');
+      }
+    }
+  }
+
   Future<void> scheduleGroupChallengeDeadlineReminder({
     required String challengeId,
     required String challengeTitle,
@@ -1925,18 +2062,15 @@ class AdhanNotificationService {
       iOS: DarwinNotificationDetails(),
     );
 
-    try {
-      await _plugin.zonedSchedule(
-        id: _groupChallengeReminderId(challengeId),
-        title: 'باقي يوم على انتهاء تحدي "$challengeTitle"',
-        body: 'أكمل هدفك الآن قبل انتهاء المهلة — بادر بمزيد من التقدّم مع مجموعتك',
-        scheduledDate: reminderAt,
-        notificationDetails: details,
-        androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-      );
-    } catch (e) {
-      debugPrint('جدولة تذكير التحدي الجماعي "$challengeTitle" فشلت: $e');
-    }
+    await _zonedScheduleWithFallback(
+      id: _groupChallengeReminderId(challengeId),
+      title: 'باقي يوم على انتهاء تحدي "$challengeTitle"',
+      body: 'أكمل هدفك الآن قبل انتهاء المهلة — بادر بمزيد من التقدّم مع مجموعتك',
+      scheduledDate: reminderAt,
+      notificationDetails: details,
+      label: 'تذكير التحدي الجماعي "$challengeTitle"',
+      respectQuietHours: true,
+    );
   }
 
   Future<void> cancelGroupChallengeDeadlineReminder(String challengeId) async {
@@ -2111,19 +2245,15 @@ class AdhanNotificationService {
       iOS: DarwinNotificationDetails(),
     );
 
-    try {
-      await _plugin.zonedSchedule(
-        id: id,
-        title: 'الاستعداد لصلاة ${moment.nameAr}',
-        body:
-            'اقترب موعد أذان ${moment.nameAr} ($minutesBefore دقائق) — أسبغ الوضوء وتأهب للقاء ربك',
-        scheduledDate: scheduled,
-        notificationDetails: details,
-        androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-      );
-    } catch (e) {
-      debugPrint('جدولة تذكير قبل الأذان: $e');
-    }
+    await _zonedScheduleWithFallback(
+      id: id,
+      title: 'الاستعداد لصلاة ${moment.nameAr}',
+      body:
+          'اقترب موعد أذان ${moment.nameAr} ($minutesBefore دقائق) — أسبغ الوضوء وتأهب للقاء ربك',
+      scheduledDate: scheduled,
+      notificationDetails: details,
+      label: 'تذكير قبل الأذان (${moment.nameAr})',
+    );
   }
 
   Future<void> cancelAllIqamahReminders() async {
@@ -2150,18 +2280,14 @@ class AdhanNotificationService {
       iOS: DarwinNotificationDetails(),
     );
 
-    try {
-      await _plugin.zonedSchedule(
-        id: id,
-        title: 'إقامة صلاة ${moment.nameAr}',
-        body: 'حان موعد الإقامة — «أَقِيمُوا صُفُوفَكُمْ وَتَرَاصُّوا»، تقبل الله طاعتكم',
-        scheduledDate: scheduled,
-        notificationDetails: details,
-        androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-      );
-    } catch (e) {
-      debugPrint('جدولة إشعار الإقامة: $e');
-    }
+    await _zonedScheduleWithFallback(
+      id: id,
+      title: 'إقامة صلاة ${moment.nameAr}',
+      body: 'حان موعد الإقامة — «أَقِيمُوا صُفُوفَكُمْ وَتَرَاصُّوا»، تقبل الله طاعتكم',
+      scheduledDate: scheduled,
+      notificationDetails: details,
+      label: 'إشعار الإقامة (${moment.nameAr})',
+    );
   }
 
   Future<void> _scheduleOne(
@@ -2503,29 +2629,25 @@ class AdhanNotificationService {
       wednesday = wednesday.add(const Duration(days: 1));
     }
 
-    try {
-      await _plugin.zonedSchedule(
-        id: _kMondayFastingNotifId,
-        title: 'تذكير بصيام غداً الإثنين',
-        body:
-            'تُعرض الأعمال يوم الإثنين والخميس، فأحب أن يُعرض عملي وأنا صائم — نوِّ الصيام',
-        scheduledDate: sunday,
-        notificationDetails: details,
-        androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-        matchDateTimeComponents: DateTimeComponents.dayOfWeekAndTime,
-      );
-      await _plugin.zonedSchedule(
-        id: _kThursdayFastingNotifId,
-        title: 'تذكير بصيام غداً الخميس',
-        body: 'سنة نبوية مباركة — تذكير بصيام يوم الخميس غداً',
-        scheduledDate: wednesday,
-        notificationDetails: details,
-        androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-        matchDateTimeComponents: DateTimeComponents.dayOfWeekAndTime,
-      );
-    } catch (e) {
-      debugPrint('جدولة تذكير صيام الإثنين والخميس: $e');
-    }
+    await _zonedScheduleWithFallback(
+      id: _kMondayFastingNotifId,
+      title: 'تذكير بصيام غداً الإثنين',
+      body:
+          'تُعرض الأعمال يوم الإثنين والخميس، فأحب أن يُعرض عملي وأنا صائم — نوِّ الصيام',
+      scheduledDate: sunday,
+      notificationDetails: details,
+      matchDateTimeComponents: DateTimeComponents.dayOfWeekAndTime,
+      label: 'تذكير صيام الإثنين',
+    );
+    await _zonedScheduleWithFallback(
+      id: _kThursdayFastingNotifId,
+      title: 'تذكير بصيام غداً الخميس',
+      body: 'سنة نبوية مباركة — تذكير بصيام يوم الخميس غداً',
+      scheduledDate: wednesday,
+      notificationDetails: details,
+      matchDateTimeComponents: DateTimeComponents.dayOfWeekAndTime,
+      label: 'تذكير صيام الخميس',
+    );
   }
 
   /// تذكير صيام الأيام البيض (١٣، ١٤، ١٥ من كل شهر هجري)
@@ -2578,18 +2700,14 @@ class AdhanNotificationService {
       iOS: DarwinNotificationDetails(),
     );
 
-    try {
-      await _plugin.zonedSchedule(
-        id: _kWhiteDaysNotifId,
-        title: 'تذكير بصيام الأيام البيض',
-        body:
-            'صيام ثلاثة أيام من كل شهر صيام الدهر كله (١٣، ١٤، ١٥) — تبدأ غداً بإذن الله',
-        scheduledDate: scheduled,
-        notificationDetails: details,
-        androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-      );
-    } catch (e) {
-      debugPrint('جدولة تذكير الأيام البيض: $e');
-    }
+    await _zonedScheduleWithFallback(
+      id: _kWhiteDaysNotifId,
+      title: 'تذكير بصيام الأيام البيض',
+      body:
+          'صيام ثلاثة أيام من كل شهر صيام الدهر كله (١٣، ١٤، ١٥) — تبدأ غداً بإذن الله',
+      scheduledDate: scheduled,
+      notificationDetails: details,
+      label: 'تذكير الأيام البيض',
+    );
   }
 }

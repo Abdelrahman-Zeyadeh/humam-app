@@ -169,29 +169,28 @@ const List<DashboardCardItem> kAvailableDashboardCards = [
     description: 'البطاقة العلوية للصلاة القادمة والوقت المتبقي',
   ),
   DashboardCardItem(
-    key: 'period_ayah',
-    label: 'آية الفترة والذكر',
-    icon: Icons.auto_awesome_outlined,
-    description: 'عرض آية مناسبة لفترة اليوم وذكر نبوي مبارك',
-  ),
-  DashboardCardItem(
-    key: 'daily_hadith_name',
-    label: 'حديث اليوم واسم من أسماء الله',
-    icon: Icons.menu_book_outlined,
-    description:
-        'حديث نبوي واسم من أسماء الله الحسنى يتجدّدان كل يوم عند فتح التطبيق',
-  ),
-  DashboardCardItem(
-    key: 'streaks_section',
-    label: 'سلاسل الاستمرار',
-    icon: Icons.local_fire_department_outlined,
-    description: 'قسم متابعة الاستمرار على الطاعات والأوراد',
-  ),
-  DashboardCardItem(
     key: 'khatma_card',
     label: 'خطة الختمة',
     icon: Icons.menu_book_outlined,
     description: 'متابعة وتيرة الختمة وورد اليوم في المصحف',
+  ),
+  DashboardCardItem(
+    key: 'groups_card',
+    label: 'مجموعات الصحبة والتنافس',
+    icon: Icons.groups_outlined,
+    description: 'الوصول السريع إلى حلقات التنافس الإيماني',
+  ),
+  DashboardCardItem(
+    key: 'duroos_card',
+    label: 'استئناف الدروس والمحاضرات',
+    icon: Icons.headphones_outlined,
+    description: 'متابعة آخر درس أو محاضرة استمعت إليها',
+  ),
+  DashboardCardItem(
+    key: 'azkar_strip',
+    label: 'أذكار اللحظة',
+    icon: Icons.auto_awesome_outlined,
+    description: 'الشريط السياقي لأذكار الصباح والمساء والنوم واليوم',
   ),
   DashboardCardItem(
     key: 'hifz_card',
@@ -206,35 +205,56 @@ const List<DashboardCardItem> kAvailableDashboardCards = [
     description: 'الانتقال السريع لآخر صفحة وفاصلة مسجلة',
   ),
   DashboardCardItem(
-    key: 'start_plan_cta',
-    label: 'دعوة لبدء خطة ختمة/حفظ',
-    icon: Icons.rocket_launch_outlined,
-    description: 'تظهر فقط لو ما عندك خطة نشطة بعد — تدعوك تبدأ واحدة',
+    key: 'daily_hadith_name',
+    label: 'قبس اليوم (حديث وآية واسم)',
+    icon: Icons.format_quote_rounded,
+    description: 'حديث نبوي وآية واسم من أسماء الله الحسنى يومياً',
+  ),
+  DashboardCardItem(
+    key: 'streaks_section',
+    label: 'سلاسل الاستمرار',
+    icon: Icons.local_fire_department_outlined,
+    description: 'عرض شبكة سلاسل الاستمرار للطاعات المخصّصة',
   ),
 ];
 
-const _kDashboardCardsPrefKey = 'dashboard_custom_cards_v1';
+const _kDashboardCardsPrefKeyV1 = 'dashboard_custom_cards_v1';
+const _kDashboardCardsPrefKey = 'dashboard_custom_cards_v2';
 
 final Set<String> _kDefaultCards = {
   'prayer_hero',
-  'period_ayah',
-  'daily_hadith_name',
-  'streaks_section',
   'khatma_card',
+  'groups_card',
+  'duroos_card',
+  'azkar_strip',
   'hifz_card',
   'continue_reading',
-  'start_plan_cta',
+  'daily_hadith_name',
 };
 
 class DashboardCardsPrefsNotifier extends Notifier<Set<String>> {
   @override
   Set<String> build() {
     final prefs = ref.watch(sharedPreferencesProvider);
-    final saved = prefs.getStringList(_kDashboardCardsPrefKey);
-    if (saved == null || saved.isEmpty) {
-      return _kDefaultCards;
+    final savedV2 = prefs.getStringList(_kDashboardCardsPrefKey);
+    if (savedV2 != null && savedV2.isNotEmpty) {
+      return savedV2.toSet();
     }
-    return saved.toSet();
+    final savedV1 = prefs.getStringList(_kDashboardCardsPrefKeyV1);
+    if (savedV1 != null && savedV1.isNotEmpty) {
+      final v1Set = savedV1.toSet();
+      return {
+        ..._kDefaultCards.where(
+          (k) =>
+              k == 'groups_card' ||
+              k == 'duroos_card' ||
+              k == 'azkar_strip' ||
+              v1Set.contains(k),
+        ),
+        if (v1Set.contains('streaks_section')) 'streaks_section',
+      };
+    }
+    return _kDefaultCards;
   }
 
   Future<void> toggle(String key) async {

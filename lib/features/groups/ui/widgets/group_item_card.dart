@@ -251,35 +251,11 @@ class GroupItemCard extends ConsumerWidget {
                         ),
                         const Spacer(),
 
-                        // زر التنافس
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppColors.gold.withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: const Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                'لوحة التنافس',
-                                style: TextStyle(
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.bold,
-                                  color: AppColors.goldDeep,
-                                ),
-                              ),
-                              SizedBox(width: 4),
-                              Icon(
-                                Icons.trending_up_rounded,
-                                size: 14,
-                                color: AppColors.goldDeep,
-                              ),
-                            ],
-                          ),
+                        // شريط الانتقال المختصر (أبسط وأنعم من الشارة الثقيلة)
+                        Icon(
+                          Icons.chevron_left_rounded,
+                          size: 20,
+                          color: accent.withValues(alpha: 0.72),
                         ),
                       ],
                     ),

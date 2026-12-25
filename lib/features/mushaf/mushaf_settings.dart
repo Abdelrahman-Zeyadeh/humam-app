@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/data/user/user_prefs.dart';
+import '../../core/text/time_format.dart';
 
 const _kThemeModeKey = 'app_theme_mode'; // 'system' | 'light' | 'dark'
 
@@ -107,6 +108,29 @@ final amoledDarkModeProvider =
       AmoledDarkModeNotifier.new,
     );
 
+const _kAppNumeralStyleKey = 'app_numeral_style'; // 'western' | 'eastern'
+
+class NumeralStyleNotifier extends Notifier<AppNumeralStyle> {
+  @override
+  AppNumeralStyle build() {
+    final raw = ref.watch(sharedPreferencesProvider).getString(_kAppNumeralStyleKey);
+    final style = raw == 'eastern' ? AppNumeralStyle.eastern : AppNumeralStyle.western;
+    appNumeralStyle = style;
+    return style;
+  }
+
+  Future<void> set(AppNumeralStyle style) async {
+    appNumeralStyle = style;
+    state = style;
+    await ref.read(sharedPreferencesProvider).setString(_kAppNumeralStyleKey, style.name);
+  }
+}
+
+final numeralStyleProvider =
+    NotifierProvider<NumeralStyleNotifier, AppNumeralStyle>(
+      NumeralStyleNotifier.new,
+    );
+
 
 const _kMushafFontEditionKey = 'mushaf_font_edition';
 
@@ -124,9 +148,9 @@ enum MushafFontEdition {
   // `MushafFontEdition.values` مباشرة) — v1 ثم v2 ثم v4Tajweed بطلب صاحب
   // المشروع، لا علاقة له بـ`.name` المخزَّن بـSharedPreferences (يعتمد
   // اسم الحالة نفسه لا ترتيبها، فإعادة الترتيب هون آمنة بلا أي هجرة).
-  v1(label: 'مصحف المدينة (الكلاسيكي 1405هـ)'),
-  v2(label: 'مصحف المدينة (الحديث 1422هـ)'),
-  v4Tajweed(label: 'مصحف المدينة الملوّن (تجويد 1441هـ)');
+  v1(label: 'المدينة الكلاسيكية V1'),
+  v2(label: 'المدينة الحديثة V2'),
+  v4Tajweed(label: 'التجويد الملوّن V4');
 
   const MushafFontEdition({required this.label});
   final String label;

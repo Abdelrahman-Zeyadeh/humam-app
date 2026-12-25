@@ -1,5 +1,7 @@
 import 'package:hijri/hijri_calendar.dart';
 
+import '../../../core/text/time_format.dart' show toArabicDigits;
+
 enum FastingType {
   monday,
   thursday,
@@ -52,7 +54,7 @@ class FastingDay {
             date: d,
             hijriDate: h,
             type: FastingType.whiteDay,
-            title: 'الأيام البيض (${h.hDay} ${h.longMonthName})',
+            title: 'الأيام البيض (${toArabicDigits(h.hDay)} ${h.longMonthName})',
             description: 'صيام ثلاثة أيام من كل شهر كصيام الدهر كله',
           ));
           continue;

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="hw_bg_start">#16211E</color>
+    <color name="hw_bg_end">#0D1412</color>
+    <color name="hw_inner_bg">#2E1E2C28</color>
+    <color name="hw_border">#88D4AF67</color>
+    <color name="hw_border_soft">#48D4AF67</color>
+    <color name="hw_accent">#4CA88B</color>
+    <color name="hw_accent_text">#0D1D18</color>
+    <color name="hw_active_bg">#2E4CA88B</color>
+    <color name="hw_active_label">#E2C98A</color>
+    <color name="hw_active_time">#F7DC98</color>
+    <color name="hw_hero_text">#F0F4F2</color>
+    <color name="hw_hero_sub">#ACC0B9</color>
+    <color name="hw_countdown">#E2C98A</color>
+    <color name="hw_ayah_text">#FFFBF2</color>
+    <color name="hw_ink">#F0EDE6</color>
+    <color name="hw_ink_soft">#B7C8C2</color>
+    <color name="hw_gold">#F5D78E</color>
+    <color name="hw_dhikr_bg">#224CA88B</color>
+</resources>

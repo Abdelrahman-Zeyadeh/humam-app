@@ -1,28 +1,36 @@
-/// تنسيق وقت عربي "١٢:٣٠ م" (١٢ ساعة + ص/م) — كانت هذه الدالة مكرَّرة
-/// حرفياً بثلاثة ملفات (`qiyam_screen.dart`، `hifz_screen.dart`،
-/// `settings_screen.dart`) قبل توحيدها هون عند إضافة استخدام رابع
-/// (ويدجت الشاشة الرئيسية، `home_widget_service.dart`) — نفس "قاعدة
-/// الإبهام" المتَّبعة بالمشروع: تعميم النمط عند التكرار الثالث فما فوق.
+/// نمط عرض الأرقام الموحّد في واجهة التطبيق.
+/// الافتراضي [western] (0-9) لوضوح القراءة وتفادي ظهور الصفر المشرقي `٠`
+/// كنقطة صغيرة في خط `IBMPlexSansArabic` ومنع خلط النمطين في نفس الشاشة.
+enum AppNumeralStyle { western, eastern }
+
+AppNumeralStyle appNumeralStyle = AppNumeralStyle.western;
+
+/// تنسيق وقت عربي "12:30 م" (12 ساعة + ص/م).
 String formatTimeOfDay(int hour, int minute) {
   final h12 = hour % 12 == 0 ? 12 : hour % 12;
   final period = hour < 12 ? 'ص' : 'م';
   final m = minute.toString().padLeft(2, '0');
-  return '$h12:$m $period';
+  return '${toArabicDigits(h12)}:${toArabicDigits(m)} $period';
 }
 
-/// تحويل الأرقام الإنجليزية إلى أرقام عربية مشرقية (٠، ١، ٢...)
+/// تنسيق الأرقام وفق النمط الموحّد للتطبيق (`appNumeralStyle`).
+/// عند اختيار [AppNumeralStyle.eastern] تُحوَّل إلى الأرقام المشرقية (٠-٩).
 String toArabicDigits(dynamic input) {
-  const d = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
-  return input.toString().split('').map((c) {
-    final code = c.codeUnitAt(0);
+  final str = input.toString();
+  if (appNumeralStyle == AppNumeralStyle.western) return str;
+  final buf = StringBuffer();
+  for (var i = 0; i < str.length; i++) {
+    final code = str.codeUnitAt(i);
     if (code >= 48 && code <= 57) {
-      return d[code - 48];
+      buf.writeCharCode(0x0660 + (code - 48));
+    } else {
+      buf.writeCharCode(code);
     }
-    return c;
-  }).join();
+  }
+  return buf.toString();
 }
 
-/// تنسيق الوقت بالأرقام العربية: "٥:٢٠ م" أو "١٢:٠٥ ص"
+/// تنسيق الوقت بالأرقام الموحّدة للتطبيق: "5:20 م" أو "12:05 ص".
 String formatTimeOfDayArabic(int hour, int minute, {bool showPeriod = true}) {
   final h12 = hour % 12 == 0 ? 12 : hour % 12;
   final period = hour < 12 ? 'ص' : 'م';

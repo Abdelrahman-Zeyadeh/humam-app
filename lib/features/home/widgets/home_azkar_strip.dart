@@ -50,7 +50,7 @@ class HomeAzkarStrip extends ConsumerWidget {
     switch (slot) {
       case DaySlot.beforeFajr:
         title = 'حان وقت قيام الليل والاستغفار';
-        subtitle = 'سحر مبارك · ركعتا الفجر خير من الدنيا وما فيها';
+        subtitle = 'سحر مبارك · أفضل الصلاة بعد الفريضة صلاة الليل';
         icon = Icons.nightlight_round;
         break;
       case DaySlot.morning:
@@ -174,7 +174,7 @@ class HomeAzkarStrip extends ConsumerWidget {
                     : AppColors.cream,
               ),
               child: const Icon(
-                Icons.chevron_left_rounded,
+                Icons.chevron_right_rounded,
                 size: 18,
                 color: AppColors.green,
               ),

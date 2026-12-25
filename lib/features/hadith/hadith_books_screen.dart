@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/data/hadith/hadith_book_catalog.dart';
 import '../../core/theme/app_card.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/islamic_pattern.dart';
 import '../hadith_verification/ui/hadith_verification_screen.dart';
 import 'daily_hadith_screen.dart';
 import 'hadith_book_screen.dart';
@@ -127,8 +128,9 @@ class _HadithBooksScreenState extends ConsumerState<HadithBooksScreen> {
       textDirection: TextDirection.rtl,
       child: Scaffold(
         appBar: GradientAppBar(
-          title: 'موسوعة الحديث والمكتبة النبوية',
-          colors: const [AppColors.tealDeep, AppColors.navy],
+          title: 'موسوعة الحديث النبوي',
+          centerTitle: true,
+          colors: const [AppColors.green, AppColors.greenDeep],
           actions: [
             // مفتاح التبديل بين عرض الرفوف وعرض البطاقات المفصلة
             IconButton(
@@ -141,27 +143,12 @@ class _HadithBooksScreenState extends ConsumerState<HadithBooksScreen> {
               tooltip: _isGridView ? 'عرض القائمة المفصلة' : 'عرض رفوف المكتبة',
               onPressed: () => setState(() => _isGridView = !_isGridView),
             ),
-            IconButton(
-              icon: const Icon(Icons.verified_outlined),
-              tooltip: 'التحقق من صحة الحديث',
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => const HadithVerificationScreen(),
-                ),
-              ),
-            ),
-            IconButton(
-              icon: const Icon(Icons.search),
-              tooltip: 'بحث في متون الأحاديث',
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const HadithSearchScreen()),
-              ),
-            ),
           ],
         ),
-        body: ListView(
-          padding: const EdgeInsets.fromLTRB(14, 12, 14, 28),
-          children: [
+        body: IslamicPatternBackground(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 28),
+            children: [
             // ١. مركز الموسوعة الذكي (Compact Hub Banner)
             _buildCompactHubHeader(context, isDark),
 
@@ -179,12 +166,16 @@ class _HadithBooksScreenState extends ConsumerState<HadithBooksScreen> {
                   ),
                 ),
                 const SizedBox(width: 8),
-                Text(
-                  'مكتبة كتب الحديث النبوي',
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w800,
-                    color: onSurface,
+                Flexible(
+                  child: Text(
+                    'مكتبة كتب الحديث النبوي',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                      color: onSurface,
+                    ),
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -227,6 +218,7 @@ class _HadithBooksScreenState extends ConsumerState<HadithBooksScreen> {
             else
               _buildBooksList(filteredBooks, downloadState, controller, isDark),
           ],
+          ),
         ),
       ),
     );
@@ -241,11 +233,13 @@ class _HadithBooksScreenState extends ConsumerState<HadithBooksScreen> {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: isDark
-              ? [const Color(0xFF132230), const Color(0xFF0D1722)]
-              : [const Color(0xFFE8F4F8), const Color(0xFFD4E8F2)],
+              ? [AppColors.surfaceDark, AppColors.bgDark]
+              : [AppColors.paper, AppColors.tealSoft],
         ),
         border: Border.all(
-          color: isDark ? const Color(0xFF23405E) : const Color(0xFFB5D4E6),
+          color: isDark
+              ? AppColors.lineDark
+              : AppColors.green.withValues(alpha: 0.22),
         ),
         boxShadow: [
           BoxShadow(
@@ -560,7 +554,7 @@ class _RoyalBookHardcover extends StatelessWidget {
                 // خلفية الغلاف الجلدية المزخرفة مع اسم الكتاب
                 Positioned.fill(
                   child: Image.asset(
-                    'assets/images/hadith_books/${book.key}.png',
+                    'assets/images/hadith_books/${book.key}.webp',
                     fit: BoxFit.cover,
                     errorBuilder: (_, __, ___) => Image.asset(
                       'assets/images/hadith_books/default.png',
@@ -780,7 +774,7 @@ class _EditorialBookCard extends StatelessWidget {
                     ],
                   ),
                   child: Image.asset(
-                    'assets/images/hadith_books/${book.key}.png',
+                    'assets/images/hadith_books/${book.key}.webp',
                     fit: BoxFit.cover,
                     errorBuilder: (_, __, ___) => Container(
                       color: theme.spineColor,
@@ -884,17 +878,33 @@ class _EditorialBookCard extends StatelessWidget {
                           ],
                           const Spacer(),
                           if (isDownloading) ...[
-                            Text(
-                              '${(downloadProgress * 100).round()}٪',
-                              style: const TextStyle(
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.w700,
+                            SizedBox(
+                              width: 58,
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(4),
+                                child: LinearProgressIndicator(
+                                  value: downloadProgress > 0
+                                      ? downloadProgress
+                                      : null,
+                                  minHeight: 4,
+                                  color: themeAccent(context),
+                                  backgroundColor: AppCard.border(context),
+                                ),
                               ),
                             ),
                             const SizedBox(width: 6),
+                            Text(
+                              '${(downloadProgress * 100).round()}٪',
+                              style: TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w800,
+                                color: themeAccent(context),
+                              ),
+                            ),
+                            const SizedBox(width: 4),
                             IconButton(
-                              icon: const Icon(Icons.pause, size: 16),
-                              tooltip: 'إيقاف مؤقت',
+                              icon: const Icon(Icons.close_rounded, size: 16),
+                              tooltip: 'إلغاء التنزيل',
                               padding: EdgeInsets.zero,
                               constraints: const BoxConstraints(),
                               onPressed: onCancelDownload,

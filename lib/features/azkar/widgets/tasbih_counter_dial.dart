@@ -92,8 +92,8 @@ class TasbihCounterDial extends StatelessWidget {
                       radius: 0.85,
                       colors: isDark
                           ? [
-                              const Color(0xFF16302A),
-                              const Color(0xFF121B26),
+                              AppColors.surfaceDark,
+                              AppColors.bgDark,
                             ]
                           : [
                               Colors.white,
@@ -169,7 +169,7 @@ class TasbihCounterDial extends StatelessWidget {
                                 style: TextStyle(
                                   fontSize: 68,
                                   fontWeight: FontWeight.w900,
-                                  fontFamily: 'Cairo',
+                                  fontFamily: 'IBMPlexSansArabic',
                                   color: isDark ? Colors.white : primaryAccent,
                                   height: 1.05,
                                   letterSpacing: -1,

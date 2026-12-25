@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/data/user/duroos_prefs.dart';
 import '../../core/theme/app_card.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/islamic_pattern.dart';
 import '../../core/theme/soft_ui.dart';
 import 'duroos_lectures_screen.dart';
 import 'duroos_models.dart';
@@ -118,9 +119,9 @@ class _DuroosScreenState extends ConsumerState<DuroosScreen> {
     return Scaffold(
       appBar: const GradientAppBar(
         title: 'الدروس والمحاضرات العلمية',
-        colors: [AppColors.tealDeep, AppColors.navy],
+        colors: [AppColors.green, AppColors.greenDeep],
       ),
-      body: body,
+      body: IslamicPatternBackground(child: body),
     );
   }
 
@@ -166,14 +167,18 @@ class _DuroosScreenState extends ConsumerState<DuroosScreen> {
                     : (isDark ? Colors.white60 : const Color(0xFF64748B)),
               ),
               const SizedBox(width: 6),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-                  color: isSelected
-                      ? (isDark ? Colors.white : const Color(0xFF1B8A72))
-                      : (isDark ? Colors.white70 : const Color(0xFF64748B)),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                    color: isSelected
+                        ? (isDark ? Colors.white : const Color(0xFF1B8A72))
+                        : (isDark ? Colors.white70 : const Color(0xFF64748B)),
+                  ),
                 ),
               ),
               if (badgeCount != null) ...[
@@ -748,10 +753,11 @@ class _SpotlightCard extends StatelessWidget {
                         begin: Alignment.topCenter,
                         end: Alignment.bottomCenter,
                         colors: [
-                          AppColors.navy.withValues(alpha: 0.05),
-                          AppColors.navyDeep.withValues(alpha: 0.92),
+                          AppColors.bgDark.withValues(alpha: 0.25),
+                          AppColors.bgDark.withValues(alpha: 0.58),
+                          AppColors.bgDark.withValues(alpha: 0.94),
                         ],
-                        stops: const [0.28, 1],
+                        stops: const [0.0, 0.45, 1.0],
                       ),
                     ),
                   ),
@@ -823,7 +829,7 @@ class _SpotlightCard extends StatelessWidget {
                           ),
                           child: const Icon(
                             Icons.play_arrow_rounded,
-                            color: AppColors.navyDeep,
+                            color: AppColors.surfaceDark,
                             size: 28,
                           ),
                         ),
@@ -860,7 +866,7 @@ class _SourceCard extends StatelessWidget {
     return ClipRRect(
       borderRadius: BorderRadius.circular(20),
       child: Material(
-        color: AppColors.navyDeep,
+        color: AppColors.surfaceDark,
         child: InkWell(
           onTap: onTap,
           child: Stack(
@@ -880,10 +886,11 @@ class _SourceCard extends StatelessWidget {
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
                     colors: [
-                      Colors.transparent,
-                      AppColors.navyDeep.withValues(alpha: 0.95),
+                      AppColors.bgDark.withValues(alpha: 0.22),
+                      AppColors.bgDark.withValues(alpha: 0.55),
+                      AppColors.bgDark.withValues(alpha: 0.95),
                     ],
-                    stops: const [0.35, 0.9],
+                    stops: const [0.0, 0.45, 0.92],
                   ),
                 ),
               ),
@@ -960,7 +967,7 @@ class _SourceFallback extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topRight,
           end: Alignment.bottomLeft,
-          colors: [AppColors.tealDeep, AppColors.navy],
+          colors: [AppColors.green, AppColors.greenDeep],
         ),
       ),
       child: Center(

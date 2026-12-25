@@ -46,6 +46,8 @@ part 'user_database.g.dart';
     AudioLog,
     TasbihLog,
     AyahColorTags,
+    FavoriteFolders,
+    Favorites,
   ],
 )
 class UserDatabase extends _$UserDatabase {
@@ -55,10 +57,9 @@ class UserDatabase extends _$UserDatabase {
   @visibleForTesting
   UserDatabase.forTesting(super.executor);
 
-  // رُفعت لـ٢٣ لإضافة عمودَي خطة التعويض (`compensationPagesPerDay`/
-  // `compensationStartDate`) بـ`KhatmaPlans` — راجع `user_tables.dart`.
+  // رُفعت لـ٢٤ لإضافة جدولَي المفضلة الشاملة ومجلداتها (`FavoriteFolders`/`Favorites`).
   @override
-  int get schemaVersion => 23;
+  int get schemaVersion => 24;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -180,6 +181,10 @@ class UserDatabase extends _$UserDatabase {
           );
         } catch (_) {}
       }
+      if (from < 24) {
+        await m.createTable(favoriteFolders);
+        await m.createTable(favorites);
+      }
     },
     beforeOpen: (details) async {
       // شبكة أمان دفاعية لضمان وجود الجداول حتى لو تم تخطي الهجرة أو حدث انقطاع
@@ -263,6 +268,31 @@ class UserDatabase extends _$UserDatabase {
           "source" TEXT NOT NULL DEFAULT 'mushaf',
           "read_at" INTEGER NOT NULL,
           PRIMARY KEY ("plan_id", "date_day", "page")
+        );
+      ''');
+      await customStatement('''
+        CREATE TABLE IF NOT EXISTS "favorite_folders" (
+          "id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+          "folder_key" TEXT NOT NULL UNIQUE,
+          "name_ar" TEXT NOT NULL,
+          "item_type" TEXT,
+          "is_default" INTEGER NOT NULL DEFAULT 0,
+          "created_at" INTEGER NOT NULL
+        );
+      ''');
+      await customStatement('''
+        CREATE TABLE IF NOT EXISTS "favorites" (
+          "id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+          "item_type" TEXT NOT NULL,
+          "item_key" TEXT NOT NULL,
+          "folder_id" INTEGER,
+          "title" TEXT NOT NULL,
+          "body_text" TEXT NOT NULL,
+          "source_meta" TEXT,
+          "ref_id" INTEGER,
+          "ref_sub_id" INTEGER,
+          "created_at" INTEGER NOT NULL,
+          UNIQUE ("item_type", "item_key")
         );
       ''');
     },

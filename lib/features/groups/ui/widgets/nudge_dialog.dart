@@ -108,32 +108,37 @@ void showNudgeDialog(
                   style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
                 ),
                 onTap: () async {
+                  final messenger = ScaffoldMessenger.maybeOf(context);
                   Navigator.pop(ctx);
                   final userPrefs = ref.read(userPrefsProvider);
                   final myName = userPrefs.userName.isNotEmpty
                       ? userPrefs.userName
                       : 'أخوك في الله';
-                  await GroupsService.instance.sendNudge(
-                    groupId: groupId,
-                    toUserId: member.userId,
-                    toUserName: member.displayName,
-                    fromUserName: myName,
-                    message: phrase.$2,
-                    type: phrase.$1,
-                  );
-                  await AdhanNotificationService.instance.showInstantAlert(
-                    id: 888000 + DateTime.now().millisecondsSinceEpoch % 1000,
-                    title: 'تم إرسال التشجيع',
-                    body: 'أرسلت إلى ${member.displayName}: "${phrase.$2}"',
-                  );
-                  if (!context.mounted) return;
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        'تم إرسال التشجيع إلى ${member.displayName} بنجاح',
+                  try {
+                    await GroupsService.instance.sendNudge(
+                      groupId: groupId,
+                      toUserId: member.userId,
+                      toUserName: member.displayName,
+                      fromUserName: myName,
+                      message: phrase.$2,
+                      type: phrase.$1,
+                    );
+                    messenger?.showSnackBar(
+                      SnackBar(
+                        behavior: SnackBarBehavior.floating,
+                        content: Text(
+                          'تم إرسال التشجيع إلى ${member.displayName} بنجاح',
+                        ),
                       ),
-                    ),
-                  );
+                    );
+                  } catch (e) {
+                    messenger?.showSnackBar(
+                      SnackBar(
+                        behavior: SnackBarBehavior.floating,
+                        content: Text('تعذّر إرسال التشجيع: $e'),
+                      ),
+                    );
+                  }
                 },
               ),
               Divider(
@@ -301,18 +306,21 @@ class _GroupReminderSheetState extends State<_GroupReminderSheet> {
           hour: _pickedTime.hour,
           minute: _pickedTime.minute,
         );
-      } else {
-        await AdhanNotificationService.instance.showInstantAlert(
-          id: 889000 + DateTime.now().millisecondsSinceEpoch % 1000,
-          title: _sendToAll
-              ? 'تم إرسال التذكير للمجموعة'
-              : 'تم إرسال التذكير ($sentCount)',
-          body: msg,
-        );
       }
 
       if (!mounted) return;
+      final messenger = ScaffoldMessenger.maybeOf(context);
       Navigator.pop(context);
+      messenger?.showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          content: Text(
+            _sendToAll
+                ? 'تم إرسال التذكير للمجموعة بنجاح'
+                : 'تم إرسال التذكير ($sentCount) بنجاح',
+          ),
+        ),
+      );
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(

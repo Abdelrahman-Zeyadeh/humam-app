@@ -1,6 +1,7 @@
 import 'dart:async' show unawaited;
 import 'dart:math';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -12,7 +13,10 @@ import '../../core/text/arabic_normalizer.dart'
 import '../../core/text/time_format.dart';
 import '../../core/theme/app_card.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/islamic_pattern.dart';
 import '../notifications/smart_reminder_sync.dart';
+import 'hifz_mushaf_screen.dart';
+import 'hifz_spaced_repetition.dart';
 import 'widgets/hifz_plans_overview.dart';
 
 /// الاسم البديل الموحد لمركز الحفظ والمراجعة
@@ -77,8 +81,6 @@ class HifzCenterScreen extends ConsumerStatefulWidget {
 class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
-  int _planOrReviewMode = 0; // 0: خطط الحفظ، 1: مراجعة وتثبيت الصفحة
-  int _quizOrHeatmapMode = 0; // 0: اختبر حفظك، 1: خريطة الإتقان
 
   // --- حالة التبويب ١: تثبيت ومراجعة الحفظ ---
   int _currentPage = 1;
@@ -121,35 +123,20 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
   int? _heatmapExpandedSurahId;
 
   void _applyInitialRouteTabs() {
-    int mainTab = 0;
+    int target = 0;
     if (widget.initialSubTab != null) {
-      mainTab = widget.initialTab.clamp(0, 1);
-      if (mainTab == 0) {
-        _planOrReviewMode = widget.initialSubTab!.clamp(0, 1);
-      } else {
-        _quizOrHeatmapMode = widget.initialSubTab!.clamp(0, 1);
-      }
-    } else if (widget.initialTab == 1) {
-      mainTab = 0;
-      _planOrReviewMode = 1;
-    } else if (widget.initialTab == 2) {
-      mainTab = 1;
-      _quizOrHeatmapMode = 0;
-    } else if (widget.initialTab >= 3) {
-      mainTab = 1;
-      _quizOrHeatmapMode = 1;
+      target = (widget.initialTab.clamp(0, 1) * 2) + widget.initialSubTab!.clamp(0, 1);
     } else {
-      mainTab = 0;
-      _planOrReviewMode = 0;
+      target = widget.initialTab.clamp(0, 3);
     }
-    _tabController.index = mainTab;
+    _tabController.index = target;
   }
 
   @override
   void initState() {
     super.initState();
     _tabController = TabController(
-      length: 2,
+      length: 4,
       vsync: this,
     );
     _applyInitialRouteTabs();
@@ -180,8 +167,25 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
 
   @override
   void dispose() {
+    for (final r in _ayahRecognizers.values) {
+      r.dispose();
+    }
+    _ayahRecognizers.clear();
     _tabController.dispose();
     super.dispose();
+  }
+
+  final Map<int, TapGestureRecognizer> _ayahRecognizers = {};
+
+  TapGestureRecognizer _recognizerForAyah(int ayahId, VoidCallback onTap) {
+    final existing = _ayahRecognizers[ayahId];
+    if (existing != null) {
+      existing.onTap = onTap;
+      return existing;
+    }
+    final created = TapGestureRecognizer()..onTap = onTap;
+    _ayahRecognizers[ayahId] = created;
+    return created;
   }
 
   Future<void> _loadSurahsAndPage() async {
@@ -272,8 +276,7 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
       ayahs: _pageAyahs,
       title: 'صفحة ${toArabicDigits(_currentPage)}',
     );
-    setState(() => _quizOrHeatmapMode = 0);
-    _tabController.animateTo(1);
+    _tabController.animateTo(2);
   }
 
   // ==========================================
@@ -556,9 +559,9 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
 
     if (!mounted) return;
     final msg = status == 'mastered'
-        ? 'تم تحديد ${_formatSurahTitle(surah.nameAr)} كاملة كمتقنة ⭐'
+        ? 'تم تحديد ${_formatSurahTitle(surah.nameAr)} كاملة كمتقنة'
         : status == 'needsReview'
-        ? 'تم تحديد ${_formatSurahTitle(surah.nameAr)} للمراجعة ⏳'
+        ? 'تم تحديد ${_formatSurahTitle(surah.nameAr)} للمراجعة'
         : 'تم إلغاء تحديد ${_formatSurahTitle(surah.nameAr)}';
 
     ScaffoldMessenger.of(context).showSnackBar(
@@ -625,7 +628,7 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
         child: Container(
           decoration: const BoxDecoration(
             gradient: LinearGradient(
-              colors: [Color(0xFF0F3B32), Color(0xFF08221D)],
+              colors: [AppColors.green, AppColors.greenDeep],
             ),
           ),
           child: SafeArea(
@@ -677,7 +680,7 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
                     controller: _tabController,
                     isScrollable: false,
                     indicator: BoxDecoration(
-                      color: AppColors.goldDeep,
+                      color: AppColors.green.withValues(alpha: 0.85),
                       borderRadius: BorderRadius.circular(20),
                       boxShadow: [
                         BoxShadow(
@@ -693,17 +696,20 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
                     unselectedLabelColor: Colors.white70,
                     labelStyle: const TextStyle(
                       fontWeight: FontWeight.w800,
-                      fontSize: 13.5,
-                      fontFamily: 'Cairo',
+                      fontSize: 12,
+                      fontFamily: 'IBMPlexSansArabic',
                     ),
                     unselectedLabelStyle: const TextStyle(
                       fontWeight: FontWeight.w600,
-                      fontSize: 13,
-                      fontFamily: 'Cairo',
+                      fontSize: 11.5,
+                      fontFamily: 'IBMPlexSansArabic',
                     ),
+                    labelPadding: const EdgeInsets.symmetric(horizontal: 4),
                     tabs: const [
-                      Tab(text: 'الحفظ والمراجعة'),
-                      Tab(text: 'الاختبار والإتقان'),
+                      Tab(text: 'خططي'),
+                      Tab(text: 'التثبيت'),
+                      Tab(text: 'الاختبار'),
+                      Tab(text: 'الإتقان'),
                     ],
                   ),
                 ),
@@ -712,54 +718,18 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
           ),
         ),
       ),
-      body: TabBarView(
-        controller: _tabController,
-        children: [
-          Column(
-            children: [
-              _SubSectionSwitcher(
-                firstLabel: 'خطط الحفظ',
-                secondLabel: 'تثبيت الصفحات',
-                selectedIndex: _planOrReviewMode,
-                onChanged: (idx) => setState(() => _planOrReviewMode = idx),
-              ),
-              Expanded(
-                child: _planOrReviewMode == 0
-                    ? HifzPlansOverview(
-                        onNavigateTab: (legacyTab) {
-                          setState(() {
-                            if (legacyTab == 1) {
-                              _planOrReviewMode = 1;
-                            } else if (legacyTab == 2) {
-                              _quizOrHeatmapMode = 0;
-                              _tabController.animateTo(1);
-                            } else if (legacyTab == 3) {
-                              _quizOrHeatmapMode = 1;
-                              _tabController.animateTo(1);
-                            }
-                          });
-                        },
-                      )
-                    : _buildReviewTab(accent, isDark),
-              ),
-            ],
-          ),
-          Column(
-            children: [
-              _SubSectionSwitcher(
-                firstLabel: 'اختبر حفظك',
-                secondLabel: 'خريطة الإتقان',
-                selectedIndex: _quizOrHeatmapMode,
-                onChanged: (idx) => setState(() => _quizOrHeatmapMode = idx),
-              ),
-              Expanded(
-                child: _quizOrHeatmapMode == 0
-                    ? _buildQuizTab(accent, isDark)
-                    : _buildHeatmapTab(accent, isDark),
-              ),
-            ],
-          ),
-        ],
+      body: IslamicPatternBackground(
+        child: TabBarView(
+          controller: _tabController,
+          children: [
+            HifzPlansOverview(
+              onNavigateTab: (idx) => _tabController.animateTo(idx.clamp(0, 3)),
+            ),
+            _buildReviewTab(accent, isDark),
+            _buildQuizTab(accent, isDark),
+            _buildHeatmapTab(accent, isDark),
+          ],
+        ),
       ),
     );
   }
@@ -866,7 +836,7 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
                 ),
               ),
               IconButton(
-                icon: const Icon(Icons.chevron_left_rounded, size: 22),
+                icon: const Icon(Icons.chevron_right_rounded, size: 22),
                 tooltip: 'الصفحة التالية',
                 onPressed: _currentPage < 604
                     ? () => _loadPage(_currentPage + 1)
@@ -1045,7 +1015,7 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
                     color: isDark
-                        ? const Color(0xFF0E211C)
+                        ? AppColors.surfaceDark
                         : const Color(0xFFFAF7F0),
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(
@@ -1127,38 +1097,52 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
   }
 
   /// النص القرآني المتصل الأنيق بدلاً من البطاقات المجزأة المنفصلة
+  /// تُفصَل ترويسة كل سورة في عنصر `Column` مستقل وتُكتَب الآيات داخل
+  /// `TextSpan` نقيّ مع `TapGestureRecognizer` لمنع قلب ترتيب الآيات في BiDi.
   Widget _buildFlowingMushafPage(Color accent, bool isDark) {
-    final spans = <InlineSpan>[];
+    final blocks = <Widget>[];
+    var currentSpans = <InlineSpan>[];
+
+    void flushSpans() {
+      if (currentSpans.isEmpty) return;
+      blocks.add(
+        Text.rich(
+          TextSpan(children: currentSpans),
+          textAlign: TextAlign.justify,
+          textDirection: TextDirection.rtl,
+        ),
+      );
+      currentSpans = <InlineSpan>[];
+    }
 
     for (final ayah in _pageAyahs) {
       final isMarked = _markedAyahIds.contains(ayah.id);
       final isSurahStart = ayah.ayah == 1;
       final surah = _surahMap[ayah.surah];
+      final ayahNumberText = ' ﴿${toArabicDigits(ayah.ayah)}﴾ ';
 
       // ترويسة بداية السورة إن كانت أول آية — بارتفاع مريح يمنع قص التشكيل والحروف
       if (isSurahStart && surah != null) {
-        spans.add(
-          WidgetSpan(
-            alignment: PlaceholderAlignment.middle,
-            child: Container(
-              width: double.infinity,
-              margin: const EdgeInsets.symmetric(vertical: 10),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              decoration: BoxDecoration(
-                color: accent.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: accent.withValues(alpha: 0.35)),
-              ),
-              child: Text(
-                surah.nameAr,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontFamily: 'Amiri',
-                  fontSize: 20,
-                  height: 1.5,
-                  fontWeight: FontWeight.bold,
-                  color: accent,
-                ),
+        flushSpans();
+        blocks.add(
+          Container(
+            width: double.infinity,
+            margin: const EdgeInsets.symmetric(vertical: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration: BoxDecoration(
+              color: accent.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: accent.withValues(alpha: 0.35)),
+            ),
+            child: Text(
+              surah.nameAr,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontFamily: 'Amiri',
+                fontSize: 20,
+                height: 1.5,
+                fontWeight: FontWeight.bold,
+                color: accent,
               ),
             ),
           ),
@@ -1166,49 +1150,49 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
       }
 
       if (_reviewMode == HifzReviewMode.memorize) {
-        // نمط التثبيت المفتوح
-        spans.add(
-          WidgetSpan(
-            alignment: PlaceholderAlignment.baseline,
-            baseline: TextBaseline.alphabetic,
-            child: InkWell(
-              borderRadius: BorderRadius.circular(6),
-              onTap: () {
-                setState(() {
-                  if (isMarked) {
-                    _markedAyahIds.remove(ayah.id);
-                  } else {
-                    _markedAyahIds.add(ayah.id);
-                  }
-                });
-              },
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
-                decoration: BoxDecoration(
-                  color: isMarked
-                      ? const Color(0xFF2E7D32).withValues(alpha: 0.16)
-                      : Colors.transparent,
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Text(
-                  stripQuranicMarksForDisplay(ayah.textUthmani),
-                  textDirection: TextDirection.rtl,
-                  style: TextStyle(
-                    fontFamily: 'AmiriQuran',
-                    fontSize: 21,
-                    height: 2.1,
-                    color: isMarked
-                        ? (isDark
-                              ? const Color(0xFF81C784)
-                              : const Color(0xFF1B5E20))
-                        : (isDark ? Colors.white : const Color(0xFF1C2733)),
-                    fontWeight: isMarked ? FontWeight.bold : FontWeight.normal,
-                  ),
+        // نمط التثبيت المفتوح — TextSpan نقي مع TapGestureRecognizer لضمان الترتيب الصحيح في RTL
+        final recognizer = _recognizerForAyah(ayah.id, () {
+          setState(() {
+            if (isMarked) {
+              _markedAyahIds.remove(ayah.id);
+            } else {
+              _markedAyahIds.add(ayah.id);
+            }
+          });
+        });
+        currentSpans.add(
+          TextSpan(
+            text: stripQuranicMarksForDisplay(ayah.textUthmani),
+            recognizer: recognizer,
+            style: TextStyle(
+              fontFamily: 'AmiriQuran',
+              fontSize: 21,
+              height: 2.1,
+              backgroundColor: isMarked
+                  ? const Color(0xFF2E7D32).withValues(alpha: 0.16)
+                  : null,
+              color: isMarked
+                  ? (isDark
+                        ? const Color(0xFF81C784)
+                        : const Color(0xFF1B5E20))
+                  : (isDark ? AppColors.inkOnDark : AppColors.ink),
+              fontWeight: isMarked ? FontWeight.bold : FontWeight.normal,
+            ),
+            children: [
+              TextSpan(
+                text: ayahNumberText,
+                style: TextStyle(
+                  fontFamily: 'AmiriQuran',
+                  fontSize: 18,
+                  color: accent,
+                  fontWeight: FontWeight.bold,
+                  backgroundColor: Colors.transparent,
                 ),
               ),
-            ),
+            ],
           ),
         );
+        continue;
       } else if (_reviewMode == HifzReviewMode.missingWords) {
         // نمط الكلمات الناقصة
         final words = _splitWords(ayah);
@@ -1220,7 +1204,7 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
 
           if (isMasked) {
             final isRevealed = revealedSet.contains(i);
-            spans.add(
+            currentSpans.add(
               WidgetSpan(
                 alignment: PlaceholderAlignment.middle,
                 child: InkWell(
@@ -1270,14 +1254,14 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
               ),
             );
           } else {
-            spans.add(
+            currentSpans.add(
               TextSpan(
                 text: ' $word ',
                 style: TextStyle(
                   fontFamily: 'AmiriQuran',
                   fontSize: 21,
                   height: 2.1,
-                  color: isDark ? Colors.white : const Color(0xFF1C2733),
+                  color: isDark ? AppColors.inkOnDark : AppColors.ink,
                 ),
               ),
             );
@@ -1301,7 +1285,7 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
           });
         }
 
-        spans.add(
+        currentSpans.add(
           TextSpan(
             text: '$visiblePart ',
             style: TextStyle(
@@ -1315,30 +1299,22 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
         );
         if (hiddenPart.isNotEmpty) {
           if (isRevealed) {
-            spans.add(
-              WidgetSpan(
-                alignment: PlaceholderAlignment.baseline,
-                baseline: TextBaseline.alphabetic,
-                child: InkWell(
-                  onTap: toggleAyah,
-                  borderRadius: BorderRadius.circular(6),
-                  child: Text(
-                    '$hiddenPart ',
-                    textDirection: TextDirection.rtl,
-                    style: TextStyle(
-                      fontFamily: 'AmiriQuran',
-                      fontSize: 21,
-                      height: 2.1,
-                      color: isDark
-                          ? AppColors.inkOnDark
-                          : const Color(0xFF1C2733),
-                    ),
-                  ),
+            currentSpans.add(
+              TextSpan(
+                text: '$hiddenPart ',
+                recognizer: _recognizerForAyah(ayah.id, toggleAyah),
+                style: TextStyle(
+                  fontFamily: 'AmiriQuran',
+                  fontSize: 21,
+                  height: 2.1,
+                  color: isDark
+                      ? AppColors.inkOnDark
+                      : AppColors.ink,
                 ),
               ),
             );
           } else {
-            spans.add(
+            currentSpans.add(
               WidgetSpan(
                 alignment: PlaceholderAlignment.middle,
                 child: InkWell(
@@ -1360,7 +1336,7 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
                     child: Text(
                       'إكمال الآية …',
                       style: TextStyle(
-                        fontFamily: 'Cairo',
+                        fontFamily: 'IBMPlexSansArabic',
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
                         color: accent,
@@ -1375,9 +1351,9 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
       }
 
       // رقم الآية وزخرفتها
-      spans.add(
+      currentSpans.add(
         TextSpan(
-          text: ' ﴿${ayah.ayah}﴾ ',
+          text: ayahNumberText,
           style: TextStyle(
             fontFamily: 'AmiriQuran',
             fontSize: 18,
@@ -1388,10 +1364,11 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
       );
     }
 
-    return Text.rich(
-      TextSpan(children: spans),
-      textAlign: TextAlign.justify,
-      textDirection: TextDirection.rtl,
+    flushSpans();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: blocks,
     );
   }
 
@@ -2315,7 +2292,7 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
                                 fontWeight: FontWeight.bold,
                                 color: isDark
                                     ? Colors.white
-                                    : const Color(0xFF1C2733),
+                                    : AppColors.ink,
                               ),
                             ),
                           ),
@@ -2474,6 +2451,22 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
                         ),
                       ),
                     ],
+                  ),
+                ),
+
+                // قسم «مراجعة اليوم» المتباعدة بالصفحة الكاملة
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
+                  child: TodayReviewSectionCard(
+                    compact: true,
+                    onOpenPage: (page) => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => HifzMushafScreen(
+                          initialMode: HifzMushafMode.review,
+                          initialPage: page,
+                        ),
+                      ),
+                    ),
                   ),
                 ),
 
@@ -2721,7 +2714,7 @@ class _HifzCenterScreenState extends ConsumerState<HifzCenterScreen>
                               label: const FittedBox(
                                 fit: BoxFit.scaleDown,
                                 child: Text(
-                                  'إتقان كامل السورة ⭐',
+                                  'إتقان كامل السورة',
                                   style: TextStyle(fontSize: 11.5),
                                 ),
                               ),
@@ -2926,65 +2919,3 @@ final _surahAyahsProvider = FutureProvider.family<List<Ayah>, int>((
 final _juzAyahsProvider = FutureProvider.family<List<Ayah>, int>((ref, juz) {
   return ref.watch(quranRepositoryProvider).ayahsForJuz(juz);
 });
-
-class _SubSectionSwitcher extends StatelessWidget {
-  const _SubSectionSwitcher({
-    required this.firstLabel,
-    required this.secondLabel,
-    required this.selectedIndex,
-    required this.onChanged,
-  });
-
-  final String firstLabel;
-  final String secondLabel;
-  final int selectedIndex;
-  final ValueChanged<int> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final onSurface = Theme.of(context).colorScheme.onSurface;
-    return Container(
-      margin: const EdgeInsets.fromLTRB(16, 10, 16, 2),
-      padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(
-        color: isDark ? AppColors.surface2Dark : AppColors.paper2,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppCard.border(context)),
-      ),
-      child: Row(
-        children: [
-          for (final item in [(0, firstLabel), (1, secondLabel)])
-            Expanded(
-              child: GestureDetector(
-                onTap: () => onChanged(item.$1),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 160),
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: selectedIndex == item.$1
-                        ? AppColors.green
-                        : Colors.transparent,
-                    borderRadius: BorderRadius.circular(11),
-                  ),
-                  child: Text(
-                    item.$2,
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: selectedIndex == item.$1
-                          ? FontWeight.w800
-                          : FontWeight.w600,
-                      color: selectedIndex == item.$1
-                          ? Colors.white
-                          : onSurface.withValues(alpha: 0.7),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}

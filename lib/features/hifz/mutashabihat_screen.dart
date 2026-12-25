@@ -365,6 +365,10 @@ class _MutashabihatScreenState extends ConsumerState<MutashabihatScreen> {
                   ? _AllQuranMutashabihatList(
                       filterQuery: _searchFilter,
                       onGoToAyah: _goToAyah,
+                      onPickSuggestion: (phrase) {
+                        _searchCtrl.text = phrase;
+                        setState(() => _searchFilter = phrase);
+                      },
                     )
                   : _selectedSurahId != null
                   ? _SurahMutashabihatList(
@@ -376,6 +380,10 @@ class _MutashabihatScreenState extends ConsumerState<MutashabihatScreen> {
                         ? _AllQuranMutashabihatList(
                             filterQuery: _searchFilter,
                             onGoToAyah: _goToAyah,
+                            onPickSuggestion: (phrase) {
+                              _searchCtrl.text = phrase;
+                              setState(() => _searchFilter = phrase);
+                            },
                           )
                         : Center(
                             child: Padding(
@@ -408,6 +416,16 @@ class _MutashabihatScreenState extends ConsumerState<MutashabihatScreen> {
                                           .onSurface
                                           .withValues(alpha: 0.6),
                                     ),
+                                  ),
+                                  const SizedBox(height: 18),
+                                  _SuggestedMutashabihatChips(
+                                    onPick: (phrase) {
+                                      _searchCtrl.text = phrase;
+                                      setState(() {
+                                        _searchAllQuran = true;
+                                        _searchFilter = phrase;
+                                      });
+                                    },
                                   ),
                                 ],
                               ),
@@ -609,6 +627,7 @@ class _SurahMutashabihatList extends ConsumerWidget {
                 final item = items[i - 1];
                 return _MutashabihCard(
                   item: item,
+                  filterQuery: filterQuery,
                   isDark: isDark,
                   onGoToAyah: onGoToAyah,
                 );
@@ -625,14 +644,34 @@ class _SurahMutashabihatList extends ConsumerWidget {
     List<Ayah> ayahs,
     String filterQuery,
   ) async {
+    if (ayahs.isEmpty) return const [];
+    if (filterQuery.isEmpty) {
+      final byOrigin = await repo.similarAyahsMapForSurah(ayahs.first.surah);
+      return [
+        for (final a in ayahs)
+          if ((byOrigin[a.id]?.isNotEmpty ?? false))
+            _AyahWithSimilar(origin: a, similarList: byOrigin[a.id]!),
+      ];
+    }
+    final norm = normalizeArabicSearch(filterQuery);
+    final byOrigin = await repo.similarAyahsMapForSurah(ayahs.first.surah);
     final list = <_AyahWithSimilar>[];
     for (final a in ayahs) {
-      final similar = await repo.similarAyahsFor(
-        a.id,
-        filterQuery: filterQuery.isEmpty ? null : filterQuery,
-      );
-      if (similar.isNotEmpty) {
-        list.add(_AyahWithSimilar(origin: a, similarList: similar));
+      final base = byOrigin[a.id] ?? const <SimilarAyahResult>[];
+      if (base.isEmpty) continue;
+      final matchesOrigin = normalizeArabicSearch(a.textSearch).contains(norm) ||
+          a.textUthmani.contains(filterQuery);
+      final filteredSimilar = matchesOrigin
+          ? base
+          : base
+              .where(
+                (r) =>
+                    normalizeArabicSearch(r.ayah.textSearch).contains(norm) ||
+                    r.ayah.textUthmani.contains(filterQuery),
+              )
+              .toList();
+      if (filteredSimilar.isNotEmpty) {
+        list.add(_AyahWithSimilar(origin: a, similarList: filteredSimilar));
       }
     }
     return list;
@@ -646,10 +685,12 @@ class _SurahMutashabihatList extends ConsumerWidget {
 class _AllQuranMutashabihatList extends ConsumerWidget {
   final String filterQuery;
   final void Function(Ayah ayah) onGoToAyah;
+  final ValueChanged<String> onPickSuggestion;
 
   const _AllQuranMutashabihatList({
     required this.filterQuery,
     required this.onGoToAyah,
+    required this.onPickSuggestion,
   });
 
   @override
@@ -658,11 +699,23 @@ class _AllQuranMutashabihatList extends ConsumerWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     if (filterQuery.trim().isEmpty) {
-      return const _EmptyState(
-        icon: Icons.travel_explore_rounded,
-        title: 'ابحث في متشابهات القرآن كله',
-        subtitle:
-            'اكتب كلمة أو مقطعاً من الآية، وسنجمع لك المواضع المتشابهة معها.',
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const _EmptyState(
+                icon: Icons.travel_explore_rounded,
+                title: 'ابحث في متشابهات القرآن كله',
+                subtitle:
+                    'اكتب كلمة أو مقطعاً من الآية، أو اختر من المقاطع الشائعة:',
+              ),
+              const SizedBox(height: 12),
+              _SuggestedMutashabihatChips(onPick: onPickSuggestion),
+            ],
+          ),
+        ),
       );
     }
 
@@ -702,6 +755,7 @@ class _AllQuranMutashabihatList extends ConsumerWidget {
                 }
                 return _MutashabihCard(
                   item: items[i - 1],
+                  filterQuery: filterQuery.trim(),
                   isDark: isDark,
                   onGoToAyah: onGoToAyah,
                 );
@@ -759,6 +813,49 @@ class _ResultsSummary extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+const _kPopularMutashabihatQueries = [
+  'فبأي آلاء',
+  'واتقوا يوما',
+  'ولقد آتينا',
+  'ولا خوف عليهم',
+  'وبشر الذين',
+  'ربنا آتنا',
+  'إن الذين آمنوا',
+  'ألم تر',
+];
+
+class _SuggestedMutashabihatChips extends StatelessWidget {
+  const _SuggestedMutashabihatChips({required this.onPick});
+  final ValueChanged<String> onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final accent = themeAccent(context);
+    return Wrap(
+      alignment: WrapAlignment.center,
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        for (final phrase in _kPopularMutashabihatQueries)
+          ActionChip(
+            label: Text(
+              phrase,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: accent,
+              ),
+            ),
+            backgroundColor: accent.withValues(alpha: isDark ? 0.14 : 0.08),
+            side: BorderSide(color: accent.withValues(alpha: 0.3)),
+            onPressed: () => onPick(phrase),
+          ),
+      ],
     );
   }
 }
@@ -845,11 +942,13 @@ class _EmptyState extends StatelessWidget {
 class _MutashabihCard extends ConsumerWidget {
   const _MutashabihCard({
     required this.item,
+    this.filterQuery = '',
     required this.isDark,
     required this.onGoToAyah,
   });
 
   final _AyahWithSimilar item;
+  final String filterQuery;
   final bool isDark;
   final void Function(Ayah ayah) onGoToAyah;
 
@@ -990,16 +1089,22 @@ class _MutashabihCard extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  stripQuranicMarksForDisplay(item.origin.textUthmani),
-                  textAlign: TextAlign.justify,
-                  style: TextStyle(
+                _buildDiffAyahText(
+                  text: item.origin.textUthmani,
+                  compareWith: filterQuery.trim().isNotEmpty
+                      ? item.origin.textUthmani
+                      : (item.similarList.isNotEmpty
+                          ? item.similarList.first.ayah.textUthmani
+                          : item.origin.textUthmani),
+                  searchQuery: filterQuery,
+                  baseStyle: TextStyle(
                     fontFamily: 'AmiriQuran',
                     fontSize: 19,
                     height: 2.05,
                     fontWeight: FontWeight.bold,
                     color: onSurface.withValues(alpha: 0.92),
                   ),
+                  isDark: isDark,
                 ),
                 const SizedBox(height: 14),
                 Row(
@@ -1047,6 +1152,7 @@ class _MutashabihCard extends ConsumerWidget {
                   _SimilarAyahTile(
                     index: i,
                     originText: item.origin.textUthmani,
+                    searchQuery: filterQuery,
                     result: item.similarList[i],
                     isDark: isDark,
                     onGoToAyah: onGoToAyah,
@@ -1065,6 +1171,7 @@ class _SimilarAyahTile extends StatefulWidget {
     required this.index,
     required this.result,
     required this.originText,
+    this.searchQuery = '',
     required this.isDark,
     required this.onGoToAyah,
   });
@@ -1072,6 +1179,7 @@ class _SimilarAyahTile extends StatefulWidget {
   final int index;
   final SimilarAyahResult result;
   final String originText;
+  final String searchQuery;
   final bool isDark;
   final void Function(Ayah ayah) onGoToAyah;
 
@@ -1187,7 +1295,7 @@ class _SimilarAyahTileState extends State<_SimilarAyahTile> {
                         ),
                         const SizedBox(width: 2),
                         const Icon(
-                          Icons.chevron_left_rounded,
+                          Icons.chevron_right_rounded,
                           size: 12,
                           color: AppColors.blue,
                         ),
@@ -1243,6 +1351,7 @@ class _SimilarAyahTileState extends State<_SimilarAyahTile> {
             _buildDiffAyahText(
               text: widget.result.ayah.textUthmani,
               compareWith: widget.originText,
+              searchQuery: widget.searchQuery,
               baseStyle: TextStyle(
                 fontFamily: 'AmiriQuran',
                 fontSize: 17.5,
@@ -1257,9 +1366,101 @@ class _SimilarAyahTileState extends State<_SimilarAyahTile> {
   }
 }
 
+/// يحسب مؤشرات التطابق/الاختلاف بين قائمتي كلمات مطبَّعة بالترتيب باستخدام
+/// أطول تسلسل مشترك (LCS) — يمنع التظليل العكسي أو الكاذب الناتج عن
+/// استخدام `Set` غير مرتّب أو اختلافات التشكيل الدقيقة بين الروايات/الآيات.
+List<bool> computeMutashabihatDiffFlags(
+  List<String> normalizedTargetWords,
+  List<String> normalizedCompareWords,
+) {
+  final n = normalizedTargetWords.length;
+  final m = normalizedCompareWords.length;
+  if (n == 0) return const <bool>[];
+  if (m == 0) return List<bool>.filled(n, true);
+
+  final dp = List.generate(n + 1, (_) => List<int>.filled(m + 1, 0));
+  for (var i = n - 1; i >= 0; i--) {
+    for (var j = m - 1; j >= 0; j--) {
+      if (normalizedTargetWords[i] == normalizedCompareWords[j]) {
+        dp[i][j] = dp[i + 1][j + 1] + 1;
+      } else {
+        final a = dp[i + 1][j];
+        final b = dp[i][j + 1];
+        dp[i][j] = a >= b ? a : b;
+      }
+    }
+  }
+
+  final isDiff = List<bool>.filled(n, true);
+  var i = 0;
+  var j = 0;
+  while (i < n && j < m) {
+    if (normalizedTargetWords[i] == normalizedCompareWords[j]) {
+      isDiff[i] = false;
+      i++;
+      j++;
+    } else if (dp[i + 1][j] >= dp[i][j + 1]) {
+      i++;
+    } else {
+      j++;
+    }
+  }
+  return isDiff;
+}
+
+/// يحسب مواقع الكلمات التي تطابق عبارة البحث المطبَّعة (تطابقاً متسلسلاً أو جزئياً)
+List<bool> computeMutashabihatSearchMatchFlags(
+  List<String> normalizedWords,
+  String searchQuery,
+) {
+  final n = normalizedWords.length;
+  final flags = List<bool>.filled(n, false);
+  final queryTokens = normalizeArabicSearch(searchQuery)
+      .split(RegExp(r'\s+'))
+      .where((t) => t.isNotEmpty)
+      .toList();
+  if (n == 0 || queryTokens.isEmpty) return flags;
+
+  // أولاً: مطابقة العبارة كاملةً بالتسلسل (مثل "فبأي آلاء")
+  var matchedPhrase = false;
+  if (queryTokens.length <= n) {
+    for (var i = 0; i <= n - queryTokens.length; i++) {
+      var ok = true;
+      for (var k = 0; k < queryTokens.length; k++) {
+        if (!normalizedWords[i + k].contains(queryTokens[k])) {
+          ok = false;
+          break;
+        }
+      }
+      if (ok) {
+        matchedPhrase = true;
+        for (var k = 0; k < queryTokens.length; k++) {
+          flags[i + k] = true;
+        }
+      }
+    }
+  }
+
+  // احتياطي: لو لم توجد العبارة متتالية حرفياً، ظلّل الكلمات الفردية المطابقة
+  if (!matchedPhrase) {
+    for (var i = 0; i < n; i++) {
+      for (final qt in queryTokens) {
+        if (normalizedWords[i].contains(qt)) {
+          flags[i] = true;
+          break;
+        }
+      }
+    }
+  }
+  return flags;
+}
+
+/// نص عربي RTL خالص باستخدام `TextSpan` فقط (بدون `WidgetSpan` أو `justify`)
+/// لمنع أي انعكاس بصري أو تبعثر لترتيب الكلمات في محرّك BiDi.
 Widget _buildDiffAyahText({
   required String text,
   required String compareWith,
+  String searchQuery = '',
   required TextStyle baseStyle,
   required bool isDark,
 }) {
@@ -1273,50 +1474,65 @@ Widget _buildDiffAyahText({
   final compareWords = cleanCompare
       .split(RegExp(r'\s+'))
       .where((w) => w.isNotEmpty)
-      .toSet();
+      .toList();
 
-  final spans = <InlineSpan>[];
+  final normWords = words.map(normalizeArabicSearch).toList();
+  final trimmedQuery = searchQuery.trim();
+  final bool isSearchMode = trimmedQuery.isNotEmpty;
+
+  final List<bool> highlightFlags = isSearchMode
+      ? computeMutashabihatSearchMatchFlags(normWords, trimmedQuery)
+      : computeMutashabihatDiffFlags(
+          normWords,
+          compareWords.map(normalizeArabicSearch).toList(),
+        );
+
+  final TextStyle highlightStyle = isSearchMode
+      ? baseStyle.copyWith(
+          backgroundColor: isDark
+              ? const Color(0xFF1D4E42)
+              : const Color(0xFFD5EDE6),
+          color: isDark ? const Color(0xFF6EE7B7) : const Color(0xFF0A473A),
+          fontWeight: FontWeight.w800,
+        )
+      : baseStyle.copyWith(
+          backgroundColor: isDark
+              ? const Color(0xFF4A3410)
+              : const Color(0xFFFFEFC2),
+          color: isDark ? const Color(0xFFFFD54F) : const Color(0xFF7A5300),
+          fontWeight: FontWeight.w800,
+        );
+
+  final spans = <TextSpan>[];
   for (var i = 0; i < words.length; i++) {
     final w = words[i];
-    final isDiff = !compareWords.contains(w);
-
-    if (isDiff) {
+    final hl = i < highlightFlags.length && highlightFlags[i];
+    final nextHl = i + 1 < highlightFlags.length && highlightFlags[i + 1];
+    spans.add(
+      TextSpan(
+        text: w,
+        style: hl ? highlightStyle : null,
+      ),
+    );
+    if (i < words.length - 1) {
       spans.add(
-        WidgetSpan(
-          alignment: PlaceholderAlignment.middle,
-          child: Container(
-            margin: const EdgeInsets.symmetric(horizontal: 2, vertical: 1),
-            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-            decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF4A3410) : const Color(0xFFFFF3CD),
-              borderRadius: BorderRadius.circular(6),
-              border: Border.all(
-                color: const Color(0xFFD4AF37).withValues(alpha: 0.6),
-                width: 0.8,
-              ),
-            ),
-            child: Text(
-              w,
-              style: baseStyle.copyWith(
-                color: isDark
-                    ? const Color(0xFFFFD54F)
-                    : const Color(0xFF856404),
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ),
+        TextSpan(
+          text: ' ',
+          style: (hl && nextHl)
+              ? TextStyle(backgroundColor: highlightStyle.backgroundColor)
+              : null,
         ),
       );
-      spans.add(const TextSpan(text: ' '));
-    } else {
-      spans.add(TextSpan(text: '$w '));
     }
   }
 
-  return Text.rich(
-    TextSpan(children: spans),
-    textAlign: TextAlign.justify,
+  return Directionality(
     textDirection: TextDirection.rtl,
-    style: baseStyle,
+    child: Text.rich(
+      TextSpan(children: spans, style: baseStyle),
+      textAlign: TextAlign.right,
+      textDirection: TextDirection.rtl,
+      style: baseStyle,
+    ),
   );
 }

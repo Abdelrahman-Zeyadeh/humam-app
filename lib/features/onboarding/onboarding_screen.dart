@@ -244,8 +244,8 @@ class _OnboardingTourOverlayState extends State<OnboardingTourOverlay> {
                                       begin: Alignment.topRight,
                                       end: Alignment.bottomLeft,
                                       colors: [
-                                        Color(0xFF1B6E53),
-                                        Color(0xFF0B2545),
+                                        AppColors.green,
+                                        AppColors.greenDeep,
                                       ],
                                     ),
                                   ),
@@ -432,7 +432,7 @@ class _OnboardingTourOverlayState extends State<OnboardingTourOverlay> {
                                             ),
                                           ),
                                           child: const Icon(
-                                            Icons.chevron_right_rounded,
+                                            Icons.chevron_left_rounded,
                                             size: 21,
                                           ),
                                         ),
@@ -581,7 +581,7 @@ class _CatalogPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final onSurface = Theme.of(context).colorScheme.onSurface;
-    final surface = isDark ? const Color(0xFF162232) : Colors.white;
+    final surface = isDark ? AppColors.surfaceDark : Colors.white;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

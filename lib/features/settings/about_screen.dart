@@ -3,7 +3,9 @@ import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:share_plus/share_plus.dart';
 
 import '../../core/services/github_update_service.dart';
+import '../../core/theme/app_card.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/islamic_pattern.dart';
 
 /// شاشة عن التطبيق والتوثيق والشفافية والتراخيص وسياسة الخصوصية
 class AboutScreen extends StatelessWidget {
@@ -15,15 +17,14 @@ class AboutScreen extends StatelessWidget {
     final onSurface = Theme.of(context).colorScheme.onSurface;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text(
-          'عن هُمَام والمصادر',
-          style: TextStyle(fontWeight: FontWeight.w800),
-        ),
+      appBar: const GradientAppBar(
+        title: 'عن هُمَام والمصادر',
         centerTitle: true,
+        colors: [AppColors.green, AppColors.greenDeep],
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 36),
+      body: IslamicPatternBackground(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 36),
         children: [
           // بطاقة الهوية والشعار
           Container(
@@ -110,7 +111,7 @@ class AboutScreen extends StatelessWidget {
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: const Text(
-                    'الإصدار 1.0.6 (نشر رسمي)',
+                    'الإصدار 1.0.14 (نسخة هُمَام)',
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w600,
@@ -146,7 +147,7 @@ class AboutScreen extends StatelessWidget {
                   icon: Icons.shield_outlined,
                   title: 'خصوصية وأمان 100%',
                   desc:
-                      'لا نقوم بتتبع موقعك أو جمع أي بيانات شخصية، وجميع معلوماتك مخزنة على جهازك حصراً.',
+                      'بياناتك المحلية محفوظة على جهازك، مع مزامنة سحابية اختيارية بالكامل عند تسجيل الدخول، والميكروفون في التسميع يُعالج محلياً على الجهاز ولا يُرفع أبداً.',
                 ),
               ],
             ),
@@ -187,7 +188,13 @@ class AboutScreen extends StatelessWidget {
                 _SourceItem(
                   title: 'حساب مواقيت الصلاة والقبلة',
                   source:
-                      'معادلات فلكية دقيقة معتمدة وفق تقويم أم القرى بمكة المكرمة، رابطة العالم الإسلامي، والهيئات الفلكية الرسمية.',
+                      'معادلات فلكية دقيقة معتمدة وفق تقويم أم القرى بمكة المكرمة، رابطة العالم الإسلامي، والهيئات الفلكية الرسمية (عبر حزمة adhan_dart).',
+                ),
+                const Divider(height: 20),
+                _SourceItem(
+                  title: 'محرّك التسميع والخدمات والمشاريع المفتوحة',
+                  source:
+                      'محرّك التسميع الصوتي المحلي Golden-Quran/tasmee-engine (مرخّص تحت CC BY-SA 4.0) · نماذج وخطوط Tarteel AI / QUL · التلاوات من EveryAyah وMp3Quran · التحقق من الحديث عبر الدرر السنية (dorar.net) · الدروس عبر إسلام ويب ومداد · الخطوط العربية (Amiri وIBM Plex Sans Arabic تحت SIL OFL 1.1) · صور العلماء من Wikimedia Commons.',
                 ),
               ],
             ),
@@ -217,11 +224,11 @@ class AboutScreen extends StatelessWidget {
                     'استعراض حزم وتراخيص Flutter و Dart المستخدمة في البناء',
                     style: TextStyle(fontSize: 11.5),
                   ),
-                  trailing: const Icon(Icons.chevron_left_rounded),
+                  trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: () => showLicensePage(
                     context: context,
                     applicationName: 'هُمَام',
-                    applicationVersion: '1.0.6',
+                    applicationVersion: '1.0.14',
                     applicationIcon: const Padding(
                       padding: EdgeInsets.all(8.0),
                       child: Icon(
@@ -250,7 +257,7 @@ class AboutScreen extends StatelessWidget {
                     'التنزيل والتثبيت المباشر لآخر إصدار بدون فتح المتصفح',
                     style: TextStyle(fontSize: 11.5),
                   ),
-                  trailing: const Icon(Icons.chevron_left_rounded),
+                  trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: () => GithubUpdateService.instance.checkForUpdate(
                     context,
                     manual: true,
@@ -274,7 +281,7 @@ class AboutScreen extends StatelessWidget {
                     'الدال على الخير كفاعله، شارك تطبيق هُمَام مع من تحب',
                     style: TextStyle(fontSize: 11.5),
                   ),
-                  trailing: const Icon(Icons.chevron_left_rounded),
+                  trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: () {
                     SharePlus.instance.share(
                       ShareParams(
@@ -302,7 +309,7 @@ class AboutScreen extends StatelessWidget {
                     'تقييمك الإيجابي يسهم في إيصال التطبيق لعدد أكبر من المسلمين',
                     style: TextStyle(fontSize: 11.5),
                   ),
-                  trailing: const Icon(Icons.chevron_left_rounded),
+                  trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: () {
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(
@@ -332,7 +339,7 @@ class AboutScreen extends StatelessWidget {
                     'أمانة علمية وصيانة لكتاب الله وسنة نبيه ﷺ',
                     style: TextStyle(fontSize: 11.5),
                   ),
-                  trailing: const Icon(Icons.chevron_left_rounded),
+                  trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: () => _showFeedbackDialog(context),
                 ),
               ],
@@ -353,6 +360,7 @@ class AboutScreen extends StatelessWidget {
             ),
           ),
         ],
+      ),
       ),
     );
   }
@@ -379,12 +387,10 @@ class _CardContainer extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF16302A) : Colors.white,
+        color: AppCard.surface(context),
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: (isDark ? AppColors.lineDark : AppColors.line).withValues(
-            alpha: 0.8,
-          ),
+          color: AppCard.border(context),
         ),
       ),
       child: Material(type: MaterialType.transparency, child: child),
@@ -405,7 +411,9 @@ class _FeatureBullet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final onSurface = Theme.of(context).colorScheme.onSurface;
+    final goldColor = isDark ? AppColors.goldOnDark : AppColors.goldDeep;
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
@@ -415,10 +423,10 @@ class _FeatureBullet extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(6),
             decoration: BoxDecoration(
-              color: const Color(0xFFC9A24B).withValues(alpha: 0.15),
+              color: goldColor.withValues(alpha: 0.15),
               borderRadius: BorderRadius.circular(8),
             ),
-            child: Icon(icon, size: 18, color: AppColors.goldDeep),
+            child: Icon(icon, size: 18, color: goldColor),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -459,7 +467,9 @@ class _SourceItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final onSurface = Theme.of(context).colorScheme.onSurface;
+    final goldColor = isDark ? AppColors.goldOnDark : AppColors.goldDeep;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -469,7 +479,7 @@ class _SourceItem extends StatelessWidget {
           style: TextStyle(
             fontSize: 13.5,
             fontWeight: FontWeight.bold,
-            color: AppColors.goldDeep,
+            color: goldColor,
           ),
         ),
         const SizedBox(height: 4),
@@ -494,7 +504,7 @@ void _showFeedbackDialog(BuildContext context) {
     context: context,
     builder: (ctx) {
       return AlertDialog(
-        backgroundColor: isDark ? const Color(0xFF16302A) : Colors.white,
+        backgroundColor: AppCard.surface(ctx),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: Row(
           children: const [
@@ -523,11 +533,11 @@ void _showFeedbackDialog(BuildContext context) {
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               decoration: BoxDecoration(
                 color: isDark
-                    ? const Color(0xFF0E211C)
-                    : const Color(0xFFF3ECE0),
+                    ? AppColors.surface2Dark
+                    : AppColors.paper2,
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
-                  color: isDark ? Colors.white12 : Colors.black12,
+                  color: isDark ? AppColors.lineDark : AppColors.line,
                 ),
               ),
               child: Row(
@@ -557,8 +567,8 @@ void _showFeedbackDialog(BuildContext context) {
                       Navigator.of(ctx).pop();
                       ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(
-                          content: Text('تم نسخ بريد الملاحظات إلى الحافظة ✨'),
-                          backgroundColor: Color(0xFF1B8A72),
+                          content: Text('تم نسخ بريد الملاحظات إلى الحافظة'),
+                          backgroundColor: AppColors.greenMid,
                         ),
                       );
                     },

@@ -7,6 +7,7 @@ import '../../core/data/user/location_prefs.dart';
 import '../../core/platform/floating_dhikr_service.dart';
 import '../../core/theme/app_card.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/islamic_pattern.dart';
 import '../notifications/adhan_notification_service.dart';
 import '../prayer/prayer_location_controller.dart';
 import '../shell/root_shell.dart';
@@ -313,7 +314,8 @@ class _PermissionsScreenState extends ConsumerState<PermissionsScreen>
               elevation: 0,
             )
           : null,
-      body: SafeArea(
+      body: IslamicPatternBackground(
+        child: SafeArea(
         child: _isChecking
             ? const LoadingState(label: 'جارٍ التحقّق من الأذونات…')
             : Column(
@@ -543,6 +545,7 @@ class _PermissionsScreenState extends ConsumerState<PermissionsScreen>
                   ),
                 ],
               ),
+      ),
       ),
     );
   }
@@ -919,7 +922,7 @@ class _PermissionCard extends StatelessWidget {
                             ),
                           ),
                           SizedBox(width: 4),
-                          Icon(Icons.chevron_left_rounded, size: 17),
+                          Icon(Icons.chevron_right_rounded, size: 17),
                         ],
                       ),
               ),

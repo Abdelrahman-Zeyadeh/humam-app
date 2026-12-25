@@ -13,7 +13,7 @@ class QuranTopic {
 
   final String id;
   final String title;
-  final String icon; // مثلاً اسم أيقونة أو إيموجي
+  final String icon; // مفتاح أيقونة متجهة (بلا إيموجي)
   final List<String> keywords;
   final List<(int surah, int ayah)> ayahRefs;
   final String description;
@@ -24,7 +24,7 @@ const List<QuranTopic> kQuranTopics = [
   QuranTopic(
     id: 'parents',
     title: 'بر الوالدين والإحسان إليهما',
-    icon: '👨‍👩‍👧',
+    icon: 'parents',
     keywords: ['والدين', 'بر الوالدين', 'الاب', 'الام', 'امي', 'ابي', 'احسان', 'اف'],
     ayahRefs: [
       (17, 23), // وقضى ربك ألا تعبدوا إلا إياه وبالوالدين إحسانا
@@ -37,7 +37,7 @@ const List<QuranTopic> kQuranTopics = [
   QuranTopic(
     id: 'tawbah',
     title: 'التوبة والمغفرة',
-    icon: '🤲',
+    icon: 'tawbah',
     keywords: ['توبة', 'استغفار', 'مغفرة', 'الذنوب', 'غفران', 'التواب', 'الغفور', 'الندم'],
     ayahRefs: [
       (39, 53), // قل يا عبادي الذين أسرفوا على أنفسهم لا تقنطوا من رحمة الله
@@ -50,7 +50,7 @@ const List<QuranTopic> kQuranTopics = [
   QuranTopic(
     id: 'sabr',
     title: 'الصبر والاحتساب',
-    icon: '⏳',
+    icon: 'sabr',
     keywords: ['صبر', 'الصابرين', 'ابتلاء', 'البلاء', 'احتساب', 'شدة', 'فرج'],
     ayahRefs: [
       (2, 153), // يا أيها الذين آمنوا استعينوا بالصبر والصلاة
@@ -63,7 +63,7 @@ const List<QuranTopic> kQuranTopics = [
   QuranTopic(
     id: 'infaq',
     title: 'الإنفاق والصدقة',
-    icon: '🌱',
+    icon: 'infaq',
     keywords: ['انفاق', 'صدقة', 'زكاة', 'كرم', 'عطاء', 'الفقراء', 'المساكين', 'بذل'],
     ayahRefs: [
       (2, 261), // مثل الذين ينفقون أموالهم في سبيل الله كمثل حبة
@@ -76,7 +76,7 @@ const List<QuranTopic> kQuranTopics = [
   QuranTopic(
     id: 'qiyam',
     title: 'قيام الليل والتهجد',
-    icon: '🌙',
+    icon: 'qiyam',
     keywords: ['قيام الليل', 'تهجد', 'ليل', 'سحر', 'الاسحار', 'صلاة الليل', 'قائمين'],
     ayahRefs: [
       (17, 79), // ومن الليل فتهجد به نافلة لك عسى أن يبعثك ربك مقاما محمودا
@@ -89,7 +89,7 @@ const List<QuranTopic> kQuranTopics = [
   QuranTopic(
     id: 'jannah',
     title: 'الجنة ونعيمها',
-    icon: '🌴',
+    icon: 'jannah',
     keywords: ['جنة', 'الجنان', 'فردوس', 'نعيم', 'انهار', 'حور', 'الخلد'],
     ayahRefs: [
       (18, 107), // إن الذين آمنوا وعملوا الصالحات كانت لهم جنات الفردوس نزلا
@@ -102,7 +102,7 @@ const List<QuranTopic> kQuranTopics = [
   QuranTopic(
     id: 'dua',
     title: 'الدعاء والتضرع',
-    icon: '✨',
+    icon: 'dua',
     keywords: ['دعاء', 'تضرع', 'اجابة', 'استجابة', 'ادعوني', 'قريب'],
     ayahRefs: [
       (2, 186), // وإذا سألك عبادي عني فإني قريب أجيب دعوة الداع إذا دعان
@@ -115,7 +115,7 @@ const List<QuranTopic> kQuranTopics = [
   QuranTopic(
     id: 'akhlaq',
     title: 'حسن الخلق والكلمة الطيبة',
-    icon: '🤝',
+    icon: 'akhlaq',
     keywords: ['اخلاق', 'خلق', 'الكلمة الطيبة', 'عفو', 'صفح', 'احسان', 'تواضع', 'غض البصر'],
     ayahRefs: [
       (3, 134), // والكاظمين الغيظ والعافين عن الناس والله يحب المحسنين

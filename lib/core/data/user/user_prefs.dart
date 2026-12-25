@@ -262,6 +262,11 @@ class UserPrefs {
   Future<void> setAccentColorId(String id) => _repo.setAccentColorId(id);
 
   // --- اسم المستخدم والملف الشخصي ---
+  bool get excusedModeEnabled => _repo.excusedModeEnabled;
+  DateTime? get excusedStartedAt => _repo.excusedStartedAt;
+  Future<void> setExcusedModeEnabled(bool enabled, {DateTime? now}) =>
+      _repo.setExcusedModeEnabled(enabled, now: now);
+
   String get userName => _repo.userName;
   Future<void> setUserName(String name) => _repo.setUserName(name);
 
@@ -344,6 +349,12 @@ class UserPrefs {
 
   Future<void> applyDeletedKhatmaDatesFromCloud(List<String> dates) =>
       _repo.applyDeletedKhatmaDatesFromCloud(dates);
+
+  Future<List<String>> getDeletedHifzCreatedDates() =>
+      _repo.getDeletedHifzCreatedDates();
+
+  Future<void> applyDeletedHifzDatesFromCloud(List<String> dates) =>
+      _repo.applyDeletedHifzDatesFromCloud(dates);
 
   Future<void> mergeKhatmaPlansFromCloud(List<Map<String, dynamic>> plans) =>
       _repo.mergeKhatmaPlansFromCloud(plans);
@@ -437,6 +448,18 @@ final adhanVoiceVersionProvider =
       AdhanVoiceVersionNotifier.new,
     );
 
+/// إشعار إعادة بناء عند تبديل وضع «العذر الشرعي».
+class ExcusedModeVersionNotifier extends Notifier<int> {
+  @override
+  int build() => 0;
+  void bump() => state++;
+}
+
+final excusedModeVersionProvider =
+    NotifierProvider<ExcusedModeVersionNotifier, int>(
+      ExcusedModeVersionNotifier.new,
+    );
+
 /// نفس النمط — إجبار إعادة بناء الودجتات المراقِبة لفواصل المصحف
 /// (`ActivityBookmarks`) بعد ضبط/حذف أي منها.
 class ActivityBookmarkVersionNotifier extends Notifier<int> {
@@ -508,4 +531,15 @@ class HourlyDhikrVersionNotifier extends Notifier<int> {
 final hourlyDhikrVersionProvider =
     NotifierProvider<HourlyDhikrVersionNotifier, int>(
       HourlyDhikrVersionNotifier.new,
+    );
+
+class ActivityReminderVersionNotifier extends Notifier<int> {
+  @override
+  int build() => 0;
+  void bump() => state++;
+}
+
+final activityReminderVersionProvider =
+    NotifierProvider<ActivityReminderVersionNotifier, int>(
+      ActivityReminderVersionNotifier.new,
     );

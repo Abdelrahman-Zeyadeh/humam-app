@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/services/github_update_service.dart';
 import '../../../core/theme/app_card.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/widgets/app_confirmation_dialog.dart';
@@ -41,10 +40,10 @@ class PrivacySettingsSection extends ConsumerWidget {
                 ),
                 title: const Text('أذونات وصلاحيات التطبيق'),
                 subtitle: const Text(
-                  'توضيح وتفعيل أذونات الإشعارات والأذان والموقع والبطارية',
+                  'توضيح وتفعيل أذونات الإشعارات والأذان والموقع والذكر العائم',
                   style: TextStyle(fontSize: 12),
                 ),
-                trailing: const Icon(Icons.chevron_left_rounded),
+                trailing: const Icon(Icons.chevron_right_rounded),
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute(
                     builder: (_) => const PermissionsScreen(),
@@ -64,34 +63,15 @@ class PrivacySettingsSection extends ConsumerWidget {
                   'تفاصيل البيانات المحلية، المزامنة السحابية، وحماية الخصوصية',
                   style: TextStyle(fontSize: 12),
                 ),
-                trailing: const Icon(Icons.chevron_left_rounded),
+                trailing: const Icon(Icons.chevron_right_rounded),
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute(
                     builder: (_) => const PrivacyPolicyScreen(),
                   ),
                 ),
               ),
-              Divider(height: 1, color: AppCard.border(context)),
 
-              // 2. التحقق من تحديثات التطبيق داخل التطبيق
-              ListTile(
-                leading: const Icon(
-                  Icons.system_update_rounded,
-                  color: AppColors.goldDeep,
-                ),
-                title: const Text('التحقق من تحديثات التطبيق'),
-                subtitle: const Text(
-                  'فحص وتثبيت أحدث نسخة متوفرة مباشرة داخل التطبيق',
-                  style: TextStyle(fontSize: 12),
-                ),
-                trailing: const Icon(Icons.chevron_left_rounded),
-                onTap: () => GithubUpdateService.instance.checkForUpdate(
-                  context,
-                  manual: true,
-                ),
-              ),
-
-              // 3. حذف الحساب والبيانات — يظهر فقط لمن سجّل الدخول
+              // 2. حذف الحساب والبيانات — يظهر فقط لمن سجّل الدخول
               if (user != null) ...[
                 Divider(height: 1, color: AppCard.border(context)),
                 ListTile(

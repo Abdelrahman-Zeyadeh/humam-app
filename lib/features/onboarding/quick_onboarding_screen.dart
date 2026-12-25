@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:geolocator/geolocator.dart';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -8,6 +9,7 @@ import '../../core/clock.dart';
 import '../../core/data/user/location_prefs.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/islamic_pattern.dart';
 import '../notifications/adhan_notification_service.dart';
 import '../prayer/manual_cities.dart';
 import '../prayer/prayer_location_controller.dart';
@@ -115,6 +117,52 @@ class _QuickOnboardingScreenState extends ConsumerState<QuickOnboardingScreen> {
   Future<void> _detectGpsLocation() async {
     setState(() => _isLocating = true);
     try {
+      final serviceEnabled = await Geolocator.isLocationServiceEnabled();
+      if (!serviceEnabled) {
+        if (mounted) {
+          setState(() => _isLocating = false);
+          await _showLocationActionDialog(
+            title: 'خدمة الموقع مغلقة',
+            message:
+                'لتحديد مدينتك ومواقيت الصلاة تلقائياً، يرجى تفعيل الموقع (GPS) من إعدادات الهاتف، أو اختر مدينتك من القائمة بالأسفل.',
+            buttonLabel: 'فتح إعدادات الموقع',
+            onOpenSettings: Geolocator.openLocationSettings,
+          );
+        }
+        return;
+      }
+
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+      if (permission == LocationPermission.deniedForever) {
+        if (mounted) {
+          setState(() => _isLocating = false);
+          await _showLocationActionDialog(
+            title: 'إذن الموقع مرفوض',
+            message:
+                'فعّل إذن الموقع لتطبيق هُمَام من إعدادات التطبيق ليتم حساب المواقيت بدقة، أو اختر مدينتك يدوياً بالأسفل.',
+            buttonLabel: 'فتح إعدادات التطبيق',
+            onOpenSettings: Geolocator.openAppSettings,
+          );
+        }
+        return;
+      }
+      if (permission == LocationPermission.denied) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'لم يُمنَح إذن الموقع. يمكنك اختيار مدينتك من القائمة بالأسفل.',
+              ),
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+        }
+        return;
+      }
+
       await ref.read(locationControllerProvider.notifier).useGps();
       final loc = ref.read(locationPrefsProvider);
       if (mounted) {
@@ -125,9 +173,15 @@ class _QuickOnboardingScreenState extends ConsumerState<QuickOnboardingScreen> {
           HapticFeedback.mediumImpact();
         } else {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('تعذر تحديد الموقع تلقائياً. يمكنك اختيار مدينتك من القائمة.'),
+            SnackBar(
+              content: const Text(
+                'تعذر قراءة الموقع الآن. تأكد من تفعيل GPS أو اختر مدينتك يدوياً.',
+              ),
               behavior: SnackBarBehavior.floating,
+              action: SnackBarAction(
+                label: 'الإعدادات',
+                onPressed: Geolocator.openLocationSettings,
+              ),
             ),
           );
         }
@@ -135,9 +189,15 @@ class _QuickOnboardingScreenState extends ConsumerState<QuickOnboardingScreen> {
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('تعذر تحديد الموقع تلقائياً. يمكنك اختيار مدينتك من القائمة.'),
+          SnackBar(
+            content: const Text(
+              'تعذر تحديد الموقع الآن. تأكد من تشغيل خدمة الموقع أو اختر مدينتك يدوياً.',
+            ),
             behavior: SnackBarBehavior.floating,
+            action: SnackBarAction(
+              label: 'الإعدادات',
+              onPressed: Geolocator.openLocationSettings,
+            ),
           ),
         );
       }
@@ -146,6 +206,53 @@ class _QuickOnboardingScreenState extends ConsumerState<QuickOnboardingScreen> {
         setState(() => _isLocating = false);
       }
     }
+  }
+
+  Future<void> _showLocationActionDialog({
+    required String title,
+    required String message,
+    required String buttonLabel,
+    required Future<bool> Function() onOpenSettings,
+  }) async {
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Row(
+          children: [
+            Icon(Icons.location_off_rounded, color: _primary, size: 22),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+          ],
+        ),
+        content: Text(
+          message,
+          style: const TextStyle(fontSize: 13.5, height: 1.55),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('اختيار مدينة يدوياً'),
+          ),
+          FilledButton.icon(
+            onPressed: () async {
+              Navigator.of(ctx).pop();
+              await onOpenSettings();
+            },
+            icon: const Icon(Icons.settings_rounded, size: 17),
+            label: Text(buttonLabel),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _selectManualCity(ManualCity city) async {
@@ -191,7 +298,8 @@ class _QuickOnboardingScreenState extends ConsumerState<QuickOnboardingScreen> {
 
     return Scaffold(
       backgroundColor: bg,
-      body: SafeArea(
+      body: IslamicPatternBackground(
+        child: SafeArea(
         child: Column(
           children: [
             // ترويسة أنيقة مع زر تخطي ومؤشر الخطوات
@@ -269,7 +377,7 @@ class _QuickOnboardingScreenState extends ConsumerState<QuickOnboardingScreen> {
                 child: FilledButton(
                   style: FilledButton.styleFrom(
                     backgroundColor: _primary,
-                    foregroundColor: Colors.white,
+                    foregroundColor: Theme.of(context).colorScheme.onPrimary,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(16),
                     ),
@@ -277,11 +385,11 @@ class _QuickOnboardingScreenState extends ConsumerState<QuickOnboardingScreen> {
                   ),
                   onPressed: _nextStep,
                   child: Text(
-                    _currentStep == 2 ? 'ابدأ رحلتك مع هُمَام ✨' : 'متابعة',
+                    _currentStep == 2 ? 'ابدأ رحلتك مع هُمَام' : 'متابعة',
                     style: const TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w800,
-                      fontFamily: 'Cairo',
+                      fontFamily: 'IBMPlexSansArabic',
                     ),
                   ),
                 ),
@@ -289,6 +397,7 @@ class _QuickOnboardingScreenState extends ConsumerState<QuickOnboardingScreen> {
             ),
           ],
         ),
+      ),
       ),
     );
   }
@@ -327,27 +436,18 @@ class _QuickOnboardingScreenState extends ConsumerState<QuickOnboardingScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const SizedBox(height: 10),
-          Text(
-            'مرحباً بك في هُمَام 🌿',
-            style: TextStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.w800,
-              color: textStrong,
-              fontFamily: 'Cairo',
-            ),
-          ),
           const SizedBox(height: 6),
-          Text(
-            'ما الذي تود التركيز عليه بصحبتنا في يومك؟ (يمكنك اختيار أكثر من هدف)',
-            style: TextStyle(
-              fontSize: 13,
-              color: textSoft,
-              height: 1.4,
-              fontFamily: 'Cairo',
-            ),
+          _OnboardingStepHeader(
+            icon: Icons.auto_awesome_rounded,
+            stepLabel: 'الخطوة ١ من ٣',
+            title: 'مرحباً بك في هُمَام',
+            subtitle: 'اختر ما تود التركيز عليه في يومك لتتهيأ تجربتك بهدوء وبساطة',
+            accent: _primary,
+            isDark: isDark,
+            textStrong: textStrong,
+            textSoft: textSoft,
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 18),
           ...goals.map((g) {
             final isSelected = _selectedGoals.contains(g.id);
             return Padding(
@@ -476,25 +576,16 @@ class _QuickOnboardingScreenState extends ConsumerState<QuickOnboardingScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const SizedBox(height: 10),
-          Text(
-            'مواقيت الصلاة الدقيقة 📍',
-            style: TextStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.w800,
-              color: textStrong,
-              fontFamily: 'Cairo',
-            ),
-          ),
           const SizedBox(height: 6),
-          Text(
-            'اختر مدينتك لضبط أوقات الصلاة والأذان بلا إنترنت بدقة تامة',
-            style: TextStyle(
-              fontSize: 13,
-              color: textSoft,
-              height: 1.4,
-              fontFamily: 'Cairo',
-            ),
+          _OnboardingStepHeader(
+            icon: Icons.location_on_rounded,
+            stepLabel: 'الخطوة ٢ من ٣',
+            title: 'مواقيت الصلاة الدقيقة',
+            subtitle: 'حدد موقعك تلقائياً أو اختر مدينتك لضبط الأوقات بلا إنترنت',
+            accent: _primary,
+            isDark: isDark,
+            textStrong: textStrong,
+            textSoft: textSoft,
           ),
           const SizedBox(height: 16),
 
@@ -548,7 +639,7 @@ class _QuickOnboardingScreenState extends ConsumerState<QuickOnboardingScreen> {
                       ],
                     ),
                   ),
-                  const Icon(Icons.chevron_left_rounded,
+                  const Icon(Icons.chevron_right_rounded,
                       color: Colors.white70, size: 20),
                 ],
               ),
@@ -690,27 +781,52 @@ class _QuickOnboardingScreenState extends ConsumerState<QuickOnboardingScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const SizedBox(height: 10),
-          Text(
-            'رفيقك اليومي لطاعة الله 🔔',
-            style: TextStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.w800,
-              color: textStrong,
-              fontFamily: 'Cairo',
-            ),
-          ),
           const SizedBox(height: 6),
-          Text(
-            'تنبيهات لطيفة في أوقات الصلاة والذكر تعينك ولا تزعجك',
-            style: TextStyle(
-              fontSize: 13,
-              color: textSoft,
-              height: 1.4,
-              fontFamily: 'Cairo',
+          _OnboardingStepHeader(
+            icon: Icons.notifications_none_rounded,
+            stepLabel: 'الخطوة ٣ من ٣',
+            title: 'أنت المتحكم الكامل بكل تنبيه',
+            subtitle:
+                'لا يُفعَّل أي إشعار تلقائياً. اسمح بالإذن إن رغبت، ثم اختر فقط ما تريده من الأذان أو الإقامة أو الأذكار.',
+            accent: _primary,
+            isDark: isDark,
+            textStrong: textStrong,
+            textSoft: textSoft,
+          ),
+          const SizedBox(height: 16),
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: _primary.withValues(alpha: isDark ? 0.12 : 0.06),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: _primary.withValues(alpha: 0.22)),
+            ),
+            child: Column(
+              children: [
+                _CalmGuidanceBullet(
+                  icon: Icons.mosque_outlined,
+                  text: 'الأذان والإقامة: فعّل ما تريد لكل صلاة على حدة',
+                  color: _primary,
+                  textColor: textStrong,
+                ),
+                const SizedBox(height: 8),
+                _CalmGuidanceBullet(
+                  icon: Icons.notifications_paused_outlined,
+                  text: 'التذكير قبل الصلاة وأذكار بعدها: معطّلة افتراضياً حتى تختارها',
+                  color: _primary,
+                  textColor: textStrong,
+                ),
+                const SizedBox(height: 8),
+                _CalmGuidanceBullet(
+                  icon: Icons.lock_outline_rounded,
+                  text: 'يمكنك إيقاف أو تعديل أي تنبيه في أي وقت بضغطة واحدة',
+                  color: _primary,
+                  textColor: textStrong,
+                ),
+              ],
             ),
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 18),
 
           // بطاقة تفعيل التنبيهات
           Container(
@@ -813,8 +929,8 @@ class _QuickOnboardingScreenState extends ConsumerState<QuickOnboardingScreen> {
                           ),
                     label: Text(
                       _notificationsEnabled
-                          ? 'مفعّلة — جاهز تماماً'
-                          : 'تفعيل تنبيهات الصلاة',
+                          ? 'مسموح بالإشعارات — يمكنك تخصيصها بالداخل'
+                          : 'السماح بإشعارات التطبيق (اختياري)',
                       style: const TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
@@ -858,6 +974,144 @@ class _QuickOnboardingScreenState extends ConsumerState<QuickOnboardingScreen> {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _OnboardingStepHeader extends StatelessWidget {
+  const _OnboardingStepHeader({
+    required this.icon,
+    required this.stepLabel,
+    required this.title,
+    required this.subtitle,
+    required this.accent,
+    required this.isDark,
+    required this.textStrong,
+    required this.textSoft,
+  });
+
+  final IconData icon;
+  final String stepLabel;
+  final String title;
+  final String subtitle;
+  final Color accent;
+  final bool isDark;
+  final Color textStrong;
+  final Color textSoft;
+
+  @override
+  Widget build(BuildContext context) {
+    final gold = isDark ? AppColors.goldOnDark : AppColors.goldDeep;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topRight,
+          end: Alignment.bottomLeft,
+          colors: isDark
+              ? [const Color(0xFF132D26), const Color(0xFF0E201B)]
+              : [const Color(0xFFFFFFFF), const Color(0xFFF3F8F5)],
+        ),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: gold.withValues(alpha: isDark ? 0.28 : 0.24),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: isDark ? 0.22 : 0.045),
+            blurRadius: 14,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 48,
+            height: 48,
+            decoration: BoxDecoration(
+              color: accent.withValues(alpha: isDark ? 0.22 : 0.1),
+              borderRadius: BorderRadius.circular(15),
+              border: Border.all(color: gold.withValues(alpha: 0.3)),
+            ),
+            child: Icon(icon, color: isDark ? AppColors.goldSoft : accent, size: 24),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  stepLabel,
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w800,
+                    color: gold,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 18.5,
+                    fontWeight: FontWeight.w800,
+                    color: textStrong,
+                    height: 1.25,
+                    fontFamily: 'IBMPlexSansArabic',
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  subtitle,
+                  style: TextStyle(
+                    fontSize: 12.2,
+                    color: textSoft,
+                    height: 1.45,
+                    fontFamily: 'IBMPlexSansArabic',
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CalmGuidanceBullet extends StatelessWidget {
+  const _CalmGuidanceBullet({
+    required this.icon,
+    required this.text,
+    required this.color,
+    required this.textColor,
+  });
+
+  final IconData icon;
+  final String text;
+  final Color color;
+  final Color textColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Icon(icon, size: 18, color: color),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            text,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: textColor,
+              height: 1.35,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

@@ -77,6 +77,9 @@ Future<void> showReportMemberDialog(
     ),
   );
 
+  final detailsText = detailsController.text.trim();
+  detailsController.dispose();
+
   if (confirmed != true) return;
 
   final reporterId = GroupsService.instance.currentUserId ?? 'anonymous';
@@ -86,7 +89,7 @@ Future<void> showReportMemberDialog(
     reportedUserName: member.displayName,
     groupId: groupId,
     reason: selectedReason,
-    details: detailsController.text.trim(),
+    details: detailsText,
     timestamp: DateTime.now(),
   );
 

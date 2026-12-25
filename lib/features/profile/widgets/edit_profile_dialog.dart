@@ -138,6 +138,15 @@ Future<void> showEditProfileDialog(
                             'user_avatar_${DateTime.now().millisecondsSinceEpoch}.jpg',
                           );
                           await File(targetPath).writeAsBytes(jpgBytes);
+                          final prevPath = avatarPath;
+                          if (prevPath.isNotEmpty &&
+                              prevPath != targetPath &&
+                              p.basename(prevPath).startsWith('user_avatar_')) {
+                            try {
+                              final f = File(prevPath);
+                              if (f.existsSync()) f.deleteSync();
+                            } catch (_) {}
+                          }
                           setDlgState(() => avatarPath = targetPath);
                         }
                       } catch (e) {
@@ -153,7 +162,17 @@ Future<void> showEditProfileDialog(
                     IconButton(
                       tooltip: 'حذف الصورة',
                       icon: const Icon(Icons.delete_outline, color: Colors.red),
-                      onPressed: () => setDlgState(() => avatarPath = ''),
+                      onPressed: () {
+                        final prevPath = avatarPath;
+                        if (prevPath.isNotEmpty &&
+                            p.basename(prevPath).startsWith('user_avatar_')) {
+                          try {
+                            final f = File(prevPath);
+                            if (f.existsSync()) f.deleteSync();
+                          } catch (_) {}
+                        }
+                        setDlgState(() => avatarPath = '');
+                      },
                     ),
                 ],
               ),

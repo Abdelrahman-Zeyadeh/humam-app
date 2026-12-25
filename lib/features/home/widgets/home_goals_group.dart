@@ -27,12 +27,16 @@ class GoalsGroupCard extends ConsumerWidget {
     this.hifzPlan,
     this.continueReadingSurah,
     this.showKhatmaRow = true,
+    this.showHifzRow = true,
+    this.showContinueReadingRow = true,
   });
 
   final KhatmaPlan? khatmaPlan;
   final HifzPlan? hifzPlan;
   final String? continueReadingSurah;
   final bool showKhatmaRow;
+  final bool showHifzRow;
+  final bool showContinueReadingRow;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -40,8 +44,8 @@ class GoalsGroupCard extends ConsumerWidget {
     final rows = <Widget>[
       if (showKhatma && khatmaPlan != null)
         _KhatmaGoalRow(plan: khatmaPlan!),
-      if (hifzPlan != null) _HifzGoalRow(plan: hifzPlan!),
-      if (continueReadingSurah != null)
+      if (showHifzRow && hifzPlan != null) _HifzGoalRow(plan: hifzPlan!),
+      if (showContinueReadingRow && continueReadingSurah != null)
         _ContinueReadingGoalRow(
           surahName: continueReadingSurah!,
           onTap: () => ref.read(rootTabIndexProvider.notifier).select(1),
@@ -185,7 +189,7 @@ class _KhatmaGoalRow extends ConsumerWidget {
                     );
                   }
                 },
-                child: Text('تمّ ✓', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.blue)),
+                child: Text('تمّ', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.blue)),
               ),
               const SizedBox(width: 4),
               FilledButton.tonal(
@@ -299,9 +303,9 @@ class _HifzGoalRow extends ConsumerWidget {
                 );
               }
             },
-            child: const Text('تمّ ✓', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.purple)),
+            child: const Text('تمّ', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.purple)),
           ),
-          Icon(Icons.chevron_left, color: homeTextSoft(context), size: 18),
+          Icon(Icons.chevron_right, color: homeTextSoft(context), size: 18),
         ],
       ),
     );
@@ -325,13 +329,17 @@ class _ContinueReadingGoalRow extends StatelessWidget {
               width: 44,
               height: 44,
               decoration: BoxDecoration(
-                color: homeCardBorder(context).withValues(alpha: 0.5),
+                color: themeAccent(context).withValues(
+                  alpha: Theme.of(context).brightness == Brightness.dark
+                      ? 0.16
+                      : 0.10,
+                ),
                 borderRadius: BorderRadius.circular(13),
               ),
               alignment: Alignment.center,
               child: Icon(
                 Icons.menu_book_outlined,
-                color: homeTextStrong(context),
+                color: themeAccent(context),
                 size: 20,
               ),
             ),
@@ -358,7 +366,7 @@ class _ContinueReadingGoalRow extends StatelessWidget {
                 ],
               ),
             ),
-            Icon(Icons.chevron_left, color: homeTextSoft(context), size: 18),
+            Icon(Icons.chevron_right, color: homeTextSoft(context), size: 18),
           ],
         ),
       ),

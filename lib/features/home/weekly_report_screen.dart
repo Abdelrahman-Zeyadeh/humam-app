@@ -7,6 +7,7 @@ import '../../core/data/user/user_repository.dart'
     show UserCategories, UserRepository;
 import '../../core/theme/app_card.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/islamic_pattern.dart';
 import '../wrapped/ui/faith_wrapped_screen.dart';
 
 /// صفوف التقرير: الصلوات الخمس + قيام الليل + الحفظ + أذكار الصباح/المساء/النوم
@@ -252,22 +253,24 @@ class WeeklyReportScreen extends ConsumerWidget {
     final onSurface = Theme.of(context).colorScheme.onSurface;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('تقرير أسبوعي'),
+      appBar: GradientAppBar(
+        title: 'تقرير أسبوعي',
+        centerTitle: true,
         actions: [
           IconButton(
             icon: const Icon(
-              Icons.auto_awesome_rounded,
-              color: AppColors.goldDeep,
+              Icons.auto_stories_rounded,
+              color: Colors.white,
             ),
-            tooltip: 'التقرير المرئي (Faith Wrapped)',
+            tooltip: 'التقرير المرئي',
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute(builder: (_) => const FaithWrappedScreen()),
             ),
           ),
         ],
       ),
-      body: reportAsync.when(
+      body: IslamicPatternBackground(
+        child: reportAsync.when(
         loading: () => const LoadingState(label: 'جارٍ تجهيز تقرير أسبوعك…'),
         error: (e, _) => ErrorState(
           title: 'تعذّر تحميل التقرير',
@@ -423,6 +426,7 @@ class WeeklyReportScreen extends ConsumerWidget {
             ],
           ],
         ),
+      ),
       ),
     );
   }

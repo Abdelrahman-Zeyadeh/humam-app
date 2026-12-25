@@ -9222,6 +9222,1011 @@ class AyahColorTagsCompanion extends UpdateCompanion<AyahColorTag> {
   }
 }
 
+class $FavoriteFoldersTable extends FavoriteFolders
+    with TableInfo<$FavoriteFoldersTable, FavoriteFolder> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $FavoriteFoldersTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _folderKeyMeta = const VerificationMeta(
+    'folderKey',
+  );
+  @override
+  late final GeneratedColumn<String> folderKey = GeneratedColumn<String>(
+    'folder_key',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways('UNIQUE'),
+  );
+  static const VerificationMeta _nameArMeta = const VerificationMeta('nameAr');
+  @override
+  late final GeneratedColumn<String> nameAr = GeneratedColumn<String>(
+    'name_ar',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _itemTypeMeta = const VerificationMeta(
+    'itemType',
+  );
+  @override
+  late final GeneratedColumn<String> itemType = GeneratedColumn<String>(
+    'item_type',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _isDefaultMeta = const VerificationMeta(
+    'isDefault',
+  );
+  @override
+  late final GeneratedColumn<bool> isDefault = GeneratedColumn<bool>(
+    'is_default',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_default" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    folderKey,
+    nameAr,
+    itemType,
+    isDefault,
+    createdAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'favorite_folders';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<FavoriteFolder> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('folder_key')) {
+      context.handle(
+        _folderKeyMeta,
+        folderKey.isAcceptableOrUnknown(data['folder_key']!, _folderKeyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_folderKeyMeta);
+    }
+    if (data.containsKey('name_ar')) {
+      context.handle(
+        _nameArMeta,
+        nameAr.isAcceptableOrUnknown(data['name_ar']!, _nameArMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameArMeta);
+    }
+    if (data.containsKey('item_type')) {
+      context.handle(
+        _itemTypeMeta,
+        itemType.isAcceptableOrUnknown(data['item_type']!, _itemTypeMeta),
+      );
+    }
+    if (data.containsKey('is_default')) {
+      context.handle(
+        _isDefaultMeta,
+        isDefault.isAcceptableOrUnknown(data['is_default']!, _isDefaultMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  FavoriteFolder map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return FavoriteFolder(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      folderKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}folder_key'],
+      )!,
+      nameAr: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name_ar'],
+      )!,
+      itemType: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}item_type'],
+      ),
+      isDefault: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_default'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+    );
+  }
+
+  @override
+  $FavoriteFoldersTable createAlias(String alias) {
+    return $FavoriteFoldersTable(attachedDatabase, alias);
+  }
+}
+
+class FavoriteFolder extends DataClass implements Insertable<FavoriteFolder> {
+  final int id;
+  final String folderKey;
+  final String nameAr;
+  final String? itemType;
+  final bool isDefault;
+  final DateTime createdAt;
+  const FavoriteFolder({
+    required this.id,
+    required this.folderKey,
+    required this.nameAr,
+    this.itemType,
+    required this.isDefault,
+    required this.createdAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['folder_key'] = Variable<String>(folderKey);
+    map['name_ar'] = Variable<String>(nameAr);
+    if (!nullToAbsent || itemType != null) {
+      map['item_type'] = Variable<String>(itemType);
+    }
+    map['is_default'] = Variable<bool>(isDefault);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  FavoriteFoldersCompanion toCompanion(bool nullToAbsent) {
+    return FavoriteFoldersCompanion(
+      id: Value(id),
+      folderKey: Value(folderKey),
+      nameAr: Value(nameAr),
+      itemType: itemType == null && nullToAbsent
+          ? const Value.absent()
+          : Value(itemType),
+      isDefault: Value(isDefault),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory FavoriteFolder.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return FavoriteFolder(
+      id: serializer.fromJson<int>(json['id']),
+      folderKey: serializer.fromJson<String>(json['folderKey']),
+      nameAr: serializer.fromJson<String>(json['nameAr']),
+      itemType: serializer.fromJson<String?>(json['itemType']),
+      isDefault: serializer.fromJson<bool>(json['isDefault']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'folderKey': serializer.toJson<String>(folderKey),
+      'nameAr': serializer.toJson<String>(nameAr),
+      'itemType': serializer.toJson<String?>(itemType),
+      'isDefault': serializer.toJson<bool>(isDefault),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  FavoriteFolder copyWith({
+    int? id,
+    String? folderKey,
+    String? nameAr,
+    Value<String?> itemType = const Value.absent(),
+    bool? isDefault,
+    DateTime? createdAt,
+  }) => FavoriteFolder(
+    id: id ?? this.id,
+    folderKey: folderKey ?? this.folderKey,
+    nameAr: nameAr ?? this.nameAr,
+    itemType: itemType.present ? itemType.value : this.itemType,
+    isDefault: isDefault ?? this.isDefault,
+    createdAt: createdAt ?? this.createdAt,
+  );
+  FavoriteFolder copyWithCompanion(FavoriteFoldersCompanion data) {
+    return FavoriteFolder(
+      id: data.id.present ? data.id.value : this.id,
+      folderKey: data.folderKey.present ? data.folderKey.value : this.folderKey,
+      nameAr: data.nameAr.present ? data.nameAr.value : this.nameAr,
+      itemType: data.itemType.present ? data.itemType.value : this.itemType,
+      isDefault: data.isDefault.present ? data.isDefault.value : this.isDefault,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('FavoriteFolder(')
+          ..write('id: $id, ')
+          ..write('folderKey: $folderKey, ')
+          ..write('nameAr: $nameAr, ')
+          ..write('itemType: $itemType, ')
+          ..write('isDefault: $isDefault, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, folderKey, nameAr, itemType, isDefault, createdAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is FavoriteFolder &&
+          other.id == this.id &&
+          other.folderKey == this.folderKey &&
+          other.nameAr == this.nameAr &&
+          other.itemType == this.itemType &&
+          other.isDefault == this.isDefault &&
+          other.createdAt == this.createdAt);
+}
+
+class FavoriteFoldersCompanion extends UpdateCompanion<FavoriteFolder> {
+  final Value<int> id;
+  final Value<String> folderKey;
+  final Value<String> nameAr;
+  final Value<String?> itemType;
+  final Value<bool> isDefault;
+  final Value<DateTime> createdAt;
+  const FavoriteFoldersCompanion({
+    this.id = const Value.absent(),
+    this.folderKey = const Value.absent(),
+    this.nameAr = const Value.absent(),
+    this.itemType = const Value.absent(),
+    this.isDefault = const Value.absent(),
+    this.createdAt = const Value.absent(),
+  });
+  FavoriteFoldersCompanion.insert({
+    this.id = const Value.absent(),
+    required String folderKey,
+    required String nameAr,
+    this.itemType = const Value.absent(),
+    this.isDefault = const Value.absent(),
+    required DateTime createdAt,
+  }) : folderKey = Value(folderKey),
+       nameAr = Value(nameAr),
+       createdAt = Value(createdAt);
+  static Insertable<FavoriteFolder> custom({
+    Expression<int>? id,
+    Expression<String>? folderKey,
+    Expression<String>? nameAr,
+    Expression<String>? itemType,
+    Expression<bool>? isDefault,
+    Expression<DateTime>? createdAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (folderKey != null) 'folder_key': folderKey,
+      if (nameAr != null) 'name_ar': nameAr,
+      if (itemType != null) 'item_type': itemType,
+      if (isDefault != null) 'is_default': isDefault,
+      if (createdAt != null) 'created_at': createdAt,
+    });
+  }
+
+  FavoriteFoldersCompanion copyWith({
+    Value<int>? id,
+    Value<String>? folderKey,
+    Value<String>? nameAr,
+    Value<String?>? itemType,
+    Value<bool>? isDefault,
+    Value<DateTime>? createdAt,
+  }) {
+    return FavoriteFoldersCompanion(
+      id: id ?? this.id,
+      folderKey: folderKey ?? this.folderKey,
+      nameAr: nameAr ?? this.nameAr,
+      itemType: itemType ?? this.itemType,
+      isDefault: isDefault ?? this.isDefault,
+      createdAt: createdAt ?? this.createdAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (folderKey.present) {
+      map['folder_key'] = Variable<String>(folderKey.value);
+    }
+    if (nameAr.present) {
+      map['name_ar'] = Variable<String>(nameAr.value);
+    }
+    if (itemType.present) {
+      map['item_type'] = Variable<String>(itemType.value);
+    }
+    if (isDefault.present) {
+      map['is_default'] = Variable<bool>(isDefault.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('FavoriteFoldersCompanion(')
+          ..write('id: $id, ')
+          ..write('folderKey: $folderKey, ')
+          ..write('nameAr: $nameAr, ')
+          ..write('itemType: $itemType, ')
+          ..write('isDefault: $isDefault, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $FavoritesTable extends Favorites
+    with TableInfo<$FavoritesTable, Favorite> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $FavoritesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _itemTypeMeta = const VerificationMeta(
+    'itemType',
+  );
+  @override
+  late final GeneratedColumn<String> itemType = GeneratedColumn<String>(
+    'item_type',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _itemKeyMeta = const VerificationMeta(
+    'itemKey',
+  );
+  @override
+  late final GeneratedColumn<String> itemKey = GeneratedColumn<String>(
+    'item_key',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _folderIdMeta = const VerificationMeta(
+    'folderId',
+  );
+  @override
+  late final GeneratedColumn<int> folderId = GeneratedColumn<int>(
+    'folder_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _titleMeta = const VerificationMeta('title');
+  @override
+  late final GeneratedColumn<String> title = GeneratedColumn<String>(
+    'title',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _bodyTextMeta = const VerificationMeta(
+    'bodyText',
+  );
+  @override
+  late final GeneratedColumn<String> bodyText = GeneratedColumn<String>(
+    'body_text',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _sourceMetaMeta = const VerificationMeta(
+    'sourceMeta',
+  );
+  @override
+  late final GeneratedColumn<String> sourceMeta = GeneratedColumn<String>(
+    'source_meta',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _refIdMeta = const VerificationMeta('refId');
+  @override
+  late final GeneratedColumn<int> refId = GeneratedColumn<int>(
+    'ref_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _refSubIdMeta = const VerificationMeta(
+    'refSubId',
+  );
+  @override
+  late final GeneratedColumn<int> refSubId = GeneratedColumn<int>(
+    'ref_sub_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    itemType,
+    itemKey,
+    folderId,
+    title,
+    bodyText,
+    sourceMeta,
+    refId,
+    refSubId,
+    createdAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'favorites';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<Favorite> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('item_type')) {
+      context.handle(
+        _itemTypeMeta,
+        itemType.isAcceptableOrUnknown(data['item_type']!, _itemTypeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_itemTypeMeta);
+    }
+    if (data.containsKey('item_key')) {
+      context.handle(
+        _itemKeyMeta,
+        itemKey.isAcceptableOrUnknown(data['item_key']!, _itemKeyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_itemKeyMeta);
+    }
+    if (data.containsKey('folder_id')) {
+      context.handle(
+        _folderIdMeta,
+        folderId.isAcceptableOrUnknown(data['folder_id']!, _folderIdMeta),
+      );
+    }
+    if (data.containsKey('title')) {
+      context.handle(
+        _titleMeta,
+        title.isAcceptableOrUnknown(data['title']!, _titleMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_titleMeta);
+    }
+    if (data.containsKey('body_text')) {
+      context.handle(
+        _bodyTextMeta,
+        bodyText.isAcceptableOrUnknown(data['body_text']!, _bodyTextMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_bodyTextMeta);
+    }
+    if (data.containsKey('source_meta')) {
+      context.handle(
+        _sourceMetaMeta,
+        sourceMeta.isAcceptableOrUnknown(data['source_meta']!, _sourceMetaMeta),
+      );
+    }
+    if (data.containsKey('ref_id')) {
+      context.handle(
+        _refIdMeta,
+        refId.isAcceptableOrUnknown(data['ref_id']!, _refIdMeta),
+      );
+    }
+    if (data.containsKey('ref_sub_id')) {
+      context.handle(
+        _refSubIdMeta,
+        refSubId.isAcceptableOrUnknown(data['ref_sub_id']!, _refSubIdMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  List<Set<GeneratedColumn>> get uniqueKeys => [
+    {itemType, itemKey},
+  ];
+  @override
+  Favorite map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return Favorite(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      itemType: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}item_type'],
+      )!,
+      itemKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}item_key'],
+      )!,
+      folderId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}folder_id'],
+      ),
+      title: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}title'],
+      )!,
+      bodyText: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}body_text'],
+      )!,
+      sourceMeta: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}source_meta'],
+      ),
+      refId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}ref_id'],
+      ),
+      refSubId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}ref_sub_id'],
+      ),
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+    );
+  }
+
+  @override
+  $FavoritesTable createAlias(String alias) {
+    return $FavoritesTable(attachedDatabase, alias);
+  }
+}
+
+class Favorite extends DataClass implements Insertable<Favorite> {
+  final int id;
+  final String itemType;
+  final String itemKey;
+  final int? folderId;
+  final String title;
+  final String bodyText;
+  final String? sourceMeta;
+  final int? refId;
+  final int? refSubId;
+  final DateTime createdAt;
+  const Favorite({
+    required this.id,
+    required this.itemType,
+    required this.itemKey,
+    this.folderId,
+    required this.title,
+    required this.bodyText,
+    this.sourceMeta,
+    this.refId,
+    this.refSubId,
+    required this.createdAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['item_type'] = Variable<String>(itemType);
+    map['item_key'] = Variable<String>(itemKey);
+    if (!nullToAbsent || folderId != null) {
+      map['folder_id'] = Variable<int>(folderId);
+    }
+    map['title'] = Variable<String>(title);
+    map['body_text'] = Variable<String>(bodyText);
+    if (!nullToAbsent || sourceMeta != null) {
+      map['source_meta'] = Variable<String>(sourceMeta);
+    }
+    if (!nullToAbsent || refId != null) {
+      map['ref_id'] = Variable<int>(refId);
+    }
+    if (!nullToAbsent || refSubId != null) {
+      map['ref_sub_id'] = Variable<int>(refSubId);
+    }
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  FavoritesCompanion toCompanion(bool nullToAbsent) {
+    return FavoritesCompanion(
+      id: Value(id),
+      itemType: Value(itemType),
+      itemKey: Value(itemKey),
+      folderId: folderId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(folderId),
+      title: Value(title),
+      bodyText: Value(bodyText),
+      sourceMeta: sourceMeta == null && nullToAbsent
+          ? const Value.absent()
+          : Value(sourceMeta),
+      refId: refId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(refId),
+      refSubId: refSubId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(refSubId),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory Favorite.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return Favorite(
+      id: serializer.fromJson<int>(json['id']),
+      itemType: serializer.fromJson<String>(json['itemType']),
+      itemKey: serializer.fromJson<String>(json['itemKey']),
+      folderId: serializer.fromJson<int?>(json['folderId']),
+      title: serializer.fromJson<String>(json['title']),
+      bodyText: serializer.fromJson<String>(json['bodyText']),
+      sourceMeta: serializer.fromJson<String?>(json['sourceMeta']),
+      refId: serializer.fromJson<int?>(json['refId']),
+      refSubId: serializer.fromJson<int?>(json['refSubId']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'itemType': serializer.toJson<String>(itemType),
+      'itemKey': serializer.toJson<String>(itemKey),
+      'folderId': serializer.toJson<int?>(folderId),
+      'title': serializer.toJson<String>(title),
+      'bodyText': serializer.toJson<String>(bodyText),
+      'sourceMeta': serializer.toJson<String?>(sourceMeta),
+      'refId': serializer.toJson<int?>(refId),
+      'refSubId': serializer.toJson<int?>(refSubId),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  Favorite copyWith({
+    int? id,
+    String? itemType,
+    String? itemKey,
+    Value<int?> folderId = const Value.absent(),
+    String? title,
+    String? bodyText,
+    Value<String?> sourceMeta = const Value.absent(),
+    Value<int?> refId = const Value.absent(),
+    Value<int?> refSubId = const Value.absent(),
+    DateTime? createdAt,
+  }) => Favorite(
+    id: id ?? this.id,
+    itemType: itemType ?? this.itemType,
+    itemKey: itemKey ?? this.itemKey,
+    folderId: folderId.present ? folderId.value : this.folderId,
+    title: title ?? this.title,
+    bodyText: bodyText ?? this.bodyText,
+    sourceMeta: sourceMeta.present ? sourceMeta.value : this.sourceMeta,
+    refId: refId.present ? refId.value : this.refId,
+    refSubId: refSubId.present ? refSubId.value : this.refSubId,
+    createdAt: createdAt ?? this.createdAt,
+  );
+  Favorite copyWithCompanion(FavoritesCompanion data) {
+    return Favorite(
+      id: data.id.present ? data.id.value : this.id,
+      itemType: data.itemType.present ? data.itemType.value : this.itemType,
+      itemKey: data.itemKey.present ? data.itemKey.value : this.itemKey,
+      folderId: data.folderId.present ? data.folderId.value : this.folderId,
+      title: data.title.present ? data.title.value : this.title,
+      bodyText: data.bodyText.present ? data.bodyText.value : this.bodyText,
+      sourceMeta: data.sourceMeta.present
+          ? data.sourceMeta.value
+          : this.sourceMeta,
+      refId: data.refId.present ? data.refId.value : this.refId,
+      refSubId: data.refSubId.present ? data.refSubId.value : this.refSubId,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('Favorite(')
+          ..write('id: $id, ')
+          ..write('itemType: $itemType, ')
+          ..write('itemKey: $itemKey, ')
+          ..write('folderId: $folderId, ')
+          ..write('title: $title, ')
+          ..write('bodyText: $bodyText, ')
+          ..write('sourceMeta: $sourceMeta, ')
+          ..write('refId: $refId, ')
+          ..write('refSubId: $refSubId, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    itemType,
+    itemKey,
+    folderId,
+    title,
+    bodyText,
+    sourceMeta,
+    refId,
+    refSubId,
+    createdAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is Favorite &&
+          other.id == this.id &&
+          other.itemType == this.itemType &&
+          other.itemKey == this.itemKey &&
+          other.folderId == this.folderId &&
+          other.title == this.title &&
+          other.bodyText == this.bodyText &&
+          other.sourceMeta == this.sourceMeta &&
+          other.refId == this.refId &&
+          other.refSubId == this.refSubId &&
+          other.createdAt == this.createdAt);
+}
+
+class FavoritesCompanion extends UpdateCompanion<Favorite> {
+  final Value<int> id;
+  final Value<String> itemType;
+  final Value<String> itemKey;
+  final Value<int?> folderId;
+  final Value<String> title;
+  final Value<String> bodyText;
+  final Value<String?> sourceMeta;
+  final Value<int?> refId;
+  final Value<int?> refSubId;
+  final Value<DateTime> createdAt;
+  const FavoritesCompanion({
+    this.id = const Value.absent(),
+    this.itemType = const Value.absent(),
+    this.itemKey = const Value.absent(),
+    this.folderId = const Value.absent(),
+    this.title = const Value.absent(),
+    this.bodyText = const Value.absent(),
+    this.sourceMeta = const Value.absent(),
+    this.refId = const Value.absent(),
+    this.refSubId = const Value.absent(),
+    this.createdAt = const Value.absent(),
+  });
+  FavoritesCompanion.insert({
+    this.id = const Value.absent(),
+    required String itemType,
+    required String itemKey,
+    this.folderId = const Value.absent(),
+    required String title,
+    required String bodyText,
+    this.sourceMeta = const Value.absent(),
+    this.refId = const Value.absent(),
+    this.refSubId = const Value.absent(),
+    required DateTime createdAt,
+  }) : itemType = Value(itemType),
+       itemKey = Value(itemKey),
+       title = Value(title),
+       bodyText = Value(bodyText),
+       createdAt = Value(createdAt);
+  static Insertable<Favorite> custom({
+    Expression<int>? id,
+    Expression<String>? itemType,
+    Expression<String>? itemKey,
+    Expression<int>? folderId,
+    Expression<String>? title,
+    Expression<String>? bodyText,
+    Expression<String>? sourceMeta,
+    Expression<int>? refId,
+    Expression<int>? refSubId,
+    Expression<DateTime>? createdAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (itemType != null) 'item_type': itemType,
+      if (itemKey != null) 'item_key': itemKey,
+      if (folderId != null) 'folder_id': folderId,
+      if (title != null) 'title': title,
+      if (bodyText != null) 'body_text': bodyText,
+      if (sourceMeta != null) 'source_meta': sourceMeta,
+      if (refId != null) 'ref_id': refId,
+      if (refSubId != null) 'ref_sub_id': refSubId,
+      if (createdAt != null) 'created_at': createdAt,
+    });
+  }
+
+  FavoritesCompanion copyWith({
+    Value<int>? id,
+    Value<String>? itemType,
+    Value<String>? itemKey,
+    Value<int?>? folderId,
+    Value<String>? title,
+    Value<String>? bodyText,
+    Value<String?>? sourceMeta,
+    Value<int?>? refId,
+    Value<int?>? refSubId,
+    Value<DateTime>? createdAt,
+  }) {
+    return FavoritesCompanion(
+      id: id ?? this.id,
+      itemType: itemType ?? this.itemType,
+      itemKey: itemKey ?? this.itemKey,
+      folderId: folderId ?? this.folderId,
+      title: title ?? this.title,
+      bodyText: bodyText ?? this.bodyText,
+      sourceMeta: sourceMeta ?? this.sourceMeta,
+      refId: refId ?? this.refId,
+      refSubId: refSubId ?? this.refSubId,
+      createdAt: createdAt ?? this.createdAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (itemType.present) {
+      map['item_type'] = Variable<String>(itemType.value);
+    }
+    if (itemKey.present) {
+      map['item_key'] = Variable<String>(itemKey.value);
+    }
+    if (folderId.present) {
+      map['folder_id'] = Variable<int>(folderId.value);
+    }
+    if (title.present) {
+      map['title'] = Variable<String>(title.value);
+    }
+    if (bodyText.present) {
+      map['body_text'] = Variable<String>(bodyText.value);
+    }
+    if (sourceMeta.present) {
+      map['source_meta'] = Variable<String>(sourceMeta.value);
+    }
+    if (refId.present) {
+      map['ref_id'] = Variable<int>(refId.value);
+    }
+    if (refSubId.present) {
+      map['ref_sub_id'] = Variable<int>(refSubId.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('FavoritesCompanion(')
+          ..write('id: $id, ')
+          ..write('itemType: $itemType, ')
+          ..write('itemKey: $itemKey, ')
+          ..write('folderId: $folderId, ')
+          ..write('title: $title, ')
+          ..write('bodyText: $bodyText, ')
+          ..write('sourceMeta: $sourceMeta, ')
+          ..write('refId: $refId, ')
+          ..write('refSubId: $refSubId, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$UserDatabase extends GeneratedDatabase {
   _$UserDatabase(QueryExecutor e) : super(e);
   $UserDatabaseManager get managers => $UserDatabaseManager(this);
@@ -9276,6 +10281,10 @@ abstract class _$UserDatabase extends GeneratedDatabase {
   late final $AudioLogTable audioLog = $AudioLogTable(this);
   late final $TasbihLogTable tasbihLog = $TasbihLogTable(this);
   late final $AyahColorTagsTable ayahColorTags = $AyahColorTagsTable(this);
+  late final $FavoriteFoldersTable favoriteFolders = $FavoriteFoldersTable(
+    this,
+  );
+  late final $FavoritesTable favorites = $FavoritesTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -9311,6 +10320,8 @@ abstract class _$UserDatabase extends GeneratedDatabase {
     audioLog,
     tasbihLog,
     ayahColorTags,
+    favoriteFolders,
+    favorites,
   ];
 }
 
@@ -14767,6 +15778,510 @@ typedef $$AyahColorTagsTableProcessedTableManager =
       AyahColorTag,
       PrefetchHooks Function()
     >;
+typedef $$FavoriteFoldersTableCreateCompanionBuilder =
+    FavoriteFoldersCompanion Function({
+      Value<int> id,
+      required String folderKey,
+      required String nameAr,
+      Value<String?> itemType,
+      Value<bool> isDefault,
+      required DateTime createdAt,
+    });
+typedef $$FavoriteFoldersTableUpdateCompanionBuilder =
+    FavoriteFoldersCompanion Function({
+      Value<int> id,
+      Value<String> folderKey,
+      Value<String> nameAr,
+      Value<String?> itemType,
+      Value<bool> isDefault,
+      Value<DateTime> createdAt,
+    });
+
+class $$FavoriteFoldersTableFilterComposer
+    extends Composer<_$UserDatabase, $FavoriteFoldersTable> {
+  $$FavoriteFoldersTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get folderKey => $composableBuilder(
+    column: $table.folderKey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get nameAr => $composableBuilder(
+    column: $table.nameAr,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get itemType => $composableBuilder(
+    column: $table.itemType,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isDefault => $composableBuilder(
+    column: $table.isDefault,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$FavoriteFoldersTableOrderingComposer
+    extends Composer<_$UserDatabase, $FavoriteFoldersTable> {
+  $$FavoriteFoldersTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get folderKey => $composableBuilder(
+    column: $table.folderKey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get nameAr => $composableBuilder(
+    column: $table.nameAr,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get itemType => $composableBuilder(
+    column: $table.itemType,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get isDefault => $composableBuilder(
+    column: $table.isDefault,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$FavoriteFoldersTableAnnotationComposer
+    extends Composer<_$UserDatabase, $FavoriteFoldersTable> {
+  $$FavoriteFoldersTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get folderKey =>
+      $composableBuilder(column: $table.folderKey, builder: (column) => column);
+
+  GeneratedColumn<String> get nameAr =>
+      $composableBuilder(column: $table.nameAr, builder: (column) => column);
+
+  GeneratedColumn<String> get itemType =>
+      $composableBuilder(column: $table.itemType, builder: (column) => column);
+
+  GeneratedColumn<bool> get isDefault =>
+      $composableBuilder(column: $table.isDefault, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$FavoriteFoldersTableTableManager
+    extends
+        RootTableManager<
+          _$UserDatabase,
+          $FavoriteFoldersTable,
+          FavoriteFolder,
+          $$FavoriteFoldersTableFilterComposer,
+          $$FavoriteFoldersTableOrderingComposer,
+          $$FavoriteFoldersTableAnnotationComposer,
+          $$FavoriteFoldersTableCreateCompanionBuilder,
+          $$FavoriteFoldersTableUpdateCompanionBuilder,
+          (
+            FavoriteFolder,
+            BaseReferences<
+              _$UserDatabase,
+              $FavoriteFoldersTable,
+              FavoriteFolder
+            >,
+          ),
+          FavoriteFolder,
+          PrefetchHooks Function()
+        > {
+  $$FavoriteFoldersTableTableManager(
+    _$UserDatabase db,
+    $FavoriteFoldersTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$FavoriteFoldersTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$FavoriteFoldersTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$FavoriteFoldersTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String> folderKey = const Value.absent(),
+                Value<String> nameAr = const Value.absent(),
+                Value<String?> itemType = const Value.absent(),
+                Value<bool> isDefault = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+              }) => FavoriteFoldersCompanion(
+                id: id,
+                folderKey: folderKey,
+                nameAr: nameAr,
+                itemType: itemType,
+                isDefault: isDefault,
+                createdAt: createdAt,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required String folderKey,
+                required String nameAr,
+                Value<String?> itemType = const Value.absent(),
+                Value<bool> isDefault = const Value.absent(),
+                required DateTime createdAt,
+              }) => FavoriteFoldersCompanion.insert(
+                id: id,
+                folderKey: folderKey,
+                nameAr: nameAr,
+                itemType: itemType,
+                isDefault: isDefault,
+                createdAt: createdAt,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$FavoriteFoldersTableProcessedTableManager =
+    ProcessedTableManager<
+      _$UserDatabase,
+      $FavoriteFoldersTable,
+      FavoriteFolder,
+      $$FavoriteFoldersTableFilterComposer,
+      $$FavoriteFoldersTableOrderingComposer,
+      $$FavoriteFoldersTableAnnotationComposer,
+      $$FavoriteFoldersTableCreateCompanionBuilder,
+      $$FavoriteFoldersTableUpdateCompanionBuilder,
+      (
+        FavoriteFolder,
+        BaseReferences<_$UserDatabase, $FavoriteFoldersTable, FavoriteFolder>,
+      ),
+      FavoriteFolder,
+      PrefetchHooks Function()
+    >;
+typedef $$FavoritesTableCreateCompanionBuilder =
+    FavoritesCompanion Function({
+      Value<int> id,
+      required String itemType,
+      required String itemKey,
+      Value<int?> folderId,
+      required String title,
+      required String bodyText,
+      Value<String?> sourceMeta,
+      Value<int?> refId,
+      Value<int?> refSubId,
+      required DateTime createdAt,
+    });
+typedef $$FavoritesTableUpdateCompanionBuilder =
+    FavoritesCompanion Function({
+      Value<int> id,
+      Value<String> itemType,
+      Value<String> itemKey,
+      Value<int?> folderId,
+      Value<String> title,
+      Value<String> bodyText,
+      Value<String?> sourceMeta,
+      Value<int?> refId,
+      Value<int?> refSubId,
+      Value<DateTime> createdAt,
+    });
+
+class $$FavoritesTableFilterComposer
+    extends Composer<_$UserDatabase, $FavoritesTable> {
+  $$FavoritesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get itemType => $composableBuilder(
+    column: $table.itemType,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get itemKey => $composableBuilder(
+    column: $table.itemKey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get folderId => $composableBuilder(
+    column: $table.folderId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get bodyText => $composableBuilder(
+    column: $table.bodyText,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get sourceMeta => $composableBuilder(
+    column: $table.sourceMeta,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get refId => $composableBuilder(
+    column: $table.refId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get refSubId => $composableBuilder(
+    column: $table.refSubId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$FavoritesTableOrderingComposer
+    extends Composer<_$UserDatabase, $FavoritesTable> {
+  $$FavoritesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get itemType => $composableBuilder(
+    column: $table.itemType,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get itemKey => $composableBuilder(
+    column: $table.itemKey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get folderId => $composableBuilder(
+    column: $table.folderId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get bodyText => $composableBuilder(
+    column: $table.bodyText,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get sourceMeta => $composableBuilder(
+    column: $table.sourceMeta,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get refId => $composableBuilder(
+    column: $table.refId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get refSubId => $composableBuilder(
+    column: $table.refSubId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$FavoritesTableAnnotationComposer
+    extends Composer<_$UserDatabase, $FavoritesTable> {
+  $$FavoritesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get itemType =>
+      $composableBuilder(column: $table.itemType, builder: (column) => column);
+
+  GeneratedColumn<String> get itemKey =>
+      $composableBuilder(column: $table.itemKey, builder: (column) => column);
+
+  GeneratedColumn<int> get folderId =>
+      $composableBuilder(column: $table.folderId, builder: (column) => column);
+
+  GeneratedColumn<String> get title =>
+      $composableBuilder(column: $table.title, builder: (column) => column);
+
+  GeneratedColumn<String> get bodyText =>
+      $composableBuilder(column: $table.bodyText, builder: (column) => column);
+
+  GeneratedColumn<String> get sourceMeta => $composableBuilder(
+    column: $table.sourceMeta,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get refId =>
+      $composableBuilder(column: $table.refId, builder: (column) => column);
+
+  GeneratedColumn<int> get refSubId =>
+      $composableBuilder(column: $table.refSubId, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$FavoritesTableTableManager
+    extends
+        RootTableManager<
+          _$UserDatabase,
+          $FavoritesTable,
+          Favorite,
+          $$FavoritesTableFilterComposer,
+          $$FavoritesTableOrderingComposer,
+          $$FavoritesTableAnnotationComposer,
+          $$FavoritesTableCreateCompanionBuilder,
+          $$FavoritesTableUpdateCompanionBuilder,
+          (Favorite, BaseReferences<_$UserDatabase, $FavoritesTable, Favorite>),
+          Favorite,
+          PrefetchHooks Function()
+        > {
+  $$FavoritesTableTableManager(_$UserDatabase db, $FavoritesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$FavoritesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$FavoritesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$FavoritesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String> itemType = const Value.absent(),
+                Value<String> itemKey = const Value.absent(),
+                Value<int?> folderId = const Value.absent(),
+                Value<String> title = const Value.absent(),
+                Value<String> bodyText = const Value.absent(),
+                Value<String?> sourceMeta = const Value.absent(),
+                Value<int?> refId = const Value.absent(),
+                Value<int?> refSubId = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+              }) => FavoritesCompanion(
+                id: id,
+                itemType: itemType,
+                itemKey: itemKey,
+                folderId: folderId,
+                title: title,
+                bodyText: bodyText,
+                sourceMeta: sourceMeta,
+                refId: refId,
+                refSubId: refSubId,
+                createdAt: createdAt,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required String itemType,
+                required String itemKey,
+                Value<int?> folderId = const Value.absent(),
+                required String title,
+                required String bodyText,
+                Value<String?> sourceMeta = const Value.absent(),
+                Value<int?> refId = const Value.absent(),
+                Value<int?> refSubId = const Value.absent(),
+                required DateTime createdAt,
+              }) => FavoritesCompanion.insert(
+                id: id,
+                itemType: itemType,
+                itemKey: itemKey,
+                folderId: folderId,
+                title: title,
+                bodyText: bodyText,
+                sourceMeta: sourceMeta,
+                refId: refId,
+                refSubId: refSubId,
+                createdAt: createdAt,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$FavoritesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$UserDatabase,
+      $FavoritesTable,
+      Favorite,
+      $$FavoritesTableFilterComposer,
+      $$FavoritesTableOrderingComposer,
+      $$FavoritesTableAnnotationComposer,
+      $$FavoritesTableCreateCompanionBuilder,
+      $$FavoritesTableUpdateCompanionBuilder,
+      (Favorite, BaseReferences<_$UserDatabase, $FavoritesTable, Favorite>),
+      Favorite,
+      PrefetchHooks Function()
+    >;
 
 class $UserDatabaseManager {
   final _$UserDatabase _db;
@@ -14834,4 +16349,8 @@ class $UserDatabaseManager {
       $$TasbihLogTableTableManager(_db, _db.tasbihLog);
   $$AyahColorTagsTableTableManager get ayahColorTags =>
       $$AyahColorTagsTableTableManager(_db, _db.ayahColorTags);
+  $$FavoriteFoldersTableTableManager get favoriteFolders =>
+      $$FavoriteFoldersTableTableManager(_db, _db.favoriteFolders);
+  $$FavoritesTableTableManager get favorites =>
+      $$FavoritesTableTableManager(_db, _db.favorites);
 }

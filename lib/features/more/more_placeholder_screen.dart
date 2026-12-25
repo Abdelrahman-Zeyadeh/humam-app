@@ -10,15 +10,18 @@ import '../../core/navigation/bottom_dock_padding_provider.dart';
 import '../../core/text/arabic_normalizer.dart';
 import '../../core/theme/app_card.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/islamic_pattern.dart';
 import '../../core/theme/soft_ui.dart';
 import '../../core/widgets/search_history_chips.dart';
 import '../azkar/tasbih_screen.dart';
 import '../fasting/ui/fasting_assistant_screen.dart';
+import '../favorites/favorites_screen.dart';
 import '../groups/ui/groups_hub_screen.dart';
-import '../home/widgets/home_groups_competition_card.dart';
 import '../hadith/daily_hadith_screen.dart';
 import '../hadith/hadith_books_screen.dart';
+import '../hijri/hijri_calendar_screen.dart';
 import '../hifz/hifz_center_screen.dart';
+import '../hifz/clean_tasmee_screen.dart';
 import '../hifz/mutashabihat_screen.dart';
 import '../khatma/khatma_screen.dart';
 import '../names_of_allah/names_of_allah_screen.dart';
@@ -69,14 +72,12 @@ class _ToolItem {
 class _CategoryDef {
   const _CategoryDef({
     required this.title,
-    required this.emoji,
     required this.icon,
     required this.color,
     required this.darkColor,
   });
 
   final String title;
-  final String emoji;
   final IconData icon;
   final Color color;
   final Color darkColor;
@@ -97,35 +98,30 @@ Color _toolShade(Color base, int index, int count) {
 const List<_CategoryDef> _kToolCategories = [
   _CategoryDef(
     title: 'القرآن والتعليم',
-    emoji: '📖',
     icon: Icons.menu_book_outlined,
     color: Color(0xFF1B6E53),
     darkColor: Color(0xFF64B5A5),
   ),
   _CategoryDef(
     title: 'الحديث والتراث الإسلامي',
-    emoji: '📜',
     icon: Icons.verified_outlined,
     color: Color(0xFF7A5E2E),
     darkColor: Color(0xFFD4AF67),
   ),
   _CategoryDef(
     title: 'العبادة والشعائر',
-    emoji: '🕌',
     icon: Icons.nights_stay_outlined,
     color: Color(0xFFC5A059),
     darkColor: Color(0xFFE0C89F),
   ),
   _CategoryDef(
     title: 'الصوتيات والتلاوات',
-    emoji: '🎧',
     icon: Icons.headphones_outlined,
     color: Color(0xFF135B4C),
     darkColor: Color(0xFF4DB6AC),
   ),
   _CategoryDef(
     title: 'المجتمع والمتابعة',
-    emoji: '🤝',
     icon: Icons.people_alt_outlined,
     color: Color(0xFF265077),
     darkColor: Color(0xFF64A0C8),
@@ -236,7 +232,7 @@ class _MorePlaceholderScreenState extends ConsumerState<MorePlaceholderScreen> {
   }
 
   List<_ToolItem> _getAllTools() => [
-    // 1. القرآن والتعليم
+    // 1. القرآن والتعليم — خطة الختمة أولاً، ثم الحفظ والمراجعة، والمفضلة بالأسفل
     _ToolItem(
       id: 'khatma',
       title: 'خطة الختمة',
@@ -252,7 +248,8 @@ class _MorePlaceholderScreenState extends ConsumerState<MorePlaceholderScreen> {
       ],
       icon: Icons.menu_book_rounded, // مصحف مفتوح معبّر للختمة
       category: 'القرآن والتعليم',
-      color: _toolShade(_kToolCategories[0].color, 0, 5),
+      color: _toolShade(_kToolCategories[0].color, 0, 6),
+      featured: true,
       onTap: (ctx, _) => Navigator.of(
         ctx,
       ).push(MaterialPageRoute(builder: (_) => const KhatmaScreen())),
@@ -278,11 +275,58 @@ class _MorePlaceholderScreenState extends ConsumerState<MorePlaceholderScreen> {
       ],
       icon: Icons.fact_check_rounded,
       category: 'القرآن والتعليم',
-      color: _toolShade(_kToolCategories[0].color, 1, 5),
+      color: _toolShade(_kToolCategories[0].color, 1, 6),
       featured: true,
       onTap: (ctx, _) => Navigator.of(
         ctx,
       ).push(MaterialPageRoute(builder: (_) => const HifzCenterScreen())),
+    ),
+    _ToolItem(
+      id: 'favorites_folders',
+      title: 'المفضلة والمجلدات',
+      nameEn: 'Favorites & Folders',
+      keywords: const [
+        'مفضلة',
+        'محفوظات',
+        'مجلدات',
+        'آيات',
+        'سور',
+        'أحاديث',
+        'درر',
+        'تفسير',
+        'favorites',
+        'bookmarks',
+        'folders',
+      ],
+      icon: Icons.bookmarks_rounded,
+      category: 'القرآن والتعليم',
+      color: _toolShade(_kToolCategories[0].color, 4, 6),
+      onTap: (ctx, _) => Navigator.of(
+        ctx,
+      ).push(MaterialPageRoute(builder: (_) => const FavoritesScreen())),
+    ),
+    _ToolItem(
+      id: 'voice_recitation',
+      title: 'التسميع الصوتي الذكي',
+      nameEn: 'Offline Voice Recitation',
+      keywords: const [
+        'تسميع',
+        'صوت',
+        'ميكروفون',
+        'حفظ',
+        'مراجعة',
+        'ذكاء',
+        'بدون نت',
+        'recitation',
+        'voice',
+      ],
+      icon: Icons.mic_rounded,
+      category: 'القرآن والتعليم',
+      color: _toolShade(_kToolCategories[0].color, 2, 6),
+      featured: true,
+      onTap: (ctx, _) => Navigator.of(ctx).push(
+        MaterialPageRoute(builder: (_) => const CleanTasmeeScreen()),
+      ),
     ),
     _ToolItem(
       id: 'mutashabihat',
@@ -331,23 +375,27 @@ class _MorePlaceholderScreenState extends ConsumerState<MorePlaceholderScreen> {
     ),
     _ToolItem(
       id: 'story_maker',
-      title: 'بطاقات الآيات والستوري',
-      nameEn: 'Ayah Story Maker',
+      title: 'استوديو البطاقات والخلفيات',
+      nameEn: 'Story Studio & Wallpapers',
       keywords: const [
         'ستوري',
         'بطاقات',
         'تصميم',
         'مشاركة',
         'آية',
+        'خلفيات',
+        'صور',
         'story',
         'maker',
+        'wallpapers',
       ],
       icon: Icons.photo_size_select_actual_outlined,
       category: 'القرآن والتعليم',
       color: _toolShade(_kToolCategories[0].color, 4, 5),
       onTap: (ctx, _) => Navigator.of(
         ctx,
-      ).push(MaterialPageRoute(builder: (_) => const AyahStoryMakerScreen())),
+      ).push(MaterialPageRoute(
+          builder: (_) => const AyahStoryMakerScreen(openWallpapersTab: true))),
     ),
 
     // 2. الحديث والتراث الإسلامي
@@ -529,10 +577,31 @@ class _MorePlaceholderScreenState extends ConsumerState<MorePlaceholderScreen> {
       ],
       icon: Icons.checklist_rounded,
       category: 'العبادة والشعائر',
-      color: _toolShade(_kToolCategories[2].color, 5, 6),
+      color: _toolShade(_kToolCategories[2].color, 5, 7),
       onTap: (ctx, _) => Navigator.of(
         ctx,
       ).push(MaterialPageRoute(builder: (_) => const CustomHabitsScreen())),
+    ),
+    _ToolItem(
+      id: 'hijri_calendar',
+      title: 'التقويم الهجري والمناسبات',
+      nameEn: 'Hijri Calendar & Events',
+      keywords: const [
+        'هجري',
+        'تقويم',
+        'تاريخ',
+        'تحويل',
+        'أيام بيض',
+        'رمضان',
+        'hijri',
+        'calendar',
+      ],
+      icon: Icons.calendar_month_rounded,
+      category: 'العبادة والشعائر',
+      color: _toolShade(_kToolCategories[2].color, 6, 7),
+      onTap: (ctx, _) => Navigator.of(
+        ctx,
+      ).push(MaterialPageRoute(builder: (_) => const HijriCalendarScreen())),
     ),
     _ToolItem(
       id: 'radio',
@@ -548,7 +617,7 @@ class _MorePlaceholderScreenState extends ConsumerState<MorePlaceholderScreen> {
       ],
       icon: Icons.radio_rounded,
       category: 'الصوتيات والتلاوات',
-      color: _toolShade(const Color(0xFF00796B), 0, 2),
+      color: _toolShade(const Color(0xFF00796B), 0, 3),
       onTap: (ctx, _) => Navigator.of(ctx).push(
         MaterialPageRoute(
           builder: (_) => const QuranRadioScreen(isStandalone: true),
@@ -586,7 +655,7 @@ class _MorePlaceholderScreenState extends ConsumerState<MorePlaceholderScreen> {
       keywords: const ['تحميل', 'تنزيل', 'صوت', 'قارئ', 'بدون نت', 'offline'],
       icon: Icons.download_for_offline_outlined,
       category: 'الصوتيات والتلاوات',
-      color: _toolShade(const Color(0xFF00796B), 1, 2),
+      color: _toolShade(const Color(0xFF00796B), 2, 3),
       onTap: (ctx, _) => Navigator.of(
         ctx,
       ).push(MaterialPageRoute(builder: (_) => const AudioDownloadsScreen())),
@@ -695,7 +764,7 @@ class _MorePlaceholderScreenState extends ConsumerState<MorePlaceholderScreen> {
         appBar: GradientAppBar(
           title: 'أدواتي',
           centerTitle: true,
-          colors: const [AppColors.tealDeep, AppColors.greenDeep],
+          colors: const [AppColors.green, AppColors.greenDeep],
           actions: [
             PopupMenuButton<_QuickStripMode>(
               tooltip: 'تخصيص الوصول السريع',
@@ -736,29 +805,31 @@ class _MorePlaceholderScreenState extends ConsumerState<MorePlaceholderScreen> {
             const SizedBox(width: 4),
           ],
         ),
-        body: ListView(
-          padding: EdgeInsets.only(
-            top: 2,
-            bottom: ref.watch(bottomDockPaddingProvider),
-          ),
-          children: [
-            SoftSearchField(
-              controller: _searchCtrl,
-              hint: 'ابحث في الأدوات والخدمات...',
-              margin: const EdgeInsets.fromLTRB(16, 10, 16, 2),
-              onChanged: (val) => setState(() => _searchQuery = val),
-              onSubmitted: (_) => _submitToolSearch(),
+        body: IslamicPatternBackground(
+          child: ListView(
+            padding: EdgeInsets.only(
+              top: 2,
+              bottom: ref.watch(bottomDockPaddingProvider),
             ),
-            if (queryTrimmed.isEmpty)
-              SearchHistoryChips(
-                scope: SearchScope.tools,
-                onSelect: _applyToolSearch,
+            children: [
+              SoftSearchField(
+                controller: _searchCtrl,
+                hint: 'ابحث في الأدوات والخدمات...',
+                margin: const EdgeInsets.fromLTRB(16, 10, 16, 2),
+                onChanged: (val) => setState(() => _searchQuery = val),
+                onSubmitted: (_) => _submitToolSearch(),
               ),
-            if (queryTrimmed.isNotEmpty)
-              ..._buildSearchResults(context, filteredTools, isDark)
-            else
-              ..._buildLibrary(context, allTools, isDark),
-          ],
+              if (queryTrimmed.isEmpty)
+                SearchHistoryChips(
+                  scope: SearchScope.tools,
+                  onSelect: _applyToolSearch,
+                ),
+              if (queryTrimmed.isNotEmpty)
+                ..._buildSearchResults(context, filteredTools, isDark)
+              else
+                ..._buildLibrary(context, allTools, isDark),
+            ],
+          ),
         ),
       ),
     );
@@ -930,10 +1001,6 @@ class _MorePlaceholderScreenState extends ConsumerState<MorePlaceholderScreen> {
 
     return [
       if (quickStrip != null) quickStrip,
-      const Padding(
-        padding: EdgeInsets.fromLTRB(16, 10, 16, 6),
-        child: HomeGroupsCompetitionCard(),
-      ),
       for (final cat in _kToolCategories)
         if (allTools.any((t) => t.category == cat.title))
           _CategorySection(
@@ -1299,29 +1366,51 @@ class _ToolGroupedList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cardExtent = MediaQuery.textScalerOf(context)
-        .scale(64)
-        .clamp(64.0, 88.0);
-    return GridView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      padding: EdgeInsets.zero,
-      itemCount: tools.length,
-      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 2,
-        crossAxisSpacing: 8,
-        mainAxisSpacing: 8,
-        mainAxisExtent: cardExtent,
-      ),
-      itemBuilder: (context, index) {
-        final tool = tools[index];
-        return _ToolGridCard(
-          tool: tool,
-          isDark: isDark,
-          isPinned: pinnedIds.contains(tool.id),
-          onTap: () => onToolTap(tool),
-          onLongPress: () => onToolLongPress(tool),
-        );
-      },
+        .scale(74)
+        .clamp(74.0, 98.0);
+    final hasOddLast = tools.length.isOdd && tools.length > 1;
+    final gridCount = hasOddLast ? tools.length - 1 : tools.length;
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          padding: EdgeInsets.zero,
+          itemCount: gridCount,
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 2,
+            crossAxisSpacing: 8,
+            mainAxisSpacing: 8,
+            mainAxisExtent: cardExtent,
+          ),
+          itemBuilder: (context, index) {
+            final tool = tools[index];
+            return _ToolGridCard(
+              tool: tool,
+              isDark: isDark,
+              isPinned: pinnedIds.contains(tool.id),
+              onTap: () => onToolTap(tool),
+              onLongPress: () => onToolLongPress(tool),
+            );
+          },
+        ),
+        if (hasOddLast) ...[
+          const SizedBox(height: 8),
+          SizedBox(
+            height: cardExtent,
+            width: double.infinity,
+            child: _ToolGridCard(
+              tool: tools.last,
+              isDark: isDark,
+              isPinned: pinnedIds.contains(tools.last.id),
+              onTap: () => onToolTap(tools.last),
+              onLongPress: () => onToolLongPress(tools.last),
+            ),
+          ),
+        ],
+      ],
     );
   }
 }

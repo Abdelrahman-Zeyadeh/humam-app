@@ -1,3 +1,5 @@
+import 'dart:async' show unawaited;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,10 +9,13 @@ import '../../core/data/user/location_prefs.dart';
 import '../../core/data/user/user_prefs.dart';
 import '../../core/data/user/user_repository.dart' show UserCategories;
 import '../../core/navigation/bottom_dock_padding_provider.dart';
+import '../../core/platform/dnd_service.dart';
 import '../../core/text/time_format.dart';
 import '../../core/theme/app_card.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/islamic_pattern.dart';
+import '../../core/theme/widgets/app_confirmation_dialog.dart';
+import '../auth/cloud_sync_service.dart';
 import '../notifications/adhan_notification_prefs.dart';
 import '../notifications/adhan_notification_service.dart';
 import '../onboarding/onboarding_target_keys.dart';
@@ -63,41 +68,21 @@ class _PrayerScreenState extends ConsumerState<PrayerScreen> {
   Widget build(BuildContext context) {
     ref.watch(locationVersionProvider);
     ref.watch(adhanNotificationVersionProvider);
+    ref.watch(excusedModeVersionProvider);
     ref.watch(cityNameBackfillProvider);
     final prefs = ref.watch(locationPrefsProvider);
     final notifPrefs = ref.watch(adhanNotificationPrefsProvider);
+    final isExcused = ref.watch(userPrefsProvider).excusedModeEnabled;
+    final isDndPrayer = ref.watch(userPrefsProvider).dndDuringPrayerEnabled;
 
     _maybeShowCalculationMethodDialog(prefs);
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('مواقيت الصلاة'),
+      appBar: GradientAppBar(
+        title: 'مواقيت الصلاة',
         centerTitle: true,
+        colors: const [AppColors.green, AppColors.greenDeep],
         actions: [
-          IconButton(
-            icon: const Icon(Icons.battery_alert_rounded),
-            tooltip: 'ضمان دقة الأذان (إعدادات البطارية)',
-            onPressed: () => showBatteryOptimizationDialog(context),
-          ),
-          IconButton(
-            icon: const Icon(Icons.bar_chart_rounded),
-            tooltip: 'سجل الالتزام والإحصائيات',
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const PrayerAnalyticsScreen()),
-            ),
-          ),
-          IconButton(
-            icon: Icon(
-              notifPrefs.masterEnabled
-                  ? Icons.notifications_active_outlined
-                  : Icons.notifications_off_outlined,
-            ),
-            tooltip: notifPrefs.masterEnabled
-                ? 'إشعارات الأذان مفعّلة'
-                : 'إشعارات الأذان معطّلة',
-            onPressed: () =>
-                _toggleNotifications(context, ref, prefs, notifPrefs),
-          ),
           IconButton(
             key: qiblaButtonKey,
             icon: const Icon(Icons.explore_outlined),
@@ -106,11 +91,195 @@ class _PrayerScreenState extends ConsumerState<PrayerScreen> {
               context,
             ).push(MaterialPageRoute(builder: (_) => const QiblaScreen())),
           ),
+          PopupMenuButton<String>(
+            tooltip: 'المزيد من خيارات الصلاة',
+            icon: const Icon(Icons.more_vert_rounded, color: Colors.white),
+            color: AppCard.surface(context),
+            elevation: 10,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+              side: BorderSide(color: AppCard.border(context)),
+            ),
+            onSelected: (value) async {
+              switch (value) {
+                case 'notifs':
+                  await _toggleNotifications(context, ref, prefs, notifPrefs);
+                case 'analytics':
+                  if (context.mounted) {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const PrayerAnalyticsScreen(),
+                      ),
+                    );
+                  }
+                case 'battery':
+                  if (context.mounted) showBatteryOptimizationDialog(context);
+                case 'dnd_prayer':
+                  final userPrefs = ref.read(userPrefsProvider);
+                  final next = !userPrefs.dndDuringPrayerEnabled;
+                  if (next) {
+                    final granted = await DndService.isPolicyAccessGranted();
+                    if (!granted) {
+                      if (!context.mounted) return;
+                      final proceed = await AppConfirmationDialog.show(
+                        context,
+                        title: 'وضع الصامت في المسجد',
+                        message:
+                            'لتفعيل الكتم التلقائي وقت الصلاة دون مقاطعة، يحتاج التطبيق إذن "الوصول لسياسة عدم الإزعاج" من إعدادات النظام.',
+                        icon: Icons.do_not_disturb_on_rounded,
+                        confirmLabel: 'فتح الإعدادات',
+                        cancelLabel: 'إلغاء',
+                      );
+                      if (proceed == true) {
+                        await DndService.openPolicyAccessSettings();
+                      }
+                      return;
+                    }
+                  }
+                  await userPrefs.setDndDuringPrayerEnabled(next);
+                  if (!context.mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      behavior: SnackBarBehavior.floating,
+                      content: Text(
+                        next
+                            ? 'تم تفعيل الصامت التلقائي وقت الصلاة'
+                            : 'تم إيقاف الصامت التلقائي وقت الصلاة',
+                      ),
+                    ),
+                  );
+                case 'excused':
+                  final next = !isExcused;
+                  await toggleExcusedModeAndSync(ref, enabled: next);
+                  if (!context.mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        next
+                            ? 'تم تفعيل وضع العذر الشرعي مع حفظ سلاسل التزامك'
+                            : 'تم إنهاء وضع العذر الشرعي واستئناف تنبيهات الصلاة',
+                      ),
+                      behavior: SnackBarBehavior.floating,
+                    ),
+                  );
+              }
+            },
+            itemBuilder: (ctx) {
+              final menuFg = Theme.of(ctx).colorScheme.onSurface;
+              final accent = themeAccent(ctx);
+              return [
+                PopupMenuItem<String>(
+                  value: 'notifs',
+                  child: Row(
+                    children: [
+                      Icon(
+                        notifPrefs.masterEnabled
+                            ? Icons.notifications_active_outlined
+                            : Icons.notifications_off_outlined,
+                        size: 19,
+                        color: notifPrefs.masterEnabled ? accent : menuFg,
+                      ),
+                      const SizedBox(width: 10),
+                      Text(
+                        notifPrefs.masterEnabled
+                            ? 'إيقاف إشعارات الأذان'
+                            : 'تفعيل إشعارات الأذان',
+                        style: TextStyle(
+                          color: menuFg,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                PopupMenuItem<String>(
+                  value: 'analytics',
+                  child: Row(
+                    children: [
+                      Icon(Icons.bar_chart_rounded, size: 19, color: menuFg),
+                      const SizedBox(width: 10),
+                      Text(
+                        'سجل الالتزام والإحصائيات',
+                        style: TextStyle(
+                          color: menuFg,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                PopupMenuItem<String>(
+                  value: 'battery',
+                  child: Row(
+                    children: [
+                      Icon(Icons.battery_alert_rounded, size: 19, color: menuFg),
+                      const SizedBox(width: 10),
+                      Text(
+                        'ضمان دقة الأذان (البطارية)',
+                        style: TextStyle(
+                          color: menuFg,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                PopupMenuItem<String>(
+                  value: 'dnd_prayer',
+                  child: Row(
+                    children: [
+                      Icon(
+                        isDndPrayer
+                            ? Icons.do_not_disturb_on_rounded
+                            : Icons.do_not_disturb_on_outlined,
+                        size: 19,
+                        color: isDndPrayer ? accent : menuFg,
+                      ),
+                      const SizedBox(width: 10),
+                      Text(
+                        isDndPrayer
+                            ? 'إيقاف الصامت التلقائي وقت الصلاة'
+                            : 'الصامت التلقائي وقت الصلاة',
+                        style: TextStyle(
+                          color: menuFg,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                PopupMenuItem<String>(
+                  value: 'excused',
+                  child: Row(
+                    children: [
+                      Icon(
+                        isExcused ? Icons.spa_rounded : Icons.spa_outlined,
+                        size: 19,
+                        color: isExcused ? accent : menuFg,
+                      ),
+                      const SizedBox(width: 10),
+                      Text(
+                        isExcused
+                            ? 'إنهاء وضع العذر الشرعي'
+                            : 'تفعيل وضع العذر الشرعي',
+                        style: TextStyle(
+                          color: menuFg,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ];
+            },
+          ),
         ],
       ),
-      body: prefs.hasLocation
-          ? _TimesView(prefs: prefs)
-          : const _LocationPrompt(),
+      body: IslamicPatternBackground(
+        child: prefs.hasLocation
+            ? _TimesView(prefs: prefs)
+            : const _LocationPrompt(),
+      ),
     );
   }
 
@@ -278,13 +447,13 @@ const _kPrayerStatuses = [
   ),
 ];
 
-String _todayKey() {
-  final now = DateTime.now();
-  final y = now.year.toString().padLeft(4, '0');
-  final m = now.month.toString().padLeft(2, '0');
-  final d = now.day.toString().padLeft(2, '0');
-  return '$y-$m-$d';
-}
+String _logicalDateKeyForPrefs(LocationPrefs prefs, {DateTime? now}) =>
+    prayerLogicalDateKey(
+      lat: prefs.lat,
+      lon: prefs.lon,
+      methodKey: prefs.calculationMethod,
+      now: now,
+    );
 
 String _categoryForMoment(PrayerMoment moment) {
   return switch (moment) {
@@ -311,6 +480,8 @@ class _TimesViewState extends ConsumerState<_TimesView>
   bool _notifsGranted = true;
   bool _exactAlarmsGranted = true;
 
+  String? _loadedLogicalKey;
+
   @override
   void initState() {
     super.initState();
@@ -329,6 +500,20 @@ class _TimesViewState extends ConsumerState<_TimesView>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       _checkAdhanReadiness();
+      _loadTodayStatus();
+      unawaited(
+        autoRefreshLocationIfMoved(
+          location: widget.prefs,
+          notifPrefs: ref.read(adhanNotificationPrefsProvider),
+          userPrefs: ref.read(userPrefsProvider),
+          sharedPreferences: ref.read(sharedPreferencesProvider),
+          onLocationUpdated: () {
+            if (mounted) {
+              ref.read(locationVersionProvider.notifier).bump();
+            }
+          },
+        ),
+      );
     }
   }
 
@@ -349,7 +534,7 @@ class _TimesViewState extends ConsumerState<_TimesView>
   Future<void> _loadTodayStatus() async {
     try {
       final sp = await SharedPreferences.getInstance();
-      final today = _todayKey();
+      final today = _logicalDateKeyForPrefs(widget.prefs);
       final Map<String, String> statusMap = {};
       const moments = [
         PrayerMoment.fajr,
@@ -365,7 +550,10 @@ class _TimesViewState extends ConsumerState<_TimesView>
         }
       }
       if (mounted) {
-        setState(() => _todayPrayerStatus = statusMap);
+        setState(() {
+          _loadedLogicalKey = today;
+          _todayPrayerStatus = statusMap;
+        });
       }
     } catch (_) {}
   }
@@ -391,15 +579,21 @@ class _TimesViewState extends ConsumerState<_TimesView>
       return;
     }
 
-    final today = _todayKey();
+    final logicalDay = prayerLogicalDay(
+      lat: widget.prefs.lat,
+      lon: widget.prefs.lon,
+      methodKey: widget.prefs.calculationMethod,
+      now: now,
+    );
+    final today = _logicalDateKeyForPrefs(widget.prefs, now: now);
     final currentStatus = _todayPrayerStatus[moment.name];
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     final selected = await showModalBottomSheet<String>(
       context: context,
       backgroundColor: isDark
-          ? const Color(0xFF1E232B)
-          : const Color(0xFFFAF7F2),
+          ? AppColors.surfaceDark
+          : AppColors.paper,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
@@ -445,7 +639,7 @@ class _TimesViewState extends ConsumerState<_TimesView>
                     decoration: BoxDecoration(
                       color: currentStatus == st.key
                           ? st.color.withValues(alpha: 0.12)
-                          : (isDark ? const Color(0xFF252B35) : Colors.white),
+                          : (isDark ? AppColors.bgDark : Colors.white),
                       borderRadius: BorderRadius.circular(14),
                       border: Border.all(
                         color: currentStatus == st.key
@@ -524,8 +718,11 @@ class _TimesViewState extends ConsumerState<_TimesView>
       await sp.setString(prefKey, selected);
       setState(() => _todayPrayerStatus[moment.name] = selected);
       final category = _categoryForMoment(moment);
-      await ref.read(userPrefsProvider).bumpCategoryStreakIfNewDay(category);
+      await ref
+          .read(userPrefsProvider)
+          .bumpCategoryStreakIfNewDay(category, onDay: logicalDay);
       ref.read(categoryStreakVersionProvider.notifier).bump();
+      ref.read(cloudSyncControllerProvider.notifier).scheduleDebouncedSync();
       HapticFeedback.mediumImpact();
       if (mounted) {
         final st = _kPrayerStatuses.firstWhere((s) => s.key == selected);
@@ -546,12 +743,36 @@ class _TimesViewState extends ConsumerState<_TimesView>
   @override
   Widget build(BuildContext context) {
     final now = ref.watch(prayerTickProvider).value ?? DateTime.now();
+    final logicalKey = _logicalDateKeyForPrefs(widget.prefs, now: now);
+    if (_loadedLogicalKey != null && _loadedLogicalKey != logicalKey) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _loadTodayStatus();
+      });
+    }
     final dayTimes = computeDayTimes(
       lat: widget.prefs.lat!,
       lon: widget.prefs.lon!,
       date: now,
       methodKey: widget.prefs.calculationMethod,
     );
+    final logicalDay = prayerLogicalDay(
+      lat: widget.prefs.lat!,
+      lon: widget.prefs.lon!,
+      methodKey: widget.prefs.calculationMethod,
+      now: now,
+    );
+    final isSameCalendarDay =
+        logicalDay.year == now.year &&
+        logicalDay.month == now.month &&
+        logicalDay.day == now.day;
+    final recordDayTimes = isSameCalendarDay
+        ? dayTimes
+        : computeDayTimes(
+            lat: widget.prefs.lat!,
+            lon: widget.prefs.lon!,
+            date: logicalDay,
+            methodKey: widget.prefs.calculationMethod,
+          );
     var next = nextPrayer(dayTimes, now);
     if (next == null) {
       final tomorrow = computeDayTimes(
@@ -564,6 +785,7 @@ class _TimesViewState extends ConsumerState<_TimesView>
     }
 
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isExcused = ref.watch(userPrefsProvider).excusedModeEnabled;
     final fivePrayers = dayTimes.where((x) => x.moment.isPrayer).toList();
     final firstPrayerMoment = fivePrayers.first.moment;
 
@@ -578,13 +800,19 @@ class _TimesViewState extends ConsumerState<_TimesView>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (isExcused) ...[
+            _ExcusedModePrayerBanner(
+              onDisable: () => toggleExcusedModeAndSync(ref, enabled: false),
+            ),
+            const SizedBox(height: 12),
+          ],
           // ١. البطاقة العلوية الموحدة للصلاة القادمة والشروق والضحى
           PrayerCountdownCard(
             lat: widget.prefs.lat!,
             lon: widget.prefs.lon!,
             methodKey: widget.prefs.calculationMethod,
           ),
-          if (!_notifsGranted || !_exactAlarmsGranted) ...[
+          if (!isExcused && (!_notifsGranted || !_exactAlarmsGranted)) ...[
             const SizedBox(height: 10),
             _AdhanPermissionWarningBanner(
               notifsGranted: _notifsGranted,
@@ -604,67 +832,31 @@ class _TimesViewState extends ConsumerState<_TimesView>
           ],
           const SizedBox(height: 14),
 
-          // ٢. عنوان القائمة الهادئ
+          // ٢. عنوان القائمة الهادئ (اختيار المدينة موجود داخل البطاقة العلوية أعلاه)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
             child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  'الصلوات الخمس اليوم:',
+                  'مواقيت اليوم وإعدادات الأذان',
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w800,
                     color: isDark ? Colors.white70 : AppColors.inkSoft,
                   ),
                 ),
-                InkWell(
-                  borderRadius: BorderRadius.circular(12),
-                  onTap: () => showPrayerLocationOptionsSheet(
-                    context,
-                    ref,
-                    widget.prefs,
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 4,
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.location_on_outlined,
-                          size: 14,
-                          color: themeAccent(context),
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          widget.prefs.cityName?.isNotEmpty == true
-                              ? widget.prefs.cityName!
-                              : 'تحديد الموقع',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: themeAccent(context),
-                          ),
-                        ),
-                        const SizedBox(width: 2),
-                        Icon(
-                          Icons.keyboard_arrow_down_rounded,
-                          size: 16,
-                          color: themeAccent(context),
-                        ),
-                      ],
-                    ),
-                  ),
+                const Spacer(),
+                Icon(
+                  Icons.tune_rounded,
+                  size: 14,
+                  color: isDark ? Colors.white38 : AppColors.inkFaint,
                 ),
               ],
             ),
           ),
           const SizedBox(height: 4),
 
-          // ٣. قائمة الصلوات الخمس فقط (نقل الشروق والضحى للأعلى لتخفيف الطول)
+          // ٣. قائمة الصلوات الخمس الموحدة مع دائرة تسجيل صغيرة وواضحة لكل صلاة
           for (final t in fivePrayers)
             _CleanPrayerRow(
               key: t.moment == firstPrayerMoment ? firstPrayerRowKey : null,
@@ -673,7 +865,9 @@ class _TimesViewState extends ConsumerState<_TimesView>
               now: now,
               isNext: t.moment == next.moment,
               status: _todayPrayerStatus[t.moment.name],
-              onCheckinTap: null,
+              onCheckinTap: isExcused
+                  ? null
+                  : () => _showPrayerCheckinSheet(t.moment, t.time),
               onDetailTap: t.moment.isPrayer
                   ? () => showPrayerDetailBottomSheet(
                       context,
@@ -686,7 +880,7 @@ class _TimesViewState extends ConsumerState<_TimesView>
                   : null,
             ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(8, 2, 8, 10),
+            padding: const EdgeInsets.fromLTRB(10, 8, 10, 12),
             child: Row(
               children: [
                 Icon(
@@ -695,18 +889,21 @@ class _TimesViewState extends ConsumerState<_TimesView>
                   color: Theme.of(context)
                       .colorScheme
                       .onSurface
-                      .withValues(alpha: 0.55),
+                      .withValues(alpha: 0.65),
                 ),
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(
-                    'لضبط صوت الأذان والتنبيهات أو الإقامة، اضغط على اسم الصلاة أعلاه',
+                    isExcused
+                        ? 'اضغط على اسم الصلاة لضبط الأذان أو الإقامة'
+                        : 'اضغط الدائرة الصغيرة لتسجيل الصلاة · واضغط الصف لضبط الأذان',
                     style: TextStyle(
                       fontSize: 11.5,
+                      fontWeight: FontWeight.w500,
                       color: Theme.of(context)
                           .colorScheme
                           .onSurface
-                          .withValues(alpha: 0.58),
+                          .withValues(alpha: 0.72),
                     ),
                   ),
                 ),
@@ -714,18 +911,14 @@ class _TimesViewState extends ConsumerState<_TimesView>
             ),
           ),
 
-          // ٣-ب. شريط تسجيل الصلوات الخمس المستقل والمريح بصرياً
-          _DailyFivePrayerTracker(
-            dayTimes: dayTimes,
-            now: now,
-            statusMap: _todayPrayerStatus,
-            onTapPrayer: (m, t) => _showPrayerCheckinSheet(m, t),
-          ),
-          const SizedBox(height: 12),
-
-          // ٤. قسم السنن الرواتب والنوافل القابل للطي
-          SunnahAndNawafilSection(dayTimes: dayTimes, prefs: widget.prefs),
-          const SizedBox(height: 14),
+          // ٤. قسم السنن الرواتب والنوافل القابل للطي (يتوقف أثناء العذر الشرعي)
+          if (!isExcused) ...[
+            SunnahAndNawafilSection(
+              dayTimes: recordDayTimes,
+              prefs: widget.prefs,
+            ),
+            const SizedBox(height: 14),
+          ],
 
           // ٥. بطاقة الدخول لسجل الالتزام والإحصائيات
           StaggeredEntrance(
@@ -853,7 +1046,7 @@ class _CleanPrayerRow extends StatelessWidget {
       decoration: BoxDecoration(
         color: isNext
             ? (isDark ? const Color(0xFF143029) : const Color(0xFFEEF8F3))
-            : (isDark ? const Color(0xFF141D28) : Colors.white),
+            : (isDark ? AppColors.surfaceDark : Colors.white),
         gradient: isNext
             ? LinearGradient(
                 begin: Alignment.topRight,
@@ -1017,7 +1210,7 @@ class _CleanPrayerRow extends StatelessWidget {
                   ),
                 ),
 
-                // ٣. وقت الصلاة
+                // ٣. وقت الصلاة + دائرة تسجيل صغيرة وواضحة
                 Text(
                   formatPrayerTime12h(time),
                   style: TextStyle(
@@ -1030,7 +1223,41 @@ class _CleanPrayerRow extends StatelessWidget {
                     fontWeight: FontWeight.w900,
                   ),
                 ),
-                if (moment.isPrayer && statusDef != null) ...[
+                if (moment.isPrayer && onCheckinTap != null) ...[
+                  const SizedBox(width: 10),
+                  Tooltip(
+                    message: statusDef?.label ?? 'تسجيل أداء الصلاة',
+                    child: InkWell(
+                      onTap: onCheckinTap,
+                      customBorder: const CircleBorder(),
+                      child: Container(
+                        width: 26,
+                        height: 26,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: statusDef != null
+                              ? statusDef.color.withValues(alpha: 0.16)
+                              : Colors.transparent,
+                          border: Border.all(
+                            color: statusDef?.color ??
+                                (now.isBefore(time)
+                                    ? onSurface.withValues(alpha: 0.2)
+                                    : onSurface.withValues(alpha: 0.4)),
+                            width: statusDef != null ? 1.5 : 1.2,
+                          ),
+                        ),
+                        child: Icon(
+                          statusDef != null
+                              ? statusDef.icon
+                              : Icons.check_rounded,
+                          size: 14,
+                          color: statusDef?.color ??
+                              onSurface.withValues(alpha: 0.22),
+                        ),
+                      ),
+                    ),
+                  ),
+                ] else if (moment.isPrayer && statusDef != null) ...[
                   const SizedBox(width: 8),
                   Tooltip(
                     message: statusDef.label,
@@ -1045,156 +1272,6 @@ class _CleanPrayerRow extends StatelessWidget {
             ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-/// شريط تسجيل الصلوات الخمس بتصميم مريح ومنفصل عن قائمة المواقيت.
-class _DailyFivePrayerTracker extends StatelessWidget {
-  const _DailyFivePrayerTracker({
-    required this.dayTimes,
-    required this.now,
-    required this.statusMap,
-    required this.onTapPrayer,
-  });
-
-  final List<PrayerMomentTime> dayTimes;
-  final DateTime now;
-  final Map<String, String> statusMap;
-  final void Function(PrayerMoment moment, DateTime time) onTapPrayer;
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final onSurface = Theme.of(context).colorScheme.onSurface;
-    final prayers = dayTimes.where((t) => t.moment.isPrayer).toList();
-    final recordedCount = prayers
-        .where((p) =>
-            statusMap[p.moment.name] != null &&
-            statusMap[p.moment.name] != 'missed')
-        .length;
-
-    return AppCard(
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Icon(
-                Icons.task_alt_rounded,
-                size: 18,
-                color: isDark ? AppColors.greenOnDark : AppColors.green,
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  'تسجيل الصلوات الخمس اليوم',
-                  style: TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w800,
-                    color: onSurface,
-                  ),
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: (isDark ? AppColors.greenOnDark : AppColors.green)
-                      .withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Text(
-                  '${toArabicDigits(recordedCount)} / ٥',
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w800,
-                    color: isDark ? AppColors.greenOnDark : AppColors.green,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              for (var i = 0; i < prayers.length; i++) ...[
-                if (i > 0) const SizedBox(width: 6),
-                Expanded(
-                  child: Builder(
-                    builder: (_) {
-                      final p = prayers[i];
-                      final stKey = statusMap[p.moment.name];
-                      final stDef = stKey != null
-                          ? _kPrayerStatuses.where((s) => s.key == stKey).firstOrNull
-                          : null;
-                      final isLocked = stDef == null && now.isBefore(p.time);
-                      final color = stDef?.color ??
-                          (isLocked
-                              ? onSurface.withValues(alpha: 0.3)
-                              : onSurface.withValues(alpha: 0.65));
-
-                      return InkWell(
-                        borderRadius: BorderRadius.circular(12),
-                        onTap: () => onTapPrayer(p.moment, p.time),
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 200),
-                          padding: const EdgeInsets.symmetric(
-                            vertical: 8,
-                            horizontal: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: stDef != null
-                                ? stDef.color.withValues(alpha: 0.16)
-                                : AppCard.surface(context),
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(
-                              color: stDef != null
-                                  ? stDef.color.withValues(alpha: 0.55)
-                                  : AppCard.border(context),
-                              width: stDef != null ? 1.3 : 1.0,
-                            ),
-                          ),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                stDef?.icon ??
-                                    (isLocked
-                                        ? Icons.lock_clock_outlined
-                                        : Icons.radio_button_unchecked_rounded),
-                                size: 18,
-                                color: color,
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                p.moment.nameAr,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: stDef != null
-                                      ? FontWeight.w800
-                                      : FontWeight.w600,
-                                  color: stDef != null
-                                      ? color
-                                      : (isLocked
-                                            ? onSurface.withValues(alpha: 0.4)
-                                            : onSurface),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ],
       ),
     );
   }
@@ -1278,6 +1355,68 @@ class _AdhanPermissionWarningBanner extends StatelessWidget {
             child: const Text(
               'تفعيل',
               style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ExcusedModePrayerBanner extends StatelessWidget {
+  const _ExcusedModePrayerBanner({required this.onDisable});
+  final VoidCallback onDisable;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final accent = themeAccent(context);
+    final onSurface = Theme.of(context).colorScheme.onSurface;
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: accent.withValues(alpha: isDark ? 0.16 : 0.08),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: accent.withValues(alpha: 0.42)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.spa_rounded, color: accent, size: 22),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'وضع العذر الشرعي مفعّل',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w800,
+                    color: onSurface,
+                  ),
+                ),
+              ),
+              TextButton(
+                onPressed: onDisable,
+                style: TextButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  foregroundColor: accent,
+                ),
+                child: const Text(
+                  'إنهاء الوضع',
+                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'تم إيقاف مطالبة وتنبيهات الصلوات والصيام مؤقتاً، وسلاسل التزامك محفوظة ولن تنقطع بإذن الله. تبقى الأذكار والتسبيح والدروس متاحة لكِ كالمعتاد.',
+            style: TextStyle(
+              fontSize: 11.5,
+              height: 1.5,
+              color: onSurface.withValues(alpha: 0.78),
             ),
           ),
         ],

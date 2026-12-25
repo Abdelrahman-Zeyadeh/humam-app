@@ -114,95 +114,105 @@ class AyahGoalButtons extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    // بطاقات ملوّنة رأسية بدل أزرار `OutlinedButton` رفيعة متطابقة الشكل
-    // (بطلب صاحب المشروع "تصميم بصري أعمق") — كل هدف بمساحة أكبر، أيقونة
-    // مرتبة له، وشارة الهدف الرقمي بخلفية ملوّنة.
     final goalIcons = [
-      Icons.looks_one_rounded,
-      Icons.looks_two_rounded,
+      Icons.wb_twilight_rounded,
+      Icons.auto_stories_rounded,
       Icons.workspace_premium_rounded,
     ];
-    // `IntrinsicHeight` **إلزامي** هون — بدونه، `CrossAxisAlignment.stretch`
-    // بصف داخل `ListView` (ارتفاع الأب غير محدود) يرمي استثناء تخطيط حقيقي
-    // (`RenderFlex` يطلب ارتفاعاً لا نهائياً) فتختفي الشاشة بالكامل — هذا
-    // بالضبط ما بلّغه صاحب المشروع "قيام الليل ما في صفحة عندي".
-    return IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (var i = 0; i < kAyahGoals.length; i++) ...[
-            if (i > 0) const SizedBox(width: 10),
-            Expanded(
-              child: Material(
-                color: isDark
-                    ? kAyahGoals[i].color.withValues(alpha: 0.14)
-                    : kAyahGoals[i].color.withValues(alpha: 0.08),
-                borderRadius: BorderRadius.circular(16),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(16),
-                  onTap: () => showModalBottomSheet(
-                    context: context,
-                    isScrollControlled: true,
-                    backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-                    shape: const RoundedRectangleBorder(
-                      borderRadius: BorderRadius.vertical(
-                        top: Radius.circular(24),
-                      ),
+    final shortBadges = [
+      'غير الغافلين',
+      'القانتين',
+      'المقنطرين',
+    ];
+    final goldBorder = isDark
+        ? AppColors.goldOnDark.withValues(alpha: 0.36)
+        : AppColors.gold.withValues(alpha: 0.55);
+
+    return Row(
+      children: [
+        for (var i = 0; i < kAyahGoals.length; i++) ...[
+          if (i > 0) const SizedBox(width: 8),
+          Expanded(
+            child: Material(
+              color: isDark
+                  ? AppColors.surfaceDark
+                  : const Color(0xFFFDFBF6),
+              borderRadius: BorderRadius.circular(18),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(18),
+                onTap: () => showModalBottomSheet(
+                  context: context,
+                  isScrollControlled: true,
+                  backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+                  shape: const RoundedRectangleBorder(
+                    borderRadius: BorderRadius.vertical(
+                      top: Radius.circular(24),
                     ),
-                    builder: (_) => _QiyamGoalSheet(goal: kAyahGoals[i]),
                   ),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      vertical: 14,
-                      horizontal: 8,
+                  builder: (_) => _QiyamGoalSheet(goal: kAyahGoals[i]),
+                ),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 10,
+                    horizontal: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(
+                      color: i == 1 ? goldBorder : kAyahGoals[i].color.withValues(alpha: isDark ? 0.38 : 0.32),
+                      width: 1.0,
                     ),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(
-                        color: kAyahGoals[i].color.withValues(alpha: 0.4),
-                      ),
-                    ),
-                    // العبارة الحرفية من الحديث (`rankLabel`) صارت ظاهرة على
-                    // البطاقة مباشرة، لا داخل الشيت فقط — بطلب صاحب المشروع
-                    // (مثلاً "١٠ آيات" + "لَمْ يُكْتَبْ مِنَ الْغَافِلِينَ").
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          goalIcons[i % goalIcons.length],
-                          size: 26,
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 28,
+                        height: 28,
+                        decoration: BoxDecoration(
+                          color: kAyahGoals[i].color.withValues(alpha: 0.13),
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(
+                          goalIcons[i],
+                          size: 16,
                           color: kAyahGoals[i].color,
                         ),
-                        const SizedBox(height: 8),
-                        Text(
+                      ),
+                      const SizedBox(height: 6),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
                           kAyahGoals[i].label,
                           style: TextStyle(
                             fontWeight: FontWeight.w800,
-                            fontSize: 13.5,
+                            fontSize: 13,
+                            color: isDark
+                                ? AppColors.inkOnDark
+                                : AppColors.ink,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          shortBadges[i],
+                          style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 10,
                             color: kAyahGoals[i].color,
                           ),
                         ),
-                        const SizedBox(height: 4),
-                        Text(
-                          kAyahGoals[i].rankLabel,
-                          textAlign: TextAlign.center,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontWeight: FontWeight.w600,
-                            fontSize: 10,
-                            color: kAyahGoals[i].color.withValues(alpha: 0.85),
-                          ),
-                        ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ),
               ),
             ),
-          ],
+          ),
         ],
-      ),
+      ],
     );
   }
 }
